@@ -1,6 +1,8 @@
 # A throwaway stack for the browser tests. It shares no project name, volume, or .env with the real
 # one, and ./run.sh removes it with its volumes after every run. The backend, database, and Redis sit
 # on an internal network with no route out, so no provider can be called even by mistake.
+# CI runs several at once on one machine: COMPOSE_PROJECT_NAME, PLOT_E2E_TAG, and an empty PLOT_E2E_PORT give
+# each run its own stack, images, and a free host port.
 name: plot-e2e
 
 x-backend-environment: &backend-environment
@@ -46,7 +48,7 @@ services:
       retries: 30
 
   backend:
-    image: plot-backend:e2e
+    image: plot-backend:${PLOT_E2E_TAG:-e2e}
     build:
       context: ../backend
       args:
@@ -65,7 +67,7 @@ services:
       retries: 60
 
   frontend:
-    image: plot-frontend:e2e
+    image: plot-frontend:${PLOT_E2E_TAG:-e2e}
     build:
       context: ../frontend
       args:
@@ -75,9 +77,10 @@ services:
         condition: service_healthy
     # The only service on both networks: the browser reaches it, and it reaches the backend.
     networks: [app, edge]
-    # Published on the host for debugging a run (npx playwright test --ui against it).
+    # Published on the host for debugging a run (npx playwright test --ui against it). An empty
+    # PLOT_E2E_PORT publishes on a free port instead.
     ports:
-      - "127.0.0.1:18080:80"
+      - "127.0.0.1:${PLOT_E2E_PORT-18080}:80"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
       interval: 2s
@@ -85,7 +88,7 @@ services:
       retries: 30
 
   runner:
-    image: plot-e2e-runner
+    image: plot-e2e-runner:${PLOT_E2E_TAG:-latest}
     build: .
     profiles: [runner]
     environment:

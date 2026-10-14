@@ -249,6 +249,11 @@ jobs:
     if: needs.prepare.outputs.e2e == 'true'
     runs-on: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted", "linux", "ARM64"]') }}
     timeout-minutes: 30
+    # Two runners share the machine, so each run gets its own stack, image tags, and host port.
+    env:
+      COMPOSE_PROJECT_NAME: plot-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+      PLOT_E2E_TAG: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      PLOT_E2E_PORT: ""
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -282,11 +287,12 @@ jobs:
           path: e2e/artifacts
           retention-days: 7
 
-      # The runner keeps Docker's layers between runs, which is what makes the stack build fast; only the
-      # images each run leaves untagged and week-old build cache are dropped.
+      # The runner keeps Docker's layers between runs, which is what makes the stack build fast; only this
+      # run's image tags, the images left untagged, and week-old build cache are dropped.
       - name: Remove leftover images
         if: always()
         run: |
+          docker image rm --force "plot-backend:$PLOT_E2E_TAG" "plot-frontend:$PLOT_E2E_TAG" "plot-e2e-runner:$PLOT_E2E_TAG" || true
           docker image prune --force
           docker builder prune --force --filter until=168h
 
