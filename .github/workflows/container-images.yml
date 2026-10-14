@@ -1,15 +1,17 @@
 name: Container images
 
+# Pull requests into develop are checked; a release tag checks the same tests again before anything is
+# published. Merging develop into main and pushing main add nothing a tag does not, so they run nothing.
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*.*.*"
   pull_request:
     branches:
-      - main
       - develop
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -23,9 +25,11 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  # Tests run on the self-hosted ARM64 runner, which costs no Actions minutes. GitHub-hosted runners only
+  # build and publish release images (AMD64 must build on AMD64).
   prepare:
     name: Prepare build version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, ARM64]
     outputs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
@@ -138,7 +142,7 @@ jobs:
     name: Backend tests
     needs: prepare
     if: needs.prepare.outputs.backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, ARM64]
     services:
       postgres:
         image: postgres:16.15-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
@@ -146,8 +150,9 @@ jobs:
           POSTGRES_DB: plot
           POSTGRES_USER: plot
           POSTGRES_PASSWORD: plot
+        # A free host port: the runner's machine may already use 5432.
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U plot -d plot"
           --health-interval 1s
@@ -160,12 +165,14 @@ jobs:
       POSTGRES_USER: plot
       POSTGRES_PASSWORD: plot
       POSTGRES_HOST: 127.0.0.1
-      POSTGRES_PORT: 5432
       REDIS_URL: redis://127.0.0.1:6379/0
       TZ: UTC
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Point at the database's port
+        run: echo "POSTGRES_PORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
@@ -196,7 +203,7 @@ jobs:
     name: Frontend build
     needs: prepare
     if: needs.prepare.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, ARM64]
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -232,7 +239,7 @@ jobs:
     name: Browser tests
     needs: prepare
     if: needs.prepare.outputs.e2e == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, ARM64]
     timeout-minutes: 30
     steps:
       - name: Check out repository
@@ -266,8 +273,18 @@ jobs:
           path: e2e/artifacts
           retention-days: 7
 
+      # The runner keeps Docker's layers between runs, which is what makes the stack build fast; only the
+      # images each run leaves untagged and week-old build cache are dropped.
+      - name: Remove leftover images
+        if: always()
+        run: |
+          docker image prune --force
+          docker builder prune --force --filter until=168h
+
   build-backend-amd64:
     name: Build AMD64 backend image
+    # A pull request's browser tests already build this Dockerfile.
+    if: needs.prepare.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
     needs:
       - prepare
       - backend-tests
@@ -315,6 +332,8 @@ jobs:
 
   build-frontend-amd64:
     name: Build AMD64 frontend image
+    # A pull request's browser tests already build this Dockerfile.
+    if: needs.prepare.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
     needs:
       - prepare
       - frontend-build
@@ -362,7 +381,7 @@ jobs:
 
   build-amd64:
     name: Build AMD64 images
-    if: always()
+    if: always() && (needs.prepare.outputs.release == 'true' || github.event_name == 'workflow_dispatch')
     needs:
       - prepare
       - build-backend-amd64
