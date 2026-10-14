@@ -134,7 +134,7 @@ export function PosterButton({
   return (
     <button disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className={posterStyles.card} onClick={onOpen} type="button" data-poster-card="">
       <span className={posterStyles.artwork} data-poster-artwork="">
-        {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className="posterPlaceholder">{placeholder}</span>}
+        {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
         {children}
       </span>
       <PosterCardTitle badge={badge} title={title} />
@@ -200,7 +200,7 @@ export function PosterCard({
           ) : (showStatusIcon || showDateMetadata && posterDate) && (
             <span className={posterStyles.statusMetadata}>
               {showStatusIcon && (
-                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${item.status}`] || `status-${item.status}`)} title={getStatusLabel(item.status)}>
+                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${item.status}`])} title={getStatusLabel(item.status)}>
                   <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon(item.status)} />
                 </span>
               )}

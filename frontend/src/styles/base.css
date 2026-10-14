@@ -234,14 +234,12 @@ img {
   outline-offset: var(--focus-ring-offset);
 }
 
-/* A poster's ring follows the artwork, inside it, so a rail never cuts it; a light line keeps it apart
-   from dark artwork. */
-[data-poster-card]:focus-visible,
+/* A related media card's ring follows the artwork, inside it, so a rail never cuts it; a light line keeps
+   it apart from dark artwork. */
 [data-related-media-card]:focus-visible {
   outline: 0;
 }
 
-[data-poster-card]:focus-visible [data-poster-artwork]::after,
 [data-related-media-card]:focus-visible > span::after {
   position: absolute;
   inset: 0;

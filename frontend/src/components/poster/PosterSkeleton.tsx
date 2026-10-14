@@ -25,31 +25,31 @@ export function PosterShelfSkeleton({
     <section aria-busy={announce || undefined} className={cx(posterStyles.shelf, "skeletonRegion")} data-poster-shelf="">
       {title && <h2>{title}</h2>}
       {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
-      <div className={cx("posterSkeletonCollection", layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail, `is-${layout}`)}>
+      <div className={layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail}>
         {Array.from({ length: count }, (_, index) => (
-          <div className={cx(posterStyles.cardSlot, layout === "rail" && posterStyles.inRail, "posterSkeletonCard")} key={index} data-poster-card-slot="">
-            <div className={cx(posterStyles.artwork, "posterSkeletonArtwork", "skeletonBlock")} data-poster-artwork="">
+          <div className={cx(posterStyles.cardSlot, layout === "rail" && posterStyles.inRail, posterStyles.skeletonCard)} key={index} data-poster-card-slot="">
+            <div className={cx(posterStyles.artwork, posterStyles.skeletonArtwork, "skeletonBlock")} data-poster-artwork="">
               {showStatusMetadata && (
-                <span className={cx(posterStyles.statusMetadata, "posterSkeletonStatusMetadata")}>
-                  <SkeletonBlock className="posterSkeletonStatusIcon" />
-                  <SkeletonBlock className="posterSkeletonDate" />
+                <span className={posterStyles.statusMetadata}>
+                  <SkeletonBlock className={posterStyles.skeletonStatusIcon} />
+                  <SkeletonBlock className={posterStyles.skeletonDate} />
                 </span>
               )}
             </div>
-            <div className={cx(posterStyles.cardTitle, "posterSkeletonTitleRow")}>
-              <SkeletonBlock className="posterSkeletonTitle" />
-              {seasonBadge && <SkeletonBlock className="posterSkeletonBadge" />}
+            <div className={posterStyles.cardTitle}>
+              <SkeletonBlock className={posterStyles.skeletonTitle} />
+              {seasonBadge && <SkeletonBlock className={posterStyles.skeletonBadge} />}
             </div>
             {quickProgress ? (
-              <div className={cx(posterStyles.metaRow, posterStyles.hasQuickProgress, "posterSkeletonQuickMeta")}>
-                <SkeletonBlock className="posterSkeletonQuickButton" />
-                <SkeletonBlock className="posterSkeletonMeta" />
-                <SkeletonBlock className="posterSkeletonQuickButton" />
+              <div className={cx(posterStyles.metaRow, posterStyles.hasQuickProgress, posterStyles.skeletonQuickMeta)}>
+                <SkeletonBlock className={posterStyles.skeletonQuickButton} />
+                <SkeletonBlock className={posterStyles.skeletonMeta} />
+                <SkeletonBlock className={posterStyles.skeletonQuickButton} />
               </div>
             ) : (
-              <div className={posterStyles.metaRow}><SkeletonBlock className="posterSkeletonMeta" /></div>
+              <div className={posterStyles.metaRow}><SkeletonBlock className={posterStyles.skeletonMeta} /></div>
             )}
-            {showAction && <SkeletonBlock className="posterSkeletonAction" />}
+            {showAction && <SkeletonBlock className={posterStyles.skeletonAction} />}
           </div>
         ))}
       </div>
