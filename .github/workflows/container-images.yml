@@ -25,11 +25,14 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  # Tests run on the self-hosted ARM64 runner, which costs no Actions minutes. GitHub-hosted runners only
-  # build and publish release images (AMD64 must build on AMD64).
+  # Tests run on the self-hosted ARM64 runner, which costs no Actions minutes. GitHub-hosted runners build and
+  # publish release images (AMD64 must build on AMD64) and test Dependabot's pull requests, whose new
+  # dependencies should not install and run on the machine that serves other things.
+  # With one runner, a job that hangs holds every other run, so each job has its own time limit.
   prepare:
     name: Prepare build version
-    runs-on: [self-hosted, linux, ARM64]
+    runs-on: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted", "linux", "ARM64"]') }}
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
@@ -142,7 +145,8 @@ jobs:
     name: Backend tests
     needs: prepare
     if: needs.prepare.outputs.backend == 'true'
-    runs-on: [self-hosted, linux, ARM64]
+    runs-on: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted", "linux", "ARM64"]') }}
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16.15-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
@@ -203,7 +207,8 @@ jobs:
     name: Frontend build
     needs: prepare
     if: needs.prepare.outputs.frontend == 'true'
-    runs-on: [self-hosted, linux, ARM64]
+    runs-on: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted", "linux", "ARM64"]') }}
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -239,7 +244,7 @@ jobs:
     name: Browser tests
     needs: prepare
     if: needs.prepare.outputs.e2e == 'true'
-    runs-on: [self-hosted, linux, ARM64]
+    runs-on: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted", "linux", "ARM64"]') }}
     timeout-minutes: 30
     steps:
       - name: Check out repository
@@ -432,6 +437,7 @@ jobs:
       - self-hosted
       - linux
       - ARM64
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
