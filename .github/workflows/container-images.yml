@@ -1,15 +1,17 @@
 name: Container images
 
+# Pull requests into develop are checked; a release tag checks the same tests again before anything is
+# published. Merging develop into main and pushing main add nothing a tag does not, so they run nothing.
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*.*.*"
   pull_request:
     branches:
-      - main
       - develop
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -23,9 +25,14 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  # Tests run on the self-hosted ARM64 runner, which costs no Actions minutes. GitHub-hosted runners build and
+  # publish release images (AMD64 must build on AMD64) and test Dependabot's pull requests, whose new
+  # dependencies should not install and run on the machine that serves other things.
+  # With one runner, a job that hangs holds every other run, so each job has its own time limit.
   prepare:
     name: Prepare build version
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted", "linux", "ARM64"]') }}
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
@@ -138,7 +145,8 @@ jobs:
     name: Backend tests
     needs: prepare
     if: needs.prepare.outputs.backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted", "linux", "ARM64"]') }}
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16.15-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
@@ -146,8 +154,9 @@ jobs:
           POSTGRES_DB: plot
           POSTGRES_USER: plot
           POSTGRES_PASSWORD: plot
+        # A free host port: the runner's machine may already use 5432.
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U plot -d plot"
           --health-interval 1s
@@ -160,21 +169,32 @@ jobs:
       POSTGRES_USER: plot
       POSTGRES_PASSWORD: plot
       POSTGRES_HOST: 127.0.0.1
-      POSTGRES_PORT: 5432
       REDIS_URL: redis://127.0.0.1:6379/0
       TZ: UTC
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
+      - name: Point at the database's port
+        run: echo "POSTGRES_PORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
+
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
-          cache: pip
+          # The self-hosted runner keeps pip's own cache in its home directory; only a hosted runner,
+          # which starts empty, restores it from the Actions cache.
+          cache: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.txt
             backend/requirements-test.txt
+
+      # A fresh environment for every job: the self-hosted runner keeps its Python between runs, and pip
+      # never removes a package the requirements no longer list. Downloads still come from pip's cache.
+      - name: Create a clean virtual environment
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Install backend dependencies
         working-directory: backend
@@ -196,7 +216,8 @@ jobs:
     name: Frontend build
     needs: prepare
     if: needs.prepare.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted", "linux", "ARM64"]') }}
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -205,7 +226,8 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "24"
-          cache: npm
+          # As for pip: npm's own cache stays on the self-hosted runner.
+          cache: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'npm' || '' }}
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install frontend dependencies
@@ -232,8 +254,13 @@ jobs:
     name: Browser tests
     needs: prepare
     if: needs.prepare.outputs.e2e == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted", "linux", "ARM64"]') }}
     timeout-minutes: 30
+    # Two runners share the machine, so each run gets its own stack, image tags, and host port.
+    env:
+      COMPOSE_PROJECT_NAME: plot-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+      PLOT_E2E_TAG: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      PLOT_E2E_PORT: ""
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -242,7 +269,8 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "24"
-          cache: npm
+          # As for pip: npm's own cache stays on the self-hosted runner.
+          cache: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'npm' || '' }}
           cache-dependency-path: e2e/package-lock.json
 
       - name: Lint browser tests
@@ -266,8 +294,19 @@ jobs:
           path: e2e/artifacts
           retention-days: 7
 
+      # The runner keeps Docker's layers between runs, which is what makes the stack build fast; only this
+      # run's image tags, the images left untagged, and week-old build cache are dropped.
+      - name: Remove leftover images
+        if: always()
+        run: |
+          docker image rm --force "plot-backend:$PLOT_E2E_TAG" "plot-frontend:$PLOT_E2E_TAG" "plot-e2e-runner:$PLOT_E2E_TAG" || true
+          docker image prune --force
+          docker builder prune --force --filter until=168h
+
   build-backend-amd64:
     name: Build AMD64 backend image
+    # A pull request's browser tests already build this Dockerfile.
+    if: needs.prepare.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
     needs:
       - prepare
       - backend-tests
@@ -315,6 +354,8 @@ jobs:
 
   build-frontend-amd64:
     name: Build AMD64 frontend image
+    # A pull request's browser tests already build this Dockerfile.
+    if: needs.prepare.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
     needs:
       - prepare
       - frontend-build
@@ -362,7 +403,7 @@ jobs:
 
   build-amd64:
     name: Build AMD64 images
-    if: always()
+    if: always() && (needs.prepare.outputs.release == 'true' || github.event_name == 'workflow_dispatch')
     needs:
       - prepare
       - build-backend-amd64
@@ -413,6 +454,14 @@ jobs:
       - self-hosted
       - linux
       - ARM64
+    timeout-minutes: 30
+    # Both runners share one Docker host and the `plot-arm64` builder below. Later releases wait in line
+    # (`queue: max`, not the default single slot that drops a waiter) rather than having the first one's
+    # cleanup remove the builder while it is still building.
+    concurrency:
+      group: arm64-release-builder
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       packages: write
@@ -439,8 +488,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The runner persists, so BuildKit keeps its layer cache on the runner's disk between releases. Exporting
+      # it to the Actions cache took longer than the builds themselves (3.6 minutes for the frontend alone).
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          name: plot-arm64
+          keep-state: true
 
       - name: Build backend
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -451,8 +505,6 @@ jobs:
           tags: ${{ steps.images.outputs.backend }}:${{ github.run_id }}-${{ github.run_attempt }}-arm64
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
-          cache-from: type=gha,scope=backend-arm64
-          cache-to: type=gha,mode=max,scope=backend-arm64,ignore-error=true
 
       - name: Build frontend
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -463,8 +515,6 @@ jobs:
           tags: ${{ steps.images.outputs.frontend }}:${{ github.run_id }}-${{ github.run_attempt }}-arm64
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
-          cache-from: type=gha,scope=frontend-arm64
-          cache-to: type=gha,mode=max,scope=frontend-arm64,ignore-error=true
 
   publish-manifests:
     name: Publish multi-architecture images

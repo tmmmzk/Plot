@@ -18,6 +18,8 @@ Docker만 있으면 된다. 이 체크아웃의 백엔드와 프론트엔드 이
 
 테스트는 Playwright 공식 Docker 이미지 안에서 돈다. 개발 환경의 OS와 상관없이 CI와 같은 브라우저로 돌리기 위해서다.
 
+CI는 self-hosted ARM64 러너(`service-arm`, `service-arm-2`)에서 이 스크립트를 돌린다. 러너에는 Docker와 Compose 플러그인이 있어야 한다. 두 러너가 한 기계에서 동시에 돌 수 있어서, CI는 실행마다 `COMPOSE_PROJECT_NAME`(스택), `PLOT_E2E_TAG`(이미지 태그), 빈 `PLOT_E2E_PORT`(빈 포트에 공개)를 따로 준다. 로컬에서는 설정하지 않아도 되고, 그때는 `plot-e2e` 스택이 18080 포트에 열린다. Dependabot PR은 GitHub 호스트 러너에서 돈다.
+
 ### 스택을 남겨 두고 디버깅하기
 
 ```bash
