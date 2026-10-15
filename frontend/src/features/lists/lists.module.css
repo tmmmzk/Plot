@@ -173,10 +173,6 @@ button.coverCard.hasCover:hover::after {
   margin-top: 0;
 }
 
-.metadataArtwork > :global(.settingsDescription) {
-  margin: 0;
-}
-
 .itemsDialog {
   --dialog-height: min(800px, calc(100dvh - 48px));
   --dialog-overflow: hidden;
@@ -393,7 +389,7 @@ button.coverCard.hasCover:hover::after {
   vertical-align: 0.05em;
 }
 
-:global(.settingsDescription).kindDescription {
+.kindDescription {
   margin: -6px 0 0;
 }
 
@@ -460,10 +456,6 @@ button.coverCard.hasCover:hover::after {
   gap: 20px;
   padding: 4px;
   scrollbar-gutter: stable;
-}
-
-.smartRuleScroll > :global(.settingsDescription) {
-  margin: 0;
 }
 
 .smartRuleRows {

@@ -118,18 +118,8 @@
   gap: 8px;
 }
 
-.panel :global(.settingsSection) {
-  padding: 0;
-  background: transparent;
-}
-
-.panel [data-settings-content],
-.panel :global(.settingsSection) {
-  width: 100%;
-}
-
-.basicSettings :global(.settingsRow) select {
-  width: min(260px, 48%);
+.basicSettings {
+  --settings-row-select-width: min(260px, 48%);
 }
 
 /* The step buttons are a little larger than compact ones. */
@@ -177,10 +167,6 @@
   min-height: calc(100dvh - 136px);
 }
 
-.providers > [data-provider-settings] > :global(.settingsSectionHeading) {
-  display: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .panel,
   .actionsFloating .actions {
@@ -213,14 +199,8 @@
     gap: 28px;
   }
 
-  .basicSettings :global(.settingsRow) {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 9px;
-  }
-
-  .basicSettings :global(.settingsRow) select {
-    width: 100%;
+  .basicSettings {
+    --settings-row-gap: 9px;
   }
 
   .actionsFloating {

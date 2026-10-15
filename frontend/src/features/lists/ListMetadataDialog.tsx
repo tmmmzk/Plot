@@ -6,7 +6,7 @@ import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
 import { DialogForm, DialogFormActions } from "../../components/dialog/DialogForm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice, SegmentedControl, TextArea, TextInput } from "../../components/ui";
+import { ActionButton, Description, FormField, Notice, SegmentedControl, TextArea, TextInput } from "../../components/ui";
 import {
   artworkFocusCoordinate,
   artworkSelectionError,
@@ -161,7 +161,7 @@ export function ListMetadataDialog({
           value={kind}
           onChange={setKind}
         />}
-        {!initial && <p className={cx("settingsDescription", styles.kindDescription)}>{kindCopy[kind].description}{kind === "smart" && " 만든 뒤 리스트 화면에서 조건을 정합니다."}</p>}
+        {!initial && <Description className={styles.kindDescription}>{kindCopy[kind].description}{kind === "smart" && " 만든 뒤 리스트 화면에서 조건을 정합니다."}</Description>}
         {initial && <div className={styles.metadataArtwork}>
           <ArtworkOption
             statusLabel={customCover ? "사용자 이미지" : "기본 표지"}

@@ -126,7 +126,7 @@
   font-size: 12px;
 }
 
-.searchSourceGroup > :global(.settingsDescription) {
+.searchSourceEmpty {
   margin-top: 10px;
 }
 
@@ -900,8 +900,7 @@
   padding-bottom: 18px;
 }
 
-.authPosterSettings > :global(.settingsSectionHeading) .authPosterManageActions,
-.authPosterSettings > :global(.settingsSectionHeading) > .authPosterManageToggle {
+.authPosterHeadingReveal {
   animation: global(contentReveal) var(--motion-hover) var(--ease-ui) both;
 }
 
@@ -1527,16 +1526,13 @@
     margin-top: 18px;
   }
 
-  .displaySettingsSection :global(.settingsRows) {
-    gap: 14px;
+  .displaySettingsSection {
+    --settings-rows-gap: 14px;
+    --settings-row-gap: 6px;
+    --settings-row-min-height: 0;
   }
 
-  .displaySettingsSection :global(.settingsRows) > :global(.settingsRow) {
-    gap: 6px;
-    min-height: 0;
-  }
-
-  .displaySettingsSection :global(.settingsRows) > .toggleSettingsRow {
+  .displaySettingsSection .toggleSettingsRow {
     margin-top: 12px;
   }
 }

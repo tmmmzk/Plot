@@ -1,0 +1,12 @@
+/* A short muted explanation under a heading or beside a control. */
+
+@layer base, components;
+
+@layer components {
+  .description {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+}

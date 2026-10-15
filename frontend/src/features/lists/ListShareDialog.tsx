@@ -3,10 +3,9 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { setListSharing } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, CopyableLinkField, Notice } from "../../components/ui";
+import { ActionButton, CopyableLinkField, Description, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { MediaList } from "../../types/lists";
-import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
 
 export function ListShareDialog({ list, onUpdated, onClose }: {
@@ -67,9 +66,9 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
     title="리스트 공유"
   >
     <div className={styles.shareContent} key={url ? "shared" : "private"}>
-      <p className={cx("settingsDescription", styles.description)}>{url
+      <Description className={styles.description}>{url
         ? "링크를 가진 사람은 로그인 없이 이 리스트를 볼 수 있습니다."
-        : "공유 링크를 만들면 제목, 설명과 작품 목록이 공개됩니다."}</p>
+        : "공유 링크를 만들면 제목, 설명과 작품 목록이 공개됩니다."}</Description>
       {url && <CopyableLinkField
         disabled={mutation.isPending}
         label="공유 링크"

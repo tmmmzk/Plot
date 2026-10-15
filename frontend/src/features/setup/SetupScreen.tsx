@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { getPreferences, importUserData, updatePreferences } from "../../api/auth";
-import { ActionButton, Notice } from "../../components/ui";
+import { ActionButton, Notice, SettingsRows, SettingsSelectRow } from "../../components/ui";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
@@ -163,20 +163,15 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
             </div>
           )}
           {step === "basics" && (
-            <div className={cx("settingsRows", styles.basicSettings)}>
+            <SettingsRows className={styles.basicSettings}>
               {basicOptions.map(({ key, label, options }) => (
-                <label className="settingsRow" key={key}>
-                  <strong>{label}</strong>
-                  <select disabled={busy} value={draft[key]} onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}>
-                    {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-                  </select>
-                </label>
+                <SettingsSelectRow disabled={busy} key={key} label={label} options={options} value={draft[key]} onChange={(value) => setDraft((current) => ({ ...current, [key]: value }))} />
               ))}
-            </div>
+            </SettingsRows>
           )}
           {step === "providers" && isStaff && (
             <div className={styles.providers}>
-              <ProviderSettings onNavigationBlockedChange={setProviderBlocked} />
+              <ProviderSettings embedded onNavigationBlockedChange={setProviderBlocked} />
               {providerBlocked && <p className={styles.finePrint} role="status">변경 사항을 저장하거나 취소해 주세요.</p>}
             </div>
           )}

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSearchSourceOptions } from "../../api/providers";
 import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
-import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
+import { Description, LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaType } from "../../types/media";
@@ -72,7 +72,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
                   </div>
                 ))}
               </div>
-              {selected.length === 0 && <p className="settingsDescription">이 카테고리는 검색하지 않습니다.</p>}
+              {selected.length === 0 && <Description className={settingsStyles.searchSourceEmpty}>이 카테고리는 검색하지 않습니다.</Description>}
             </fieldset>
           );
         })}

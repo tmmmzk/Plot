@@ -54,7 +54,7 @@ export function SettingsScreen({
               </button>
             ))}
         </nav>
-        <div className={settingsStyles.content} data-settings-content="">
+        <div className={settingsStyles.content}>
           {activeTab === "account" && <AccountSettings preferences={preferences} user={user} />}
           {activeTab === "general" && <GeneralSettings preferences={preferences} user={user} />}
           {activeTab === "notifications" && (

@@ -421,7 +421,7 @@ export default function AuthPosterSettings() {
         description="로그인 화면 배경에 사용할 포스터를 선택합니다."
         headingActions={(
           managing ? (
-            <div className={settingsStyles.authPosterManageActions}>
+            <div className={cx(settingsStyles.authPosterManageActions, settingsStyles.authPosterHeadingReveal)}>
               <ActionButton disabled={saveMutation.isPending} onClick={cancelManaging} size="compact">취소</ActionButton>
               <ActionButton
                 className={settingsStyles.authPosterManageToggle}
@@ -437,7 +437,7 @@ export default function AuthPosterSettings() {
             </div>
           ) : (
             <ActionButton
-              className={settingsStyles.authPosterManageToggle}
+              className={cx(settingsStyles.authPosterManageToggle, settingsStyles.authPosterHeadingReveal)}
               disabled={selectedQuery.isLoading || !!selectedQuery.error}
               onClick={startManaging}
               size="compact"

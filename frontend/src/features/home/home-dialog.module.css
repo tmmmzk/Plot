@@ -21,6 +21,12 @@
   gap: 16px;
 }
 
+.layoutSectionCopy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
 .layoutSectionHeading h2 {
   margin: 0;
   font-size: 17px;
