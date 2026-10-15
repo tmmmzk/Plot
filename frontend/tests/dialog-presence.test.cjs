@@ -61,7 +61,7 @@ function fakePanel() {
 
 const buttonNamed = (renderer, name) => renderer.root.find(node => node.type === 'button' && node.props.children === name);
 const closeButton = renderer => renderer.root.find(node => node.type === 'button' && node.props['aria-label'] === '닫기');
-const backdrops = renderer => renderer.root.findAll(node => node.type === 'div' && String(node.props.className).includes('modalBackdrop'));
+const backdrops = renderer => renderer.root.findAll(node => node.type === 'div' && node.props.role === 'presentation');
 
 function withTimers(run) {
   return () => {

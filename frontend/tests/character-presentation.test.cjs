@@ -44,7 +44,7 @@ test('서버가 묶은 사람마다 카드 하나에 모든 배역을 보이고,
 
 const ui = { ActionButton: 'button', ActionLink: 'a', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children) };
 const dialogFrame = { DialogFrame: (props) => React.createElement('section', { role: 'dialog', 'aria-label': props.title, 'data-stage': props.stage },
-  props.onBack ? React.createElement('button', { className: 'dialogBack', onClick: props.onBack }) : null, props.children) };
+  props.onBack ? React.createElement('button', { 'aria-label': '뒤로가기', onClick: props.onBack }) : null, props.children) };
 
 // `pages` stands in for the server's whole list; each test reads it page by page as the dialog would.
 function component(detail, pages = [{ items: [], next: null, state: 'complete' }]) {
@@ -216,10 +216,12 @@ test('전체 보기에서 카드를 누르면 같은 창이 상세로 바뀌고,
   assert.equal(dialog().props['data-stage'], 'detail');
   assert.equal(dialog().props['aria-label'], 'Bay Actor');
   // The list stays behind the detail, hidden, so its place and pages are kept.
-  assert.equal(renderer.root.findByProps({ className: 'listBody' }).props.hidden, true);
-  await act(async () => renderer.root.findByProps({ className: 'dialogBack' }).props.onClick());
+  // The list's wrapper is the only element that can be hidden.
+  const listBody = () => renderer.root.find((node) => node.type === 'div' && 'hidden' in node.props);
+  assert.equal(listBody().props.hidden, true);
+  await act(async () => renderer.root.findByProps({ 'aria-label': '뒤로가기' }).props.onClick());
   assert.equal(dialog().props['data-stage'], 'list');
-  assert.equal(renderer.root.findByProps({ className: 'listBody' }).props.hidden, false);
+  assert.equal(listBody().props.hidden, false);
   await act(async () => renderer.unmount());
 });
 
