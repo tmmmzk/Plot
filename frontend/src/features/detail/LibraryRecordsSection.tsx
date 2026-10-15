@@ -11,6 +11,7 @@ import type { MediaItem, TrackingRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
 import detailStyles from "./detail.module.css";
+import statusStyles from "./tracking-status.module.css";
 
 function RecordCardHeading({ record }: { record: TrackingRecord }) {
   const status = getStatusLabel(record.status);
@@ -90,7 +91,7 @@ export function LibraryRecordsSection({
                 type="button"
               />
               <header>
-                <span className={cx(detailStyles.recordStatusBadge, `status-${entry.status}`)}>{getStatusLabel(entry.status)}</span>
+                <span className={cx(detailStyles.recordStatusBadge, statusStyles[entry.status])}>{getStatusLabel(entry.status)}</span>
               </header>
               <div className={detailStyles.gameRecordMetric}>
                 <p className={detailStyles.gamePlaytimeValue}>

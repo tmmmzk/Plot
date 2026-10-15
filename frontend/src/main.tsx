@@ -8,7 +8,7 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "./app/App";
-import { LoadingSpinner } from "./components/ui";
+import { LoadingState } from "./components/ui";
 import { ApiError } from "./api/client";
 import { removeLegacyImageCacheWorker } from "./lib/cache";
 import { installAuthSessionSync } from "./lib/authSession";
@@ -38,9 +38,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
         {publicRoute?.kind === "shared-list" ? (
           <React.Suspense
             fallback={
-              <div className="screenCodeLoading">
-                <LoadingSpinner label="리스트를 불러오는 중입니다" />
-              </div>
+              <LoadingState label="리스트를 불러오는 중입니다" screen />
             }
           >
             <SharedListScreen token={publicRoute.token} />

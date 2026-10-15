@@ -2,7 +2,7 @@ export { ActionButton, ActionLink } from "./ActionButton";
 export { CopyableLinkField } from "./CopyableLinkField";
 export { FormField, FormFieldGroup, FormFieldLabel, Select, TextArea, TextInput } from "./FormField";
 export { IconButton } from "./IconButton";
-export { BackgroundRefreshIndicator, LoadingSpinner } from "./LoadingSpinner";
+export { BackgroundRefreshIndicator, LoadingSpinner, LoadingState } from "./LoadingSpinner";
 export { Notice } from "./Notice";
 export { OverflowText } from "./OverflowText";
 export { PageHeading } from "./PageHeading";

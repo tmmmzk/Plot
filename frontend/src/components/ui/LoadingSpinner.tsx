@@ -23,6 +23,15 @@ export function LoadingSpinner({
   );
 }
 
+/** A spinner centred in the space a section, or with `screen` a whole screen, will take once loaded. */
+export function LoadingState({ as: Element = "div", label, screen = false }: { as?: "div" | "main"; label: string; screen?: boolean }) {
+  return (
+    <Element className={screen ? styles.loadingScreen : styles.loadingSection}>
+      <LoadingSpinner label={label} />
+    </Element>
+  );
+}
+
 export function BackgroundRefreshIndicator() {
   return (
     <div className={styles.refreshIndicator}>

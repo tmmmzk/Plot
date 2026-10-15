@@ -1,0 +1,28 @@
+/* A short message in the flow of a screen. Over a picture a screen sets --notice-color, which every
+   notice but an error takes in place of its own colour. */
+
+@layer base, components;
+
+@layer components {
+  .notice {
+    width: fit-content;
+    max-width: 100%;
+    color: var(--notice-color, var(--muted));
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .error {
+    color: var(--danger-text);
+    white-space: pre-line;
+  }
+
+  .success {
+    color: var(--notice-color, var(--success-text));
+  }
+
+  .warning {
+    color: var(--notice-color, var(--warning-text));
+  }
+}

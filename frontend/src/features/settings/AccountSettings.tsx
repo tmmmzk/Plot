@@ -7,7 +7,7 @@ import { ApiError } from "../../api/client";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { UserAvatar } from "../../components/layout/AppChrome";
-import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, SettingsSection, TextInput } from "../../components/ui";
+import { ActionButton, FormField, LoadingState, Notice, PasswordField, SettingsSection, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -249,9 +249,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
         </SettingsSection>
         <Suspense
           fallback={
-            <div className="sectionLoading">
-              <LoadingSpinner label="보안 설정 화면을 불러오는 중입니다" />
-            </div>
+            <LoadingState label="보안 설정 화면을 불러오는 중입니다" />
           }
         >
           <SecuritySettingsPanel username={user.email || user.username} />

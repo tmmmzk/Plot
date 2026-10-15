@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import type { SettingsTab } from "../../app/routing";
-import { LoadingSpinner, PageHeading } from "../../components/ui";
+import { LoadingState, PageHeading } from "../../components/ui";
 import type { User } from "../../types/auth";
 import type { UserPreferences } from "../../types/preferences";
 import { AccountSettings } from "./AccountSettings";
@@ -58,12 +58,12 @@ export function SettingsScreen({
           {activeTab === "account" && <AccountSettings preferences={preferences} user={user} />}
           {activeTab === "general" && <GeneralSettings preferences={preferences} user={user} />}
           {activeTab === "notifications" && (
-            <Suspense fallback={<SectionLoading label="알림 설정을 불러오는 중입니다" />}>
+            <Suspense fallback={<LoadingState label="알림 설정을 불러오는 중입니다" />}>
               <NotificationSettingsPanel />
             </Suspense>
           )}
           {activeTab === "users" && user.is_staff && (
-            <Suspense fallback={<SectionLoading label="사용자 관리 화면을 불러오는 중입니다" />}>
+            <Suspense fallback={<LoadingState label="사용자 관리 화면을 불러오는 중입니다" />}>
               <AdminUsersPanel currentUser={user} />
             </Suspense>
           )}
@@ -73,13 +73,5 @@ export function SettingsScreen({
         </div>
       </div>
     </section>
-  );
-}
-
-function SectionLoading({ label }: { label: string }) {
-  return (
-    <div className="sectionLoading">
-      <LoadingSpinner label={label} />
-    </div>
   );
 }

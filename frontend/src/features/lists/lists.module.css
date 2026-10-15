@@ -198,7 +198,7 @@ button.coverCard.hasCover:hover::after {
   gap: 18px;
 }
 
-.addDialog > :global(.notice) {
+.dialogNotice {
   flex-shrink: 0;
   margin: 0;
 }
@@ -253,8 +253,7 @@ button.coverCard.hasCover:hover::after {
   font-size: 12px;
 }
 
-.sourceControl,
-.itemsDialog > :global(.notice) {
+.sourceControl {
   flex-shrink: 0;
   margin: 0;
 }
@@ -558,7 +557,7 @@ button.coverCard.hasCover:hover::after {
   gap: var(--space-1);
 }
 
-.smartRuleOptionsError > :global(.notice) {
+.smartRuleOptionsNotice {
   flex: 1 1 200px;
 }
 

@@ -117,7 +117,7 @@ export function AddListItemsDialog({
           )}
         </div>
       )}
-      {error && <Notice state="error">{error}</Notice>}
+      {error && <Notice className={styles.dialogNotice} state="error">{error}</Notice>}
       <DialogActions><ActionButton data-dialog-close disabled={!!pendingKey}>닫기</ActionButton></DialogActions>
     </DialogFrame>
   );

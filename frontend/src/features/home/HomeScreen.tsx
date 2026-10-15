@@ -16,7 +16,7 @@ import type { ListItemOpeners } from "../lists/openListItem";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { HomeListSection } from "./HomeListSection";
 import { homeSectionId, isListSection } from "./homeSections";
-import { IconButton, LoadingSpinner, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { IconButton, LoadingState, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useOverArtwork } from "../../components/artwork/overArtwork";
 import { cx } from "../../lib/cx";
@@ -151,7 +151,7 @@ export function HomeScreen({
           onOpenDetail={onOpenDetail}
         />
       ))}
-      <Suspense fallback={<div className="sectionLoading"><LoadingSpinner label="홈 구성 화면을 불러오는 중입니다" /></div>}>
+      <Suspense fallback={<LoadingState label="홈 구성 화면을 불러오는 중입니다" />}>
         <DialogPresence>{customizing && (
           <HomeLayoutDialog
             backgroundUrl={preferences.home_background_url}

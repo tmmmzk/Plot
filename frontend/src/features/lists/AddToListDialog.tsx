@@ -59,7 +59,7 @@ export function AddToListDialog({ onClose, target }: {
       {loading && <div className={styles.dialogLoading}><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>}
       {loadError && (
         <>
-          <Notice state="error">{loadError.message}</Notice>
+          <Notice className={styles.dialogNotice} state="error">{loadError.message}</Notice>
           <ActionButton onClick={() => {
             void listsQuery.refetch();
             void membershipQuery.refetch();
@@ -67,7 +67,7 @@ export function AddToListDialog({ onClose, target }: {
         </>
       )}
       {!loading && !loadError && lists.length === 0 && (
-        <Notice>{allLists.length
+        <Notice className={styles.dialogNotice}>{allLists.length
           ? "작품을 직접 담는 일반 리스트가 없습니다. 스마트 리스트는 조건으로만 채워집니다."
           : "만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요."}</Notice>
       )}
@@ -101,7 +101,7 @@ export function AddToListDialog({ onClose, target }: {
           })}
         </div>
       )}
-      {addMutation.error && <Notice state="error">{addMutation.error.message}</Notice>}
+      {addMutation.error && <Notice className={styles.dialogNotice} state="error">{addMutation.error.message}</Notice>}
       <DialogActions>
         <ActionButton data-dialog-close disabled={addMutation.isPending}>닫기</ActionButton>
       </DialogActions>
