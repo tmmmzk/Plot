@@ -1,4 +1,4 @@
-import { LoadingAnnouncement, SkeletonBlock } from "../ui/Skeleton";
+import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../ui/Skeleton";
 import { cx } from "../../lib/cx";
 import searchStyles from "./search.module.css";
 
@@ -29,11 +29,11 @@ export function SearchResultCardSkeleton({
 
 export function SearchResultsSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div aria-busy="true" className={cx(searchStyles.grid, "skeletonRegion")}>
+    <SkeletonRegion className={searchStyles.grid}>
       <LoadingAnnouncement>검색 결과를 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: count }, (_, index) => (
         <SearchResultCardSkeleton key={index} />
       ))}
-    </div>
+    </SkeletonRegion>
   );
 }

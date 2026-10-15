@@ -501,12 +501,12 @@
   height: calc(var(--font-size-copy) * 1.48 * 3);
 }
 
-.skeletonSynopsis :global(.skeletonBlock) {
+.skeletonSynopsisLine {
   width: 100%;
   height: 15px;
 }
 
-.skeletonSynopsis :global(.isShort) {
+.skeletonSynopsisLineShort {
   width: 68%;
 }
 
@@ -561,23 +561,24 @@
   height: 14px;
 }
 
-.skeletonRecordText:global(.isShort) {
+.skeletonRecordTextShort {
   width: 62%;
 }
 
-.skeletonFactList :global(.skeletonBlock) {
+.skeletonFactLabel,
+.skeletonFactValue {
   height: 20px;
 }
 
-.skeletonFactList dt :global(.skeletonBlock) {
+.skeletonFactLabel {
   width: 54px;
 }
 
-.skeletonFactList dd :global(.skeletonBlock) {
+.skeletonFactValue {
   width: 78%;
 }
 
-.skeletonFactList > div:nth-child(2n) dd :global(.skeletonBlock) {
+.skeletonFactList > div:nth-child(2n) .skeletonFactValue {
   width: 52%;
 }
 

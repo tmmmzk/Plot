@@ -7,11 +7,11 @@ import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl, Select } from "../../components/ui";
+import { SkeletonBlock } from "../../components/ui/Skeleton";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
 import type { DiscoverMediaType, DiscoverSection, SearchResult } from "../../types/media";
-import { cx } from "../../lib/cx";
 import discoverStyles from "./discover.module.css";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
@@ -148,7 +148,7 @@ function DiscoverSkeleton() {
       {Array.from({ length: 3 }, (_, sectionIndex) => (
         <PosterShelfFrame key={sectionIndex}>
           <DragScrollRailSkeleton
-            heading={<span aria-hidden="true" className={cx(discoverStyles.skeletonHeading, "skeletonBlock")} />}
+            heading={<SkeletonBlock className={discoverStyles.skeletonHeading} />}
             locked
             reserveControlSpace
             variant="poster"

@@ -1540,3 +1540,79 @@
     margin-top: 12px;
   }
 }
+
+/* Loading placeholders for the settings lists. */
+
+.managedUserSkeletonName {
+  width: min(150px, 44%);
+  height: 14px;
+}
+
+.managedUserSkeletonBadge {
+  width: 42px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+}
+
+.managedUserSkeletonEmail {
+  width: min(240px, 68%);
+  height: 12px;
+}
+
+.managedUserSkeletonLogin {
+  width: min(180px, 54%);
+  height: 10px;
+}
+
+.managedUserSkeletonAction {
+  width: 66px;
+  height: var(--button-height-compact);
+  border-radius: var(--button-radius-compact);
+}
+
+.securitySummarySkeleton {
+  display: grid;
+  gap: 14px;
+}
+
+.securitySkeletonText {
+  width: min(220px, 70%);
+  height: 13px;
+}
+
+.securitySkeletonButton {
+  width: 126px;
+  height: var(--button-height);
+  border-radius: var(--button-radius);
+}
+
+.passkeySkeletonName {
+  width: min(170px, 54%);
+  height: 14px;
+}
+
+.passkeySkeletonMeta {
+  width: min(280px, 82%);
+  height: 11px;
+}
+
+.passkeySkeletonAction {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.authPosterPickerSkeletonArtwork {
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+}
+
+.authPosterPickerSkeletonTitle {
+  width: 78%;
+  height: 12px;
+}
+
+.authPosterPickerSkeletonMeta {
+  width: 44%;
+  height: 10px;
+}

@@ -1,5 +1,5 @@
 import { cx } from "../../lib/cx";
-import { LoadingAnnouncement, SkeletonBlock } from "../ui/Skeleton";
+import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../ui/Skeleton";
 import posterStyles from "./poster.module.css";
 
 export function PosterShelfSkeleton({
@@ -22,20 +22,20 @@ export function PosterShelfSkeleton({
   title?: string;
 }) {
   return (
-    <section aria-busy={announce || undefined} className={cx(posterStyles.shelf, "skeletonRegion")} data-poster-shelf="">
+    <SkeletonRegion aria-busy={announce || undefined} as="section" className={posterStyles.shelf} data-poster-shelf="">
       {title && <h2>{title}</h2>}
       {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
       <div className={layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail}>
         {Array.from({ length: count }, (_, index) => (
           <div className={cx(posterStyles.cardSlot, layout === "rail" && posterStyles.inRail, posterStyles.skeletonCard)} key={index}>
-            <div className={cx(posterStyles.artwork, posterStyles.skeletonArtwork, "skeletonBlock")}>
+            <SkeletonBlock as="div" className={cx(posterStyles.artwork, posterStyles.skeletonArtwork)}>
               {showStatusMetadata && (
                 <span className={posterStyles.statusMetadata}>
                   <SkeletonBlock className={posterStyles.skeletonStatusIcon} />
                   <SkeletonBlock className={posterStyles.skeletonDate} />
                 </span>
               )}
-            </div>
+            </SkeletonBlock>
             <div className={posterStyles.cardTitle}>
               <SkeletonBlock className={posterStyles.skeletonTitle} />
               {seasonBadge && <SkeletonBlock className={posterStyles.skeletonBadge} />}
@@ -53,6 +53,6 @@ export function PosterShelfSkeleton({
           </div>
         ))}
       </div>
-    </section>
+    </SkeletonRegion>
   );
 }
