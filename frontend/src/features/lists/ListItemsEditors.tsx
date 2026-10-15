@@ -23,6 +23,7 @@ import type { MediaType, SearchResponse, SearchResult } from "../../types/media"
 import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
+import { DialogActions } from "../../components/dialog/DialogActions";
 
 export function AddListItemsDialog({
   current,
@@ -117,7 +118,7 @@ export function AddListItemsDialog({
         </div>
       )}
       {error && <Notice state="error">{error}</Notice>}
-      <div className="dialogActions"><ActionButton data-dialog-close disabled={!!pendingKey}>닫기</ActionButton></div>
+      <DialogActions><ActionButton data-dialog-close disabled={!!pendingKey}>닫기</ActionButton></DialogActions>
     </DialogFrame>
   );
 }

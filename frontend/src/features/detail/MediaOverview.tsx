@@ -247,7 +247,7 @@ export function GameTimeToBeatSection({ game }: { game: GameDetails | null | und
 
 export function SynopsisDialog({ title, description, onClose }: { title: string; description: string; onClose: () => void }) {
   return (
-    <DialogFrame className="synopsisDialog" title={title} onClose={onClose}><p>{description}</p></DialogFrame>
+    <DialogFrame className={heroStyles.synopsisDialog} title={title} onClose={onClose}><p>{description}</p></DialogFrame>
   );
 }
 

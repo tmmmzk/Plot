@@ -35,6 +35,7 @@ test('작품 이미지 단계는 뒤로가기와 파일 교체 취소 때 적용
     '../../components/dialog/DialogFrame': {
       DialogFrame: props => React.createElement('dialog-frame', props, props.children)
     },
+    '../../components/dialog/DialogActions': { DialogActions: 'dialog-actions' },
     '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
     '../../components/ui': { ActionButton: 'button', Notice: 'notice' },
     '../../lib/artwork': {
@@ -96,6 +97,7 @@ test('작품 이미지는 적용 전에 고른 파일과 옮긴 배경 위치도
     '../../components/artwork/useArtworkFocusDraft': focusDraftHook(),
     '../../components/artwork/imageProcessing': { useObjectUrl: file => file ? `preview:${file.name}` : '' },
     '../../components/dialog/DialogFrame': { DialogFrame: props => React.createElement('dialog-frame', props, props.children) },
+    '../../components/dialog/DialogActions': { DialogActions: 'dialog-actions' },
     '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
     '../../components/ui': { ActionButton: 'button', Notice: 'notice' },
     '../../lib/artwork': loadSource('src/lib/artwork.ts'),
