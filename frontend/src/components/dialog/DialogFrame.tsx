@@ -32,7 +32,6 @@ function focusDialogStart(panel: HTMLElement) {
  * dialog; the presence plays the exit motion and owns the backdrop.
  */
 export function DialogFrame({
-  backdropClassName = "",
   children,
   className = "",
   backLabel = "뒤로가기",
@@ -44,11 +43,14 @@ export function DialogFrame({
   question = null,
   size = "default",
   stage,
-  title
+  title,
+  variant = "default"
 }: {
-  backdropClassName?: string;
   children: ReactNode;
-  /** The dialog's own content layout; the frame's size comes from `size`. */
+  /**
+   * The dialog's own content layout. The frame's size comes from `size`, or from the `--dialog-*`
+   * variables in dialogs.css that this class may set.
+   */
   className?: string;
   backLabel?: string;
   closeDisabled?: boolean;
@@ -65,6 +67,8 @@ export function DialogFrame({
   /** Names the step a multi-step dialog shows; a new value fades in the content and moves focus. */
   stage?: string;
   title: string;
+  /** `sheet` rises from the bottom edge on a phone; `media` shows a picture on its own, without a panel. */
+  variant?: "default" | "sheet" | "media";
 }) {
   const presence = useDialogPresence();
   if (!presence) throw new Error("DialogFrame must be rendered inside a DialogPresence.");
@@ -120,6 +124,7 @@ export function DialogFrame({
     return () => window.clearTimeout(timer);
   }, [layer]);
 
+  const backdropClassName = variant === "sheet" ? "dialogSheetBackdrop" : "";
   useLayoutEffect(() => {
     if (!leaving) presence.setBackdropClassName(backdropClassName);
   }, [backdropClassName, leaving, presence]);
@@ -186,7 +191,7 @@ export function DialogFrame({
       aria-hidden={leaving || undefined}
       aria-labelledby={titleId}
       aria-modal={leaving ? undefined : "true"}
-      className={cx("dialogPanel", size === "compact" && "dialogCompact", className, presence.leaving === "swap" && "dialogSwapOut")}
+      className={cx("dialogPanel", size === "compact" && "dialogCompact", variant === "sheet" && "dialogSheet", variant === "media" && "dialogMedia", className, presence.leaving === "swap" && "dialogSwapOut")}
       ref={panelRef}
       role="dialog"
       tabIndex={-1}

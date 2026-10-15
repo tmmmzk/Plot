@@ -39,45 +39,6 @@
   font-weight: 700;
 }
 
-:global(.dialogPanel).dialog {
-  width: fit-content;
-  max-width: 90vw;
-  max-height: 94dvh;
-  overflow: visible;
-  padding: 0;
-  background: transparent;
-  color: var(--text-inverse);
-  box-shadow: none;
-}
-
-.dialog :global(.dialogHeader) {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  pointer-events: none;
-}
-
-.dialog :global(.dialogHeader) h2 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.dialog :global(.dialogClose) {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  background: rgba(0, 0, 0, 0.58);
-  color: var(--text-inverse);
-  pointer-events: auto;
-}
-
 .viewport {
   position: relative;
   display: inline-grid;
@@ -98,10 +59,6 @@
   max-width: 90vw;
   max-height: 86dvh;
   object-fit: contain;
-}
-
-:global(.modalBackdrop).backdrop {
-  align-items: center;
 }
 
 .arrow {
@@ -166,11 +123,6 @@
 
   .triggerHint {
     display: none;
-  }
-
-  .dialog :global(.dialogClose) {
-    top: 10px;
-    right: 10px;
   }
 
   .arrow {

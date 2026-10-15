@@ -382,7 +382,6 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
 
       <DialogPresence>{selectedDayKey && (
         <DialogFrame
-          backdropClassName={styles.daySheetBackdrop}
           className={styles.daySheet}
           onClose={() => setSelectedDayKey(null)}
           title={`${new Intl.DateTimeFormat(preferences.locale, {
@@ -390,6 +389,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
             month: "long",
             weekday: "short"
           }).format(new Date(`${selectedDayKey}T00:00:00`))} 일정`}
+          variant="sheet"
         >
           {selectedDayEvents.map((event) => (
             <CalendarEventButton

@@ -1,6 +1,8 @@
 /*
- * The shared dialog frame: backdrop, panel, header, sizes and motion. Feature stylesheets only lay
- * out their own content and set a width when a dialog needs one.
+ * The shared dialog frame: backdrop, panel, header, sizes and motion. A feature lays out its own content
+ * through `className` and asks for a different size through these variables, which only the frame reads:
+ * --dialog-width, --dialog-height, --dialog-max-height, --dialog-padding, --dialog-overflow and
+ * --dialog-header-space (the gap under the header).
  */
 
 .modalBackdrop {
@@ -17,10 +19,11 @@
 
 .dialogPanel {
   position: relative;
-  width: min(720px, 100%);
-  max-height: calc(100dvh - 48px);
-  overflow-y: auto;
-  padding: 30px;
+  width: min(var(--dialog-width, 720px), 100%);
+  height: var(--dialog-height, auto);
+  max-height: var(--dialog-max-height, calc(100dvh - 48px));
+  overflow: var(--dialog-overflow, visible auto);
+  padding: var(--dialog-padding, 30px);
   border-radius: var(--radius-large);
   background: var(--panel);
   box-shadow: 0 28px 80px rgba(27, 27, 24, 0.22);
@@ -60,11 +63,12 @@
 
 .dialogHeader {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
   min-height: 38px;
-  margin-bottom: 26px;
+  margin-bottom: var(--dialog-header-space, 26px);
 }
 
 .dialogHeader h2 {
@@ -108,12 +112,12 @@
 }
 
 .dialogPanel.dialogCompact {
-  width: min(460px, 100%);
-  padding: 24px;
+  width: min(var(--dialog-width, 460px), 100%);
+  padding: var(--dialog-padding, 24px);
 }
 
 .dialogCompact .dialogHeader {
-  margin-bottom: 20px;
+  margin-bottom: var(--dialog-header-space, 20px);
 }
 
 .dialogCompact .dialogHeader h2 {
@@ -172,8 +176,8 @@
 }
 
 /* Synopsis: plain text under the header. */
-.synopsisDialog > .dialogHeader {
-  margin-bottom: 18px;
+.synopsisDialog {
+  --dialog-header-space: 18px;
 }
 
 .synopsisDialog p {
@@ -185,20 +189,116 @@
   white-space: pre-line;
 }
 
+/* A picture shown on its own: no panel, the title kept for screen readers, and the close button over
+   the picture. */
+.dialogPanel.dialogMedia {
+  width: fit-content;
+  max-width: 90vw;
+  max-height: 94dvh;
+  overflow: visible;
+  padding: 0;
+  background: transparent;
+  color: var(--text-inverse);
+  box-shadow: none;
+}
+
+.dialogMedia .dialogHeader {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+.dialogMedia .dialogHeader h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.dialogMedia .dialogClose {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(0, 0, 0, 0.58);
+  color: var(--text-inverse);
+  pointer-events: auto;
+}
+
 @media (max-width: 720px) {
   .modalBackdrop {
     align-items: center;
     padding: calc(20px + env(safe-area-inset-top, 0px)) var(--mobile-page-gutter) calc(20px + env(safe-area-inset-bottom, 0px));
   }
   .dialogPanel {
-    width: min(680px, 100%);
-    max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    padding: 26px 22px;
+    width: min(var(--dialog-width, 680px), 100%);
+    max-height: var(--dialog-max-height, calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    padding: var(--dialog-padding, 26px 22px);
     border-radius: 20px;
     box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
   }
   /* Both panels fill the width here; inset the question so it sits inside the dialog below. */
   .modalBackdrop.dialogConfirmBackdrop {
     padding-inline: calc(var(--mobile-page-gutter) + 16px);
+  }
+
+  .dialogMedia .dialogClose {
+    top: 10px;
+    right: 10px;
+  }
+
+  /* A sheet rises from the bottom edge on a phone; elsewhere it is an ordinary dialog. */
+  .modalBackdrop.dialogSheetBackdrop {
+    display: grid;
+    align-items: end;
+    padding: 0;
+  }
+
+  .dialogPanel.dialogSheet {
+    width: min(var(--dialog-width, 560px), 100%);
+    max-height: min(72dvh, 620px);
+    padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-radius: 24px 24px 0px 0px;
+    transform-origin: bottom center;
+    animation: dialogSheetReveal 220ms var(--ease-spring-smooth) both;
+  }
+
+  .modalBackdrop.closing .dialogPanel.dialogSheet {
+    animation: dialogSheetDismiss 180ms var(--ease-exit) both;
+  }
+
+  .dialogSheet .dialogHeader {
+    margin-bottom: 16px;
+  }
+
+  .dialogSheet .dialogHeader h2 {
+    font-size: 18px;
+  }
+}
+
+@keyframes dialogSheetReveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dialogSheetDismiss {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(28px);
   }
 }

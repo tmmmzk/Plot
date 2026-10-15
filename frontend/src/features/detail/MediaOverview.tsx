@@ -159,7 +159,7 @@ function MediaGalleryDialog({
   if (!activeSlide) return null;
 
   return (
-    <DialogFrame backdropClassName={galleryStyles.backdrop} className={galleryStyles.dialog} title={`${title} 이미지`} onClose={onClose}>
+    <DialogFrame title={`${title} 이미지`} variant="media" onClose={onClose}>
       <div
         className={galleryStyles.viewport}
         onTouchEnd={(event) => {
