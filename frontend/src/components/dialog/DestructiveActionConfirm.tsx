@@ -35,8 +35,8 @@ export function DestructiveActionConfirm({
       </div>
       {error && <Notice state="error">{error}</Notice>}
       <div className={styles.questionActions}>
-        <ActionButton data-dialog-close={!onCancel || undefined} data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">{cancelLabel}</ActionButton>
-        <ActionButton variant={confirmVariant} loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">
+        <ActionButton className={styles.questionButton} data-dialog-close={!onCancel || undefined} data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">{cancelLabel}</ActionButton>
+        <ActionButton className={styles.questionButton} variant={confirmVariant} loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">
           {confirmLabel}
         </ActionButton>
       </div>

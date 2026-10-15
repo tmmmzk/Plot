@@ -1,0 +1,19 @@
+/* Page buttons under a list of results. */
+
+@layer base, components;
+
+@layer components {
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .number {
+    min-width: 36px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+}

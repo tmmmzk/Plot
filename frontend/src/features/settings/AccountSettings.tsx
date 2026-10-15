@@ -233,6 +233,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
               value={confirmPassword}
             />
             <ActionButton
+              className={settingsStyles.passwordSubmit}
               disabled={!newPassword || newPassword !== confirmPassword}
               loading={passwordMutation.isPending}
               loadingLabel="저장 중"

@@ -82,27 +82,19 @@
   }
 
   .close {
-    display: grid;
     flex: 0 0 38px;
     width: 38px;
     height: 38px;
     margin-left: auto;
-    padding: 0;
-    place-items: center;
-    border: 0;
     border-radius: 13px;
     background: var(--control);
     color: var(--text);
   }
 
   .back {
-    display: grid;
     flex: 0 0 38px;
     width: 38px;
     height: 38px;
-    padding: 0;
-    place-items: center;
-    border: 0;
     border-radius: 13px;
     background: var(--control);
     color: var(--text);
@@ -170,16 +162,17 @@
   }
 
   .questionActions {
+    --button-min-width: 0;
+    --button-padding-block: 12px;
+    --button-padding-inline-large: 8px;
+    --button-line-height: 1.4;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
 
-  .questionActions :global(.actionButton) {
+  .questionButton {
     width: 100%;
-    min-width: 0;
-    padding: 12px 8px;
-    line-height: 1.4;
   }
 
   .close svg {

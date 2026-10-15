@@ -272,8 +272,12 @@ button.scoreCard.personal:hover {
   height: var(--detail-icon-size);
 }
 
+/* Text buttons here take the large height and corners whatever their size. */
 .actions {
+  --button-height: var(--button-height-large);
+  --button-radius: var(--button-radius-large);
   display: flex;
+  white-space: nowrap;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
@@ -294,18 +298,19 @@ button.scoreCard.personal:hover {
   white-space: nowrap;
 }
 
-.actions > :global(.actionButton) {
-  height: var(--button-height-large);
-  min-height: var(--button-height-large);
-  border-radius: var(--button-radius-large);
-  white-space: nowrap;
-}
-
 .actions > .catalogAddToListButton {
+  --button-min-width: var(--button-height-large);
+  --button-padding-inline-large: 0;
   flex: 0 0 var(--button-height-large);
   width: var(--button-height-large);
-  min-width: var(--button-height-large);
-  padding: 0;
+}
+
+/* Stands in for a text button while the page loads. */
+.actions > .skeletonAction {
+  min-width: var(--button-min-width, auto);
+  min-height: var(--button-height);
+  padding: 0 var(--button-padding-inline);
+  border-radius: var(--button-radius);
 }
 
 .libraryAddToListButton,

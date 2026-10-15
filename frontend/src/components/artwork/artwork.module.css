@@ -110,9 +110,8 @@
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
 
-  .cropViewport > :global(.loadingSpinner) {
+  .cropSpinner {
     z-index: 3;
-    color: var(--text-inverse);
   }
 
   .cropImage {
@@ -151,11 +150,10 @@
     pointer-events: none;
   }
 
-  .focusSelector > :global(.loadingSpinner) {
+  .focusSpinner {
     position: absolute;
     inset: 0;
     z-index: 2;
-    color: var(--text-inverse);
   }
 
   .focusMarker {
@@ -273,7 +271,7 @@
     font-weight: 600;
   }
 
-  .cropZoom :global(.iconButton) {
+  .zoomButton {
     width: 36px;
     height: 36px;
     border-radius: 11px;

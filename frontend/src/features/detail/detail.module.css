@@ -82,7 +82,7 @@
 }
 
 .catalogPrimaryAction {
-  min-width: 124px;
+  --button-min-width: 124px;
 }
 
 .sectionHeading {

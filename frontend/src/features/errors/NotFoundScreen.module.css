@@ -166,7 +166,7 @@
   .posterButton,
   .posterFront,
   .posterButton img,
-  .actions :global(.actionButton) { transition: none; }
+  .actions > * { transition: none; }
   .posterButton:is(:hover, :focus-visible),
   .posterButton:is(:hover, :focus-visible) + .posterFront { --poster-scale: 1; }
 }

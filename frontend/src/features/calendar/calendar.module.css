@@ -99,7 +99,7 @@
   background: var(--surface-muted);
 }
 
-.monthNavigator > :global(.iconButton) {
+.monthButton {
   flex: 0 0 36px;
   width: 36px;
   height: 36px;
@@ -108,7 +108,7 @@
   color: var(--muted);
 }
 
-.monthNavigator > :global(.iconButton):hover {
+.monthButton:hover {
   background: var(--panel);
   color: var(--text);
 }
@@ -474,43 +474,25 @@
     align-items: flex-end;
   }
 
+  /* Only the icon is left on a phone: a 36px square with a 13px icon or spinner. */
   .refreshButton {
+    --button-min-width: 36px;
+    --button-height-compact: 36px;
+    --button-padding-inline-compact: 0;
+    --button-content-gap: 0;
+    --button-icon-size: 13px;
     width: 36px;
-    min-width: 36px;
     height: 36px;
-    min-height: 36px;
-    padding: 0;
   }
 
-  .refreshButton :global(.actionButtonContent) {
-    gap: 0;
-  }
-
-  .refreshButton :global(.actionButtonContent) > svg {
+  .refreshIcon {
     width: 13px;
     height: 13px;
     font-size: 13px;
   }
 
-  .refreshButton .refreshLabel {
+  .refreshLabel {
     display: none;
-  }
-
-  .refreshButton[data-loading="true"] :global(.actionButtonContent) {
-    display: none;
-  }
-
-  .refreshButton :global(.actionButtonLoadingSpinner) {
-    display: grid;
-    width: 13px;
-    height: 13px;
-    font-size: 13px;
-    place-items: center;
-  }
-
-  .refreshButton :global(.actionButtonLoadingSpinner) > svg {
-    width: 13px;
-    height: 13px;
   }
 
   .panel {
