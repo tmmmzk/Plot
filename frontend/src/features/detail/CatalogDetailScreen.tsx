@@ -18,7 +18,7 @@ import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibraryRecord, MediaStructure } from "../../types/library";
 import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, Notice } from "../../components/ui";
+import { ActionButton, DetailSection, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createCatalogDetailModel } from "./detailModels";
@@ -125,7 +125,7 @@ export function CatalogDetailScreen({
           </div>
         )}
         <div className={detailStyles.aside}>
-          <section className={cx(detailStyles.factsSection, "detailSection")}>
+          <DetailSection className={detailStyles.factsSection}>
             <h2>작품 정보</h2>
             <dl className={detailStyles.factList}>
               {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -134,7 +134,7 @@ export function CatalogDetailScreen({
                 <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(result.source.provider)}</dd>
               </div>
             </dl>
-          </section>
+          </DetailSection>
         </div>
       </div>
       <CatalogStructureSection

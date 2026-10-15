@@ -2,7 +2,7 @@ import { faArrowLeft, faFilter, faListCheck, faPen, faPlus, faShareNodes, faTras
 
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterMetaRow, PosterSummary, PosterGridFrame } from "../../components/poster/PosterLayout";
-import { ActionButton, Notice, OverflowText, PageHeading } from "../../components/ui";
+import { ActionButton, ButtonRow, DetailSection, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import type { MediaList, MediaListItem, MediaListSummary, SmartListSort } from "../../types/lists";
@@ -117,19 +117,19 @@ export function ListDetailView({
 }) {
   const smartRules = list.kind === "smart" ? list.rules : null;
   return <>
-    <div className="artworkEditorActions"><ActionButton onClick={onNavigateBack}><FontAwesomeIcon icon={faArrowLeft} /> 모든 리스트</ActionButton></div>
+    <ButtonRow><ActionButton onClick={onNavigateBack}><FontAwesomeIcon icon={faArrowLeft} /> 모든 리스트</ActionButton></ButtonRow>
     <PageHeading title={list.title} subtitle={list.description || undefined} />
-    <div className="artworkEditorActions">
+    <ButtonRow>
       {!smartRules && <ActionButton onClick={onShare}><FontAwesomeIcon icon={faShareNodes} /> 공유</ActionButton>}
       <ActionButton onClick={onEdit}><FontAwesomeIcon icon={faPen} /> 수정</ActionButton>
       <ActionButton variant="danger" onClick={onDelete}><FontAwesomeIcon icon={faTrashCan} /> 삭제</ActionButton>
-    </div>
-    <section className="detailSection">
+    </ButtonRow>
+    <DetailSection>
       {smartRules ? <>
-        <div className="settingsSectionHeading"><h2>작품</h2><div className="artworkEditorActions">
+        <div className={styles.sectionHeading}><h2>작품</h2><ButtonRow>
           <SmartListSortSelect value={sort ?? smartRules.sort} onChange={onSortChange} />
           <ActionButton variant="primary" onClick={onEditRules}><FontAwesomeIcon icon={faFilter} /> 조건 편집</ActionButton>
-        </div></div>
+        </ButtonRow></div>
         <SmartListRuleSummary rules={smartRules} />
         {list.items.length > 0
           ? <ListPosterGrid items={list.items} onOpenItem={onOpenItem} />
@@ -141,14 +141,14 @@ export function ListDetailView({
         onCancel={onCancelManage}
         onSave={onSaveItems}
       /> : <>
-        <div className="settingsSectionHeading"><h2>작품</h2><div className="artworkEditorActions">
+        <div className={styles.sectionHeading}><h2>작품</h2><ButtonRow>
           <ActionButton variant="primary" onClick={onAdd}><FontAwesomeIcon icon={faPlus} /> 작품 추가</ActionButton>
           {!!list.items.length && <ActionButton onClick={onManage}><FontAwesomeIcon icon={faListCheck} /> 관리</ActionButton>}
-        </div></div>
+        </ButtonRow></div>
         {list.items.length > 0
           ? <ListPosterGrid items={list.items} onOpenItem={onOpenItem} />
           : <Notice>아직 추가한 작품이 없습니다.</Notice>}
       </>}
-    </section>
+    </DetailSection>
   </>;
 }

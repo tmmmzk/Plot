@@ -285,6 +285,20 @@ button.coverCard.hasCover:hover::after {
   align-content: start;
 }
 
+/* The works heading: its title and the buttons beside it. */
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+@media (max-width: 720px) {
+  .sectionHeading {
+    gap: 10px;
+  }
+}
+
 .manageInline {
   display: grid;
   gap: var(--space-2);

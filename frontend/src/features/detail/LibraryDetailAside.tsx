@@ -1,7 +1,7 @@
 import { FactsSkeleton } from "./DetailSkeleton";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 
-import { Tooltip } from "../../components/ui";
+import { DetailSection, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getProviderName } from "../../lib/mediaDefinitions";
 import { getDetailRows, type DetailRowsSource } from "./detailMetadata";
@@ -20,7 +20,7 @@ function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRel
   const schedule = formatNextRelease(nextRelease, preferences);
   const when = nextReleaseWhen(nextRelease);
   return (
-    <section aria-label="다음 방영" className={cx(detailStyles.factsSection, "detailSection", "nextReleaseSection")}>
+    <DetailSection aria-label="다음 방영" className={cx(detailStyles.factsSection, "nextReleaseSection")}>
       <div className={detailStyles.nextReleaseContent}>
         <strong>{episode}</strong>
         <Tooltip content={schedule?.exact ?? when}>
@@ -31,7 +31,7 @@ function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRel
           )}
         </Tooltip>
       </div>
-    </section>
+    </DetailSection>
   );
 }
 
@@ -52,7 +52,7 @@ export function LibraryDetailAside({
   return (
     <div className={detailStyles.aside}>
       {item.next_release && <NextReleaseSection nextRelease={item.next_release} preferences={preferences} />}
-      <section className={cx(detailStyles.factsSection, "detailSection")}>
+      <DetailSection className={detailStyles.factsSection}>
         <h2>작품 정보</h2>
         {loading ? (
           <FactsSkeleton rows={7} />
@@ -79,7 +79,7 @@ export function LibraryDetailAside({
             </div>
           </dl>
         )}
-      </section>
+      </DetailSection>
     </div>
   );
 }

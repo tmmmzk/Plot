@@ -1,7 +1,7 @@
 import { faCamera, faCrosshairs, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
 import { type ReactNode, useRef } from "react";
 import { artworkConfig, type ArtworkFocus } from "../../lib/artwork";
-import { ActionButton } from "../ui";
+import { ActionButton, ButtonRow } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
 import artworkStyles from "./artwork.module.css";
@@ -64,7 +64,7 @@ export function ArtworkOption({
         ref={inputRef}
         type="file"
       />
-      <div className={cx("artworkEditorActions", actionsDescription && artworkStyles.describedActions)}>
+      <ButtonRow className={actionsDescription ? artworkStyles.describedActions : ""}>
         <ActionButton disabled={disabled} onClick={() => inputRef.current?.click()} size="compact">
           <FontAwesomeIcon icon={faCamera} />
           {custom ? "교체" : "업로드"}
@@ -82,7 +82,7 @@ export function ArtworkOption({
           </ActionButton>
         )}
         {actionsDescription && <p className={artworkStyles.actionsDescription}>{actionsDescription}</p>}
-      </div>
+      </ButtonRow>
     </section>
   );
 }

@@ -5,6 +5,7 @@
   --detail-page-gutter: var(--space-5);
   --detail-card-min-height: 112px;
   --detail-icon-size: 12px;
+  --detail-section-heading-size: var(--font-size-heading);
   min-height: 100dvh;
   padding: 0 0 var(--space-10);
   animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
@@ -90,10 +91,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-}
-
-.screen :global(.detailSection) h2 {
-  font-size: var(--font-size-heading);
 }
 
 /* Buttons in a section heading are icon-sized; the labelled ones below size to their text. */

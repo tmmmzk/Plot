@@ -42,7 +42,7 @@ test('서버가 묶은 사람마다 카드 하나에 모든 배역을 보이고,
   assert.equal(creditCountLabel({ total: 6, coverage: 'unknown' }), null);
 });
 
-const ui = { ActionButton: 'button', ActionLink: 'a', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children), TextInput: 'input' };
+const ui = { ActionButton: 'button', ActionLink: 'a', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children), TextInput: 'input', DetailSection: 'section' };
 const dialogFrame = { DialogFrame: (props) => React.createElement('section', { role: 'dialog', 'aria-label': props.title, 'data-stage': props.stage },
   props.onBack ? React.createElement('button', { 'aria-label': '뒤로가기', onClick: props.onBack }) : null, props.children) };
 

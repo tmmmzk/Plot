@@ -2,7 +2,7 @@ import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/fr
 
 import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { IconButton, Notice, OverflowText } from "../../components/ui";
+import { DetailSection, IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { formatHourValue, formatRecordDates } from "../../lib/format";
 import { getRecordProgressText, getRecordSectionLabel } from "../../lib/librarySelectors";
@@ -60,7 +60,7 @@ export function LibraryRecordsSection({
   const label = getRecordSectionLabel(item.media_type);
 
   return (
-    <section className={cx(detailStyles.recordsSection, "detailSection")}>
+    <DetailSection className={detailStyles.recordsSection}>
       <DragScrollRail
         actions={
           <div className={detailStyles.headingActions}>
@@ -140,6 +140,6 @@ export function LibraryRecordsSection({
           <Notice>아직 기록이 없습니다</Notice>
         </div>
       )}
-    </section>
+    </DetailSection>
   );
 }

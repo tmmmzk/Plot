@@ -64,7 +64,7 @@ test('카탈로그 헤더는 저자나 판본 문구를 원제로 표시하지 �
   const { CatalogDetailScreen } = loadSource('src/features/detail/CatalogDetailScreen.tsx', {}, {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
-    '../../components/ui': { ActionButton: ({ children }) => React.createElement('button', null, children) },
+    '../../components/ui': { ActionButton: ({ children }) => React.createElement('button', null, children), DetailSection: 'section' },
     '../../components/dialog/DialogPresence': { DialogPresence: ({ children }) => children },
     '../../lib/mediaDefinitions': definitions,
     './detailModels': { createCatalogDetailModel },
@@ -137,7 +137,7 @@ test('TV 부모 카드의 대표 시즌과 회차는 추가 기록 목록 없이
     '../../components/poster/PosterLayout': loadSource('src/components/poster/PosterLayout.tsx', {}, {
       react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     }),
-    '../../components/ui': { IconButton: passthrough, Notice: passthrough, OverflowText: passthrough },
+    '../../components/ui': { DetailSection: passthrough, IconButton: passthrough, Notice: passthrough, OverflowText: passthrough },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
     '../../lib/format': format, '../../lib/librarySelectors': selectors, '../../lib/mediaDefinitions': definitions
   });

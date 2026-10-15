@@ -7,9 +7,6 @@
 @layer base, components;
 
 @import "./styles/base.css" layer(base);
-@import "./styles/controls.css" layer(components);
 @import "./components/layout/shell.css" layer(components);
 @import "./components/layout/mobile-chrome.css" layer(components);
-@import "./components/artwork/artwork-actions.css" layer(components);
-@import "./components/ui/detail-section.css" layer(components);
 @import "./styles/motion.css";

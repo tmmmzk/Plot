@@ -54,3 +54,8 @@ export function ActionLink({
     </a>
   );
 }
+
+/** A row of buttons that wraps on a narrow screen. */
+export function ButtonRow({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={cx(styles.buttonRow, className)}>{children}</div>;
+}
