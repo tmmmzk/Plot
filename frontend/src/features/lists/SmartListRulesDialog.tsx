@@ -6,7 +6,7 @@ import { type AnimationEvent, type FormEvent, type ReactNode, type RefObject, us
 import { getSmartListOptions, previewSmartList } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { FadeScroll } from "../../components/scroll/FadeScroll";
-import { ActionButton, FormFieldLabel, IconButton, Notice, RangeInput, Select, TextInput, ToggleChipGroup, TokenSelect } from "../../components/ui";
+import { ActionButton, Description, FormFieldLabel, IconButton, Notice, RangeInput, Select, TextInput, ToggleChipGroup, TokenSelect } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { useLeavingItems } from "../../lib/leavingItems";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
@@ -136,12 +136,12 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
       <ActionButton disabled={disabled} onClick={onRetryOptions} size="compact">다시 시도</ActionButton>
     </div>;
   }
-  if (!options) return <p className="settingsDescription">선택지를 불러오는 중입니다</p>;
+  if (!options) return <Description>선택지를 불러오는 중입니다</Description>;
   const available = options[condition.field as keyof SmartListOptions];
   const known = new Set(available.map((option) => option.value));
   // Chosen values stay visible even after they leave the library.
   const values = [...available, ...condition.values.filter((value) => !known.has(value)).map((value) => ({ value, count: 0 }))];
-  if (!values.length) return <p className="settingsDescription">라이브러리에 {definition.label} 정보가 있는 작품이 없습니다</p>;
+  if (!values.length) return <Description>라이브러리에 {definition.label} 정보가 있는 작품이 없습니다</Description>;
   const label = (value: string) => smartListValueLabel(condition.field, value);
   return definition.control === "chips"
     ? <ToggleChipGroup ariaLabel={definition.label} disabled={disabled} options={values.map(({ value }) => ({ label: label(value), value }))} values={condition.values} onChange={setValues} />
@@ -306,7 +306,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
     >
       <form className={styles.smartRuleForm} onSubmit={submit}>
         <FadeScroll className={styles.smartRuleScroll} contentKey={rules.conditions.length} frameClassName={styles.smartRuleScrollFrame} scrollRef={scrollRef}>
-          {rows.length === 0 && <p className="settingsDescription">조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</p>}
+          {rows.length === 0 && <Description>조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</Description>}
           <div className={styles.smartRuleRows} ref={rowListRef}>
             {rows.map(({ added, item: condition, leaving }) => {
               const isLimit = "limit" in condition;

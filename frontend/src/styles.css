@@ -12,5 +12,4 @@
 @import "./components/layout/mobile-chrome.css" layer(components);
 @import "./components/artwork/artwork-actions.css" layer(components);
 @import "./components/ui/detail-section.css" layer(components);
-@import "./components/ui/settings-section.css" layer(components);
 @import "./styles/motion.css";

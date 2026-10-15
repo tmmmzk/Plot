@@ -86,7 +86,9 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
   }
 };
 
-export function ProviderSettings({ onNavigationBlockedChange }: {
+export function ProviderSettings({ embedded = false, onNavigationBlockedChange }: {
+  /** Inside the setup steps, which supply their own heading and panel. */
+  embedded?: boolean;
   onNavigationBlockedChange?: (blocked: boolean) => void;
 } = {}) {
   const [dirtyProviders, setDirtyProviders] = useState<Record<string, boolean>>({});
@@ -141,9 +143,9 @@ export function ProviderSettings({ onNavigationBlockedChange }: {
   return (
     <SettingsSection
       className={providerStyles.settings}
-      data-provider-settings=""
-      description="검색과 작품 정보를 가져올 외부 서비스를 관리합니다."
-      title="제공자"
+      description={embedded ? undefined : "검색과 작품 정보를 가져올 외부 서비스를 관리합니다."}
+      plain={embedded}
+      title={embedded ? undefined : "제공자"}
     >
       {providersQuery.isLoading && <ProvidersSkeleton rows={6} />}
       {providersQuery.error && <Notice state="error">{providersQuery.error.message}</Notice>}

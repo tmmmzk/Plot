@@ -31,6 +31,10 @@ async function harness({ failImport = false, failCompletion = false, isStaff = t
   const ActionButton = ({ children, loading, loadingLabel, ...props }) =>
     React.createElement('button', props, loading ? loadingLabel : children);
   const Notice = ({ children, state }) => React.createElement('div', { 'data-state': state }, children);
+  const SettingsRows = ({ children }) => React.createElement('div', null, children);
+  const SettingsSelectRow = ({ disabled, label, onChange, options, value }) => React.createElement('label', null, label,
+    React.createElement('select', { disabled, value, onChange: (event) => onChange(event.target.value) },
+      options.map(([optionValue, text]) => React.createElement('option', { key: optionValue, value: optionValue }, text))));
   const { SetupScreen } = loadSource('src/features/setup/SetupScreen.tsx', {
     window: { scrollTo() {} },
   }, {
@@ -38,7 +42,7 @@ async function harness({ failImport = false, failCompletion = false, isStaff = t
     'react/jsx-runtime': require('react/jsx-runtime'),
     '@tanstack/react-query': require('@tanstack/react-query'),
     '../../api/auth': api,
-    '../../components/ui': { ActionButton, Notice },
+    '../../components/ui': { ActionButton, Notice, SettingsRows, SettingsSelectRow },
     '../../lib/preferenceOptions': preferenceOptions,
     '../../lib/preferences': { preferencesMutationScope },
     '../../lib/queryKeys': { queryKeys },

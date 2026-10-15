@@ -1,5 +1,6 @@
 export { ActionButton, ActionLink } from "./ActionButton";
 export { CopyableLinkField } from "./CopyableLinkField";
+export { Description } from "./Description";
 export { FormField, FormFieldGroup, FormFieldLabel, Select, TextArea, TextInput } from "./FormField";
 export { IconButton } from "./IconButton";
 export { BackgroundRefreshIndicator, LoadingSpinner, LoadingState } from "./LoadingSpinner";
@@ -9,7 +10,7 @@ export { PageHeading } from "./PageHeading";
 export { PasswordField } from "./PasswordField";
 export { RangeInput, type RangeInputValue } from "./RangeInput";
 export { SegmentedControl } from "./SegmentedControl";
-export { SettingsSection } from "./SettingsSection";
+export { SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow } from "./SettingsSection";
 export { PosterShelfSkeleton } from "../poster/PosterSkeleton";
 export { SearchResultCardSkeleton, SearchResultsSkeleton } from "../search/SearchSkeleton";
 export { Switch } from "./Switch";

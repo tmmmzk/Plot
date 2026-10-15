@@ -1,10 +1,5 @@
-.settingsSection {
-  display: grid;
-  gap: 18px;
-  padding: 24px 26px;
-  border-radius: var(--radius-large);
-  background: var(--panel);
-}
+/* The list screens still borrow the settings heading row for their section titles; it moves with the
+   detail section and the button row in the next step. */
 
 .settingsSectionHeading {
   display: flex;
@@ -23,4 +18,10 @@
 .settingsSectionHeading > button {
   flex: 0 0 auto;
   white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .settingsSectionHeading {
+    gap: 10px;
+  }
 }

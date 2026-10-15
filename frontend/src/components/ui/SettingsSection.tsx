@@ -1,23 +1,26 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import { Description } from "./Description";
+import { Select } from "./FormField";
+import styles from "./settings-section.module.css";
 
 type SettingsSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   description?: ReactNode;
   headingActions?: ReactNode;
+  /** Drops the panel's own padding and surface when the page around it already provides them. */
+  plain?: boolean;
   title?: ReactNode;
 };
 
-export function SettingsSection({ children, className = "", description, headingActions, title, ...props }: SettingsSectionProps) {
-  const classes = cx("settingsSection", className);
-  const headingClasses = cx("settingsSectionHeading", description ? "hasDescription" : "");
+export function SettingsSection({ children, className = "", description, headingActions, plain = false, title, ...props }: SettingsSectionProps) {
   return (
-    <section className={classes} {...props}>
+    <section className={cx(styles.section, plain && styles.plain, className)} {...props}>
       {title && (
-        <div className={headingClasses}>
+        <div className={cx(styles.heading, description ? styles.hasDescription : "")}>
           {description ? (
-            <div className="settingsSectionHeadingCopy">
+            <div className={styles.headingCopy}>
               <h2>{title}</h2>
-              <p className="settingsDescription">{description}</p>
+              <Description>{description}</Description>
             </div>
           ) : <h2>{title}</h2>}
           {headingActions}
@@ -25,5 +28,41 @@ export function SettingsSection({ children, className = "", description, heading
       )}
       {children}
     </section>
+  );
+}
+
+export function SettingsRows({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={cx(styles.rows, className)}>{children}</div>;
+}
+
+/** A label on the left and its control on the right; on a phone the control drops below. */
+export function SettingsRow({ as: Element = "div", children, className = "", label }: { as?: "div" | "label"; children: ReactNode; className?: string; label: string }) {
+  return (
+    <Element className={cx(styles.row, className)}>
+      <strong className={styles.rowLabel}>{label}</strong>
+      {children}
+    </Element>
+  );
+}
+
+export function SettingsSelectRow({
+  disabled,
+  label,
+  onChange,
+  options,
+  value
+}: {
+  disabled?: boolean;
+  label: string;
+  onChange: (value: string) => void;
+  options: ReadonlyArray<readonly [string, string]>;
+  value: string;
+}) {
+  return (
+    <SettingsRow as="label" label={label}>
+      <Select className={styles.select} disabled={disabled} onChange={(event) => onChange(event.target.value)} value={value}>
+        {options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}
+      </Select>
+    </SettingsRow>
   );
 }

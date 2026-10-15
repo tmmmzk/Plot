@@ -16,7 +16,7 @@ import { clampNumber } from "../../lib/format";
 import { getHomeSectionLabel, homeSectionOptions } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { HomeSectionPreference } from "../../types/preferences";
-import { ActionButton, IconButton, Notice } from "../../components/ui";
+import { ActionButton, Description, IconButton, Notice } from "../../components/ui";
 import { SmartListMark } from "../lists/SmartListMark";
 import { canAddHomeSection, homeSectionId, isListSection, listSectionId, MAX_HOME_SECTIONS, newHomeSection, sameHomeSections } from "./homeSections";
 import { cx } from "../../lib/cx";
@@ -130,9 +130,9 @@ export default function HomeLayoutDialog({
         <>
           <section className={dialogStyles.backgroundEditor}>
             <div className={dialogStyles.layoutSectionHeading}>
-              <div className="settingsSectionHeadingCopy">
+              <div className={dialogStyles.layoutSectionCopy}>
                 <h2>배경</h2>
-                <p className="settingsDescription">업로드 된 이미지는 디더링 처리 되어 표시됩니다.</p>
+                <Description>업로드 된 이미지는 디더링 처리 되어 표시됩니다.</Description>
               </div>
               <div className={dialogStyles.backgroundActions}>
                 <input

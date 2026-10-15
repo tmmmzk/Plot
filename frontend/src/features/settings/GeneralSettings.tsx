@@ -5,7 +5,7 @@ import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
-import { LoadingState, Notice, SettingsSection, Switch } from "../../components/ui";
+import { LoadingState, Notice, SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow, Switch } from "../../components/ui";
 import type { User } from "../../types/auth";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 import { SearchSourceSettings } from "./SearchSourceSettings";
@@ -26,7 +26,7 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
     <div className={settingsStyles.tabPanel}>
       {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
       <SettingsSection className={settingsStyles.displaySettingsSection} title="표시">
-        <div className="settingsRows">
+        <SettingsRows>
           <SettingsSelectRow
             label="테마"
             value={preferences.theme ?? "system"}
@@ -81,11 +81,11 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
             label="성우 정보 숨기기"
             onChange={(checked) => patchPreferences({ show_voice_actor_info: !checked })}
           />
-        </div>
+        </SettingsRows>
       </SettingsSection>
       <SearchSourceSettings preferences={preferences} />
       <SettingsSection title="기록">
-        <div className="settingsRows">
+        <SettingsRows>
           <SettingsToggleRow
             checked={preferences.set_finished_on_complete}
             label="완료할 때 종료 날짜 입력"
@@ -101,7 +101,7 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
             label="TV 본편 완료 시 공개된 모든 시즌도 완료"
             onChange={(checked) => patchPreferences({ complete_all_tv_seasons: checked })}
           />
-        </div>
+        </SettingsRows>
       </SettingsSection>
       {user.is_staff && (
         <Suspense
@@ -116,31 +116,6 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
   );
 }
 
-function SettingsSelectRow({
-  label,
-  onChange,
-  options,
-  value
-}: {
-  label: string;
-  onChange: (value: string) => void;
-  options: ReadonlyArray<readonly [string, string]>;
-  value: string;
-}) {
-  return (
-    <label className="settingsRow">
-      <strong>{label}</strong>
-      <select onChange={(event) => onChange(event.target.value)} value={value}>
-        {options.map(([optionValue, optionLabel]) => (
-          <option key={optionValue} value={optionValue}>
-            {optionLabel}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function SettingsToggleRow({
   checked,
   label,
@@ -151,9 +126,8 @@ function SettingsToggleRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className={["settingsRow", settingsStyles.toggleSettingsRow].join(" ")}>
-      <strong>{label}</strong>
+    <SettingsRow className={settingsStyles.toggleSettingsRow} label={label}>
       <Switch checked={checked} label={label} onChange={(event) => onChange(event.target.checked)} />
-    </div>
+    </SettingsRow>
   );
 }
