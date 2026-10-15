@@ -5,6 +5,7 @@ import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
 import { getCharacterDetail, supportsCreditDetail } from "../../api/catalog";
 import { ActionButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
 import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { formatPartialDate } from "../../lib/format";
 import { queryKeys } from "../../lib/queryKeys";
@@ -71,8 +72,8 @@ export function CreditCardItem({ card, onOpen, preferences }: {
 
 export function CreditCardSkeleton() {
   return <div aria-hidden="true" className={cx(characterStyles.item, characterStyles.itemSkeleton)}>
-    <span className={cx(characterStyles.image, "skeletonBlock")} />
-    <div><span className="skeletonBlock" /><span className="skeletonBlock isShort" /></div>
+    <SkeletonBlock className={characterStyles.image} />
+    <div><SkeletonBlock className={characterStyles.itemSkeletonLine} /><SkeletonBlock className={cx(characterStyles.itemSkeletonLine, characterStyles.itemSkeletonLineShort)} /></div>
   </div>;
 }
 
@@ -379,16 +380,16 @@ function DetailFacts({ children, rows }: { children?: ReactNode; rows: [string, 
 
 function CharacterDetailSkeleton({ label }: { label: string }) {
   return (
-    <div aria-busy="true" aria-label={label} className={cx(characterStyles.detailContent, characterStyles.detailSkeleton, "skeletonRegion")}>
+    <SkeletonRegion aria-label={label} className={cx(characterStyles.detailContent, characterStyles.detailSkeleton)}>
       <div className={characterStyles.detailLead}>
-        <span className={cx(characterStyles.detailPortrait, "skeletonBlock")} />
+        <SkeletonBlock className={characterStyles.detailPortrait} />
         <div className={characterStyles.detailSkeletonCopy}>
-          <span className="skeletonBlock" />
-          <span className="skeletonBlock isShort" />
+          <SkeletonBlock className={characterStyles.detailSkeletonLine} />
+          <SkeletonBlock className={cx(characterStyles.detailSkeletonLine, characterStyles.detailSkeletonLineShort)} />
         </div>
       </div>
-      <span className={cx(characterStyles.detailSkeletonParagraph, "skeletonBlock")} />
-    </div>
+      <SkeletonBlock className={characterStyles.detailSkeletonParagraph} />
+    </SkeletonRegion>
   );
 }
 

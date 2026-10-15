@@ -1,5 +1,5 @@
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
-import { LoadingAnnouncement, SkeletonBlock } from "../../components/ui/Skeleton";
+import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
@@ -8,24 +8,24 @@ import structureStyles from "./detail-structure.module.css";
 function FactSkeletonRows({ rows }: { rows: number }) {
   return Array.from({ length: rows }, (_, index) => (
     <div key={index}>
-      <dt><SkeletonBlock /></dt>
-      <dd><SkeletonBlock /></dd>
+      <dt><SkeletonBlock className={detailStyles.skeletonFactLabel} /></dt>
+      <dd><SkeletonBlock className={detailStyles.skeletonFactValue} /></dd>
     </div>
   ));
 }
 
 export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
   return (
-    <dl aria-busy="true" aria-label="작품 정보 로딩 중" className={cx(detailStyles.factList, detailStyles.skeletonFactList, "skeletonRegion")}>
+    <SkeletonRegion aria-label="작품 정보 로딩 중" as="dl" className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
       <FactSkeletonRows rows={rows} />
-    </dl>
+    </SkeletonRegion>
   );
 }
 
 export function DetailSkeleton({ variant = "library" }: { variant?: "library" | "catalog" }) {
   const isLibrary = variant === "library";
   return (
-    <section aria-busy="true" className={cx(detailStyles.screen, "detailSkeleton", "skeletonRegion", isLibrary ? "" : " catalogDetailScreen")}>
+    <SkeletonRegion as="section" className={cx(detailStyles.screen, "detailSkeleton", isLibrary ? "" : " catalogDetailScreen")}>
       <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>
       <header className={cx(heroStyles.hero, heroStyles.hasBackdrop, "detailSkeletonHero")}>
         <div aria-hidden="true" className={heroStyles.media}><SkeletonBlock className={detailStyles.skeletonBackdrop} /></div>
@@ -40,9 +40,9 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
               {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}
             </div>
             <div className={cx(heroStyles.synopsisPreview, detailStyles.skeletonSynopsis)}>
-              <SkeletonBlock />
-              <SkeletonBlock />
-              <SkeletonBlock className="isShort" />
+              <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
+              <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
+              <SkeletonBlock className={cx(detailStyles.skeletonSynopsisLine, detailStyles.skeletonSynopsisLineShort)} />
             </div>
             <SkeletonBlock className={cx(heroStyles.readMoreButton, detailStyles.skeletonReadMore)} />
             <div className={heroStyles.footer}>
@@ -78,7 +78,7 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
                 <article className={cx(detailStyles.recordCard, detailStyles.skeletonRecordCard)} key={index}>
                   <SkeletonBlock className={detailStyles.skeletonRecordTitle} />
                   <SkeletonBlock className={detailStyles.skeletonRecordText} />
-                  <SkeletonBlock className={cx(detailStyles.skeletonRecordText, "isShort")} />
+                  <SkeletonBlock className={cx(detailStyles.skeletonRecordText, detailStyles.skeletonRecordTextShort)} />
                 </article>
               ))}
             </div>
@@ -93,7 +93,7 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
           </section>
         </div>
       </div>
-    </section>
+    </SkeletonRegion>
   );
 }
 
@@ -120,7 +120,7 @@ function CompactPosterRailSkeleton({
       >
             {Array.from({ length: count }, (_, index) => (
               <div aria-hidden="true" className={cx(detailStyles.relatedMediaCard, detailStyles.relatedMediaSkeletonCard)} key={index}>
-                <span className="relatedMediaSkeletonPoster skeletonBlock" />
+                <SkeletonBlock />
                 <strong><SkeletonBlock className={detailStyles.relatedMediaSkeletonTitle} /></strong>
                 <em><SkeletonBlock className={detailStyles.relatedMediaSkeletonMeta} /></em>
               </div>
@@ -176,7 +176,7 @@ export function StructureSkeleton({
     : mediaType === "book" ? structureStyles["structure-editions"] : "structure-series";
 
   return (
-    <section aria-busy="true" className={cx(structureStyles.section, structureClass, "structureSkeleton", "skeletonRegion")}>
+    <SkeletonRegion as="section" className={cx(structureStyles.section, structureClass, "structureSkeleton")}>
       <LoadingAnnouncement>작품 구성을 불러오는 중입니다</LoadingAnnouncement>
       {mediaType === "tv" ? (
         seasonDetail ? (
@@ -195,6 +195,6 @@ export function StructureSkeleton({
       ) : (
         <CompactPosterRailSkeleton title="추천 및 연관 작품" />
       )}
-    </section>
+    </SkeletonRegion>
   );
 }

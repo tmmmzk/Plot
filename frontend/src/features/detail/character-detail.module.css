@@ -200,7 +200,12 @@ div.item:hover {
   background: var(--surface-subtle);
 }
 
-.grid .itemSkeleton :global(.skeletonBlock) {
+.grid .itemSkeleton {
+  --skeleton-background: var(--panel-soft);
+}
+
+/* The portrait keeps its own flat background, in the skeleton colour. */
+.grid .itemSkeleton .image {
   background-color: var(--panel-soft);
 }
 
@@ -227,12 +232,12 @@ div.item:hover {
   gap: var(--space-1);
 }
 
-.itemSkeleton div :global(.skeletonBlock) {
+.itemSkeletonLine {
   width: 80%;
   height: 14px;
 }
 
-.itemSkeleton div :global(.skeletonBlock):global(.isShort) {
+.itemSkeletonLineShort {
   width: 50%;
 }
 
@@ -518,12 +523,12 @@ div.item:hover {
   gap: 12px;
 }
 
-.detailSkeletonCopy :global(.skeletonBlock) {
+.detailSkeletonLine {
   width: min(320px, 100%);
   height: 18px;
 }
 
-.detailSkeletonCopy :global(.skeletonBlock):global(.isShort) {
+.detailSkeletonLineShort {
   width: min(180px, 72%);
 }
 
