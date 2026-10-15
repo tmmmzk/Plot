@@ -15,12 +15,9 @@
   gap: 8px;
 }
 
-:global(.dialogPanel).subscriptionDialog {
-  width: min(600px, 100%);
-}
-
-.subscriptionDialog > :global(.dialogHeader) {
-  margin-bottom: 18px;
+.subscriptionDialog {
+  --dialog-width: 600px;
+  --dialog-header-space: 18px;
 }
 
 .subscriptionContent {
@@ -650,34 +647,6 @@
     line-height: 1;
   }
 
-  :global(.modalBackdrop).daySheetBackdrop {
-    display: grid;
-    align-items: end;
-    padding: 0;
-  }
-
-  :global(.dialogPanel).daySheet {
-    display: block;
-    width: min(560px, 100%);
-    max-height: min(72dvh, 620px);
-    padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
-    border-radius: 24px 24px 0px 0px;
-    transform-origin: bottom center;
-    animation: calendarSheetReveal 220ms var(--ease-spring-smooth) both;
-  }
-
-  :global(.modalBackdrop):global(.closing) .daySheet {
-    animation: calendarSheetDismiss 180ms var(--ease-exit) both;
-  }
-
-  .daySheet :global(.dialogHeader) {
-    margin-bottom: 16px;
-  }
-
-  .daySheet :global(.dialogHeader) h2 {
-    font-size: 18px;
-  }
-
   .daySheet .listEvent {
     grid-template-columns: 42px minmax(0, 1fr) auto;
     min-height: 72px;
@@ -749,24 +718,3 @@
 
 }
 
-@keyframes calendarSheetReveal {
-  from {
-    opacity: 0;
-    transform: translateY(28px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes calendarSheetDismiss {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(28px);
-  }
-}

@@ -355,7 +355,7 @@
 }
 
 .rankingDialog {
-  width: min(640px, 100%);
+  --dialog-width: 640px;
 }
 
 @media (min-width: 701px) {

@@ -100,7 +100,7 @@
 }
 
 .dialog {
-  width: min(640px, 100%);
+  --dialog-width: 640px;
 }
 
 .channelForm,
