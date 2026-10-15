@@ -2,7 +2,7 @@
 
 작성일: 2026-10-14, 다시 씀: 2026-10-15
 
-상태: 기능 화면 CSS를 모듈로 옮기고(#157·#158·#160–#164), 레일(#165), 포스터·검색(#168), 리스트(#169), 창(#170–#172), 버튼(#173)을 정리했다. #173에서 CSS 계층을 도입해 우선순위 원칙이 바뀌었다. 남은 일은 전역 CSS 6개 파일과, 기능 화면이 전역 클래스 이름에 기대는 곳을 없애는 것이다. 이 문서가 [구조 조사 4-2단계](structure-audit.md#통합-실행-순서)의 남은 범위를 대신한다.
+상태: 기능 화면 CSS를 모듈로 옮기고(#157·#158·#160–#164), 레일(#165), 포스터·검색(#168), 리스트(#169), 창(#170–#172), 버튼(#173), 입력칸(#174)을 정리했다. #173에서 CSS 계층을 도입해 우선순위 원칙이 바뀌었다. 남은 일은 전역 CSS 6개 파일과, 기능 화면이 전역 클래스 이름에 기대는 곳을 없애는 것이다. 이 문서가 [구조 조사 4-2단계](structure-audit.md#통합-실행-순서)의 남은 범위를 대신한다.
 
 ## 원칙
 
@@ -20,22 +20,22 @@
 
 ## 남은 것
 
-2026-10-15 `develop`(`7c90f6c`) 기준이다.
+2026-10-15 `develop`(`ddb0dc4`) 기준이다.
 
 | 전역 CSS | 줄 | 남은 내용 |
 | --- | ---: | --- |
-| `styles/controls.css` | 516 | 입력칸(`formControl`·`formField`·`formFieldLabel`), 폼 부품, Notice, 스켈레톤, 화면 로딩, 상태 배지(`status-*`), 설정 섹션 일부 |
+| `styles/controls.css` | 450 | 폼 부품, Notice, 스켈레톤, 화면 로딩, 상태 배지(`status-*`), 설정 섹션 일부 |
 | `components/layout/shell.css` | 583 | 앱 틀, 사이드바, 검색 바, 프로필 메뉴, 페이지 제목, `pageScreen`·`srOnly` |
-| `components/layout/mobile-chrome.css` | 431 | 모바일 상단 바, 검색, 내비게이션 서랍 |
+| `components/layout/mobile-chrome.css` | 430 | 모바일 상단 바, 검색, 내비게이션 서랍 |
 | `components/ui/settings-section.css` | 141 | 설정 섹션·행·설명, SegmentedControl, select 화살표 |
 | `detail-section.css`·`artwork-actions.css` | 31 | 상세 섹션, 이미지 버튼 줄 |
 
-기능 화면이 문자열로 붙이는 전역 클래스는 `formControl`(50곳), `pageScreen`(9), `srOnly`(8), 설정 섹션(15), 스켈레톤·화면 로딩(16) 순으로 많다. 모듈이 `:global`로 건드리는 곳은 입력칸(16), 설정 섹션(16), 스켈레톤(14), 페이지 제목·아바타(7), 폼 부품(6), Notice(5)다. 다른 부품 안쪽을 찾는 `data-*`는 select 화살표(`data-library-controls`·`data-structure-heading`), 설정 마법사(`data-settings-content`·`data-provider-settings`), 홈 배경 위 섹션(`data-poster-shelf`·`data-over-background`)이 남았다.
+기능 화면이 문자열로 붙이는 전역 클래스는 `pageScreen`(9), `srOnly`(8), 설정 섹션(15), 스켈레톤·화면 로딩(16) 순으로 많다. 모듈이 `:global`로 건드리는 곳은 설정 섹션(16), 스켈레톤(14), 페이지 제목·아바타(7), 폼 부품(6), Notice(5)다. 다른 부품 안쪽을 찾는 `data-*`는 select 화살표(`data-library-controls`·`data-structure-heading`), 설정 마법사(`data-settings-content`·`data-provider-settings`), 홈 배경 위 섹션(`data-poster-shelf`·`data-over-background`)이 남았다.
 
 ## PR 순서
 
-1. **입력 부품**: `TextInput`·`Select`·`TextArea`를 만들고 기능 화면의 입력 요소(54곳)를 바꾼다. FormField가 라벨 모양과 칸 간격을 prop으로 받고, 창 폼·로그인처럼 큰 입력칸은 `DialogForm` 등이 context로 크기를 알린다. `formControl`·`formField`·`formFieldLabel` 전역 이름을 없앤다.
-2. **폼 부품 안쪽**: SegmentedControl, ToggleChipGroup, TokenSelect, RangeInput, Switch, PasswordField, CopyableLinkField를 모듈로 옮기고, select 화살표의 `data-*` 선택자를 정리한다.
+1. ~~**입력 부품**~~(#174): `TextInput`·`Select`·`TextArea`·`FormFieldGroup`·`FormFieldLabel`로 바꾸고 전역 이름을 없앴다. 창 폼·로그인·제공자 설정처럼 다른 모양은 컨테이너가 `--control-*`·`--field-*` 변수를 설정한다.
+2. **폼 부품 안쪽**: SegmentedControl, ToggleChipGroup, TokenSelect, RangeInput, Switch, PasswordField, CopyableLinkField를 모듈로 옮기고, `data-*` 선택자로 붙이던 select 화살표는 `Select` 부품으로 바꾼다.
 3. **안내와 로딩**: Notice를 상태 변형으로, `SkeletonBlock`의 짧은 모양을 prop으로(`isShort` 대신) 바꾸고 기능별 스켈레톤은 각 기능 모듈로 보낸다. 화면 로딩(`sectionLoading`·`screenCodeLoading`)은 부품 하나로, 상태 배지(`status-*`)도 정리한다.
 4. **설정 섹션**: SettingsSection·설정 행·설명을 모듈로 옮기고, `detail-section.css`는 상세 섹션 부품으로, `artwork-actions.css`는 이미지 버튼 줄 부품으로 만든다. 설정 마법사가 설정 화면 안쪽을 꾸미던 2곳은 prop으로 바꾼다.
 5. **앱 틀**: `shell.css`·`mobile-chrome.css`를 AppLayout, 사이드바, 모바일 상단 바, PageHeading 모듈로 옮긴다. 사용자 아바타는 부품으로, `srOnly`처럼 정말 전역인 유틸리티는 `base.css`로 보낸다.
