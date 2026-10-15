@@ -274,7 +274,7 @@
 }
 
 .managedUserDialog {
-  width: min(640px, 100%);
+  --dialog-width: 640px;
 }
 
 .managedUserDialogForm {
@@ -460,8 +460,8 @@
 }
 
 .avatarCropDialog {
+  --dialog-width: 620px;
   display: grid;
-  width: min(620px, 100%);
 }
 
 .avatarCropViewport {
@@ -653,7 +653,7 @@
 }
 
 .securityDialog {
-  width: min(620px, 100%);
+  --dialog-width: 620px;
 }
 
 .securityReauthMethodStage {
@@ -989,16 +989,13 @@
 }
 
 .authPosterPickerDialog {
+  --dialog-width: 760px;
+  --dialog-height: min(800px, calc(100dvh - 48px));
+  --dialog-overflow: hidden;
+  --dialog-header-space: 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
-  width: min(760px, 100%);
-  height: min(800px, calc(100dvh - 48px));
-  overflow: hidden;
-}
-
-.authPosterPickerDialog :global(.dialogHeader) {
-  margin-bottom: 0;
 }
 
 .authPosterSourceSwitch {
@@ -1325,7 +1322,7 @@
 
 @media (max-width: 720px) {
   .authPosterPickerDialog {
-    height: min(800px, calc(100dvh - 24px));
+    --dialog-height: min(800px, calc(100dvh - 24px));
   }
   .profileForm {
     grid-template-columns: 1fr;

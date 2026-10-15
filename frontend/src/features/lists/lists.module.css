@@ -40,12 +40,9 @@
   line-height: 1.5;
 }
 
-:global(.dialogPanel).shareDialog {
-  width: min(600px, 100%);
-}
-
-.shareDialog > :global(.dialogHeader) {
-  margin-bottom: 18px;
+.shareDialog {
+  --dialog-width: 600px;
+  --dialog-header-space: 18px;
 }
 
 .shareContent {
@@ -166,8 +163,8 @@ button.coverCard.hasCover:hover::after {
   grid-template-columns: 1fr;
 }
 
-:global(.dialogPanel).metadataDialog {
-  width: min(600px, 100%);
+.metadataDialog {
+  --dialog-width: 600px;
 }
 
 .metadataArtwork {
@@ -184,24 +181,25 @@ button.coverCard.hasCover:hover::after {
   margin: 0;
 }
 
-:global(.dialogPanel).itemsDialog {
+.itemsDialog {
+  --dialog-height: min(800px, calc(100dvh - 48px));
+  --dialog-overflow: hidden;
+  --dialog-header-space: 0;
   display: flex;
   flex-direction: column;
   gap: 24px;
-  height: min(800px, calc(100dvh - 48px));
-  overflow: hidden;
 }
 
-:global(.dialogPanel).addDialog {
+.addDialog {
+  --dialog-width: 560px;
+  --dialog-max-height: min(720px, calc(100dvh - 48px));
+  --dialog-overflow: hidden;
+  --dialog-header-space: 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
-  width: min(560px, 100%);
-  max-height: min(720px, calc(100dvh - 48px));
-  overflow: hidden;
 }
 
-.addDialog > :global(.dialogHeader),
 .addDialog > :global(.notice),
 .addDialog > :global(.dialogActions) {
   flex-shrink: 0;
@@ -258,7 +256,6 @@ button.coverCard.hasCover:hover::after {
   font-size: 12px;
 }
 
-.itemsDialog > :global(.dialogHeader),
 .itemsDialog > :global(.segmentedControl),
 .itemsDialog > :global(.dialogActions),
 .itemsDialog > :global(.notice) {
@@ -350,16 +347,16 @@ button.coverCard.hasCover:hover::after {
 }
 
 @media (max-width: 600px) {
-  :global(.dialogPanel).metadataDialog,
-  :global(.dialogPanel).shareDialog,
-  :global(.dialogPanel).itemsDialog,
-  :global(.dialogPanel).addDialog {
-    max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    padding: 22px;
+  .metadataDialog,
+  .shareDialog,
+  .itemsDialog,
+  .addDialog {
+    --dialog-max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    --dialog-padding: 22px;
   }
 
-  :global(.dialogPanel).itemsDialog {
-    height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  .itemsDialog {
+    --dialog-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
   .addOption {
@@ -436,12 +433,12 @@ button.coverCard.hasCover:hover::after {
 
 /* A fixed height like listItemsDialog: adding or removing conditions scrolls the rows instead of
    resizing the centered dialog, which would move its header and footer every time. */
-:global(.dialogPanel).smartRulesDialog {
+.smartRulesDialog {
+  --dialog-width: 640px;
+  --dialog-height: min(800px, calc(100dvh - 48px));
+  --dialog-overflow: hidden;
   display: flex;
   flex-direction: column;
-  width: min(640px, 100%);
-  height: min(800px, calc(100dvh - 48px));
-  overflow: hidden;
 }
 
 .smartRuleForm {

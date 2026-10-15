@@ -1,7 +1,7 @@
 /* Home layout editor dialog. */
 
 .layoutDialog {
-  width: min(820px, 100%);
+  --dialog-width: 820px;
 }
 
 .backgroundEditor,

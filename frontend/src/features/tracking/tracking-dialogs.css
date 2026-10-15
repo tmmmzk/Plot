@@ -1,12 +1,9 @@
 /* Tracking editor dialogs. */
 
 .trackingDialog {
+  --dialog-header-space: 0;
   display: grid;
   gap: 18px;
-}
-
-.trackingDialog > .dialogHeader {
-  margin-bottom: 0;
 }
 
 .trackingForm {
