@@ -1,7 +1,7 @@
 import { faPenToSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useState } from "react";
 
-import { ActionButton, LoadingSpinner, Notice, OverflowText, SettingsSection } from "../../components/ui";
+import { ActionButton, LoadingState, Notice, OverflowText, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import type { NotificationChannel, NotificationProvider, NotificationRule } from "../../types/notifications";
@@ -53,7 +53,7 @@ export default function NotificationSettings() {
       title="알림"
       description="작품 일정 알림을 받을 채널을 관리합니다. 알림 채널을 추가하면 작품 일정이 업데이트될 때마다 알림을 받을 수 있습니다."
     >
-      {loading && <div className="sectionLoading"><LoadingSpinner label="알림 설정 불러오는 중" /></div>}
+      {loading && <LoadingState label="알림 설정 불러오는 중" />}
       {queryError && <Notice state="error">{queryError.message}</Notice>}
       {!loading && !queryError && channelsQuery.data?.length === 0 && <div className={notificationStyles.empty}><strong>등록된 알림이 없습니다.</strong><span>알림 추가를 눌러 받을 곳을 연결해 주세요.</span></div>}
       <ul className={notificationStyles.channelList}>

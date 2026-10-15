@@ -1,0 +1,26 @@
+/* Colours for a record's status, on the detail screen's status button and record badges. */
+
+.in_progress {
+  background: var(--status-progress-fill);
+  color: var(--text-inverse);
+}
+
+.planned {
+  background: var(--warning-fill);
+  color: var(--warning-text);
+}
+
+.completed {
+  background: var(--success-fill);
+  color: var(--success-text);
+}
+
+.paused {
+  background: var(--status-paused-fill);
+  color: var(--status-paused-text);
+}
+
+.dropped {
+  background: var(--danger-fill);
+  color: var(--danger-text);
+}

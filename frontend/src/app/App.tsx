@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect } from "react";
 import { ApiError } from "../api/client";
 import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
-import { LoadingSpinner } from "../components/ui";
+import { LoadingState } from "../components/ui";
 import { findCatalogEntry } from "../lib/librarySelectors";
 import { mediaTypes } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
@@ -81,7 +81,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
 
   if (screen.kind === "setup" || !preferences.setup_completed) {
     return (
-      <Suspense fallback={<div className="screenCodeLoading"><LoadingSpinner label="초기 설정을 불러오는 중입니다" /></div>}>
+      <Suspense fallback={<LoadingState label="초기 설정을 불러오는 중입니다" screen />}>
         <SetupScreen
           isStaff={user.is_staff}
           preferences={preferences}

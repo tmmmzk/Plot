@@ -1,4 +1,5 @@
-/* The loading spinner and the corner indicator for a refresh running in the background. */
+/* The loading spinner, the space it holds while a section or a whole screen loads, and the corner
+   indicator for a refresh running in the background. */
 
 @layer base, components;
 
@@ -16,6 +17,23 @@
   /* Over a picture, where the text colour would not show. */
   .inverse {
     color: var(--text-inverse);
+  }
+
+  .loadingSection,
+  .loadingScreen {
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+  }
+
+  .loadingSection {
+    min-height: 220px;
+    font-size: 22px;
+  }
+
+  .loadingScreen {
+    min-height: calc(100dvh - 96px);
+    font-size: 24px;
   }
 
   .refreshIndicator {

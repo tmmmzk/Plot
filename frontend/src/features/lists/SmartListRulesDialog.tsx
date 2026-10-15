@@ -132,7 +132,7 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
   if (definition.kind !== "options") return null;
   if (!options && optionsFailed) {
     return <div className={styles.smartRuleOptionsError}>
-      <Notice state="error">선택지를 불러오지 못했습니다.</Notice>
+      <Notice className={styles.smartRuleOptionsNotice} state="error">선택지를 불러오지 못했습니다.</Notice>
       <ActionButton disabled={disabled} onClick={onRetryOptions} size="compact">다시 시도</ActionButton>
     </div>;
   }

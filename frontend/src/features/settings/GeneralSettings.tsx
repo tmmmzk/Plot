@@ -5,7 +5,7 @@ import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
-import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
+import { LoadingState, Notice, SettingsSection, Switch } from "../../components/ui";
 import type { User } from "../../types/auth";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 import { SearchSourceSettings } from "./SearchSourceSettings";
@@ -106,9 +106,7 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
       {user.is_staff && (
         <Suspense
           fallback={
-            <div className="sectionLoading">
-              <LoadingSpinner label="로그인 포스터 설정을 불러오는 중입니다" />
-            </div>
+            <LoadingState label="로그인 포스터 설정을 불러오는 중입니다" />
           }
         >
           <AuthPosterSettingsPanel />

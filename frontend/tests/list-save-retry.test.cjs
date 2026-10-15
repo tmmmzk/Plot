@@ -101,7 +101,7 @@ test('리스트 생성과 삭제는 성공하면 다이얼로그를 닫고 바�
     '../../components/dialog/DialogPresence': { DialogPresence: ({ children }) => children ?? null },
     '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
     '../../components/ui': {
-      ActionButton: 'button', LoadingSpinner: 'span', Notice: 'div', PageHeading: 'h1'
+      ActionButton: 'button', LoadingState: 'span', Notice: 'div', PageHeading: 'h1'
     },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
     '../../lib/listCache': listCache,

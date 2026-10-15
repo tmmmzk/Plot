@@ -25,6 +25,7 @@ import { useLibraryDetailData } from "./useDetailData";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
+import statusStyles from "./tracking-status.module.css";
 
 export function DetailScreen({
   initialSeason,
@@ -317,7 +318,7 @@ export function DetailScreen({
 function StatusControls({ mediaType, onEdit, record }: { mediaType: string; onEdit: () => void; record: TrackingRecord }) {
   const label = `최근 ${getRecordSectionLabel(mediaType)} 수정`;
   return (
-    <button aria-label={label} className={cx(heroStyles.status, `status-${record.status}`)} onClick={onEdit} type="button">
+    <button aria-label={label} className={cx(heroStyles.status, statusStyles[record.status])} onClick={onEdit} type="button">
       {getStatusLabel(record.status)}
       <FontAwesomeIcon icon={faPenToSquare} />
     </button>
