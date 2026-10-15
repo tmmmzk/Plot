@@ -1,99 +1,3 @@
-/* Shared sizing and interaction for standard text action buttons. */
-
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.paginationNumber {
-  min-width: 36px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.actionButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--button-content-gap);
-  min-height: var(--button-height);
-  padding: 0 var(--button-padding-inline);
-  border: 0;
-  border-radius: var(--button-radius);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  text-align: center;
-  background: var(--control);
-  color: var(--text);
-}
-
-a.actionButton {
-  text-decoration: none;
-}
-
-.actionButton[data-variant="primary"] {
-  background: var(--text);
-  color: var(--panel);
-}
-
-.actionButton[data-variant="raised"] {
-  background: var(--control-raised);
-  color: var(--text);
-}
-
-.actionButton[data-variant="danger"] {
-  background: var(--danger-fill);
-  color: var(--danger-text);
-}
-
-.actionButtonContent {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--button-content-gap);
-  min-width: 0;
-}
-
-.actionButton[data-loading="true"] .actionButtonContent > svg {
-  display: none;
-}
-
-.actionButtonLoadingSpinner,
-.iconButton .loadingSpinner {
-  flex: 0 0 auto;
-  font-size: 0.9em;
-}
-
-.actionButtonLarge {
-  min-height: var(--button-height-large);
-  padding-inline: var(--button-padding-inline-large);
-  border-radius: var(--button-radius-large);
-}
-
-.actionButtonCompact {
-  min-height: var(--button-height-compact);
-  padding-inline: var(--button-padding-inline-compact);
-  border-radius: var(--button-radius-compact);
-  font-size: 13px;
-}
-
-.actionButton:hover:not(:disabled) {
-  opacity: 0.86;
-}
-
-/* Shared structure for accessible icon-only controls. Feature styles own their size and surface. */
-
-.iconButton {
-  display: inline-grid;
-  padding: 0;
-  place-items: center;
-  border: 0;
-}
-
 .passwordInput {
   position: relative;
   display: block;
@@ -103,7 +7,7 @@ a.actionButton {
   padding-right: 50px;
 }
 
-.passwordInput > .iconButton {
+.passwordInput > .passwordToggle {
   position: absolute;
   top: 50%;
   right: 3px;
@@ -120,37 +24,9 @@ a.actionButton {
   transform: translateY(-50%);
 }
 
-.passwordInput > .iconButton:hover:not(:disabled) {
+.passwordInput > .passwordToggle:hover:not(:disabled) {
   background: var(--media-placeholder);
   color: var(--text);
-}
-
-.loadingSpinner {
-  display: inline-grid;
-  place-items: center;
-  line-height: 1;
-}
-
-.loadingSpinnerDelayed {
-  animation: loadingIndicatorReveal 1ms 240ms both;
-}
-
-.backgroundRefreshIndicator {
-  position: fixed;
-  top: 18px;
-  right: 22px;
-  z-index: 40;
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border-radius: var(--radius-circle);
-  background: color-mix(in srgb, var(--panel) 92%, transparent);
-  color: var(--muted);
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(12px);
-  animation: backgroundRefreshReveal var(--motion-hover) 360ms both;
-  pointer-events: none;
 }
 
 .skeletonRegion {
@@ -267,16 +143,6 @@ a.actionButton {
 .authPosterPickerSkeletonMeta {
   width: 44%;
   height: 10px;
-}
-
-@keyframes loadingIndicatorReveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes backgroundRefreshReveal {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes skeletonShimmer {
@@ -644,7 +510,7 @@ textarea.formControl {
   font-weight: 600;
 }
 
-.settingsSectionHeading > .actionButton {
+.settingsSectionHeading > button {
   flex: 0 0 auto;
   white-space: nowrap;
 }

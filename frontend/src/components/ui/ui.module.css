@@ -1,48 +1,52 @@
-.tooltip {
-  position: fixed;
-  z-index: 1500;
-  width: max-content;
-  max-width: min(360px, calc(100vw - 20px));
-  padding: 7px 10px;
-  border-radius: 9px;
-  background: var(--black);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
-  color: var(--text-inverse);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  text-align: left;
-  white-space: normal;
-  animation: tooltipReveal var(--motion-hover) var(--ease-ui) both;
-  transform-origin: center;
-}
+@layer base, components;
 
-:root[data-theme="dark"] .tooltip {
-  background: var(--panel-soft);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.36);
-}
+@layer components {
+  .tooltip {
+    position: fixed;
+    z-index: 1500;
+    width: max-content;
+    max-width: min(360px, calc(100vw - 20px));
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: var(--black);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
+    color: var(--text-inverse);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal;
+    animation: tooltipReveal var(--motion-hover) var(--ease-ui) both;
+    transform-origin: center;
+  }
 
-.tooltip.isClosing {
-  animation: tooltipDismiss 100ms var(--ease-exit) both;
-  pointer-events: none;
-}
+  :root[data-theme="dark"] .tooltip {
+    background: var(--panel-soft);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.36);
+  }
 
-/* Screen-specific classes must override these defaults regardless of CSS load order. */
-:where(.overflowText) {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  .tooltip.isClosing {
+    animation: tooltipDismiss 100ms var(--ease-exit) both;
+    pointer-events: none;
+  }
 
-.overflowText.isMultiline {
-  display: -webkit-box;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--overflow-text-lines);
-  line-clamp: var(--overflow-text-lines);
+  /* Screen-specific classes must override these defaults regardless of CSS load order. */
+  :where(.overflowText) {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .overflowText.isMultiline {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--overflow-text-lines);
+    line-clamp: var(--overflow-text-lines);
+  }
 }
 
 @keyframes tooltipReveal {

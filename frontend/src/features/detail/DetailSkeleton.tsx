@@ -51,7 +51,7 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
                 <SkeletonBlock className={heroStyles.scoreCard} />
               </div>}
               <div className={cx(heroStyles.actions, "detailSkeletonHeroActions")}>
-                <SkeletonBlock className={isLibrary ? cx(heroStyles.status, detailStyles.skeletonStatusAction) : cx("actionButton", detailStyles.catalogPrimaryAction, detailStyles.skeletonStatusAction)} />
+                <SkeletonBlock className={isLibrary ? cx(heroStyles.status, detailStyles.skeletonStatusAction) : cx(heroStyles.skeletonAction, detailStyles.catalogPrimaryAction, detailStyles.skeletonStatusAction)} />
                 <SkeletonBlock className={detailStyles.skeletonIconAction} />
                 {isLibrary && <>
                   <SkeletonBlock className={detailStyles.skeletonIconAction} />

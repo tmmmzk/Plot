@@ -131,7 +131,7 @@
     flex-direction: row;
   }
 
-  .settingsSectionHeading.hasDescription > .actionButton {
+  .settingsSectionHeading.hasDescription > button {
     align-self: flex-start;
   }
 

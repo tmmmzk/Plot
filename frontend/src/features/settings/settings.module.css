@@ -7,7 +7,7 @@
 /* Account, security, administration and settings UI. */
 
 @media (max-width: 900px) {
-  .passwordChangeForm > :global(.actionButton) {
+  .passwordSubmit {
     grid-column: 1 / -1;
   }
 }
@@ -17,7 +17,7 @@
     align-items: center;
     flex-direction: row;
   }
-  .passwordChangeForm > :global(.actionButton) {
+  .passwordSubmit {
     grid-column: auto;
   }
 }
@@ -420,14 +420,10 @@
   padding-top: 16px;
 }
 
-.passwordChangeForm > :global(.actionButton) {
+.passwordSubmit {
+  --button-min-width: 92px;
   justify-self: end;
   width: auto;
-}
-
-.passwordChangeForm > :global(.actionButton),
-.profileActions > :global(.actionButton) {
-  min-width: 92px;
 }
 
 .profileForm {
@@ -438,6 +434,7 @@
 }
 
 .profileActions {
+  --button-min-width: 92px;
   display: flex;
   justify-self: end;
   gap: 8px;
@@ -495,9 +492,8 @@
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
-.avatarCropViewport > :global(.loadingSpinner) {
+.avatarCropSpinner {
   z-index: 3;
-  color: var(--text-inverse);
 }
 
 .avatarCropImage {
@@ -1257,7 +1253,7 @@
   gap: 8px;
 }
 
-.authPosterCommitRow :global(.actionButton) {
+.authPosterCommitButtons > * {
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -1372,7 +1368,7 @@
     width: 100%;
   }
 
-  .authPosterManageActions :global(.actionButton) {
+  .authPosterManageActions > * {
     flex: 1;
   }
 

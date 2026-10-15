@@ -1,8 +1,16 @@
-@import "./styles/base.css";
-@import "./styles/controls.css";
-@import "./components/layout/shell.css";
-@import "./components/layout/mobile-chrome.css";
-@import "./components/artwork/artwork-actions.css";
-@import "./components/ui/detail-section.css";
-@import "./components/ui/settings-section.css";
+/*
+ * Cascade layers fix the order: global base styles, then shared component styles, then everything a
+ * screen writes outside a layer. A screen's own class therefore wins over a shared component's look
+ * whatever order the stylesheets load in. Motion stays outside the layers so its !important
+ * reduced-motion rules keep the last word.
+ */
+@layer base, components;
+
+@import "./styles/base.css" layer(base);
+@import "./styles/controls.css" layer(components);
+@import "./components/layout/shell.css" layer(components);
+@import "./components/layout/mobile-chrome.css" layer(components);
+@import "./components/artwork/artwork-actions.css" layer(components);
+@import "./components/ui/detail-section.css" layer(components);
+@import "./components/ui/settings-section.css" layer(components);
 @import "./styles/motion.css";

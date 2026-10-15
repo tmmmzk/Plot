@@ -9,11 +9,6 @@
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
-
-  .loadingSpinnerDelayed,
-  .backgroundRefreshIndicator {
-    animation-delay: 0ms !important;
-  }
 }
 
 /* One snapshot fade owns theme changes; controls must not animate independently. */

@@ -132,17 +132,15 @@
   width: min(260px, 48%);
 }
 
+/* The step buttons are a little larger than compact ones. */
 .actions {
+  --button-min-width: 84px;
+  --button-height-compact: 44px;
+  --button-padding-inline-compact: 18px;
+  --button-font-size-compact: 14px;
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.actions :global(.actionButton) {
-  min-width: 84px;
-  min-height: 44px;
-  padding-inline: 18px;
-  font-size: 14px;
 }
 
 .actionsInline .actions {

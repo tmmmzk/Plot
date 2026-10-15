@@ -147,7 +147,7 @@ export function ArtworkCropStage({
         className={cx(artworkStyles.cropViewport, artworkStyles[`is-${kind}`], interacting && artworkStyles.isDragging, busy && artworkStyles.isBusy)}
         ref={viewportRef}
       >
-        {!imageLoaded && !cropError && <LoadingSpinner label="이미지를 불러오는 중입니다" />}
+        {!imageLoaded && !cropError && <LoadingSpinner className={artworkStyles.cropSpinner} inverse label="이미지를 불러오는 중입니다" />}
         {imageUrl && (
           <Cropper
             aspect={config.aspect}
@@ -190,6 +190,7 @@ export function ArtworkCropStage({
       <div className={artworkStyles.cropZoom}>
         <span id={zoomLabelId}>확대</span>
         <IconButton
+          className={artworkStyles.zoomButton}
           disabled={!imageLoaded || busy || zoom <= minimumZoom}
           label="축소"
           onClick={() => setZoom((current) => clamp(current - zoomStep, minimumZoom, maximumZoom))}
@@ -209,6 +210,7 @@ export function ArtworkCropStage({
           value={zoom}
         />
         <IconButton
+          className={artworkStyles.zoomButton}
           disabled={!imageLoaded || busy || zoom >= maximumZoom}
           label="확대"
           onClick={() => setZoom((current) => clamp(current + zoomStep, minimumZoom, maximumZoom))}

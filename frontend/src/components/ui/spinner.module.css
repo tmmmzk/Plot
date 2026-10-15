@@ -1,0 +1,55 @@
+/* The loading spinner and the corner indicator for a refresh running in the background. */
+
+@layer base, components;
+
+@layer components {
+  .spinner {
+    display: inline-grid;
+    place-items: center;
+    line-height: 1;
+  }
+
+  .delayed {
+    animation: loadingIndicatorReveal 1ms 240ms both;
+  }
+
+  /* Over a picture, where the text colour would not show. */
+  .inverse {
+    color: var(--text-inverse);
+  }
+
+  .refreshIndicator {
+    position: fixed;
+    top: 18px;
+    right: 22px;
+    z-index: 40;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    border-radius: var(--radius-circle);
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    color: var(--muted);
+    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(12px);
+    animation: backgroundRefreshReveal var(--motion-hover) 360ms both;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .delayed,
+    .refreshIndicator {
+      animation-delay: 0ms !important;
+    }
+  }
+}
+
+@keyframes loadingIndicatorReveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes backgroundRefreshReveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

@@ -236,7 +236,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
             onClick={() => refreshMutation.mutate()}
             size="compact"
           >
-            <FontAwesomeIcon icon={faRotate} /><span className={styles.refreshLabel}>일정 새로고침</span>
+            <FontAwesomeIcon className={styles.refreshIcon} icon={faRotate} /><span className={styles.refreshLabel}>일정 새로고침</span>
           </ActionButton>
           </div>
         )}
@@ -247,11 +247,11 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
         <div className={styles.toolbar}>
           <div className={styles.dateControls}>
             <div className={styles.monthNavigator}>
-              <IconButton label="이전 달" onClick={() => changeMonth(addMonths(currentMonth, -1))}>
+              <IconButton className={styles.monthButton} label="이전 달" onClick={() => changeMonth(addMonths(currentMonth, -1))}>
                 <FontAwesomeIcon icon={faChevronLeft} />
               </IconButton>
               <strong>{monthLabel}</strong>
-              <IconButton label="다음 달" onClick={() => changeMonth(nextMonth)}>
+              <IconButton className={styles.monthButton} label="다음 달" onClick={() => changeMonth(nextMonth)}>
                 <FontAwesomeIcon icon={faChevronRight} />
               </IconButton>
             </div>

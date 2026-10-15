@@ -93,7 +93,7 @@ export function AvatarCropDialog({
       title="프로필 사진 조정"
     >
       <div className={cx(settingsStyles.avatarCropViewport, interacting ? settingsStyles.isDragging : "", busy ? settingsStyles.isBusy : "")}>
-        {!imageLoaded && !cropError && <LoadingSpinner label="사진을 불러오는 중입니다" />}
+        {!imageLoaded && !cropError && <LoadingSpinner className={settingsStyles.avatarCropSpinner} inverse label="사진을 불러오는 중입니다" />}
         {imageUrl && (
           <Cropper
             aspect={1}

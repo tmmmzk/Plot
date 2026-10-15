@@ -111,7 +111,7 @@ export function ArtworkFocusStage({
         style={{ aspectRatio: String(sourceAspect) }}
         type="button"
       >
-        {!imageLoaded && !imageError && <LoadingSpinner label="이미지를 불러오는 중입니다" />}
+        {!imageLoaded && !imageError && <LoadingSpinner className={artworkStyles.focusSpinner} inverse label="이미지를 불러오는 중입니다" />}
         {resolvedImageUrl && (
           <img
             alt=""

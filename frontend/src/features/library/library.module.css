@@ -114,12 +114,16 @@
 }
 
 @media (max-width: 360px) {
-  .mobileViewButton :global(.actionButtonContent) {
-    gap: 0;
-    font-size: 0;
+  /* Only the icon is left on the narrowest phones. */
+  .mobileViewButton {
+    --button-content-gap: 0;
   }
 
-  .mobileViewButton svg {
+  .mobileViewLabel {
+    display: none;
+  }
+
+  .mobileViewIcon {
     font-size: 15px;
   }
 }
