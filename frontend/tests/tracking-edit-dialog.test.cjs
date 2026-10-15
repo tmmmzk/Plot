@@ -19,6 +19,7 @@ function loadDialog(library) {
     '@tanstack/react-query': require('@tanstack/react-query'),
     '../../api/library': { additionSeed, ...library },
     '../../components/dialog/DialogFrame': { DialogFrame: passthrough },
+    '../../components/dialog/DialogForm': loadSource('src/components/dialog/DialogForm.tsx', {}, { 'react/jsx-runtime': jsxRuntime }),
     '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
     '../../components/ui': {

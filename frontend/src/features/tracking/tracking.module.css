@@ -1,54 +1,22 @@
-/* Tracking editor dialogs. */
+/* Tracking editor dialogs. The form grid and its fields come from `DialogForm`. */
 
-.trackingDialog {
+.dialog {
   --dialog-header-space: 0;
   display: grid;
   gap: 18px;
 }
 
-.trackingForm {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 18px 16px;
-}
-
-.trackingForm .formField {
-  gap: 8px;
-}
-
-.trackingSeasonField,
-.trackingSeasonNotice {
+.seasonField,
+.seasonNotice,
+.notesField {
   grid-column: 1 / -1;
 }
 
-.trackingForm .formFieldLabel {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.trackingProgressField > .formFieldLabel {
+.progressField > :global(.formFieldLabel) {
   margin-bottom: 8px;
 }
 
-.trackingForm .formControl {
-  max-width: 100%;
-  height: 48px;
-  background-color: var(--control);
-  color: var(--text);
-  font-size: 15px;
-}
-
-.trackingForm .formControl:focus {
-  background-color: var(--control-focus);
-  box-shadow: inset 0 0 0 1.5px var(--focus-ring);
-}
-
-.trackingForm textarea.formControl {
-  min-height: 104px;
-}
-
-.trackingMediaSummary {
+.mediaSummary {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
   align-items: center;
@@ -59,8 +27,8 @@
   background: var(--surface-subtle);
 }
 
-.trackingMediaSummary > img,
-.trackingMediaSummary > span:first-child {
+.mediaSummary > img,
+.mediaSummary > span:first-child {
   display: block;
   width: 58px;
   height: 82px;
@@ -69,24 +37,24 @@
   background: var(--media-placeholder);
 }
 
-.trackingMediaSummary > div {
+.mediaSummary > div {
   display: grid;
   gap: 5px;
   min-width: 0;
 }
 
-.trackingMediaSummary strong,
-.trackingMediaSummary span {
+.mediaSummary strong,
+.mediaSummary span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.trackingMediaSummary strong {
+.mediaSummary strong {
   font-size: 16px;
   font-weight: 600;
 }
-.trackingMediaSummary span {
+.mediaSummary span {
   color: var(--muted);
   font-size: 13px;
   font-weight: 500;
@@ -100,19 +68,19 @@
   font-weight: 500;
 }
 
-.trackingDateField {
+.dateField {
   display: grid;
   gap: 8px;
   min-width: 0;
 }
 
-.trackingDateLabel {
+.dateLabel {
   color: var(--muted);
   font-size: 13px;
   font-weight: 500;
 }
 
-.trackingDateControl {
+.dateControl {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -154,77 +122,44 @@
   color: var(--panel);
 }
 
-.trackingDateField input:disabled {
+.dateField input:disabled {
   background: var(--control-disabled);
 }
 
-.trackingProgressInputs {
+.progressInputs {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 9px;
 }
 
-.trackingProgressInputs > span {
+.progressInputs > span {
   color: var(--muted);
   font-size: 14px;
   font-weight: 500;
 }
 
-.trackingProgressInputs.single {
+.progressInputs.single {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.trackingScoreRepeatRow {
+.scoreRepeatRow {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
-.trackingScoreRepeatRow.scoreOnly {
+.scoreRepeatRow.scoreOnly {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.trackingForm .trackingScoreRepeatRow .trackingScoreField,
-.trackingForm .trackingScoreRepeatRow .trackingRepeatField {
-  grid-column: auto;
-}
-
-.notesField,
-.trackingActions {
-  grid-column: 1 / -1;
-}
-
-.trackingActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.trackingActions .saveButton,
 .deleteButton {
-  margin-top: 0;
-}
-
-.trackingActions .deleteButton {
   margin-right: auto;
 }
 
 @media (max-width: 720px) {
-  .trackingForm {
-    grid-template-columns: 1fr;
-  }
   .notesField,
-.formError,
-.trackingActions {
+  .formError {
     grid-column: auto;
-  }
-}
-
-@media (max-width: 720px) {
-
-  .trackingForm .formControl {
-    font-size: 16px;
   }
 }
