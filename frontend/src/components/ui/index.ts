@@ -7,7 +7,7 @@ export { IconButton } from "./IconButton";
 export { BackgroundRefreshIndicator, LoadingSpinner, LoadingState } from "./LoadingSpinner";
 export { Notice } from "./Notice";
 export { OverflowText } from "./OverflowText";
-export { PageHeading } from "./PageHeading";
+export { PageHeading, PageHeadingAction, PageScreen } from "./PageHeading";
 export { PasswordField } from "./PasswordField";
 export { RangeInput, type RangeInputValue } from "./RangeInput";
 export { SegmentedControl } from "./SegmentedControl";

@@ -6,7 +6,7 @@ import { PosterShelfFrame } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
-import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl, Select } from "../../components/ui";
+import { ActionButton, Notice, PageHeading, PageScreen, SearchResultCardSkeleton, SegmentedControl, Select } from "../../components/ui";
 import { SkeletonBlock } from "../../components/ui/Skeleton";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -42,7 +42,7 @@ export function DiscoverScreen({
   const problems = discoverQuery.data?.problems ?? [];
 
   return (
-    <section className="pageScreen">
+    <PageScreen>
       <PageHeading title="둘러보기" />
       <div className={discoverStyles.typeScroller}>
         <SegmentedControl
@@ -91,7 +91,7 @@ export function DiscoverScreen({
           ))}
         </div>
       )}
-    </section>
+    </PageScreen>
   );
 }
 

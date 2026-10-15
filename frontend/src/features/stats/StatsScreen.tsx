@@ -11,8 +11,7 @@ import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
 import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
-import { cx } from "../../lib/cx";
+import { LoadingSpinner, Notice, PageHeading, PageScreen } from "../../components/ui";
 import statsStyles from "./stats.module.css";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
@@ -61,7 +60,7 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
   );
 
   return (
-    <section className={cx("pageScreen", "utilityPage", "statsScreen", statsStyles.page)}>
+    <PageScreen className={statsStyles.page} utility>
       <PageHeading title="통계" />
       {/* Replay's way in: a long box over Plot's dithered colors turning into the panel color on the right, named as the
       Replay screen's title. */}
@@ -84,7 +83,7 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
           <ScoreRankingPanel entries={ranking} />
         </>
       )}
-    </section>
+    </PageScreen>
   );
 }
 

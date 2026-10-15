@@ -6,7 +6,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { searchMedia } from "../../api/catalog";
 import { SearchGrid, SearchResultAction } from "../../components/search/SearchLayout";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
-import { ActionButton, Notice, PageHeading, SearchResultsSkeleton } from "../../components/ui";
+import { ActionButton, Notice, PageHeading, PageScreen, SearchResultsSkeleton } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { findCatalogEntry } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
@@ -67,7 +67,7 @@ export function SearchScreen({
   const scopeLabel = mediaType ? getMediaTypeLabel(mediaType) : "전체";
 
   return (
-    <section className="pageScreen searchResultsScreen">
+    <PageScreen>
       <PageHeading subtitle={`${scopeLabel} 검색`} title={query} />
       {searchQuery.isLoading && <SearchResultsSkeleton count={8} />}
       {searchQuery.error && <Notice state="error">{searchQuery.error.message}<ActionButton onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>다시 시도</ActionButton></Notice>}
@@ -121,6 +121,6 @@ export function SearchScreen({
           onClose={() => setAddingResult(null)}
         />
       )}</DialogPresence>
-    </section>
+    </PageScreen>
   );
 }

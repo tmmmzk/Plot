@@ -4,7 +4,8 @@ import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { PosterGrid, PosterShelf } from "../../components/poster/PosterCards";
-import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { Notice, PageHeading, PageScreen, PosterShelfSkeleton } from "../../components/ui";
+import libraryStyles from "./library.module.css";
 import { dateTime } from "../../lib/format";
 import { getLatestEntriesByMedia, getProgressPercent, getTrackingNumbers } from "../../lib/librarySelectors";
 import { type LibrarySort, getMediaTypeLabel, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
@@ -54,7 +55,7 @@ export function CategoryScreen({
     .filter((group) => group.items.length > 0);
 
   return (
-    <section className="pageScreen">
+    <PageScreen className={libraryStyles.emptyStateScreen}>
       <PageHeading
         actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={(value) => preferenceMutation.mutate({ library_sort: value })} />}
         subtitle={loading ? "라이브러리를 불러오는 중" : duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 작품 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
@@ -93,6 +94,6 @@ export function CategoryScreen({
         />
       )}
       {preferenceMutation.error && <Notice state="error">{preferenceMutation.error.message}</Notice>}
-    </section>
+    </PageScreen>
   );
 }

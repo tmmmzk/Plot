@@ -2,12 +2,11 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
 import { PosterPresentation, PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
-import { ActionButton, LoadingState, Notice, PageHeading } from "../../components/ui";
+import { ActionButton, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryClassification } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
-import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
 
 type SharedList = {
@@ -44,7 +43,7 @@ export default function SharedListScreen({ token }: { token: string }) {
   if (query.isPending) {
     return <LoadingState as="main" label="리스트를 불러오는 중입니다" screen />;
   }
-  return <main className={cx(styles.sharedPage, "pageScreen")}>
+  return <PageScreen as="main" className={styles.sharedPage}>
     {query.error && <><Notice state="error">공유가 중단되었거나 리스트를 불러올 수 없습니다.</Notice><ActionButton onClick={() => void query.refetch()}>다시 시도</ActionButton></>}
     {query.data && !query.error && <>
       <div className={styles.sharedHeading}>
@@ -59,5 +58,5 @@ export default function SharedListScreen({ token }: { token: string }) {
         </PosterCardSlot>)}
       </PosterGridFrame>}
     </>}
-  </main>;
+  </PageScreen>;
 }

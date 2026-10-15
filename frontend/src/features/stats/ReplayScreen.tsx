@@ -13,7 +13,7 @@ import type { ReplayWorks } from "./ReplaySections";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+import { LoadingSpinner, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import statsStyles from "./stats.module.css";
 import styles from "./replay.module.css";
@@ -75,7 +75,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
   const years = replay?.years.includes(year) ? replay.years : [year, ...(replay?.years ?? [])].sort((left, right) => right - left);
 
   return (
-    <section className={cx("pageScreen", "utilityPage", statsStyles.page, styles.page)}>
+    <PageScreen className={cx(statsStyles.page, styles.page)} utility>
       {/* Plot's own colors, as on the banner that opened the page, until the year's come and blend in. */}
       <DitherBackdrop colors={view?.palette ?? plotColors} />
       <PageHeading
@@ -117,7 +117,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
           </div>
         </>
       )}
-    </section>
+    </PageScreen>
   );
 }
 

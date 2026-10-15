@@ -38,7 +38,7 @@ function renderTimeline(timeline) {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '@tanstack/react-query': { useQuery: () => ({ data: timeline, isLoading: false, error: null }) },
     '../../api/activity': { getTimeline() {} },
-    '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', OverflowText: 'span', PageHeading: 'PageHeading' },
+    '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', OverflowText: 'span', PageHeading: 'PageHeading', PageScreen: ({ as = 'section', utility: _utility, ...props }) => require('react').createElement(as, props) },
     '../../lib/format': format,
     '../../lib/korean': korean,
     '../../lib/mediaDefinitions': definitions,

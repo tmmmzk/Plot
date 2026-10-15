@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import type { SettingsTab } from "../../app/routing";
-import { LoadingState, PageHeading } from "../../components/ui";
+import { LoadingState, PageHeading, PageScreen } from "../../components/ui";
 import type { User } from "../../types/auth";
 import type { UserPreferences } from "../../types/preferences";
 import { AccountSettings } from "./AccountSettings";
@@ -9,7 +9,6 @@ import { AdvancedSettings } from "./AdvancedSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { InfoSettings } from "./InfoSettings";
 import { ProviderSettings } from "./ProviderSettings";
-import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 
 const AdminUsersPanel = lazy(() => import("./admin/AdminUsers"));
@@ -37,7 +36,7 @@ export function SettingsScreen({
   user: User;
 }) {
   return (
-    <section className={cx("pageScreen", "utilityPage", "utilityScreen", settingsStyles.page)}>
+    <PageScreen className={settingsStyles.page} utility>
       <PageHeading title="설정" />
       <div className={settingsStyles.layout}>
         <nav aria-label="설정 분류" className={settingsStyles.tabs}>
@@ -72,6 +71,6 @@ export function SettingsScreen({
           {activeTab === "info" && <InfoSettings />}
         </div>
       </div>
-    </section>
+    </PageScreen>
   );
 }

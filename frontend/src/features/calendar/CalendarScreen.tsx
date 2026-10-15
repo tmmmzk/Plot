@@ -18,7 +18,7 @@ import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, SegmentedControl, Tooltip } from "../../components/ui";
+import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
@@ -223,8 +223,9 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
   const changeView = (nextView: CalendarView) => onChange(currentMonthKey, nextView);
 
   return (
-    <section className={cx(styles.page, "pageScreen", "utilityPage")}>
+    <PageScreen className={styles.page} utility>
       <PageHeading
+        className={styles.heading}
         actions={(
           <div className={styles.headingActions}>
           <ActionButton onClick={() => setSubscriptionOpen(true)} size="compact">외부 캘린더 연결</ActionButton>
@@ -411,7 +412,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
         onClose={() => setSubscriptionOpen(false)}
         start={rangeStart}
       />}</DialogPresence>
-    </section>
+    </PageScreen>
   );
 }
 

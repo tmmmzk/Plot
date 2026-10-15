@@ -45,6 +45,7 @@ function render(state, props = {}) {
       ActionButton,
       SearchResultsSkeleton: () => React.createElement('div', null, '로딩'),
       Notice: ({ children }) => React.createElement('div', null, children),
+      PageScreen: ({ as = 'section', utility: _utility, ...props }) => React.createElement(as, props),
       PageHeading: ({ title, subtitle }) => React.createElement('header', null,
         React.createElement('h1', null, title), React.createElement('p', null, subtitle)),
     },

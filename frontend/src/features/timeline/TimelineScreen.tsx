@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { getTimeline } from "../../api/activity";
-import { LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
+import { LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen } from "../../components/ui";
 import { formatMonthDay } from "../../lib/format";
 import { withParticle } from "../../lib/korean";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
@@ -54,7 +54,7 @@ export function TimelineScreen({
   );
 
   return (
-    <section className={cx("pageScreen", "utilityPage", styles.page)}>
+    <PageScreen className={styles.page} utility>
       <PageHeading title="타임라인" />
       <ActivityHeatmap preferences={preferences} />
 
@@ -98,7 +98,7 @@ export function TimelineScreen({
           </div>
         )}
       </section>
-    </section>
+    </PageScreen>
   );
 }
 

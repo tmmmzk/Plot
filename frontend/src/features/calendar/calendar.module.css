@@ -463,7 +463,7 @@
     gap: 22px;
   }
 
-  .page :global(.pageHeading) {
+  .heading {
     align-items: flex-end;
   }
 
@@ -665,13 +665,11 @@
 }
 
 @media (max-width: 460px) {
-  .page :global(.pageHeading) {
+  .heading {
+    --page-heading-block-flex: 1 1 auto;
+
     align-items: flex-start;
     flex-direction: row;
-  }
-
-  .page :global(.pageHeading) > div {
-    flex: 1 1 auto;
   }
 
   .panel {

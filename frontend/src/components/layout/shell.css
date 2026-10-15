@@ -1,11 +1,5 @@
 /* Application shell, navigation, search bar, and page layout. */
 
-.utilityPage {
-  width: min(1180px, 100%);
-  max-width: 1180px;
-  margin-inline: auto;
-}
-
 .screenFrame {
   display: contents;
 }
@@ -394,67 +388,6 @@
   color: var(--text);
 }
 
-.pageScreen {
-  display: grid;
-  align-content: start;
-  gap: 34px;
-  min-height: 100dvh;
-  padding: 104px 48px 72px;
-  animation: contentReveal var(--motion-control) var(--ease-ui) both;
-}
-
-.pageHeading h1 {
-  margin: 0;
-  color: var(--text);
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-}
-
-.pageHeading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  min-width: 0;
-}
-
-.pageHeading > div {
-  min-width: 0;
-}
-
-.pageHeadingAction {
-  display: grid;
-  flex: 0 0 42px;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: 14px;
-  background: var(--control);
-  color: var(--text);
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.pageHeading p {
-  margin: 10px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 400;
-}
-
 @media (max-width: 720px) {
   .searchBar {
     top: 10px;
@@ -487,10 +420,6 @@
   :root {
     --sidebar-width: 224px;
   }
-
-  .pageScreen {
-    padding-inline: 38px;
-  }
 }
 
 @media (max-width: 960px) {
@@ -503,10 +432,6 @@
   .sidebar {
     height: auto;
     box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
-  }
-
-  .utilityPage {
-    width: 100%;
   }
 }
 
@@ -530,26 +455,6 @@
   .searchOverlay {
     top: 64px;
   }
-
-  .pageScreen {
-    gap: 32px;
-    padding: 94px 22px 60px;
-  }
-
-  .pageHeading h1 {
-    font-size: 32px;
-  }
-}
-
-@media (max-width: 460px) {
-  .pageScreen {
-    padding-inline: 16px;
-  }
-
-  .pageHeading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 
 @media (max-width: 720px) {
@@ -557,27 +462,5 @@
     min-height: 100dvh;
     margin-left: 0;
     padding-top: var(--mobile-topbar-height);
-  }
-
-  .pageScreen {
-    gap: 28px;
-    min-height: calc(100dvh - var(--mobile-topbar-height));
-    padding: 24px var(--mobile-page-gutter) calc(36px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .pageHeading {
-    align-items: center;
-    flex-direction: row;
-    gap: 12px;
-  }
-
-  .pageHeading h1 {
-    font-size: clamp(27px, 8vw, 31px);
-    line-height: 1.08;
-  }
-
-  .pageHeading p {
-    margin-top: 7px;
-    font-size: 13px;
   }
 }
