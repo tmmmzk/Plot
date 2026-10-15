@@ -1,376 +1,380 @@
 /* Shared artwork options, cropping and focus adjustment. */
 
-.editorItem {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
+@layer base, components;
 
-.editorHeading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
+@layer components {
+  .editorItem {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
 
-.editorHeading h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 650;
-}
+  .editorHeading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
 
-.editorHeading span {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
+  .editorHeading h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+  }
 
-.editorPreview {
-  display: grid;
-  width: 100%;
-  overflow: hidden;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: var(--media-placeholder);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
+  .editorHeading span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
 
-/* A note under the actions, such as the recommended size, takes a line of its own below the buttons. */
-.describedActions {
-  align-items: center;
-}
+  .editorPreview {
+    display: grid;
+    width: 100%;
+    overflow: hidden;
+    place-items: center;
+    border-radius: var(--radius-control);
+    background: var(--media-placeholder);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
 
-.actionsDescription {
-  flex: 1 0 100%;
-  width: 100%;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  line-height: 1.55;
-}
+  /* A note under the actions, such as the recommended size, takes a line of its own below the buttons. */
+  .describedActions {
+    align-items: center;
+  }
 
-.editorItem.is-poster .editorPreview {
-  max-width: 224px;
-  aspect-ratio: 2 / 3;
-}
-
-.editorItem.is-backdrop .editorPreview {
-  aspect-ratio: 5 / 2;
-}
-
-.editorPreview img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.cropViewport {
-  position: relative;
-  display: grid;
-  margin: 0 auto;
-  overflow: hidden;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: var(--black);
-  isolation: isolate;
-}
-
-.cropViewport.is-poster {
-  width: min(360px, 100%, 42dvh);
-  aspect-ratio: 7 / 10;
-}
-
-.cropViewport.is-backdrop {
-  width: min(620px, 100%, 83dvh);
-  aspect-ratio: 5 / 3;
-}
-
-.cropViewport.is-homeBackground,
-.cropViewport.is-listCover {
-  width: min(620px, 100%, 88dvh);
-  aspect-ratio: 16 / 9;
-}
-
-.cropViewport.isDragging .cropSurface {
-  cursor: grabbing;
-}
-
-.cropViewport.isBusy .cropSurface {
-  cursor: wait;
-  pointer-events: none;
-}
-
-.cropSurface:focus-visible {
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-
-.cropViewport > :global(.loadingSpinner) {
-  z-index: 3;
-  color: var(--text-inverse);
-}
-
-.cropImage {
-  user-select: none;
-}
-
-.focusStage {
-  display: grid;
-}
-
-.focusSelector {
-  position: relative;
-  display: block;
-  width: min(620px, 100%);
-  margin-inline: auto;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--black);
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.focusSelector:disabled {
-  cursor: wait;
-}
-
-.focusSelector > img,
-.focusPreview img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  user-select: none;
-  pointer-events: none;
-}
-
-.focusSelector > :global(.loadingSpinner) {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  color: var(--text-inverse);
-}
-
-.focusMarker {
-  position: absolute;
-  z-index: 3;
-  width: 34px;
-  height: 34px;
-  border: 2px solid var(--text-inverse);
-  border-radius: var(--radius-circle);
-  background: rgba(0, 0, 0, 0.48);
-  color: var(--text-inverse);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.focusMarker::before,
-.focusMarker::after {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  background: currentColor;
-  content: "";
-  transform: translate(-50%, -50%);
-}
-
-.focusMarker::before {
-  width: 12px;
-  height: 2px;
-}
-
-.focusMarker::after {
-  width: 2px;
-  height: 12px;
-}
-
-.focusPreviews {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 14px;
-  width: min(620px, 100%);
-  margin: 16px auto 0;
-}
-
-.focusPreviews.is-listCover {
-  grid-template-columns: 1fr;
-}
-
-.focusPreview.is-listCover {
-  aspect-ratio: 2 / 1;
-}
-
-.focusPreviews figure {
-  min-width: 0;
-  margin: 0;
-}
-
-.focusPreviews figcaption {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 7px;
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.focusPreviews figcaption small {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.focusPreview {
-  width: 100%;
-  overflow: hidden;
-  border-radius: var(--radius-control);
-  background: var(--media-placeholder);
-}
-
-.focusPreview.is-pc {
-  aspect-ratio: 4 / 1;
-}
-
-.focusPreview.is-mobile {
-  aspect-ratio: 11 / 5;
-}
-
-.focusActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.focusActions > :first-child {
-  margin-right: auto;
-}
-
-.commitActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.cropZoom {
-  display: grid;
-  grid-template-columns: auto 36px minmax(0, 1fr) 36px 48px;
-  align-items: center;
-  gap: 10px;
-  margin-top: 18px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.cropZoom :global(.iconButton) {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  background: var(--control);
-  color: var(--text);
-}
-
-.cropZoom input {
-  appearance: none;
-  width: 100%;
-  height: 24px;
-  margin: 0;
-  outline: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.cropZoom input::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--track);
-}
-
-.cropZoom input::-webkit-slider-thumb {
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -7px;
-  border: 0;
-  border-radius: var(--radius-circle);
-  background: var(--text);
-  box-shadow: 0 0 0 3px var(--panel);
-}
-
-.cropZoom input::-moz-range-track {
-  height: 4px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--track);
-}
-
-.cropZoom input::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: var(--radius-circle);
-  background: var(--text);
-  box-shadow: 0 0 0 3px var(--panel);
-}
-
-.cropZoom input:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
-}
-
-.cropZoom input:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
-}
-
-.cropZoom output {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.cropActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.cropActions > :first-child {
-  margin-right: auto;
-}
-
-@media (max-width: 720px) {
+  .actionsDescription {
+    flex: 1 0 100%;
+    width: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--font-size-label);
+    line-height: 1.55;
+  }
 
   .editorItem.is-poster .editorPreview {
-    max-width: 180px;
+    max-width: 224px;
+    aspect-ratio: 2 / 3;
   }
-}
 
-@media (max-width: 520px) {
+  .editorItem.is-backdrop .editorPreview {
+    aspect-ratio: 5 / 2;
+  }
+
+  .editorPreview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .cropViewport {
+    position: relative;
+    display: grid;
+    margin: 0 auto;
+    overflow: hidden;
+    place-items: center;
+    border-radius: var(--radius-control);
+    background: var(--black);
+    isolation: isolate;
+  }
+
+  .cropViewport.is-poster {
+    width: min(360px, 100%, 42dvh);
+    aspect-ratio: 7 / 10;
+  }
+
+  .cropViewport.is-backdrop {
+    width: min(620px, 100%, 83dvh);
+    aspect-ratio: 5 / 3;
+  }
+
+  .cropViewport.is-homeBackground,
+  .cropViewport.is-listCover {
+    width: min(620px, 100%, 88dvh);
+    aspect-ratio: 16 / 9;
+  }
+
+  .cropViewport.isDragging .cropSurface {
+    cursor: grabbing;
+  }
+
+  .cropViewport.isBusy .cropSurface {
+    cursor: wait;
+    pointer-events: none;
+  }
+
+  .cropSurface:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  .cropViewport > :global(.loadingSpinner) {
+    z-index: 3;
+    color: var(--text-inverse);
+  }
+
+  .cropImage {
+    user-select: none;
+  }
+
+  .focusStage {
+    display: grid;
+  }
+
+  .focusSelector {
+    position: relative;
+    display: block;
+    width: min(620px, 100%);
+    margin-inline: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--black);
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .focusSelector:disabled {
+    cursor: wait;
+  }
+
+  .focusSelector > img,
+  .focusPreview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .focusSelector > :global(.loadingSpinner) {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    color: var(--text-inverse);
+  }
+
+  .focusMarker {
+    position: absolute;
+    z-index: 3;
+    width: 34px;
+    height: 34px;
+    border: 2px solid var(--text-inverse);
+    border-radius: var(--radius-circle);
+    background: rgba(0, 0, 0, 0.48);
+    color: var(--text-inverse);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .focusMarker::before,
+  .focusMarker::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    background: currentColor;
+    content: "";
+    transform: translate(-50%, -50%);
+  }
+
+  .focusMarker::before {
+    width: 12px;
+    height: 2px;
+  }
+
+  .focusMarker::after {
+    width: 2px;
+    height: 12px;
+  }
+
   .focusPreviews {
-    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 14px;
+    width: min(620px, 100%);
+    margin: 16px auto 0;
+  }
+
+  .focusPreviews.is-listCover {
+    grid-template-columns: 1fr;
+  }
+
+  .focusPreview.is-listCover {
+    aspect-ratio: 2 / 1;
+  }
+
+  .focusPreviews figure {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .focusPreviews figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 7px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .focusPreviews figcaption small {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .focusPreview {
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    background: var(--media-placeholder);
+  }
+
+  .focusPreview.is-pc {
+    aspect-ratio: 4 / 1;
+  }
+
+  .focusPreview.is-mobile {
+    aspect-ratio: 11 / 5;
   }
 
   .focusActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .focusActions > :first-child {
+    margin-right: auto;
+  }
+
+  .commitActions {
+    display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-left: auto;
   }
 
   .cropZoom {
-    grid-template-columns: 36px minmax(0, 1fr) 36px 44px;
+    display: grid;
+    grid-template-columns: auto 36px minmax(0, 1fr) 36px 48px;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
   }
 
-  .cropZoom > span:first-child {
-    display: none;
+  .cropZoom :global(.iconButton) {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: var(--control);
+    color: var(--text);
+  }
+
+  .cropZoom input {
+    appearance: none;
+    width: 100%;
+    height: 24px;
+    margin: 0;
+    outline: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .cropZoom input::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--track);
+  }
+
+  .cropZoom input::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -7px;
+    border: 0;
+    border-radius: var(--radius-circle);
+    background: var(--text);
+    box-shadow: 0 0 0 3px var(--panel);
+  }
+
+  .cropZoom input::-moz-range-track {
+    height: 4px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--track);
+  }
+
+  .cropZoom input::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border: 0;
+    border-radius: var(--radius-circle);
+    background: var(--text);
+    box-shadow: 0 0 0 3px var(--panel);
+  }
+
+  .cropZoom input:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+  }
+
+  .cropZoom input:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+  }
+
+  .cropZoom output {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
   }
 
   .cropActions {
-    flex-wrap: wrap;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .cropActions > :first-child {
+    margin-right: auto;
+  }
+
+  @media (max-width: 720px) {
+
+    .editorItem.is-poster .editorPreview {
+      max-width: 180px;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .focusPreviews {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .focusActions {
+      flex-wrap: wrap;
+    }
+
+    .cropZoom {
+      grid-template-columns: 36px minmax(0, 1fr) 36px 44px;
+    }
+
+    .cropZoom > span:first-child {
+      display: none;
+    }
+
+    .cropActions {
+      flex-wrap: wrap;
+    }
   }
 }

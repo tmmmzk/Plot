@@ -1,194 +1,198 @@
 /* Search result cards and the search results screen. */
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 190px));
-  gap: 30px 28px;
-  width: 100%;
-}
+@layer base, components;
 
-.card {
-  display: grid;
-  align-content: start;
-  min-width: 0;
-  width: 190px;
-}
-
-.grid > .card {
-  width: 100%;
-}
-
-.grid .poster {
-  height: auto;
-  aspect-ratio: 2 / 3;
-}
-
-.poster {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 285px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 17px;
-  background: var(--media-placeholder);
-}
-
-.poster img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: opacity var(--motion-hover) var(--ease-ui);
-}
-
-.poster:hover img {
-  opacity: 0.88;
-}
-
-.resultTitle {
-  min-width: 0;
-  width: 100%;
-  margin-top: 12px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.resultTitle > span {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.resultTitle.is-multiline {
-  white-space: normal;
-}
-
-.resultTitle.is-multiline > span {
-  display: -webkit-box;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.card.is-rail {
-  flex: 0 0 190px;
-  scroll-snap-align: start;
-}
-
-.card.is-rail .poster {
-  height: auto;
-  aspect-ratio: 2 / 3;
-}
-
-.resultSummary {
-  display: -webkit-box;
-  min-width: 0;
-  min-height: 3em;
-  max-width: 100%;
-  margin-top: 6px;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.action {
-  margin-top: 12px;
-}
-
-.grid .action {
-  min-width: 0;
-  width: 100%;
-}
-
-/* Loading placeholders keep a result card's shape: one or two title lines, two meta lines, and the action. */
-.skeletonTitleGroup {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  width: 100%;
-  min-height: 15px;
-  margin-top: 12px;
-}
-
-.skeletonTitleGroup.skeletonTwoLineTitle {
-  min-height: 38px;
-}
-
-.skeletonTitle {
-  width: 78%;
-  height: 15px;
-}
-
-.skeletonTitleSecondary {
-  width: 56%;
-}
-
-.skeletonMetaGroup {
-  display: grid;
-  align-content: start;
-  gap: 5px;
-  width: 100%;
-  min-height: 36px;
-  margin-top: 6px;
-}
-
-.skeletonMeta {
-  width: 92%;
-  height: 12px;
-}
-
-.skeletonMetaSecondary {
-  width: 68%;
-}
-
-.skeletonAction {
-  width: 100%;
-  height: var(--button-height-compact);
-  margin-top: 12px;
-  border-radius: var(--button-radius-compact);
-}
-
-@media (max-width: 720px) {
-  .card {
+@layer components {
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 190px));
+    gap: 30px 28px;
     width: 100%;
   }
 
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 26px 14px;
+  .card {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    width: 190px;
   }
 
-  .card.is-rail {
-    flex-basis: clamp(152px, 42vw, 164px);
-    width: auto;
+  .grid > .card {
+    width: 100%;
+  }
+
+  .grid .poster {
+    height: auto;
+    aspect-ratio: 2 / 3;
   }
 
   .poster {
-    height: auto;
-    max-height: 310px;
-    aspect-ratio: 2 / 3;
-    border-radius: 15px;
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 285px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 17px;
+    background: var(--media-placeholder);
+  }
+
+  .poster img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity var(--motion-hover) var(--ease-ui);
+  }
+
+  .poster:hover img {
+    opacity: 0.88;
   }
 
   .resultTitle {
-    font-size: 14px;
+    min-width: 0;
+    width: 100%;
+    margin-top: 12px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .resultTitle > span {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .resultTitle.is-multiline {
+    white-space: normal;
+  }
+
+  .resultTitle.is-multiline > span {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .card.is-rail {
+    flex: 0 0 190px;
+    scroll-snap-align: start;
+  }
+
+  .card.is-rail .poster {
+    height: auto;
+    aspect-ratio: 2 / 3;
+  }
+
+  .resultSummary {
+    display: -webkit-box;
+    min-width: 0;
+    min-height: 3em;
+    max-width: 100%;
+    margin-top: 6px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .action {
+    margin-top: 12px;
+  }
+
+  .grid .action {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Loading placeholders keep a result card's shape: one or two title lines, two meta lines, and the action. */
+  .skeletonTitleGroup {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    width: 100%;
+    min-height: 15px;
+    margin-top: 12px;
+  }
+
+  .skeletonTitleGroup.skeletonTwoLineTitle {
+    min-height: 38px;
+  }
+
+  .skeletonTitle {
+    width: 78%;
+    height: 15px;
+  }
+
+  .skeletonTitleSecondary {
+    width: 56%;
+  }
+
+  .skeletonMetaGroup {
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    width: 100%;
+    min-height: 36px;
+    margin-top: 6px;
+  }
+
+  .skeletonMeta {
+    width: 92%;
+    height: 12px;
+  }
+
+  .skeletonMetaSecondary {
+    width: 68%;
+  }
+
+  .skeletonAction {
+    width: 100%;
+    height: var(--button-height-compact);
+    margin-top: 12px;
+    border-radius: var(--button-radius-compact);
+  }
+
+  @media (max-width: 720px) {
+    .card {
+      width: 100%;
+    }
+
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px 14px;
+    }
+
+    .card.is-rail {
+      flex-basis: clamp(152px, 42vw, 164px);
+      width: auto;
+    }
+
+    .poster {
+      height: auto;
+      max-height: 310px;
+      aspect-ratio: 2 / 3;
+      border-radius: 15px;
+    }
+
+    .resultTitle {
+      font-size: 14px;
+    }
   }
 }

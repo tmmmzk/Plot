@@ -1,61 +1,65 @@
 /* A form laid out in a dialog: two columns of larger fields that become one on a phone, and a row of
    buttons at the end. */
 
-.form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 18px 16px;
-}
+@layer base, components;
 
-.form.single {
-  grid-template-columns: 1fr;
-}
-
-.form :global(.formField) {
-  gap: 8px;
-}
-
-.form :global(.formFieldLabel) {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.form :global(.formControl) {
-  max-width: 100%;
-  height: 48px;
-  background-color: var(--control);
-  color: var(--text);
-  font-size: 15px;
-}
-
-.form :global(.formControl):focus {
-  background-color: var(--control-focus);
-  box-shadow: inset 0 0 0 1.5px var(--focus-ring);
-}
-
-.form textarea:global(.formControl) {
-  min-height: 104px;
-}
-
-.actions {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-@media (max-width: 720px) {
+@layer components {
   .form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 18px 16px;
+  }
+
+  .form.single {
     grid-template-columns: 1fr;
   }
 
-  .actions {
-    grid-column: auto;
+  .form :global(.formField) {
+    gap: 8px;
+  }
+
+  .form :global(.formFieldLabel) {
+    font-size: 13px;
+    font-weight: 700;
   }
 
   .form :global(.formControl) {
-    font-size: 16px;
+    max-width: 100%;
+    height: 48px;
+    background-color: var(--control);
+    color: var(--text);
+    font-size: 15px;
+  }
+
+  .form :global(.formControl):focus {
+    background-color: var(--control-focus);
+    box-shadow: inset 0 0 0 1.5px var(--focus-ring);
+  }
+
+  .form textarea:global(.formControl) {
+    min-height: 104px;
+  }
+
+  .actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+
+  @media (max-width: 720px) {
+    .form {
+      grid-template-columns: 1fr;
+    }
+
+    .actions {
+      grid-column: auto;
+    }
+
+    .form :global(.formControl) {
+      font-size: 16px;
+    }
   }
 }

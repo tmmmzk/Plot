@@ -5,280 +5,284 @@
  * --dialog-header-space (the gap under the header) and --dialog-actions-space (the gap above `DialogActions`).
  */
 
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  overflow-y: auto;
-  background: var(--overlay);
-  animation: global(backdropReveal) 180ms var(--ease-ui) both;
-}
+@layer base, components;
 
-.panel {
-  position: relative;
-  width: min(var(--dialog-width, 720px), 100%);
-  height: var(--dialog-height, auto);
-  max-height: var(--dialog-max-height, calc(100dvh - 48px));
-  overflow: var(--dialog-overflow, visible auto);
-  padding: var(--dialog-padding, 30px);
-  border-radius: var(--radius-large);
-  background: var(--panel);
-  box-shadow: 0 28px 80px rgba(27, 27, 24, 0.22);
-  transform-origin: center;
-  animation: global(dialogReveal) var(--motion-surface) var(--ease-spring-smooth) both;
-}
-
-.panel:focus {
-  outline: 0;
-}
-
-/* A new stage fades its content without replaying the panel's entry animation. */
-.panel.stageTransitioning > :not(.header) {
-  animation: global(dialogStageReveal) var(--motion-control) var(--ease-ui) both;
-}
-
-.backdrop.closing {
-  pointer-events: none;
-  animation: global(backdropDismiss) 180ms var(--ease-exit) both;
-}
-
-.backdrop.closing .panel {
-  animation: global(dialogDismiss) 180ms var(--ease-exit) both;
-}
-
-/* Leaving for another dialog: the backdrop stays and the next panel follows right after. */
-.panel.swapOut {
-  pointer-events: none;
-  animation: global(dialogDismiss) 100ms var(--ease-exit) both;
-}
-
-/* A yes/no question stacked over an open dialog, on a lighter second backdrop. */
-.backdrop.confirmBackdrop {
-  z-index: 210;
-  background: color-mix(in srgb, var(--overlay) 60%, transparent);
-}
-
-.header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  min-height: 38px;
-  margin-bottom: var(--dialog-header-space, 26px);
-}
-
-.header h2 {
-  min-width: 0;
-  margin: 0;
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.close {
-  display: grid;
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
-  margin-left: auto;
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: 13px;
-  background: var(--control);
-  color: var(--text);
-}
-
-.back {
-  display: grid;
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: 13px;
-  background: var(--control);
-  color: var(--text);
-}
-
-.back svg {
-  display: block;
-  width: 15px;
-  height: 15px;
-}
-
-.panel.compact {
-  width: min(var(--dialog-width, 460px), 100%);
-  padding: var(--dialog-padding, 24px);
-}
-
-/* The row of buttons that ends a dialog. */
-.actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-  margin-top: var(--dialog-actions-space, 24px);
-}
-
-.actions > span {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.compact .header {
-  margin-bottom: var(--dialog-header-space, 20px);
-}
-
-.compact .header h2 {
-  font-size: 20px;
-  line-height: 1.4;
-}
-
-.question {
-  display: grid;
-  gap: 24px;
-}
-
-.questionBody {
-  display: grid;
-  gap: 8px;
-  overflow-wrap: anywhere;
-}
-
-.questionSubject {
-  margin: 0;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.5;
-}
-
-.questionCopy {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.65;
-}
-
-.questionActions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.questionActions :global(.actionButton) {
-  width: 100%;
-  min-width: 0;
-  padding: 12px 8px;
-  line-height: 1.4;
-}
-
-.close svg {
-  display: block;
-  width: 15px;
-  height: 15px;
-}
-
-.close:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-/* A picture shown on its own: no panel, the title kept for screen readers, and the close button over
-   the picture. */
-.panel.media {
-  width: fit-content;
-  max-width: 90vw;
-  max-height: 94dvh;
-  overflow: visible;
-  padding: 0;
-  background: transparent;
-  color: var(--text-inverse);
-  box-shadow: none;
-}
-
-.media .header {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  pointer-events: none;
-}
-
-.media .header h2 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.media .close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  background: rgba(0, 0, 0, 0.58);
-  color: var(--text-inverse);
-  pointer-events: auto;
-}
-
-@media (max-width: 720px) {
+@layer components {
   .backdrop {
-    align-items: center;
-    padding: calc(20px + env(safe-area-inset-top, 0px)) var(--mobile-page-gutter) calc(20px + env(safe-area-inset-bottom, 0px));
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    overflow-y: auto;
+    background: var(--overlay);
+    animation: global(backdropReveal) 180ms var(--ease-ui) both;
   }
+
   .panel {
-    width: min(var(--dialog-width, 680px), 100%);
-    max-height: var(--dialog-max-height, calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
-    padding: var(--dialog-padding, 26px 22px);
-    border-radius: 20px;
-    box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
+    position: relative;
+    width: min(var(--dialog-width, 720px), 100%);
+    height: var(--dialog-height, auto);
+    max-height: var(--dialog-max-height, calc(100dvh - 48px));
+    overflow: var(--dialog-overflow, visible auto);
+    padding: var(--dialog-padding, 30px);
+    border-radius: var(--radius-large);
+    background: var(--panel);
+    box-shadow: 0 28px 80px rgba(27, 27, 24, 0.22);
+    transform-origin: center;
+    animation: global(dialogReveal) var(--motion-surface) var(--ease-spring-smooth) both;
   }
-  /* Both panels fill the width here; inset the question so it sits inside the dialog below. */
+
+  .panel:focus {
+    outline: 0;
+  }
+
+  /* A new stage fades its content without replaying the panel's entry animation. */
+  .panel.stageTransitioning > :not(.header) {
+    animation: global(dialogStageReveal) var(--motion-control) var(--ease-ui) both;
+  }
+
+  .backdrop.closing {
+    pointer-events: none;
+    animation: global(backdropDismiss) 180ms var(--ease-exit) both;
+  }
+
+  .backdrop.closing .panel {
+    animation: global(dialogDismiss) 180ms var(--ease-exit) both;
+  }
+
+  /* Leaving for another dialog: the backdrop stays and the next panel follows right after. */
+  .panel.swapOut {
+    pointer-events: none;
+    animation: global(dialogDismiss) 100ms var(--ease-exit) both;
+  }
+
+  /* A yes/no question stacked over an open dialog, on a lighter second backdrop. */
   .backdrop.confirmBackdrop {
-    padding-inline: calc(var(--mobile-page-gutter) + 16px);
+    z-index: 210;
+    background: color-mix(in srgb, var(--overlay) 60%, transparent);
+  }
+
+  .header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 38px;
+    margin-bottom: var(--dialog-header-space, 26px);
+  }
+
+  .header h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+  }
+
+  .close {
+    display: grid;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    margin-left: auto;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 13px;
+    background: var(--control);
+    color: var(--text);
+  }
+
+  .back {
+    display: grid;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 13px;
+    background: var(--control);
+    color: var(--text);
+  }
+
+  .back svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+  }
+
+  .panel.compact {
+    width: min(var(--dialog-width, 460px), 100%);
+    padding: var(--dialog-padding, 24px);
+  }
+
+  /* The row of buttons that ends a dialog. */
+  .actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    margin-top: var(--dialog-actions-space, 24px);
+  }
+
+  .actions > span {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .compact .header {
+    margin-bottom: var(--dialog-header-space, 20px);
+  }
+
+  .compact .header h2 {
+    font-size: 20px;
+    line-height: 1.4;
+  }
+
+  .question {
+    display: grid;
+    gap: 24px;
+  }
+
+  .questionBody {
+    display: grid;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .questionSubject {
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .questionCopy {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .questionActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .questionActions :global(.actionButton) {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 8px;
+    line-height: 1.4;
+  }
+
+  .close svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+  }
+
+  .close:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  /* A picture shown on its own: no panel, the title kept for screen readers, and the close button over
+     the picture. */
+  .panel.media {
+    width: fit-content;
+    max-width: 90vw;
+    max-height: 94dvh;
+    overflow: visible;
+    padding: 0;
+    background: transparent;
+    color: var(--text-inverse);
+    box-shadow: none;
+  }
+
+  .media .header {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .media .header h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   .media .close {
-    top: 10px;
-    right: 10px;
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(0, 0, 0, 0.58);
+    color: var(--text-inverse);
+    pointer-events: auto;
   }
 
-  /* A sheet rises from the bottom edge on a phone; elsewhere it is an ordinary dialog. */
-  .backdrop.sheetBackdrop {
-    display: grid;
-    align-items: end;
-    padding: 0;
-  }
+  @media (max-width: 720px) {
+    .backdrop {
+      align-items: center;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) var(--mobile-page-gutter) calc(20px + env(safe-area-inset-bottom, 0px));
+    }
+    .panel {
+      width: min(var(--dialog-width, 680px), 100%);
+      max-height: var(--dialog-max-height, calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+      padding: var(--dialog-padding, 26px 22px);
+      border-radius: 20px;
+      box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
+    }
+    /* Both panels fill the width here; inset the question so it sits inside the dialog below. */
+    .backdrop.confirmBackdrop {
+      padding-inline: calc(var(--mobile-page-gutter) + 16px);
+    }
 
-  .panel.sheet {
-    width: min(var(--dialog-width, 560px), 100%);
-    max-height: min(72dvh, 620px);
-    padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
-    border-radius: 24px 24px 0px 0px;
-    transform-origin: bottom center;
-    animation: dialogSheetReveal 220ms var(--ease-spring-smooth) both;
-  }
+    .media .close {
+      top: 10px;
+      right: 10px;
+    }
 
-  .backdrop.closing .panel.sheet {
-    animation: dialogSheetDismiss 180ms var(--ease-exit) both;
-  }
+    /* A sheet rises from the bottom edge on a phone; elsewhere it is an ordinary dialog. */
+    .backdrop.sheetBackdrop {
+      display: grid;
+      align-items: end;
+      padding: 0;
+    }
 
-  .sheet .header {
-    margin-bottom: 16px;
-  }
+    .panel.sheet {
+      width: min(var(--dialog-width, 560px), 100%);
+      max-height: min(72dvh, 620px);
+      padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+      border-radius: 24px 24px 0px 0px;
+      transform-origin: bottom center;
+      animation: dialogSheetReveal 220ms var(--ease-spring-smooth) both;
+    }
 
-  .sheet .header h2 {
-    font-size: 18px;
+    .backdrop.closing .panel.sheet {
+      animation: dialogSheetDismiss 180ms var(--ease-exit) both;
+    }
+
+    .sheet .header {
+      margin-bottom: 16px;
+    }
+
+    .sheet .header h2 {
+      font-size: 18px;
+    }
   }
 }
 
