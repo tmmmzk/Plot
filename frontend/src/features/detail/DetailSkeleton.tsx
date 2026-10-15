@@ -1,4 +1,5 @@
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
+import { DetailSection } from "../../components/ui/DetailSection";
 import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -65,7 +66,7 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
 
       <div className={cx(detailStyles.body, isLibrary ? detailStyles.libraryDetailBody : detailStyles.catalogDetailBody, "detailSkeletonBody")}>
         {isLibrary && <div className={detailStyles.primary}>
-          <section className={cx(detailStyles.recordsSection, "detailSection")}>
+          <DetailSection className={detailStyles.recordsSection}>
             <div className={detailStyles.sectionHeading}>
               <SkeletonBlock className={detailStyles.skeletonSectionTitle} />
               <div className={detailStyles.headingActions}>
@@ -82,15 +83,15 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
                 </article>
               ))}
             </div>
-          </section>
+          </DetailSection>
         </div>}
         <div className={detailStyles.aside}>
-          <section className={cx(detailStyles.factsSection, "detailSection")}>
+          <DetailSection className={detailStyles.factsSection}>
             <SkeletonBlock className={detailStyles.skeletonSectionTitle} />
             <dl className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
               <FactSkeletonRows rows={7} />
             </dl>
-          </section>
+          </DetailSection>
         </div>
       </div>
     </SkeletonRegion>

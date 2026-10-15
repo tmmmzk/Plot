@@ -10,7 +10,7 @@ import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { MediaItem } from "../../types/library";
 import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { IconButton, OverflowText, Tooltip } from "../../components/ui";
+import { DetailSection, IconButton, OverflowText, Tooltip } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -225,7 +225,7 @@ export function GameTimeToBeatSection({ game }: { game: GameDetails | null | und
   if (!availableMetrics.length) return null;
 
   return (
-    <section className={cx(detailStyles.timeToBeatSection, "detailSection")}>
+    <DetailSection className={detailStyles.timeToBeatSection}>
       <div className={detailStyles.sectionHeading}>
         <h2>예상 플레이타임</h2>
         <span className={detailStyles.timeToBeatSource}>
@@ -240,7 +240,7 @@ export function GameTimeToBeatSection({ game }: { game: GameDetails | null | und
           </article>
         ))}
       </div>
-    </section>
+    </DetailSection>
   );
 }
 

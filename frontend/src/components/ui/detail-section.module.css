@@ -1,0 +1,28 @@
+/* A titled block in a content page, such as the facts or records of a work, or the works of a list. A
+   page can set the heading size with --detail-section-heading-size. */
+
+@layer base, components;
+
+@layer components {
+  .section {
+    display: grid;
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .section h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--detail-section-heading-size, 19px);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  @media (max-width: 720px) {
+    .section h2 {
+      font-size: var(--detail-section-heading-size, 18px);
+    }
+  }
+}

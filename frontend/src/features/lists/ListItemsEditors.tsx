@@ -12,7 +12,7 @@ import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterPresentation, PosterSummary } from "../../components/poster/PosterLayout";
 import { SearchResultAction } from "../../components/search/SearchLayout";
-import { ActionButton, IconButton, LoadingSpinner, Notice, PosterShelfSkeleton, SegmentedControl, TextInput } from "../../components/ui";
+import { ActionButton, ButtonRow, IconButton, LoadingSpinner, Notice, PosterShelfSkeleton, SegmentedControl, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
@@ -169,10 +169,10 @@ export function ManageListItemsEditor({ error, initial, onCancel, onSave, pendin
   };
   return (
     <div className={styles.manageInline}>
-      <div className="settingsSectionHeading"><h2>작품 관리</h2><div className="artworkEditorActions">
+      <div className={styles.sectionHeading}><h2>작품 관리</h2><ButtonRow>
         <ActionButton disabled={pending} onClick={onCancel}>취소</ActionButton>
         <ActionButton disabled={!changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave(items.map((item) => item.id))} variant="primary">저장</ActionButton>
-      </div></div>
+      </ButtonRow></div>
       {!items.length && <Notice>리스트에 담긴 작품이 없습니다.</Notice>}
       <DndContext collisionDetection={closestCenter} modifiers={[restrictToWindowEdges]} sensors={sensors} onDragEnd={handleDragEnd}>
         <SortableContext items={items.map((item) => item.id)} strategy={rectSortingStrategy}>

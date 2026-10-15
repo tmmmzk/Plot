@@ -87,4 +87,11 @@
     place-items: center;
     border: 0;
   }
+
+  /* A row of buttons that wraps on a narrow screen. */
+  .buttonRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 }

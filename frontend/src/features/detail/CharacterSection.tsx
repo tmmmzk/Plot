@@ -2,7 +2,7 @@ import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
 import { DialogPresence } from "../../components/dialog/DialogPresence";
-import { ActionButton, ActionLink } from "../../components/ui";
+import { ActionButton, ActionLink, DetailSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { cx } from "../../lib/cx";
@@ -31,7 +31,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
   const sourceKey = source.kind === "library" ? `library:${source.mediaId}` : `catalog:${source.result.source.provider}:${source.result.source.id}:${source.result.media_type}`;
   useEffect(() => setOpening(null), [sourceKey]);
   const work = source.kind === "library" ? source.work : source.result.source;
-  return <section className={cx(detailStyles.charactersSection, "detailSection")}>
+  return <DetailSection className={detailStyles.charactersSection}>
     {(["character", "person"] as const).map((kind) => {
       const group = cards.filter((card) => card.kind === kind);
       if (!group.length) return null;
@@ -71,5 +71,5 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
       </DragScrollRail>;
     })}
     <DialogPresence>{opening && <CreditDialog onClose={() => setOpening(null)} onOpenRelated={onOpenRelated} opening={opening} preferences={preferences} source={source} />}</DialogPresence>
-  </section>;
+  </DetailSection>;
 }
