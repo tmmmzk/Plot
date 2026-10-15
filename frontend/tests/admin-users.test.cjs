@@ -17,7 +17,10 @@ function loadManagedUserDialog() {
       FormField: ({ children, label }) => React.createElement('field', { label }, children(label)),
       Notice: () => null,
       OverflowText: ({ children }) => children,
-      Switch: props => React.createElement('switch', props)
+      Switch: props => React.createElement('switch', props),
+      Select: 'select',
+      TextArea: 'textarea',
+      TextInput: 'input'
     }
   }).ManagedUserDialog;
 }

@@ -425,7 +425,7 @@ test('기존 표지 위치를 옮기는 중에 닫으면 저장하지 않은 표
     '../../components/dialog/DestructiveActionConfirm': { DestructiveActionConfirm: () => null },
     '../../components/dialog/DialogFrame': { DialogFrame: props => { frames.push(props); return props.children; } },
     '../../components/dialog/DialogForm': loadSource('src/components/dialog/DialogForm.tsx', {}, { 'react/jsx-runtime': require('react/jsx-runtime') }),
-    '../../components/ui': { ActionButton: () => null, FormField: () => null, Notice: () => null, SegmentedControl: () => null },
+    '../../components/ui': { ActionButton: () => null, FormField: () => null, Notice: () => null, SegmentedControl: () => null, Select: 'select', TextArea: 'textarea', TextInput: 'input' },
     '../../lib/artwork': loadSource('src/lib/artwork.ts'),
     './listMetadataChanges': changes
   });

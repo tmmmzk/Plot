@@ -51,8 +51,8 @@
   animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
-.shareContent :global(.formField) {
-  gap: 8px;
+.shareContent {
+  --field-gap: 8px;
 }
 
 .shareActions {

@@ -7,7 +7,7 @@ import { ApiError } from "../../api/client";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { UserAvatar } from "../../components/layout/AppChrome";
-import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, SettingsSection } from "../../components/ui";
+import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, SettingsSection, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -159,9 +159,8 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
           <form className={settingsStyles.profileForm} onSubmit={submitProfile}>
             <FormField label="이름">
               {(controlId) => (
-                <input
+                <TextInput
                   autoComplete="username"
-                  className="formControl"
                   id={controlId}
                   name="username"
                   onChange={(event) => setUsername(event.target.value)}
@@ -172,9 +171,8 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             </FormField>
             <FormField label="이메일">
               {(controlId) => (
-                <input
+                <TextInput
                   autoComplete="email"
-                  className="formControl"
                   id={controlId}
                   name="email"
                   onChange={(event) => setEmail(event.target.value)}

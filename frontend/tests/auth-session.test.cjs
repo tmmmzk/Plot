@@ -47,7 +47,7 @@ test('logout and every completed login start a new document even with storage bl
       '../../lib/cache': loadSource('src/lib/cache.ts'),
       '../ui': { OverflowText: 'OverflowText' },
       '../ui/FontAwesomeIcon': { FontAwesomeIcon: 'FontAwesomeIcon' },
-      '../../components/ui': { ActionButton: 'ActionButton', FormField: 'FormField', PasswordField: 'PasswordField' },
+      '../../components/ui': { ActionButton: 'ActionButton', FormField: 'FormField', PasswordField: 'PasswordField', TextInput: 'input' },
       '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: 'FontAwesomeIcon' },
     };
     loadSource('src/components/layout/AppChrome.tsx', {}, imports).SidebarProfile({ username: 'A', avatar: '' });

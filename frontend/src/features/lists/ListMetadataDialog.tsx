@@ -6,7 +6,7 @@ import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
 import { DialogForm, DialogFormActions } from "../../components/dialog/DialogForm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice, SegmentedControl } from "../../components/ui";
+import { ActionButton, FormField, Notice, SegmentedControl, TextArea, TextInput } from "../../components/ui";
 import {
   artworkFocusCoordinate,
   artworkSelectionError,
@@ -175,10 +175,10 @@ export function ListMetadataDialog({
           {selectionError && <Notice state="error">{selectionError}</Notice>}
         </div>}
         <FormField label="제목">
-          {(controlId) => <input autoFocus className="formControl" id={controlId} maxLength={160} required value={title} onChange={(event) => setTitle(event.target.value)} />}
+          {(controlId) => <TextInput autoFocus id={controlId} maxLength={160} required value={title} onChange={(event) => setTitle(event.target.value)} />}
         </FormField>
         <FormField label="설명">
-          {(controlId) => <textarea className="formControl" id={controlId} maxLength={10000} placeholder="선택 사항" value={description} onChange={(event) => setDescription(event.target.value)} />}
+          {(controlId) => <TextArea id={controlId} maxLength={10000} placeholder="선택 사항" value={description} onChange={(event) => setDescription(event.target.value)} />}
         </FormField>
         {initial && onConvert && <div className={styles.kindRow}>
           <div className={styles.kindCopy}>

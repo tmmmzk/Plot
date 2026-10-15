@@ -14,7 +14,7 @@ import { AUTH_POSTER_MANIFEST_CACHE_TTL_MS } from "../../lib/cache";
 import { authModeFromLocation, navigateToAuth } from "../../app/routing";
 import { completeAuthTransition } from "../../lib/authSession";
 import { queryKeys } from "../../lib/queryKeys";
-import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField } from "../../components/ui";
+import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, TextInput } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import styles from "./AuthScreen.module.css";
 
@@ -235,18 +235,18 @@ export function AuthScreen() {
         <form className={styles.form} onSubmit={submit}>
           {twoFactorRequired ? (
             <FormField label="인증 코드">{(controlId) =>
-              <input autoComplete="one-time-code" autoFocus className="formControl" id={controlId} maxLength={SECURITY_CODE_MAX_LENGTH} name="one-time-code" required value={securityCode} onChange={(event) => setSecurityCode(event.target.value)} />
+              <TextInput autoComplete="one-time-code" autoFocus id={controlId} maxLength={SECURITY_CODE_MAX_LENGTH} name="one-time-code" required value={securityCode} onChange={(event) => setSecurityCode(event.target.value)} />
             }
             </FormField>
           ) : <>
           {activeMode === "register" && (
             <FormField label="사용자 이름">{(controlId) =>
-              <input autoComplete="username" className="formControl" id={controlId} maxLength={USERNAME_MAX_LENGTH} name="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
+              <TextInput autoComplete="username" id={controlId} maxLength={USERNAME_MAX_LENGTH} name="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
             }
             </FormField>
           )}
           <FormField label="이메일">{(controlId) =>
-            <input autoComplete={activeMode === "login" ? "username webauthn" : "email"} className="formControl" id={controlId} inputMode="email" maxLength={EMAIL_MAX_LENGTH} name={activeMode === "login" ? "username" : "email"} required type={activeMode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
+            <TextInput autoComplete={activeMode === "login" ? "username webauthn" : "email"} id={controlId} inputMode="email" maxLength={EMAIL_MAX_LENGTH} name={activeMode === "login" ? "username" : "email"} required type={activeMode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
           }
           </FormField>
           <PasswordField

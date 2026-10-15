@@ -6,7 +6,7 @@ import { ApiError } from "../../api/client";
 import { getItemCredits } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { FadeScroll } from "../../components/scroll/FadeScroll";
-import { ActionButton, Notice } from "../../components/ui";
+import { ActionButton, Notice, TextInput } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
 import type { CreditCollection, ItemSummary, SearchResult } from "../../types/media";
@@ -143,9 +143,8 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
   const labels = characterSectionLabels(kind);
   const firstLoad = list.isPending || listChanged;
   return <div className={characterStyles.listBody} hidden={hidden}>
-    <input
+    <TextInput
       aria-label={`${labels.itemLabel} 이름 검색`}
-      className="formControl"
       onChange={(event) => setInput(event.target.value)}
       placeholder="이름 검색"
       type="search"

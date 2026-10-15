@@ -2,7 +2,7 @@ import { faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-ic
 import { type ChangeEvent, type FormEvent } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice } from "../../components/ui";
+import { ActionButton, FormField, Notice, Select, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { NotificationProvider } from "../../types/notifications";
 import {
@@ -30,12 +30,11 @@ function ConnectionFields({ draft, provider, setDraft }: {
   return <div className={notificationStyles.emailFields}>
     {configuration.rows.map((row, rowIndex) => <div className={rowClassName(row.length)} key={rowIndex}>
       {row.map((field) => <FormField label={field.label} key={field.key}>{(controlId) => field.options
-        ? <select className="formControl" id={controlId} onChange={change(field.key)} value={draft[field.key]}>
+        ? <Select id={controlId} onChange={change(field.key)} value={draft[field.key]}>
           {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-        : <input
+        </Select>
+        : <TextInput
           autoComplete={field.autoComplete ?? (field.type === "password" ? "new-password" : undefined)}
-          className="formControl"
           id={controlId}
           max={field.max}
           min={field.min}
@@ -70,9 +69,9 @@ export function NotificationConnectionDialog({ draft, error, onChangeProvider, o
     title="알림 추가"
   >
     <form className={notificationStyles.channelForm} onSubmit={onSubmit}>
-      <FormField label="전송 수단">{(controlId) => <select className="formControl" id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
+      <FormField label="전송 수단">{(controlId) => <Select id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
         {providerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>}</FormField>
+      </Select>}</FormField>
       <ConnectionFields draft={draft} provider={provider} setDraft={setDraft} />
       {error && <Notice state="error">{error}</Notice>}
       <div className={cx(notificationStyles.dialogActions, notificationStyles["is-end"])}>

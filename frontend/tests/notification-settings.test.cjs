@@ -130,7 +130,7 @@ test('테스트 알림 응답이 갱신되어도 편집 중인 일정은 유지�
     './notificationSchedule': schedule,
     '../../components/dialog/DialogFrame': { DialogFrame: pass },
     '../../components/dialog/DestructiveActionConfirm': { DestructiveActionConfirm: pass },
-    '../../components/ui': { ActionButton: 'button', FormField: ({ children, label }) => children(label), Notice: pass, OverflowText: pass, Switch: 'input', TokenSelect: () => null },
+    '../../components/ui': { ActionButton: 'button', FormField: ({ children, label }) => children(label), Notice: pass, OverflowText: pass, Select: 'select', Switch: 'input', TextInput: 'input', TokenSelect: () => null },
     '../../lib/mediaDefinitions': { mediaTypeLabels: {} }
   });
   let saved;

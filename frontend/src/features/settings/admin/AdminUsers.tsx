@@ -14,7 +14,7 @@ import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { useToast } from "../../../components/feedback/Toast";
 import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types/auth";
-import { ActionButton, FormField, Notice, OverflowText, SettingsSection, Switch } from "../../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText, Select, SettingsSection, Switch, TextInput } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryKeys";
 import { cx } from "../../../lib/cx";
 import settingsStyles from "../settings.module.css";
@@ -232,19 +232,19 @@ function ManagedUserCreateDialog({
       <form className={settingsStyles.managedUserDialogForm} onSubmit={submit}>
         <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
         <div className={settingsStyles.managedUserFormGrid}>
-          <FormField label="사용자 이름">{(controlId) => <input autoComplete="off" className="formControl" id={controlId} onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
-          <FormField label="이메일">{(controlId) => <input autoComplete="off" className="formControl" id={controlId} onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
-          <FormField label="초기 비밀번호">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />}</FormField>
-          <FormField label="초기 비밀번호 확인">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setPasswordConfirmation(event.target.value)} required type="password" value={passwordConfirmation} />}</FormField>
+          <FormField label="사용자 이름">{(controlId) => <TextInput autoComplete="off" id={controlId} onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
+          <FormField label="이메일">{(controlId) => <TextInput autoComplete="off" id={controlId} onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
+          <FormField label="초기 비밀번호">{(controlId) => <TextInput autoComplete="new-password" id={controlId} onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />}</FormField>
+          <FormField label="초기 비밀번호 확인">{(controlId) => <TextInput autoComplete="new-password" id={controlId} onChange={(event) => setPasswordConfirmation(event.target.value)} required type="password" value={passwordConfirmation} />}</FormField>
           {currentUser.is_superuser && (
             <FormField label="역할">{(controlId) => (
-              <select className="formControl" id={controlId} onChange={(event) => setRole(event.target.value as "user" | "admin")} value={role}>
+              <Select id={controlId} onChange={(event) => setRole(event.target.value as "user" | "admin")} value={role}>
                 <option value="user">사용자</option>
                 <option value="admin">관리자</option>
-              </select>
+              </Select>
             )}</FormField>
           )}
-          <FormField className={currentUser.is_superuser ? "" : settingsStyles.managedUserActorPassword} label="현재 관리자 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+          <FormField className={currentUser.is_superuser ? "" : settingsStyles.managedUserActorPassword} label="현재 관리자 비밀번호">{(controlId) => <TextInput autoComplete="current-password" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
         </div>
         {password && passwordConfirmation && !passwordsMatch && <Notice state="error">초기 비밀번호가 일치하지 않습니다</Notice>}
         {role === "admin" && <Notice state="warning">관리자는 사용자 계정과 전역 제공자 설정을 변경할 수 있습니다.</Notice>}
@@ -426,13 +426,13 @@ function ManagedUserEditForm({
         {currentUser.is_superuser && (
           <div className={settingsStyles.managedUserSettingRow}>
             <div><strong>역할</strong></div>
-            <select aria-label="역할" className={cx("formControl", settingsStyles.managedUserRoleSelect)} onChange={(event) => {
+            <Select aria-label="역할" className={settingsStyles.managedUserRoleSelect} onChange={(event) => {
               const nextRole = event.target.value as "user" | "admin";
               setAccount((current) => ({ ...current, role: nextRole }));
             }} value={role}>
               <option value="user">사용자</option>
               <option value="admin">관리자</option>
-            </select>
+            </Select>
           </div>
         )}
         <div className={settingsStyles.managedUserSettingRow}>
@@ -444,7 +444,7 @@ function ManagedUserEditForm({
         </div>
       </div>
 
-      <FormField label="현재 관리자 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+      <FormField label="현재 관리자 비밀번호">{(controlId) => <TextInput autoComplete="current-password" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
       {updateError && <Notice state="error">{updateError}</Notice>}
 
       <div className={settingsStyles.managedUserDialogFooter}>
@@ -497,8 +497,8 @@ function ManagedUserPasswordForm({
       <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
       <p className={settingsStyles.managedUserPasswordDescription}>새 비밀번호를 설정하면 이 사용자의 기존 로그인 세션이 모두 만료됩니다.</p>
       <div className={settingsStyles.managedUserFormGrid}>
-        <FormField label="새 비밀번호">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />}</FormField>
-        <FormField label="새 비밀번호 확인">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setNewPasswordConfirmation(event.target.value)} required type="password" value={newPasswordConfirmation} />}</FormField>
+        <FormField label="새 비밀번호">{(controlId) => <TextInput autoComplete="new-password" id={controlId} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />}</FormField>
+        <FormField label="새 비밀번호 확인">{(controlId) => <TextInput autoComplete="new-password" id={controlId} onChange={(event) => setNewPasswordConfirmation(event.target.value)} required type="password" value={newPasswordConfirmation} />}</FormField>
       </div>
 
       <div className={settingsStyles.managedUserSettingRow}>
@@ -506,7 +506,7 @@ function ManagedUserPasswordForm({
         <Switch checked={resetSecurity} label={`${target.username} 추가 인증 수단 초기화`} onChange={(event) => setResetSecurity(event.target.checked)} />
       </div>
 
-      <FormField label="현재 관리자 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+      <FormField label="현재 관리자 비밀번호">{(controlId) => <TextInput autoComplete="current-password" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
       {newPassword && newPasswordConfirmation && !passwordsMatch && <Notice state="error">새 비밀번호가 일치하지 않습니다</Notice>}
       {error && <Notice state="error">{error}</Notice>}
 

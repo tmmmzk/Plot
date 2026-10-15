@@ -2,7 +2,7 @@ import { faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 
 import { FontAwesomeIcon } from "./FontAwesomeIcon";
-import { FormField } from "./FormField";
+import { FormField, TextInput } from "./FormField";
 import { IconButton } from "./IconButton";
 
 export function PasswordField({
@@ -26,9 +26,8 @@ export function PasswordField({
   return (
     <FormField className="passwordField" label={label}>{(controlId) =>
       <span className="passwordInput">
-        <input
+        <TextInput
           autoComplete={autoComplete}
-          className="formControl"
           disabled={disabled}
           id={controlId}
           maxLength={maxLength}

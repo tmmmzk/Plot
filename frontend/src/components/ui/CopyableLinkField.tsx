@@ -2,7 +2,7 @@ import { faCheck, faCopy } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
 import { FontAwesomeIcon } from "./FontAwesomeIcon";
-import { FormField } from "./FormField";
+import { FormField, TextInput } from "./FormField";
 import { IconButton } from "./IconButton";
 import { Notice } from "./Notice";
 
@@ -43,8 +43,7 @@ export function CopyableLinkField({
 
   return <>
     <FormField label={label}>{(id) => <div className="copyableLinkControl">
-      <input
-        className="formControl"
+      <TextInput
         id={id}
         onFocus={(event) => event.currentTarget.select()}
         readOnly

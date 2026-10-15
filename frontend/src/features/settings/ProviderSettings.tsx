@@ -5,7 +5,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { listProviders, updateProvider } from "../../api/providers";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, FormField, Notice, OverflowText, SettingsSection, Switch } from "../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText, Select, SettingsSection, Switch, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -289,8 +289,7 @@ function ProviderSettingsRow({
                 <div className={providerStyles.localeSetting}>
                   <FormField label="메타데이터 언어">
                     {(controlId) => (
-                      <select
-                        className="formControl"
+                      <Select
                         disabled={updatesDisabled}
                         id={controlId}
                         onChange={(event) => setLocale(event.target.value)}
@@ -304,7 +303,7 @@ function ProviderSettingsRow({
                             {label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     )}
                   </FormField>
                 </div>
@@ -319,9 +318,8 @@ function ProviderSettingsRow({
                     {credentialFields.map((field) => (
                       <FormField key={field.key} label={field.label}>
                         {(controlId) => (
-                          <input
+                          <TextInput
                             autoComplete="new-password"
-                            className="formControl"
                             disabled={updatesDisabled}
                             id={controlId}
                             onChange={(event) => {

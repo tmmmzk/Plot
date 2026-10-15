@@ -151,6 +151,8 @@
 }
 
 .exceptions {
+  --control-background: var(--control-raised);
+
   overflow: hidden;
   border-radius: var(--radius-control);
   background: var(--surface-subtle);
@@ -163,10 +165,6 @@
 
 .exceptions:has(> summary:active) {
   opacity: 0.78;
-}
-
-.settingsForm .exceptions :global(.formControl) {
-  background-color: var(--control-raised);
 }
 
 .exceptions > summary {
