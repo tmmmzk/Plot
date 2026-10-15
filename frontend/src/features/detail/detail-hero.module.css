@@ -519,3 +519,17 @@ button.scoreCard.personal:hover {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
+
+/* Synopsis dialog: plain text under the header. */
+.synopsisDialog {
+  --dialog-header-space: 18px;
+}
+
+.synopsisDialog p {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.7;
+  white-space: pre-line;
+}

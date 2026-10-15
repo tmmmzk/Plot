@@ -2,8 +2,10 @@ import { Fragment, isValidElement, type MutableRefObject, type ReactElement, typ
 import { createPortal } from "react-dom";
 
 import { type DialogLeaveMode, DialogPresenceContext, useDialogBodyLock } from "./dialogPresenceContext";
+import { cx } from "../../lib/cx";
+import styles from "./dialog.module.css";
 
-/** Match the closing backdrop and `.dialogPanel.dialogSwapOut` in dialogs.css. */
+/** Match the closing backdrop and `.panel.swapOut` in dialog.module.css. */
 const CLOSE_MS = 180;
 const SWAP_MS = 100;
 
@@ -90,7 +92,7 @@ export function DialogPresence({ children }: { children?: ReactNode }) {
 
   return createPortal(
     <div
-      className={`modalBackdrop${backdropClassName ? ` ${backdropClassName}` : ""}${closing ? " closing" : ""}`}
+      className={cx(styles.backdrop, backdropClassName, closing && styles.closing)}
       ref={layerRef}
       role="presentation"
       onMouseDown={(event) => {

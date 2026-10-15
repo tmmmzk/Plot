@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { ActionButton, Notice } from "../ui";
+import styles from "./dialog.module.css";
 
 export function DestructiveActionConfirm({
   cancelLabel = "취소",
@@ -27,13 +28,13 @@ export function DestructiveActionConfirm({
   subject?: ReactNode;
 }) {
   return (
-    <div className="destructiveActionConfirm">
-      <div className="destructiveActionConfirmBody">
-        {subject && <p className="destructiveActionConfirmSubject">{subject}</p>}
-        <p className="destructiveActionConfirmCopy">{description}</p>
+    <div className={styles.question}>
+      <div className={styles.questionBody}>
+        {subject && <p className={styles.questionSubject}>{subject}</p>}
+        <p className={styles.questionCopy}>{description}</p>
       </div>
       {error && <Notice state="error">{error}</Notice>}
-      <div className="destructiveActionConfirmActions">
+      <div className={styles.questionActions}>
         <ActionButton data-dialog-close={!onCancel || undefined} data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">{cancelLabel}</ActionButton>
         <ActionButton variant={confirmVariant} loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">
           {confirmLabel}

@@ -4,9 +4,7 @@
 @import "./components/ui/save-button.css";
 @import "./components/layout/mobile-chrome.css";
 @import "./components/artwork/artwork-actions.css";
-@import "./components/dialog/dialog-actions.css";
 @import "./components/ui/detail-section.css";
-@import "./components/dialog/dialogs.css";
 @import "./features/tracking/tracking-dialogs.css";
 @import "./components/ui/settings-section.css";
 @import "./styles/motion.css";

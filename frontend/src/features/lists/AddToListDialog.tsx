@@ -10,6 +10,7 @@ import { cacheMediaList } from "../../lib/listCache";
 import { queryKeys } from "../../lib/queryKeys";
 import type { SearchResult } from "../../types/media";
 import styles from "./lists.module.css";
+import { DialogActions } from "../../components/dialog/DialogActions";
 
 type AddToListTarget =
   | { kind: "library"; mediaId: number }
@@ -101,9 +102,9 @@ export function AddToListDialog({ onClose, target }: {
         </div>
       )}
       {addMutation.error && <Notice state="error">{addMutation.error.message}</Notice>}
-      <div className="dialogActions">
+      <DialogActions>
         <ActionButton data-dialog-close disabled={addMutation.isPending}>닫기</ActionButton>
-      </div>
+      </DialogActions>
     </DialogFrame>
   );
 }

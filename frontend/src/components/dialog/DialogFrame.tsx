@@ -7,8 +7,9 @@ import { isVisibleOverlayElement, trapOverlayTab } from "../../lib/overlay";
 import { DialogConfirm, type DialogQuestion } from "./DialogConfirm";
 import { useDialogPresence } from "./dialogPresenceContext";
 import { cx } from "../../lib/cx";
+import styles from "./dialog.module.css";
 
-/** Matches the closing backdrop animation in dialogs.css. */
+/** Matches the closing backdrop animation in dialog.module.css. */
 const CONFIRM_LEAVE_MS = 180;
 
 /** `discarded` keeps the discard question on screen while the dialog itself leaves. */
@@ -49,7 +50,7 @@ export function DialogFrame({
   children: ReactNode;
   /**
    * The dialog's own content layout. The frame's size comes from `size`, or from the `--dialog-*`
-   * variables in dialogs.css that this class may set.
+   * variables in dialog.module.css that this class may set.
    */
   className?: string;
   backLabel?: string;
@@ -124,7 +125,7 @@ export function DialogFrame({
     return () => window.clearTimeout(timer);
   }, [layer]);
 
-  const backdropClassName = variant === "sheet" ? "dialogSheetBackdrop" : "";
+  const backdropClassName = variant === "sheet" ? styles.sheetBackdrop : "";
   useLayoutEffect(() => {
     if (!leaving) presence.setBackdropClassName(backdropClassName);
   }, [backdropClassName, leaving, presence]);
@@ -181,9 +182,9 @@ export function DialogFrame({
     if (!changed || !panel) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Restart the fade before this frame paints, so the new stage never shows at full opacity first.
-    panel.classList.remove("stageTransitioning");
+    panel.classList.remove(styles.stageTransitioning);
     void panel.offsetWidth;
-    panel.classList.add("stageTransitioning");
+    panel.classList.add(styles.stageTransitioning);
   }, [stage]);
 
   return (
@@ -191,7 +192,7 @@ export function DialogFrame({
       aria-hidden={leaving || undefined}
       aria-labelledby={titleId}
       aria-modal={leaving ? undefined : "true"}
-      className={cx("dialogPanel", size === "compact" && "dialogCompact", variant === "sheet" && "dialogSheet", variant === "media" && "dialogMedia", className, presence.leaving === "swap" && "dialogSwapOut")}
+      className={cx(styles.panel, size === "compact" && styles.compact, variant === "sheet" && styles.sheet, variant === "media" && styles.media, className, presence.leaving === "swap" && styles.swapOut)}
       ref={panelRef}
       role="dialog"
       tabIndex={-1}
@@ -202,18 +203,18 @@ export function DialogFrame({
       onKeyDown={handleKeyDown}
       onAnimationEnd={(event) => {
         // The stage content animates, not the panel, so the end arrives from a child.
-        if (event.animationName === "dialogStageReveal") event.currentTarget.classList.remove("stageTransitioning");
+        if (event.animationName === "dialogStageReveal") event.currentTarget.classList.remove(styles.stageTransitioning);
       }}
       onMouseDown={(event) => event.stopPropagation()}
     >
-      <header className="dialogHeader">
+      <header className={styles.header}>
         {onBack && (
-          <IconButton className="dialogBack" disabled={closeDisabled} label={backLabel} onClick={requestBack}>
+          <IconButton className={styles.back} disabled={closeDisabled} label={backLabel} onClick={requestBack}>
             <FontAwesomeIcon icon={faArrowLeft} />
           </IconButton>
         )}
         <h2 id={titleId}>{title}</h2>
-        <IconButton className="dialogClose" disabled={closeDisabled} label="닫기" onClick={requestClose}>
+        <IconButton className={styles.close} disabled={closeDisabled} label="닫기" onClick={requestClose}>
           <FontAwesomeIcon icon={faXmark} />
         </IconButton>
       </header>

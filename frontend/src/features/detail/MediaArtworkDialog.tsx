@@ -22,6 +22,7 @@ import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/order
 import { queryKeys } from "../../lib/queryKeys";
 import type { ItemChange, MediaItem } from "../../types/library";
 import styles from "./MediaArtworkDialog.module.css";
+import { DialogActions } from "../../components/dialog/DialogActions";
 
 type ArtworkKind = "poster" | "backdrop";
 type CropTarget = { file: File; kind: ArtworkKind };
@@ -223,7 +224,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
                 : saveMutation.error?.message
             )}</Notice>
           )}
-          <div className="dialogActions">
+          <DialogActions>
             <ActionButton
               disabled={busy || !changed}
               loading={saveMutation.isPending}
@@ -233,7 +234,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
             >
               변경 저장
             </ActionButton>
-          </div>
+          </DialogActions>
         </>
       )}
     </DialogFrame>

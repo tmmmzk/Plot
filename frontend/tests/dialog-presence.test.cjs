@@ -210,7 +210,8 @@ test('compact 크기는 패널 클래스로 정하고 다이얼로그 클래스�
     renderer = create(React.createElement(context.DialogPresenceContext.Provider, { value: presenceValue },
       React.createElement(frame.DialogFrame, { onClose() {}, size: 'compact', title: '리스트 삭제' })), { createNodeMock: () => fakePanel() });
   });
-  assert.equal(renderer.root.find(node => node.type === 'section').props.className, 'dialogPanel dialogCompact');
+  // CSS Modules read as their own class names in these tests.
+  assert.equal(renderer.root.find(node => node.type === 'section').props.className, 'panel compact');
 });
 
 function frameHarness({ dirty = false, closeDisabled = false, leaving = null } = {}) {

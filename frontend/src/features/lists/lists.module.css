@@ -185,6 +185,7 @@ button.coverCard.hasCover:hover::after {
   --dialog-height: min(800px, calc(100dvh - 48px));
   --dialog-overflow: hidden;
   --dialog-header-space: 0;
+  --dialog-actions-space: 0;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -195,13 +196,13 @@ button.coverCard.hasCover:hover::after {
   --dialog-max-height: min(720px, calc(100dvh - 48px));
   --dialog-overflow: hidden;
   --dialog-header-space: 0;
+  --dialog-actions-space: 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
-.addDialog > :global(.notice),
-.addDialog > :global(.dialogActions) {
+.addDialog > :global(.notice) {
   flex-shrink: 0;
   margin: 0;
 }
@@ -257,7 +258,6 @@ button.coverCard.hasCover:hover::after {
 }
 
 .itemsDialog > :global(.segmentedControl),
-.itemsDialog > :global(.dialogActions),
 .itemsDialog > :global(.notice) {
   flex-shrink: 0;
   margin: 0;

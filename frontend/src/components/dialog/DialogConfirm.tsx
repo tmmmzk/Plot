@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 
 import { trapOverlayTab } from "../../lib/overlay";
 import { DestructiveActionConfirm } from "./DestructiveActionConfirm";
+import { cx } from "../../lib/cx";
+import styles from "./dialog.module.css";
 
 /** A yes/no question a dialog asks through `DialogFrame`'s `question`. */
 export type DialogQuestion = {
@@ -76,7 +78,7 @@ export function DialogConfirm({
 
   return createPortal(
     <div
-      className={`modalBackdrop dialogConfirmBackdrop${closing ? " closing" : ""}`}
+      className={cx(styles.backdrop, styles.confirmBackdrop, closing && styles.closing)}
       role="presentation"
       onMouseDown={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -88,13 +90,13 @@ export function DialogConfirm({
       <section
         aria-labelledby={titleId}
         aria-modal="true"
-        className="dialogPanel dialogCompact dialogConfirm"
+        className={cx(styles.panel, styles.compact)}
         ref={panelRef}
         role="alertdialog"
         tabIndex={-1}
         onKeyDown={handleKeyDown}
       >
-        <header className="dialogHeader">
+        <header className={styles.header}>
           <h2 id={titleId}>{title}</h2>
         </header>
         <DestructiveActionConfirm
