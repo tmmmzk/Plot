@@ -13,7 +13,7 @@ import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import type { AuthPoster } from "../../../types/auth";
-import { ActionButton, Notice, OverflowText, SegmentedControl, SettingsSection, Tooltip } from "../../../components/ui";
+import { ActionButton, Notice, OverflowText, SegmentedControl, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
 import { cx } from "../../../lib/cx";
 import settingsStyles from "../settings.module.css";
 
@@ -263,10 +263,9 @@ function AddPosterDialog({
         {source === "search" && (
           <>
             <form aria-busy={searchMutation.isPending} className={settingsStyles.authPosterSearchForm} onSubmit={submitSearch}>
-              <input
+              <TextInput
                 aria-label="작품 제목"
                 autoFocus
-                className="formControl"
                 enterKeyHint="search"
                 inputMode="search"
                 maxLength={200}
@@ -275,16 +274,16 @@ function AddPosterDialog({
                 type="search"
                 value={query}
               />
-              <select
+              <Select
                 aria-label="검색 분류"
-                className={cx("formControl", settingsStyles.authPosterSearchScope)}
+                className={settingsStyles.authPosterSearchScope}
                 onChange={(event) => setSearchMediaType(event.target.value as "movie" | "tv" | "")}
                 value={searchMediaType}
               >
                 <option value="">전체</option>
                 <option value="movie">영화</option>
                 <option value="tv">TV</option>
-              </select>
+              </Select>
             </form>
 
             {searchMutation.error && <Notice state="error">{searchMutation.error.message}</Notice>}

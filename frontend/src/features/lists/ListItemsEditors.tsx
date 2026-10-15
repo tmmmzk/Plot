@@ -12,7 +12,7 @@ import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterPresentation, PosterSummary } from "../../components/poster/PosterLayout";
 import { SearchResultAction } from "../../components/search/SearchLayout";
-import { ActionButton, IconButton, LoadingSpinner, Notice, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
+import { ActionButton, IconButton, LoadingSpinner, Notice, PosterShelfSkeleton, SegmentedControl, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
@@ -74,7 +74,7 @@ export function AddListItemsDialog({
       <SegmentedControl ariaLabel="작품을 찾을 곳" options={[{ label: "라이브러리", value: "library" }, { label: "전체 검색", value: "search" }]} value={source} onChange={setSource} />
       {source === "library" ? (
         <div className={styles.pickerBody}>
-          <input aria-label="라이브러리 작품 검색" autoFocus className="formControl" placeholder="제목 검색" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />
+          <TextInput aria-label="라이브러리 작품 검색" autoFocus placeholder="제목 검색" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />
           {loadingLibrary ? <div className={cx(styles.pickerScroll, styles.pickerLoading)}><LoadingSpinner label="라이브러리를 불러오는 중입니다" /></div> : <>
             {!filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
             <PosterGridFrame className={styles.pickerScroll}>

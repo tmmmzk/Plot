@@ -26,8 +26,8 @@
   animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
-.subscriptionContent :global(.formField) {
-  gap: 8px;
+.subscriptionContent {
+  --field-gap: 8px;
 }
 
 .subscriptionActions {

@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice, OverflowText, Switch, TokenSelect } from "../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText, Select, Switch, TextInput, TokenSelect } from "../../components/ui";
 import { mediaTypeLabels } from "../../lib/mediaDefinitions";
 import type { LibraryRecord } from "../../types/library";
 import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
@@ -71,12 +71,12 @@ function ScheduleFields({ draft, mediaOptions, setDraft }: {
 }) {
   return <div className={notificationStyles.scheduleFields}>
     <div className={notificationStyles.timingFields}>
-      <FormField label="알림 방식">{(controlId) => <select className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, deliveryMode: event.target.value as ScheduleDraft["deliveryMode"] }))} value={draft.deliveryMode}>
+      <FormField label="알림 방식">{(controlId) => <Select id={controlId} onChange={(event) => setDraft((current) => ({ ...current, deliveryMode: event.target.value as ScheduleDraft["deliveryMode"] }))} value={draft.deliveryMode}>
         <option value="before">일정마다 알림</option><option value="daily_digest">하루 한 번 요약</option>
-      </select>}</FormField>
-      {draft.deliveryMode === "before" ? <FormField label="알림 시각">{(controlId) => <select className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, leadMinutes: Number(event.target.value) }))} value={draft.leadMinutes}>
+      </Select>}</FormField>
+      {draft.deliveryMode === "before" ? <FormField label="알림 시각">{(controlId) => <Select id={controlId} onChange={(event) => setDraft((current) => ({ ...current, leadMinutes: Number(event.target.value) }))} value={draft.leadMinutes}>
         {leadOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>}</FormField> : <FormField label="요약 시간">{(controlId) => <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, digestTime: event.target.value }))} type="time" value={draft.digestTime} />}</FormField>}
+      </Select>}</FormField> : <FormField label="요약 시간">{(controlId) => <TextInput id={controlId} onChange={(event) => setDraft((current) => ({ ...current, digestTime: event.target.value }))} type="time" value={draft.digestTime} />}</FormField>}
     </div>
     <details className={notificationStyles.exceptions} open={draft.excludedMediaIds.length > 0}>
       <summary>제외 작품{draft.excludedMediaIds.length > 0 && <span>{draft.excludedMediaIds.length}</span>}</summary>

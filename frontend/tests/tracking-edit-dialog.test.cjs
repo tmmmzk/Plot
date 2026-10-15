@@ -25,8 +25,12 @@ function loadDialog(library) {
     '../../components/ui': {
       ActionButton: ({ children, loading: _loading, loadingLabel: _loadingLabel, variant: _variant, ...props }) => React.createElement('button', props, children),
       FormField: ({ children, label }) => React.createElement('label', null, label, children('field')),
+      FormFieldGroup: ({ children, label }) => React.createElement('fieldset', null, React.createElement('legend', null, label), children),
       Notice: ({ children }) => React.createElement('p', null, children),
       OverflowText: ({ children }) => React.createElement('span', null, children),
+      Select: 'select',
+      TextArea: 'textarea',
+      TextInput: 'input',
     },
     '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
     '../../lib/mediaDefinitions': { getMediaTypeLabel: (type) => type, mediaTypes: [], statusLabels: definitions.statusLabels, statusOrder: definitions.statusOrder },

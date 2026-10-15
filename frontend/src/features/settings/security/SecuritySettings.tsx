@@ -19,7 +19,7 @@ import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "../../../components/feedback/Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
-import { ActionButton, FormField, IconButton, Notice, SettingsSection } from "../../../components/ui";
+import { ActionButton, FormField, IconButton, Notice, SettingsSection, TextInput } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryKeys";
 import settingsStyles from "../settings.module.css";
 
@@ -267,7 +267,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                   <div>
                     <p>QR 코드를 인증 앱으로 스캔한 뒤 표시되는 6자리 코드를 입력하세요.</p>
                     <code>{setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
-                    <FormField label="인증 코드">{(controlId) => <input autoComplete="one-time-code" autoFocus className="formControl" id={controlId} inputMode="numeric" name="one-time-code" onChange={(event) => setSetupCode(event.target.value)} value={setupCode} />}</FormField>
+                    <FormField label="인증 코드">{(controlId) => <TextInput autoComplete="one-time-code" autoFocus id={controlId} inputMode="numeric" name="one-time-code" onChange={(event) => setSetupCode(event.target.value)} value={setupCode} />}</FormField>
                     {confirmMutation.error && <Notice state="error">{confirmMutation.error.message}</Notice>}
                     <div className={settingsStyles.securityDialogActions}>
                       <ActionButton data-dialog-close type="button">취소</ActionButton>
@@ -317,7 +317,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
             {dialog.kind === "passkey-add" && (
               <form className={settingsStyles.securityDialogForm} onSubmit={(event: FormEvent) => { event.preventDefault(); if (passkeyName.trim()) passkeyMutation.mutate(); }}>
                 <p className={settingsStyles.securityDialogCopy}>이 기기를 구분할 수 있는 이름을 입력한 뒤 브라우저의 안내에 따라 등록하세요.</p>
-                <FormField label="패스키 이름">{(controlId) => <input autoComplete="off" className="formControl" id={controlId} maxLength={80} name="passkey-name" onChange={(event) => setPasskeyName(event.target.value)} placeholder="예: 내 노트북" value={passkeyName} />}</FormField>
+                <FormField label="패스키 이름">{(controlId) => <TextInput autoComplete="off" id={controlId} maxLength={80} name="passkey-name" onChange={(event) => setPasskeyName(event.target.value)} placeholder="예: 내 노트북" value={passkeyName} />}</FormField>
                 {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
                 <div className={settingsStyles.securityDialogActions}>
                   <ActionButton data-dialog-close type="button">취소</ActionButton>

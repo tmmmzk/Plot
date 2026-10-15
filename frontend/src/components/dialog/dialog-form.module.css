@@ -5,6 +5,14 @@
 
 @layer components {
   .form {
+    --field-gap: 8px;
+    --field-label-size: 13px;
+    --field-label-weight: 700;
+    --control-height: 48px;
+    --control-focus-background: var(--control-focus);
+    --control-font-size: 15px;
+    --control-textarea-min-height: 104px;
+
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
@@ -15,31 +23,6 @@
     grid-template-columns: 1fr;
   }
 
-  .form :global(.formField) {
-    gap: 8px;
-  }
-
-  .form :global(.formFieldLabel) {
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  .form :global(.formControl) {
-    max-width: 100%;
-    height: 48px;
-    background-color: var(--control);
-    color: var(--text);
-    font-size: 15px;
-  }
-
-  .form :global(.formControl):focus {
-    background-color: var(--control-focus);
-    box-shadow: inset 0 0 0 1.5px var(--focus-ring);
-  }
-
-  .form textarea:global(.formControl) {
-    min-height: 104px;
-  }
 
   .actions {
     grid-column: 1 / -1;
@@ -56,10 +39,6 @@
 
     .actions {
       grid-column: auto;
-    }
-
-    .form :global(.formControl) {
-      font-size: 16px;
     }
   }
 }

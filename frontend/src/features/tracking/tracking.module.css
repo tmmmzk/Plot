@@ -12,10 +12,6 @@
   grid-column: 1 / -1;
 }
 
-.progressField > :global(.formFieldLabel) {
-  margin-bottom: 8px;
-}
-
 .mediaSummary {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);

@@ -6,7 +6,7 @@ import { type AnimationEvent, type FormEvent, type ReactNode, type RefObject, us
 import { getSmartListOptions, previewSmartList } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { FadeScroll } from "../../components/scroll/FadeScroll";
-import { ActionButton, IconButton, Notice, RangeInput, ToggleChipGroup, TokenSelect } from "../../components/ui";
+import { ActionButton, FormFieldLabel, IconButton, Notice, RangeInput, Select, TextInput, ToggleChipGroup, TokenSelect } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { useLeavingItems } from "../../lib/leavingItems";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
@@ -97,20 +97,18 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
     // Fixed dates and the period pick share one row, so switching keeps what was typed on either side.
     return <div className={styles.smartRuleDate}>
       <span className={styles.smartRulePair}>
-        <select
+        <Select
           aria-label={`${definition.label} 기간`}
-          className="formControl"
           disabled={disabled}
           value={period}
           onChange={(event) => onChange({ ...condition, period: (event.target.value || undefined) as SmartListDatePeriod | undefined })}
         >
           {smartListDatePeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
+        </Select>
         {dayPeriod && <>
-          <input
+          <TextInput
             aria-invalid={!isSmartListRangeValid(condition) || undefined}
             aria-label={`${definition.label} 일수`}
-            className="formControl"
             disabled={disabled}
             inputMode="numeric"
             max={MAX_SMART_LIST_PERIOD_DAYS}
@@ -165,13 +163,12 @@ function PreviewNumber({ value }: { value: number }) {
 
 function LimitControl({ disabled, limit, onChange }: { disabled: boolean; limit: SmartListLimitDraft; onChange: (limit: SmartListLimitDraft) => void }) {
   return <span className={styles.smartRulePair}>
-    <select aria-label="개수 제한 기준" className="formControl" disabled={disabled} value={limit.by} onChange={(event) => onChange({ ...limit, by: event.target.value as SmartListLimitDraft["by"] })}>
+    <Select aria-label="개수 제한 기준" disabled={disabled} value={limit.by} onChange={(event) => onChange({ ...limit, by: event.target.value as SmartListLimitDraft["by"] })}>
       {smartListLimitOrderOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select>
-    <input
+    </Select>
+    <TextInput
       aria-invalid={!isSmartListLimitValid(limit) || undefined}
       aria-label="개수 제한 개수"
-      className="formControl"
       disabled={disabled}
       inputMode="numeric"
       max={MAX_SMART_LIST_LIMIT}
@@ -330,7 +327,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
                   scrollArea={scrollRef}
                 >
                   <div className={styles.smartRuleRowHeading}>
-                    <span className="formFieldLabel">{label}{hint && <span className={styles.smartRuleHint}>({hint})</span>}</span>
+                    <FormFieldLabel>{label}{hint && <span className={styles.smartRuleHint}>({hint})</span>}</FormFieldLabel>
                     <IconButton
                       className={styles.smartRuleRemove}
                       disabled={disabled}
@@ -354,9 +351,8 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
           </div>
         </FadeScroll>
 
-        {(availableGroups.length > 0 || !rules.limit) && <select
+        {(availableGroups.length > 0 || !rules.limit) && <Select
           aria-label="조건 추가"
-          className="formControl"
           disabled={pending}
           value=""
           onChange={(event) => {
@@ -374,7 +370,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
             {group.fields.map((field) => <option key={field} value={field}>{smartListFieldDefinitions[field].label}</option>)}
           </optgroup>)}
           {!rules.limit && <optgroup label="결과"><option value="limit">개수 제한</option></optgroup>}
-        </select>}
+        </Select>}
 
         {preview.error && <Notice state="error">결과 개수를 불러오지 못했습니다. {preview.error.message}</Notice>}
         {error && <Notice state="error">{error}</Notice>}

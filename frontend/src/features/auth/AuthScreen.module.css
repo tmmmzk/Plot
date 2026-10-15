@@ -158,13 +158,11 @@ body:has(.screen) {
 }
 
 .screen .form {
-  gap: 16px;
-}
+  --control-min-height: 50px;
+  --control-background: var(--control);
+  --control-shadow: inset 0 1px 2px rgba(23, 23, 22, 0.035);
 
-.screen .form :global(.formControl) {
-  min-height: 50px;
-  background: var(--control);
-  box-shadow: inset 0 1px 2px rgba(23, 23, 22, 0.035);
+  gap: 16px;
 }
 
 .screen [data-variant="primary"] {
@@ -246,25 +244,17 @@ body:has(.screen) {
 }
 
 .form {
-  display: grid;
-  gap: 18px;
-}
-
-.form :global(.formFieldLabel) {
-  font-size: 13px;
-}
-
-.form :global(.formControl) {
-  min-height: 48px;
-  border-radius: 15px;
-  background: rgb(var(--panel-rgb) / 0.72);
-  box-shadow:
+  --field-label-size: 13px;
+  --control-min-height: 48px;
+  --control-radius: 15px;
+  --control-background: rgb(var(--panel-rgb) / 0.72);
+  --control-shadow:
     inset 0 0 0 1px rgba(23, 23, 22, 0.075),
     0 4px 14px rgba(44, 49, 66, 0.035);
-}
+  --control-focus-shadow: inset 0 0 0 1.5px var(--accent);
 
-.form :global(.formControl):focus {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
+  display: grid;
+  gap: 18px;
 }
 
 @media (max-width: 640px) {

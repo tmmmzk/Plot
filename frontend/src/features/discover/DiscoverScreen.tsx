@@ -6,7 +6,7 @@ import { PosterShelfFrame } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
-import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl } from "../../components/ui";
+import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl, Select } from "../../components/ui";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
@@ -53,14 +53,14 @@ export function DiscoverScreen({
           onChange={onMediaTypeChange}
         />
       </div>
-      <select
+      <Select
         aria-label="둘러볼 미디어 종류"
-        className={cx(discoverStyles.typeSelect, "formControl")}
+        className={discoverStyles.typeSelect}
         value={mediaType}
         onChange={(event) => onMediaTypeChange(event.target.value as DiscoverMediaType)}
       >
         {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
+      </Select>
 
       {discoverQuery.isLoading && <DiscoverSkeleton />}
       {discoverQuery.error && (
