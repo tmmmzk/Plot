@@ -8,7 +8,7 @@
   display: none;
 }
 
-.typeControl:global(.segmentedControl) {
+.typeControl {
   min-width: max-content;
 }
 

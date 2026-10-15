@@ -71,7 +71,7 @@ export function AddListItemsDialog({
 
   return (
     <DialogFrame className={styles.itemsDialog} closeDisabled={!!pendingKey} onClose={onClose} title="작품 추가">
-      <SegmentedControl ariaLabel="작품을 찾을 곳" options={[{ label: "라이브러리", value: "library" }, { label: "전체 검색", value: "search" }]} value={source} onChange={setSource} />
+      <SegmentedControl ariaLabel="작품을 찾을 곳" className={styles.sourceControl} options={[{ label: "라이브러리", value: "library" }, { label: "전체 검색", value: "search" }]} value={source} onChange={setSource} />
       {source === "library" ? (
         <div className={styles.pickerBody}>
           <TextInput aria-label="라이브러리 작품 검색" autoFocus placeholder="제목 검색" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />

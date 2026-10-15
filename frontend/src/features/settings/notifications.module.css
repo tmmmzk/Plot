@@ -211,10 +211,6 @@
   padding: 0 var(--space-2) var(--space-2);
 }
 
-.exceptions :global(.tokenSelectValues) button {
-  background: var(--control-raised);
-}
-
 .dialogActions,
 .dialogActions > div {
   display: flex;
@@ -274,7 +270,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .dialogIdentity :global(.switchControl) {
+  .identitySwitch {
     justify-self: start;
   }
 }

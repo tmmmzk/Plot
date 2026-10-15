@@ -267,6 +267,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
           <div className={styles.viewControls}>
             <SegmentedControl
               ariaLabel="캘린더 보기 방식"
+              className={styles.viewMode}
               onChange={changeView}
               options={[
                 { label: <><FontAwesomeIcon icon={faTableCellsLarge} /><span>월간</span></>, value: "grid" },

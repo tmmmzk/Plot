@@ -1,5 +1,6 @@
 import { cx } from "../../lib/cx";
 import { TextInput } from "./FormField";
+import styles from "./range-input.module.css";
 
 export type RangeInputValue = { min: string; max: string };
 
@@ -38,9 +39,9 @@ export function RangeInput({
     type
   };
   return (
-    <span className={cx("rangeInput", className)}>
+    <span className={cx(styles.range, className)}>
       <TextInput {...inputProps} aria-label={`${ariaLabel} 최소`} placeholder={numeric ? "최소" : undefined} value={value.min} onChange={(event) => onChange({ ...value, min: event.target.value })} />
-      <span aria-hidden="true">~</span>
+      <span aria-hidden="true" className={styles.separator}>~</span>
       <TextInput {...inputProps} aria-label={`${ariaLabel} 최대`} placeholder={numeric ? "최대" : undefined} value={value.max} onChange={(event) => onChange({ ...value, max: event.target.value })} />
     </span>
   );

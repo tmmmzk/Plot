@@ -134,7 +134,7 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
   const heading = kind === "episodes" ? "에피소드" : "판본";
   return (
     <div className={structureStyles.block}>
-      <div data-structure-heading="" className={structureStyles.heading}>
+      <div className={structureStyles.heading}>
         <h2>{heading}</h2>
         {kind === "episodes" && <SkeletonBlock className={structureStyles.skeletonSelect} />}
       </div>
