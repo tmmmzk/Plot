@@ -1,0 +1,19 @@
+/* Lower and upper bound inputs around a tilde. */
+
+@layer base, components;
+
+@layer components {
+  .range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .separator {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+  }
+}

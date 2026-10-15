@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FontAwesomeIcon } from "./FontAwesomeIcon";
 import { FormField, TextInput } from "./FormField";
 import { IconButton } from "./IconButton";
+import styles from "./password-field.module.css";
 
 export function PasswordField({
   autoComplete,
@@ -24,8 +25,8 @@ export function PasswordField({
 }) {
   const [visible, setVisible] = useState(false);
   return (
-    <FormField className="passwordField" label={label}>{(controlId) =>
-      <span className="passwordInput">
+    <FormField label={label}>{(controlId) =>
+      <span className={styles.input}>
         <TextInput
           autoComplete={autoComplete}
           disabled={disabled}
@@ -38,7 +39,7 @@ export function PasswordField({
           value={value}
         />
         <IconButton
-          className="passwordToggle"
+          className={styles.toggle}
           disabled={disabled}
           label={visible ? "비밀번호 숨기기" : "비밀번호 보기"}
           onClick={() => setVisible((current) => !current)}

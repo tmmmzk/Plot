@@ -1,0 +1,45 @@
+/* A select that adds values, with the chosen ones listed as removable tokens. The tokens share the
+   select's surface (--control-background). */
+
+@layer base, components;
+
+@layer components {
+  .tokenSelect {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-half);
+  }
+
+  .token {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    min-height: var(--button-height-compact);
+    align-items: center;
+    gap: var(--space-half);
+    padding: 0 var(--button-padding-inline-compact);
+    border: 0;
+    border-radius: var(--button-radius-compact);
+    background: var(--control-background, var(--control));
+    color: var(--text);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .token span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .token:hover:not(:disabled) {
+    background: var(--control-focus);
+  }
+}

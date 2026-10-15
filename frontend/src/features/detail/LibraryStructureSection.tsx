@@ -123,7 +123,7 @@ export function LibraryStructureSection({
       <section className={cx(structureStyles.section, structureStyles[`structure-${structure.kind}`] || `structure-${structure.kind}`)}>
         {(!!structure.groups.length || !!structure.items.length) && (
           <div className={structureStyles.block}>
-            <div data-structure-heading="" className={structureStyles.heading}>
+            <div className={structureStyles.heading}>
               <h2>
                 {itemLabel}
                 {fetching && <LoadingSpinner className={structureStyles.loadingIcon} label="작품 구성 갱신 중" />}

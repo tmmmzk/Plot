@@ -147,13 +147,6 @@
   gap: 10px;
 }
 
-.viewControls :global(.segmentedControl) button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
-
 .gridViewport {
   min-width: 0;
 }
@@ -526,7 +519,7 @@
     display: block;
   }
 
-  .viewControls :global(.segmentedControl) {
+  .viewMode {
     width: 100%;
   }
 

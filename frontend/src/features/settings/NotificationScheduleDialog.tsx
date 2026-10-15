@@ -50,7 +50,7 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
       <div className={notificationStyles.dialogIdentity}><div>
         <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>
         <OverflowText tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
-      </div><Switch checked={schedule?.enabled ?? false} disabled={pending || !rule} label={`${channel.name} 활성화`} onChange={(event) => setSchedule((current) => current ? { ...current, enabled: event.target.checked } : current)} /></div>
+      </div><Switch checked={schedule?.enabled ?? false} className={notificationStyles.identitySwitch} disabled={pending || !rule} label={`${channel.name} 활성화`} onChange={(event) => setSchedule((current) => current ? { ...current, enabled: event.target.checked } : current)} /></div>
       {schedule ? <ScheduleFields draft={schedule} mediaOptions={mediaOptions} setDraft={(update) => setSchedule((current) => current ? update(current) : current)} /> : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
       {saveError && <Notice state="error">{saveError.message}</Notice>}
       <div className={notificationStyles.dialogActions}>

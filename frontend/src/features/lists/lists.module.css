@@ -253,7 +253,7 @@ button.coverCard.hasCover:hover::after {
   font-size: 12px;
 }
 
-.itemsDialog > :global(.segmentedControl),
+.sourceControl,
 .itemsDialog > :global(.notice) {
   flex-shrink: 0;
   margin: 0;
