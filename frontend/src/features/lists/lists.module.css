@@ -159,10 +159,6 @@ button.coverCard.hasCover:hover::after {
   animation: none;
 }
 
-:global(.trackingForm).metadataForm {
-  grid-template-columns: 1fr;
-}
-
 .metadataDialog {
   --dialog-width: 600px;
 }
@@ -572,6 +568,11 @@ button.coverCard.hasCover:hover::after {
   justify-content: space-between;
   gap: 16px;
   padding-top: 4px;
+}
+
+/* The 12px the shared save-button rule used to add here. */
+.smartRulesSave {
+  margin-top: 12px;
 }
 
 .smartListMatchCount {
