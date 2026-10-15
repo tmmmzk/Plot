@@ -4,6 +4,7 @@ import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
+import { DialogForm, DialogFormActions } from "../../components/dialog/DialogForm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, Notice, SegmentedControl } from "../../components/ui";
 import {
@@ -153,7 +154,7 @@ export function ListMetadataDialog({
         onSave={applyCoverFocus}
         previewKind="listCover"
         saveLabel="변경 적용"
-      /> : <form className={cx("trackingForm", styles.metadataForm)} onSubmit={submit}>
+      /> : <DialogForm single onSubmit={submit}>
         {!initial && <SegmentedControl
           ariaLabel="리스트 종류"
           options={[{ label: kindCopy.manual.label, value: "manual" }, { label: kindCopy.smart.label, value: "smart" }]}
@@ -173,10 +174,10 @@ export function ListMetadataDialog({
           />
           {selectionError && <Notice state="error">{selectionError}</Notice>}
         </div>}
-        <FormField className="notesField" label="제목">
+        <FormField label="제목">
           {(controlId) => <input autoFocus className="formControl" id={controlId} maxLength={160} required value={title} onChange={(event) => setTitle(event.target.value)} />}
         </FormField>
-        <FormField className="notesField" label="설명">
+        <FormField label="설명">
           {(controlId) => <textarea className="formControl" id={controlId} maxLength={10000} placeholder="선택 사항" value={description} onChange={(event) => setDescription(event.target.value)} />}
         </FormField>
         {initial && onConvert && <div className={styles.kindRow}>
@@ -187,10 +188,10 @@ export function ListMetadataDialog({
           <ActionButton disabled={busy} onClick={() => setConfirmingConvert(true)} size="compact" variant="raised">{kindCopy[otherKind].label}로 전환</ActionButton>
         </div>}
         {error && <Notice state="error">{error}</Notice>}
-        <div className="trackingActions">
-          <ActionButton className="saveButton" disabled={!title.trim() || busy || !changed} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">변경 저장</ActionButton>
-        </div>
-      </form>}
+        <DialogFormActions>
+          <ActionButton disabled={!title.trim() || busy || !changed} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">변경 저장</ActionButton>
+        </DialogFormActions>
+      </DialogForm>}
     </DialogFrame>
   );
 }

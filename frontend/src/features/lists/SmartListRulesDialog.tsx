@@ -384,7 +384,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
               ? <><PreviewNumber value={preview.total} />개 중&nbsp;<PreviewNumber value={preview.count} />개</>
               : <><PreviewNumber value={preview.count} />개 일치</>}
           </span>
-          <ActionButton className="saveButton" disabled={!changed || !valid} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">저장</ActionButton>
+          <ActionButton className={styles.smartRulesSave} disabled={!changed || !valid} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">저장</ActionButton>
         </div>
       </form>
     </DialogFrame>

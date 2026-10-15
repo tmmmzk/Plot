@@ -213,7 +213,7 @@ export default function HomeLayoutDialog({
           </section>
           {error && <Notice state="error">{error}</Notice>}
           <div className={dialogStyles.layoutActions}>
-            <ActionButton variant="primary" className={cx("saveButton", dialogStyles.layoutSave)} disabled={busy || !changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">저장</ActionButton>
+            <ActionButton variant="primary" disabled={busy || !changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">저장</ActionButton>
           </div>
         </>
       )}
