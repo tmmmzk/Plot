@@ -15,16 +15,14 @@ const CONFIRM_LEAVE_MS = 180;
 /** `discarded` keeps the discard question on screen while the dialog itself leaves. */
 type DiscardState = "idle" | "asking" | "discarded";
 
+/**
+ * Focuses what the dialog marks to start on, or else the panel itself, which shows no ring; Tab then moves to
+ * the first control. Picking the first field instead showed a selected field in every form and raised the
+ * keyboard on a phone, so only a dialog that exists to type one value marks its field.
+ */
 function focusDialogStart(panel: HTMLElement) {
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
-  const firstField = panel.querySelector<HTMLElement>([
-    "input:not(:disabled):not([type='hidden']):not([tabindex='-1']):not([aria-hidden='true'])",
-    "select:not(:disabled):not([tabindex='-1']):not([aria-hidden='true'])",
-    "textarea:not(:disabled):not([tabindex='-1']):not([aria-hidden='true'])"
-  ].join(","));
-  const target = preferred && isVisibleOverlayElement(preferred)
-    ? preferred
-    : firstField && isVisibleOverlayElement(firstField) ? firstField : panel;
+  const target = preferred && isVisibleOverlayElement(preferred) ? preferred : panel;
   target.focus({ preventScroll: true });
 }
 

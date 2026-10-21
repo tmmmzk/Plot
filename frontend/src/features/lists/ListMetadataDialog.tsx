@@ -175,7 +175,7 @@ export function ListMetadataDialog({
           {selectionError && <Notice state="error">{selectionError}</Notice>}
         </div>}
         <FormField label="제목">
-          {(controlId) => <TextInput autoFocus id={controlId} maxLength={160} required value={title} onChange={(event) => setTitle(event.target.value)} />}
+          {(controlId) => <TextInput id={controlId} maxLength={160} required value={title} onChange={(event) => setTitle(event.target.value)} />}
         </FormField>
         <FormField label="설명">
           {(controlId) => <TextArea id={controlId} maxLength={10000} placeholder="선택 사항" value={description} onChange={(event) => setDescription(event.target.value)} />}
