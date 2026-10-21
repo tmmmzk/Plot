@@ -1,17 +1,17 @@
 import { faBook, faBookOpen, faBookmark, faCheck, faCircleQuestion, faFilm, faGamepad, faHouse, faPause, faPlay, faTv, faWandMagicSparkles, faXmark } from "@fortawesome/free-solid-svg-icons";
-import type { Catalog, CatalogContributors, CatalogPreview, DiscoverMediaType, ItemSummary, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
+import type { Catalog, CatalogContributors, CatalogPreview, ItemSummary, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
 import type { HomeSectionKey, UserPreferences } from "../types/preferences";
 
 export type LibrarySort = "recent" | "title" | "release" | "progress";
 export type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
-export const mediaTypes: Array<{ value: DiscoverMediaType; label: string; icon: typeof faHouse }> = [
+export const mediaTypes: Array<{ value: MediaType; label: string; icon: typeof faHouse }> = [
   { value: "movie", label: "영화", icon: faFilm }, { value: "tv", label: "TV", icon: faTv },
   { value: "anime", label: "애니메이션", icon: faWandMagicSparkles }, { value: "manga", label: "만화", icon: faBookOpen },
   { value: "game", label: "게임", icon: faGamepad }, { value: "book", label: "도서", icon: faBook }
 ];
-export const mediaTypeLabels: Record<MediaType, string> = { movie: "영화", tv: "TV", anime: "애니메이션", manga: "만화", game: "게임", book: "도서", comic: "코믹", boardgame: "보드게임" };
+export const mediaTypeLabels: Record<MediaType, string> = { movie: "영화", tv: "TV", anime: "애니메이션", manga: "만화", game: "게임", book: "도서" };
 // The server's unit for each kind, for a work whose details have not loaded yet.
-export const progressUnits: Record<MediaType, ProgressUnit> = { movie: "item", tv: "episode", anime: "episode", manga: "chapter", game: "hour", book: "page", comic: "issue", boardgame: "play" };
+export const progressUnits: Record<MediaType, ProgressUnit> = { movie: "item", tv: "episode", anime: "episode", manga: "chapter", game: "hour", book: "page" };
 export const statusLabels: Record<TrackingStatus, string> = { planned: "계획됨", in_progress: "진행 중", completed: "완료", paused: "중단", dropped: "그만둠" };
 export const statusOrder: TrackingStatus[] = ["in_progress", "planned", "completed", "paused", "dropped"];
 export const defaultPreferences: UserPreferences = {

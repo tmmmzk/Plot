@@ -47,7 +47,7 @@ export function getPosterDate(item: LibraryRecord, preferences: UserPreferences)
   if (started?.unknown || finished?.unknown) return "";
   return formatDate(started?.date ?? item.created_at, preferences);
 }
-const progressUnitLabels: Record<ProgressUnit, string> = { item: "회", episode: "에피소드", chapter: "챕터", issue: "권", hour: "시간", page: "페이지", play: "회" };
+const progressUnitLabels: Record<ProgressUnit, string> = { item: "회", episode: "에피소드", chapter: "챕터", hour: "시간", page: "페이지" };
 export function getProgressUnit(work: { media_type: string; progress_unit?: ProgressUnit }) {
   return progressUnitLabels[work.progress_unit || progressUnits[work.media_type as MediaType] || "item"];
 }
@@ -67,13 +67,13 @@ export function getPosterSummaryText(item: LibraryRecord, trackingNumber?: numbe
   const parts: string[] = [];
   const mediaType = item.item.media_type;
   if (item.scope.summary) parts.push(`시즌 ${item.scope.summary.season_number}`);
-  if (mediaType !== "game" && mediaType !== "boardgame" && trackingNumber && trackingNumber > 1) parts.push(`${trackingNumber}회차`);
+  if (mediaType !== "game" && trackingNumber && trackingNumber > 1) parts.push(`${trackingNumber}회차`);
   const progress = getShortProgress(item, { includeStatus }); if (progress) parts.push(progress);
   if (item.status === "completed" && mediaType === "game" && item.progress.value > 0) parts.push(formatHours(item.progress.value));
   if (includeScore && item.score !== null) parts.push(`${item.score}점`); return parts.join(" · ");
 }
 /** What a record of the kind is called: read, played, or watched. The detail screen names its records and their buttons by it. */
-export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book" || mediaType === "manga" || mediaType === "comic") return "독서 기록"; if (mediaType === "game" || mediaType === "boardgame") return "플레이 기록"; return "시청 기록"; }
+export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book" || mediaType === "manga") return "독서 기록"; if (mediaType === "game") return "플레이 기록"; return "시청 기록"; }
 export function getProgressPercent(item: LibraryRecord) { const { value, total } = item.progress; if (!total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(value / total * 100, 0), 100); }
 export function sortRecords(records: TrackingRecord[]) { return [...records].sort((a, b) => b.scope.playthrough - a.scope.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }
 export function episodeWatchTimestamp(watch: EpisodeWatch) {

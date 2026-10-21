@@ -1,5 +1,4 @@
-export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
-export type DiscoverMediaType = Exclude<MediaType, "comic" | "boardgame">;
+export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book";
 
 import type { components } from "./catalog.generated";
 
@@ -58,6 +57,6 @@ export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "cat
 export type SearchProblem = { provider_key: string; provider_name: string; message: string };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; title: string; items: SearchResult[] };
-export type DiscoverResponse = { media_type: DiscoverMediaType; sections: DiscoverSection[]; problems: SearchProblem[] };
+export type DiscoverResponse = { media_type: MediaType; sections: DiscoverSection[]; problems: SearchProblem[] };
 export type RelationCode = components["schemas"]["RelatedMediaOut"]["relation"];
 export type RelatedMedia = components["schemas"]["RelatedMediaOut"];

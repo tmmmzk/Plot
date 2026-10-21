@@ -12,10 +12,8 @@ PROGRESS_UNITS: dict[str, ProgressUnit] = {
     "tv": "episode",
     "anime": "episode",
     "manga": "chapter",
-    "comic": "issue",
     "game": "hour",
     "book": "page",
-    "boardgame": "play",
 }
 
 ANILIST_GENRE_LABELS_KO = {

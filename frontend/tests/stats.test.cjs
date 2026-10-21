@@ -153,7 +153,7 @@ test('Replay 분야는 서버가 찾은 변화를 문장으로 옮기고, 시각
   // Only a change marks its category.
   assert.equal(view(beside, 'still_first', 'anime').grown, null);
   // Alone, the year's own categories, five at most.
-  const alone = [['anime', 3, null], ['movie', 2, null], ['tv', 2, null], ['book', 1, null], ['manga', 1, null], ['comic', 1, null]];
+  const alone = [['anime', 3, null], ['movie', 2, null], ['tv', 2, null], ['book', 1, null], ['manga', 1, null], ['game', 1, null]];
   assert.deepEqual(
     [['mostly', 'movie'], ['first', 'anime'], ['spread']].map(([kind, key]) => view(alone, kind, key).lead),
     ['올해는 영화가 대부분이었어요', '올해는 애니메이션을 가장 많이 봤어요', '여러 분야를 고루 즐겼어요']

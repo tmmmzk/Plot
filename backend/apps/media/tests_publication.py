@@ -133,7 +133,7 @@ class PublicationPolicyTests(SimpleTestCase):
         self.assertIsNone(stored_publication(ol))
 
     def test_migration_preserves_existing_year_without_a_convertible_date(self):
-        for provider, kind in (("yes24", "book"), ("kakao-books", "book"), ("open-library", "book"), ("anilist", "manga"), ("manual", "comic")):
+        for provider, kind in (("yes24", "book"), ("kakao-books", "book"), ("open-library", "book"), ("anilist", "manga"), ("manual", "book")):
             for normalized in ({}, {"release_date": "", "page_count": None}, {"chapter_count": 12}, {"release_date": "unknown"}):
                 with self.subTest(provider=provider, normalized=normalized):
                     year, metadata = migrate_publication(provider, kind, "1", 1999, {"normalized": normalized})
@@ -551,8 +551,8 @@ class PublicationPersistenceTests(TestCase):
             self.assertEqual(TrackingEntry.objects.get(user=other, media=restored).total, backup["trackings"][0]["total"])
 
     def test_old_backup_conversion_and_export_preserve_year_only_publications(self):
-        for provider, kind in (("yes24", "book"), ("anilist", "manga"), ("manual", "comic")):
-            media = MediaItem.objects.create(title="Year only", media_type=kind, primary_provider=provider, primary_provider_id=f"year-only-{kind}", release_year=1999)
+        for provider, kind in (("yes24", "book"), ("anilist", "manga"), ("manual", "book")):
+            media = MediaItem.objects.create(title="Year only", media_type=kind, primary_provider=provider, primary_provider_id=f"year-only-{provider}", release_year=1999)
             TrackingEntry.objects.create(user=self.user, media=media)
         backup = export_user_data(self.user)
         self.assertEqual([item["release_year"] for item in backup["media"]], [1999] * 3)
@@ -579,7 +579,7 @@ class PublicationMigrationTests(TransactionTestCase):
         OldSnapshot = executor.loader.project_state([previous]).apps.get_model("media", "MediaStructureSnapshot")
         old_metadata = set_credits({"raw": FIXTURE[0]["raw"], "contract_versions": {"titles": 1}}, None)
         media = OldMedia.objects.create(title="Old", slug="old-publication", media_type="book", primary_provider="open-library", primary_provider_id="/works/OL1W", metadata=old_metadata, release_year=None, page_count=999, language="en", release_date="1991")
-        year_only = [OldMedia.objects.create(title=f"Year only {kind}", slug=f"year-only-{kind}", media_type=kind, primary_provider="manual", metadata={}, release_year=1999) for kind in ("book", "manga", "comic")]
+        year_only = [OldMedia.objects.create(title=f"Year only {kind}", slug=f"year-only-{kind}", media_type=kind, primary_provider="manual", metadata={}, release_year=1999) for kind in ("book", "manga")]
         payload = {"kind": "editions", "items": [{"id": "/books/OL1M", "release_date": "1991-11"}, {"id": "/books/OL2M", "release_date": "circa 1984"}]}
         cached = OldSnapshot.objects.create(media_id=media.pk, payload=payload, revision="")
         try:
@@ -587,7 +587,7 @@ class PublicationMigrationTests(TransactionTestCase):
             # Read with the model of that state; later migrations add columns the database lacks yet.
             CurrentMedia = executor.loader.project_state([current]).apps.get_model("media", "MediaItem")
             migrated = CurrentMedia.objects.get(pk=media.pk)
-            self.assertEqual(list(CurrentMedia.objects.filter(pk__in=[item.pk for item in year_only]).values_list("release_year", flat=True)), [1999] * 3)
+            self.assertEqual(list(CurrentMedia.objects.filter(pk__in=[item.pk for item in year_only]).values_list("release_year", flat=True)), [1999] * 2)
             self.assertEqual((migrated.release_year, migrated.page_count), (1951, 320))
             self.assertEqual(migrated.updated_at, media.updated_at)
             self.assertEqual(set(migrated.facets.filter(kind="language").values_list("key", flat=True)), {"en", "fr"})

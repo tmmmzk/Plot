@@ -173,12 +173,12 @@ test('카탈로그 표시 모델은 상세의 사실과 분류만 쓰고, 상세
   assert.equal(createCatalogDetailModel({ preferences, library: [], result }).displayCatalog, definitions.emptyCatalog);
 });
 
-test('기록 이름은 작품을 즐기는 방식을 따르고, 만화와 코믹도 독서 기록이다', () => {
-  const named = Object.fromEntries(['movie', 'tv', 'anime', 'book', 'manga', 'comic', 'game', 'boardgame']
+test('기록 이름은 작품을 즐기는 방식을 따르고, 만화도 독서 기록이다', () => {
+  const named = Object.fromEntries(['movie', 'tv', 'anime', 'book', 'manga', 'game']
     .map((type) => [type, selectors.getRecordSectionLabel(type)]));
   assert.deepEqual(named, {
     movie: '시청 기록', tv: '시청 기록', anime: '시청 기록',
-    book: '독서 기록', manga: '독서 기록', comic: '독서 기록',
-    game: '플레이 기록', boardgame: '플레이 기록',
+    book: '독서 기록', manga: '독서 기록',
+    game: '플레이 기록',
   });
 });

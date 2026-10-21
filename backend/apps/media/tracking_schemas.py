@@ -10,7 +10,7 @@ from .models import TrackingEntry
 # A field named `date` would shadow the type inside its schema.
 CalendarDate = date
 
-LibraryCategory = Literal["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]
+LibraryCategory = Literal["movie", "tv", "anime", "manga", "game", "book"]
 
 
 class RecordProgressIn(Schema):

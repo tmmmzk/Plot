@@ -347,7 +347,7 @@ function TrackingForm({
   submitDisabled?: boolean;
 }) {
   const { draft, update, changeStatus } = form;
-  const isGame = mediaType === "game" || mediaType === "boardgame";
+  const isGame = mediaType === "game";
   const maxProgress = draft.total === "" ? undefined : Math.max(Number(draft.total) || 0, 0);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -369,7 +369,7 @@ function TrackingForm({
           </Select>
         }
         </FormField>
-        <FormFieldGroup label={progressUnit === "page" ? "읽은 페이지" : progressUnit === "chapter" ? "진행 챕터" : progressUnit === "issue" ? "읽은 권" : progressLabel(mediaType)}>
+        <FormFieldGroup label={progressUnit === "page" ? "읽은 페이지" : progressUnit === "chapter" ? "진행 챕터" : progressLabel(mediaType)}>
           <span className={cx(styles.progressInputs, isGame && styles.single)}>
             <TextInput
               aria-label={mediaType === "game" ? "플레이 시간" : "현재 진행량"}
@@ -458,10 +458,8 @@ function progressLabel(mediaType: string) {
     anime: "진행 에피소드",
     tv: "진행 에피소드",
     manga: "진행 챕터",
-    comic: "진행 이슈",
     book: "읽은 페이지",
-    game: "플레이 시간",
-    boardgame: "플레이 횟수"
+    game: "플레이 시간"
   };
   return labels[mediaType] ?? "진행 상황";
 }

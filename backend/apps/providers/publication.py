@@ -9,7 +9,7 @@ from apps.providers.classification import isbn_identifiers
 from apps.providers.normalization import OPEN_LIBRARY_LANGUAGES, language_code
 from apps.providers.publication_types import Publication
 
-PUBLICATION_TYPES = {"book", "manga", "comic"}
+PUBLICATION_TYPES = {"book", "manga"}
 PUBLICATION_PROVIDERS = {"open-library", "yes24", "kakao-books", "national-library-korea", "anilist"}
 PUBLICATION_FIELDS = (
     "release_date", "end_date", "language", "isbn", "isbn_identifiers", "publishers",
