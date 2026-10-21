@@ -47,18 +47,11 @@ export function DetailScreen({
   const [activityOpen, setActivityOpen] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<TrackingRecord | null>(null);
-  const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const openRelated = (work: ItemSummary) => onOpenCatalog(summaryToSearchResult(work));
-  const openTrackingEditor = (entry: TrackingRecord, focus: "score" | null = null) => {
-    setEditingFocus(focus);
-    setEditingEntry(entry);
-  };
-  const closeTrackingEditor = () => {
-    setEditingEntry(null);
-    setEditingFocus(null);
-  };
+  const openTrackingEditor = (entry: TrackingRecord) => setEditingEntry(entry);
+  const closeTrackingEditor = () => setEditingEntry(null);
   const {
     baseQuery: baseStructureQuery,
     eventsQuery,
@@ -207,8 +200,7 @@ export function DetailScreen({
         scoreSummary={
           <HeroScoreSummary
             item={seasonMetadata}
-            personalScore={latest?.score ?? null}
-            onPersonalScoreClick={latest ? () => openTrackingEditor(latest, "score") : undefined}
+            record={latest}
           />
         }
         title={seasonMetadata.title}
@@ -289,7 +281,6 @@ export function DetailScreen({
       )}</DialogPresence>
       <DialogPresence>{editingEntry && (
         <TrackingEditDialog
-          initialFocus={editingFocus}
           item={item}
           preferences={preferences}
           record={editingEntry}

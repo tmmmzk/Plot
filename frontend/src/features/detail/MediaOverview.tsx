@@ -7,7 +7,7 @@ import { getMediaTypeLabel, getProviderName, getRelationLabel } from "../../lib/
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import type { MediaItem } from "../../types/library";
+import type { MediaItem, TrackingRecord } from "../../types/library";
 import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { DetailSection, IconButton, OverflowText, Tooltip } from "../../components/ui";
@@ -17,6 +17,7 @@ import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 import galleryStyles from "./detail-gallery.module.css";
+import { PersonalScoreCard } from "./PersonalScoreCard";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
 
@@ -283,12 +284,11 @@ export function RelatedMediaRail({
 
 export function HeroScoreSummary({
   item,
-  onPersonalScoreClick,
-  personalScore
+  record
 }: {
   item: MediaItem;
-  onPersonalScoreClick?: () => void;
-  personalScore: number | null;
+  // The latest record, whose score the personal card shows and edits.
+  record: TrackingRecord | null;
 }) {
   const rating = item.catalog.overview?.rating;
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
@@ -301,17 +301,7 @@ export function HeroScoreSummary({
           <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{communityScore.toFixed(1)}</strong><small>/ 10</small></span>
         </span>
       )}
-      {onPersonalScoreClick ? (
-        <button className={cx(heroStyles.scoreCard, heroStyles.personal)} onClick={onPersonalScoreClick} type="button">
-          <em>내 평점</em>
-          <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
-        </button>
-      ) : (
-        <span className={cx(heroStyles.scoreCard, heroStyles.personal)}>
-          <em>내 평점</em>
-          <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
-        </span>
-      )}
+      <PersonalScoreCard record={record} />
     </div>
   );
 }
