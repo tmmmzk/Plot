@@ -103,7 +103,7 @@ test("TV 부모 기록 카드 → 대표 시즌과 그 시즌 회차", () => {
       onCreate={() => {}} onEdit={() => {}} onOpenActivity={() => {}}
     />
   );
-  const card = screen.getByRole("banner");
+  const card = screen.getByRole("article");
   expect(card).toHaveTextContent("시즌 0");
   expect(card).toHaveTextContent("진행 중 · 2회차");
 });
