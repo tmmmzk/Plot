@@ -7,6 +7,4 @@
 @layer base, components;
 
 @import "./styles/base.css" layer(base);
-@import "./components/layout/shell.css" layer(components);
-@import "./components/layout/mobile-chrome.css" layer(components);
 @import "./styles/motion.css";

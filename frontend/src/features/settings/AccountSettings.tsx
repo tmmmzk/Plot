@@ -6,8 +6,7 @@ import { changePassword, deleteAvatar, updateProfile, uploadAvatar } from "../..
 import { ApiError } from "../../api/client";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
-import { UserAvatar } from "../../components/layout/AppChrome";
-import { ActionButton, FormField, LoadingState, Notice, PasswordField, SettingsSection, TextInput } from "../../components/ui";
+import { ActionButton, FormField, LoadingState, Notice, PasswordField, SettingsSection, TextInput, UserAvatar } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -119,7 +118,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
       <div className={settingsStyles.tabPanel}>
         <SettingsSection className="accountSettings" title="프로필">
           <div className={settingsStyles.avatarEditor}>
-            <UserAvatar avatar={avatar} username={username || user.username} />
+            <UserAvatar avatar={avatar} className={settingsStyles.avatarEditorAvatar} username={username || user.username} />
             <div className={settingsStyles.avatarActions}>
               <input
                 accept="image/png,image/jpeg,image/webp"

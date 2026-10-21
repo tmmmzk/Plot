@@ -18,3 +18,4 @@ export { Switch } from "./Switch";
 export { ToggleChipGroup } from "./ToggleChipGroup";
 export { TokenSelect, type TokenSelectOption } from "./TokenSelect";
 export { Tooltip } from "./Tooltip";
+export { UserAvatar } from "./UserAvatar";

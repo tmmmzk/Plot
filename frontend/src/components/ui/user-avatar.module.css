@@ -1,0 +1,25 @@
+/* The round account picture. A place that needs another size sets --user-avatar-size. */
+
+@layer base, components;
+
+@layer components {
+  .avatar {
+    display: grid;
+    flex: 0 0 auto;
+    width: var(--user-avatar-size, 38px);
+    height: var(--user-avatar-size, 38px);
+    overflow: hidden;
+    place-items: center;
+    border-radius: var(--radius-circle);
+    background: var(--media-placeholder);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
