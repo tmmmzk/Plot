@@ -121,7 +121,6 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
 
 export function TrackingEditDialog({
   createNew = false,
-  initialFocus = null,
   initialTotal = null,
   item,
   onClose,
@@ -133,7 +132,6 @@ export function TrackingEditDialog({
   seasonOptions = []
 }: {
   createNew?: boolean;
-  initialFocus?: "score" | null;
   // The total a new record starts from, such as the episode count on a season screen.
   initialTotal?: number | null;
   item: MediaItem;
@@ -245,7 +243,6 @@ export function TrackingEditDialog({
       <TrackingForm
         error={mutation.error?.message}
         form={form}
-        initialFocus={initialFocus}
         mediaType={item.media_type}
         progressUnit={item.progress_unit}
         pending={mutation.isPending}
@@ -328,7 +325,6 @@ function TrackingForm({
   progressUnit,
   error,
   form,
-  initialFocus = null,
   mediaType,
   onDelete,
   onSubmit,
@@ -340,7 +336,6 @@ function TrackingForm({
 }: {
   error?: string;
   form: ReturnType<typeof useTrackingDraft>;
-  initialFocus?: "score" | null;
   mediaType: string;
   progressUnit?: string;
   onDelete?: () => void;
@@ -391,7 +386,7 @@ function TrackingForm({
         </FormFieldGroup>
         <div className={cx(styles.scoreRepeatRow, isGame && styles.scoreOnly)}>
           <FormField label="점수">{(controlId) =>
-            <TextInput autoFocus={initialFocus === "score"} id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
+            <TextInput id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
           }
           </FormField>
           {!isGame && (
