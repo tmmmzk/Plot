@@ -2,14 +2,15 @@
 
 ## 검사 명령
 
-- `npm test`: 동작 회귀와 모듈 경계 검사
+- `npm test`: 동작 회귀와 모듈 경계 검사. `tests/*.test.ts(x)`는 Vitest(jsdom, Testing Library)로, 아직 옮기지 않은 `tests/*.test.cjs`는 기존 로더로 돈다([테스트 정리 계획](../docs/plans/test-cleanup-plan.md))
+- `npx vitest`: 바꾼 파일의 테스트만 다시 도는 감시 모드
 - `npm run lint`: React Hook, 사용하지 않는 코드, 중복 import 검사
 - `npx tsc --noEmit`: 타입 검사
 - `npm run build`: 라이선스 파일 생성과 프로덕션 빌드
 
 ## 서버 상태와 모듈 경계
 
-테스트는 검증 대상에 따라 구분한다. `detail-models`, `season-overview`, `media-metadata`는 순수 함수 검증이고, `notification-settings`, `tracking-cache`는 React·QueryClient를 사용하는 상태 통합 검증을 포함한다. `module-boundaries`는 정적 경계 검사다. 혼합 파일의 순수 함수 테스트는 그대로 유지한다. 실제 DOM의 포커스, 화면 이동, 캐시 반영처럼 실제 브라우저와 백엔드가 있어야 하는 흐름은 [브라우저 흐름 테스트](../e2e/README.md)(Playwright)가 맡는다.
+테스트 작성 기준은 [테스트 작성 규칙](../docs/reference/testing.md)을 따른다. Vitest 공용 설정(`tests/setup.ts`)은 jsdom에 없는 포인터 캡처를 채우고, 브라우저에서만 애니메이션하는 NumberFlow를 숫자 글자로 바꾼다. 기존 로더 테스트는 검증 대상에 따라 구분한다. `detail-models`, `season-overview`, `media-metadata`는 순수 함수 검증이고, `notification-settings`, `tracking-cache`는 React·QueryClient를 사용하는 상태 통합 검증을 포함한다. `module-boundaries`는 정적 경계 검사다. 혼합 파일의 순수 함수 테스트는 그대로 유지한다. 실제 DOM의 포커스, 화면 이동, 캐시 반영처럼 실제 브라우저와 백엔드가 있어야 하는 흐름은 [브라우저 흐름 테스트](../e2e/README.md)(Playwright)가 맡는다.
 
 - React Query 키는 `src/lib/queryKeys.ts`에서 정의한다. 화면에서 배열 키를 직접 만들지 않는다.
 - 전체 기본 캐시 시간은 `src/main.tsx`, 미디어 캐시 시간은 `src/lib/cache.ts`에서 관리한다. 기능별 `staleTime`과 `gcTime`은 공개 공유 목록처럼 재검증 정책이 다르거나, 제공자 응답처럼 유효 시간이 명확한 경우에만 해당 query 가까이에 둔다.
