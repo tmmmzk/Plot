@@ -1,0 +1,116 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+
+import { LibraryRecordsSection } from "../src/features/detail/LibraryRecordsSection";
+import { createCatalogDetailModel, createLibraryDetailModel } from "../src/features/detail/detailModels";
+import { getRecordSectionLabel } from "../src/lib/librarySelectors";
+import { getMediaByline } from "../src/lib/mediaByline";
+import { defaultPreferences as preferences, emptyCatalog, emptyPreview } from "../src/lib/mediaDefinitions";
+import type { MediaStructure } from "../src/types/library";
+import { catalogDetail, mediaItem, searchResult, trackingRecord, workScope } from "./factories";
+
+describe("카탈로그 상세 모델", () => {
+  const known = searchResult({ original_title: "검색 원제" });
+
+  test("상세 원제 → 상세 것", () => {
+    const model = createCatalogDetailModel({ preferences, library: [], result: known, detail: catalogDetail({ original_title: "상세 원제" }) });
+    expect(model.enrichedResult.original_title).toBe("상세 원제");
+  });
+
+  test("상세 원제 없음 → 검색 결과 원제 유지", () => {
+    const model = createCatalogDetailModel({ preferences, library: [], result: known, detail: catalogDetail({ original_title: null }) });
+    expect(model.enrichedResult.original_title).toBe("검색 원제");
+  });
+
+  test("미리보기 없는 결과 → 상세 미리보기로 부제", () => {
+    // Opened from an address or another work, the result has no preview of its own.
+    const result = searchResult({ media_type: "book" });
+    expect(getMediaByline(createCatalogDetailModel({ preferences, library: [], result }).enrichedResult)).toBe("");
+    const detail = catalogDetail({ preview: { ...emptyPreview, creators: ["가상 저자"] } });
+    expect(getMediaByline(createCatalogDetailModel({ preferences, library: [], result, detail }).enrichedResult)).toBe("가상 저자");
+  });
+
+  // A series found in search, which the details file as anime and describe with their own facts.
+  const series = searchResult({
+    media_type: "tv", total: 10, classification: { automatic: "tv", basis: "provider_type" },
+    images: { poster: { url: "/series.jpg" }, backdrop: { url: "/search-backdrop.jpg" } }
+  });
+  const detail = catalogDetail({
+    classification: { automatic: "anime", basis: "genres" },
+    catalog: { ...emptyCatalog, overview: { description: "상세 설명", genres: ["애니메이션"], rating: { value: 8, scale: 10 }, source_material: null } }
+  });
+
+  test("상세 → 작품 정보와 분류는 상세 것", () => {
+    const model = createCatalogDetailModel({ preferences, library: [], result: series, detail });
+    expect(model.displayCatalog.overview).toMatchObject({ description: "상세 설명", rating: { value: 8, scale: 10 } });
+    expect(model.enrichedResult.classification?.automatic).toBe("anime");
+  });
+
+  test("상세에 배경 없음 → 검색 결과 배경", () => {
+    const model = createCatalogDetailModel({ preferences, library: [], result: series, detail });
+    expect(model.enrichedResult.images.backdrop.url).toBe("/search-backdrop.jpg");
+  });
+
+  test("상세 오기 전 → 작품 정보 비움", () => {
+    expect(createCatalogDetailModel({ preferences, library: [], result: series }).displayCatalog).toBe(emptyCatalog);
+  });
+});
+
+describe("라이브러리 상세 모델", () => {
+  const series = mediaItem({ media_type: "tv", title: "드라마 시리즈" });
+  const seriesRecord = trackingRecord({ id: 1, progress: { value: 3, total: 10, unit: "episode" } });
+  const seasonRecord = trackingRecord({ id: 2, scope: workScope({ kind: "season", season_number: 2, parent_id: 1, playthrough: 2 }) });
+  const structure: MediaStructure = {
+    kind: "episodes", provider: "tmdb", selected_group: "2", items: [], related: [],
+    groups: [{ id: "2", number: 2, title: "두 번째 시즌", description: "", poster_url: "/season-2.jpg", item_count: 8 }]
+  };
+  const seasonModel = () => createLibraryDetailModel({
+    baseStructureLoading: false, effectiveGroup: "2", initialSeason: "2", item: series, records: [seriesRecord, seasonRecord], structure,
+    events: [{ id: 1, kind: "status_changed", occurred_at: "", change: null, record: { id: 2, playthrough: 2, season: null, season_number: 2 } }]
+  });
+
+  test("시즌 상세 → 제목/포스터/분량은 시즌 것", () => {
+    const model = seasonModel();
+    expect(model.isSeasonDetail).toBe(true);
+    expect(model.displayItem.title).toBe("드라마 시리즈 · 두 번째 시즌");
+    expect(model.displayItem.images.poster.url).toBe("/season-2.jpg");
+    expect(model.facts).toMatchObject({ season_title: "두 번째 시즌", total: 8 });
+  });
+
+  test("시즌 상세 → 기록/활동은 그 시즌 것, 새 시즌 기록은 시리즈 기록 아래", () => {
+    const model = seasonModel();
+    expect(model.latest?.id).toBe(2);
+    expect(model.visibleEvents).toHaveLength(1);
+    expect(model.seriesRecord?.id).toBe(1);
+  });
+
+  test("시리즈 상세 → 시리즈 기록만", () => {
+    const model = createLibraryDetailModel({ baseStructureLoading: false, effectiveGroup: "", events: [], item: series, records: [seriesRecord, seasonRecord] });
+    expect(model.latest?.id).toBe(1);
+    expect(model.facts.total).toBe(10);
+    expect(model.visibleRecords.map((record) => record.id)).toEqual([1]);
+  });
+});
+
+test("TV 부모 기록 카드 → 대표 시즌과 그 시즌 회차", () => {
+  const parent = trackingRecord({
+    status: "in_progress", progress: { value: 2, total: 4, unit: "episode" },
+    scope: workScope({ kind: "season_summary", playthrough: 3, summary: { entry_id: 20, season_number: 0, playthrough: 2 } })
+  });
+  render(
+    <LibraryRecordsSection
+      createDisabled={false} isGame={false} item={mediaItem({ media_type: "tv" })} preferences={preferences} records={[parent]}
+      onCreate={() => {}} onEdit={() => {}} onOpenActivity={() => {}}
+    />
+  );
+  const card = screen.getByRole("article");
+  expect(card).toHaveTextContent("시즌 0");
+  expect(card).toHaveTextContent("진행 중 · 2회차");
+});
+
+test.each([
+  ["movie", "시청 기록"], ["tv", "시청 기록"], ["anime", "시청 기록"],
+  ["book", "독서 기록"], ["manga", "독서 기록"], ["game", "플레이 기록"]
+])("기록 이름: %s → %s", (kind, label) => {
+  expect(getRecordSectionLabel(kind)).toBe(label);
+});
