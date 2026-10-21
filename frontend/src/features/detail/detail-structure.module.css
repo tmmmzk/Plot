@@ -160,11 +160,11 @@
   width: 13px;
 }
 
-.structure-editions .item {
+.editions .item {
   grid-template-columns: 68px 34px minmax(0, 1fr) 34px;
 }
 
-.structure-editions .item > img {
+.editions .item > img {
   width: 68px;
   height: 96px;
 }
@@ -181,7 +181,7 @@
   border-radius: 12px;
 }
 
-.structure-editions .skeletonMedia {
+.editions .skeletonMedia {
   width: 68px;
   height: 96px;
 }
@@ -246,7 +246,7 @@
   .skeletonMedia {
     display: none;
   }
-  .structure-editions .item {
+  .editions .item {
     grid-template-columns: 34px minmax(0, 1fr) auto;
   }
   .item > .itemActions {

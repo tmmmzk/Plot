@@ -75,7 +75,7 @@ export function CatalogDetailScreen({
   }
 
   return (
-    <section className={cx(detailStyles.screen, "catalogDetailScreen")}>
+    <section className={detailStyles.screen}>
       <MediaHero
         actions={(
           <>
@@ -203,7 +203,7 @@ function CatalogStructureSection({
   if (season === undefined && !showGroups && !visibleItems.length && !structure.related.length && !error) return null;
 
   return (
-    <section className={cx(structureStyles.section, structureStyles[`structure-${structure.kind}`] || `structure-${structure.kind}`)}>
+    <section className={cx(structureStyles.section, structure.kind === "editions" && structureStyles.editions)}>
       {showGroups && (
         <SeasonRail groups={structure.groups} posterUrl={posterUrl} preferences={preferences} onOpen={onOpenSeason} />
       )}

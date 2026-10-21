@@ -331,7 +331,7 @@ export function ManagedUserDialog({
       stage={view}
       title={view === "manage" ? "사용자 관리" : `${target.username} 비밀번호 재설정`}
     >
-      <div className="managedUserDialogStage" key={view}>
+      <div key={view}>
         {view === "manage" ? (
           <ManagedUserEditForm
             account={account}
@@ -422,7 +422,7 @@ function ManagedUserEditForm({
         </div>
       </div>
 
-      <div className="managedUserSettingsList">
+      <div>
         {currentUser.is_superuser && (
           <div className={settingsStyles.managedUserSettingRow}>
             <div><strong>역할</strong></div>
@@ -448,7 +448,7 @@ function ManagedUserEditForm({
       {updateError && <Notice state="error">{updateError}</Notice>}
 
       <div className={settingsStyles.managedUserDialogFooter}>
-        <ActionButton className="managedUserPasswordTrigger" disabled={updatePending} onClick={onOpenPassword} type="button">
+        <ActionButton disabled={updatePending} onClick={onOpenPassword} type="button">
           <FontAwesomeIcon icon={faKey} />비밀번호 재설정
         </ActionButton>
         <div className={settingsStyles.managedUserDialogActions}>

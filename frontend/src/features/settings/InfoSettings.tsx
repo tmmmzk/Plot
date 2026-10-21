@@ -1,7 +1,6 @@
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { SettingsSection } from "../../components/ui";
-import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION?.trim() || "development";
@@ -9,7 +8,7 @@ const APP_VERSION = import.meta.env.VITE_APP_VERSION?.trim() || "development";
 export function InfoSettings() {
   const versionLabel = APP_VERSION === "development" ? "개발 빌드" : `버전 ${APP_VERSION}`;
   return (
-    <div className={cx(settingsStyles.tabPanel, "aboutSettings")}>
+    <div className={settingsStyles.tabPanel}>
       <SettingsSection className={settingsStyles.aboutIntro}>
         <div>
           <h2>Plot</h2>

@@ -255,7 +255,6 @@ function ProviderSettingsRow({
           {hasConfiguration && (
             <ActionButton
               aria-expanded={expanded}
-              className="providerManageButton"
               disabled={updatesDisabled}
               onClick={() => setExpanded((value) => !value)}
               size="compact"
