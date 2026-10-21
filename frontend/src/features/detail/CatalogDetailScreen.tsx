@@ -1,3 +1,4 @@
+import { DetailSkeleton, StructureSkeleton } from "./DetailSkeleton";
 import { SeasonRail, StructureItemRow } from "./StructureContent";
 import { CharacterSection } from "./CharacterSection";
 import { hasCredits } from "./characterPresentation";
@@ -17,11 +18,15 @@ import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibraryRecord, MediaStructure } from "../../types/library";
 import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
+import { ActionButton, DetailSection, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createCatalogDetailModel } from "./detailModels";
 import { useCatalogDetailData } from "./useDetailData";
+import { cx } from "../../lib/cx";
+import heroStyles from "./detail-hero.module.css";
+import detailStyles from "./detail.module.css";
+import structureStyles from "./detail-structure.module.css";
 
 export function CatalogDetailScreen({
   initialSeason,
@@ -70,17 +75,17 @@ export function CatalogDetailScreen({
   }
 
   return (
-    <section className="detailScreen catalogDetailScreen">
+    <section className={detailStyles.screen}>
       <MediaHero
         actions={(
           <>
             {isSeasonDetail && <ActionButton onClick={() => onSeasonChanged()} size="large"><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton>}
-            <ActionButton variant="primary" className="catalogPrimaryAction" onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
+            <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
               {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />{isSeasonDetail ? "시리즈 추가" : "추가"}</>}
             </ActionButton>
             <ActionButton
               aria-label="리스트에 추가"
-              className="catalogAddToListButton"
+              className={heroStyles.catalogAddToListButton}
               onClick={() => setAddingToList(true)}
               size="large"
               title="리스트에 추가"
@@ -101,13 +106,13 @@ export function CatalogDetailScreen({
         onReadMore={() => setSynopsisOpen(true)}
       />
       {detailQuery.error && (
-        <div className="detailStateNotice">
+        <div className={detailStyles.stateNotice}>
           <Notice state="error">{detailQuery.error.message}</Notice>
         </div>
       )}
-      <div className={`detailBody catalogDetailBody${hasOverviewContent ? " hasOverviewContent" : ""}`} data-testid="detail-layout">
+      <div className={cx(detailStyles.body, detailStyles.catalogDetailBody, hasOverviewContent ? detailStyles.hasOverviewContent : "")}>
         {hasOverviewContent && (
-          <div className="detailPrimary catalogDetailPrimary">
+          <div className={cx(detailStyles.primary, detailStyles.catalogDetailPrimary)}>
             {hasTimeToBeat && <GameTimeToBeatSection game={game} />}
             {hasCredits(credits) && (
               <CharacterSection
@@ -119,17 +124,17 @@ export function CatalogDetailScreen({
             )}
           </div>
         )}
-        <div className="detailAside">
-          <section className="factsSection detailSection">
+        <div className={detailStyles.aside}>
+          <DetailSection className={detailStyles.factsSection}>
             <h2>작품 정보</h2>
-            <dl className="factList">
+            <dl className={detailStyles.factList}>
               {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
               <div>
                 <dt>공급자</dt>
                 <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(result.source.provider)}</dd>
               </div>
             </dl>
-          </section>
+          </DetailSection>
         </div>
       </div>
       <CatalogStructureSection
@@ -187,10 +192,10 @@ function CatalogStructureSection({
   useEffect(() => setVisibleCount(24), [season, structure?.selected_group]);
 
   if (loading && !structure) return <StructureSkeleton mediaType={mediaType} rows={4} />;
-  if (error && !structure) return <section className="detailStructureSection"><Notice state="error">{error}</Notice></section>;
+  if (error && !structure) return <section className={structureStyles.section}><Notice state="error">{error}</Notice></section>;
   if (!structure) return null;
   if (season !== undefined && structure.selected_group !== season) {
-    return <section className="detailStructureSection"><Notice state="error">해당 시즌 정보를 찾지 못했습니다.</Notice></section>;
+    return <section className={structureStyles.section}><Notice state="error">해당 시즌 정보를 찾지 못했습니다.</Notice></section>;
   }
 
   const showGroups = mediaType === "tv" && season === undefined && structure.groups.length > 0;
@@ -198,15 +203,15 @@ function CatalogStructureSection({
   if (season === undefined && !showGroups && !visibleItems.length && !structure.related.length && !error) return null;
 
   return (
-    <section className={`detailStructureSection structure-${structure.kind}`}>
+    <section className={cx(structureStyles.section, structure.kind === "editions" && structureStyles.editions)}>
       {showGroups && (
         <SeasonRail groups={structure.groups} posterUrl={posterUrl} preferences={preferences} onOpen={onOpenSeason} />
       )}
       {(!!visibleItems.length || season !== undefined) && (
-        <div className="structureBlock">
-          <div className="structureHeading"><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
-          {!visibleItems.length && <p className="structureEmpty">아직 등록된 에피소드가 없습니다.</p>}
-          <div className="structureItemList">
+        <div className={structureStyles.block}>
+          <div className={structureStyles.heading}><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
+          {!visibleItems.length && <p className={structureStyles.empty}>아직 등록된 에피소드가 없습니다.</p>}
+          <div className={structureStyles.itemList}>
             {visibleItems.map((item) => (
               <div key={item.id}>
                 <StructureItemRow item={item} preferences={preferences} />
@@ -219,7 +224,7 @@ function CatalogStructureSection({
               </div>
             ))}
           </div>
-          {visibleCount < structure.items.length && <ActionButton className="structureMoreButton" onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}
+          {visibleCount < structure.items.length && <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}
         </div>
       )}
       {error && <Notice state="error">{error}</Notice>}

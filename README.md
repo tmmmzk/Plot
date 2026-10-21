@@ -266,7 +266,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm --no-dep
 
 ## 릴리스
 
-`main` 대상 Pull Request에서는 AMD64 이미지만 빌드해 검증하고 게시하지 않습니다. 릴리스는 `main`에 포함된 커밋에 `vMAJOR.MINOR.PATCH` 형식의 태그를 붙여 만듭니다.
+`develop` 대상 Pull Request에서는 바뀐 부분의 테스트와 브라우저 테스트를 self-hosted ARM64 러너에서 실행합니다. 브라우저 테스트가 백엔드·프론트엔드 Dockerfile을 빌드하므로 이미지 빌드도 여기서 확인됩니다. `main`으로 합치거나 `main`에 push할 때는 CI를 실행하지 않습니다. 릴리스는 `main`에 포함된 커밋에 `vMAJOR.MINOR.PATCH` 형식의 태그를 붙여 만듭니다.
 
 ```bash
 git switch main
@@ -275,7 +275,7 @@ git tag -a v1.0.0 -m "v1.0.0"
 git push origin v1.0.0
 ```
 
-태그 워크플로는 AMD64·ARM64 이미지를 빌드해 GitHub Container Registry에 멀티 아키텍처 이미지로 게시하고 GitHub Release를 생성합니다. Compose는 기본적으로 `latest`를 사용하며, 특정 릴리스로 고정하려면 `.env`의 `PLOT_IMAGE_TAG`를 `0.5.2`처럼 설정합니다.
+태그 워크플로는 테스트와 브라우저 테스트를 다시 통과한 뒤 AMD64·ARM64 이미지를 빌드해 GitHub Container Registry에 멀티 아키텍처 이미지로 게시하고 GitHub Release를 생성합니다. Compose는 기본적으로 `latest`를 사용하며, 특정 릴리스로 고정하려면 `.env`의 `PLOT_IMAGE_TAG`를 `0.5.2`처럼 설정합니다.
 
 ## 라이선스
 

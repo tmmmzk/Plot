@@ -11,7 +11,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+import { ActionButton, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
 import { workKey } from "../../lib/mediaDefinitions";
@@ -248,16 +248,16 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
 
   let content: ReactNode;
   if (listId !== undefined ? detailQuery.isPending && dialog?.kind !== "delete" : listsQuery.isPending) {
-    content = <div className="screenCodeLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>;
+    content = <LoadingState label="리스트를 불러오는 중입니다" screen />;
   } else if (listId !== undefined && !selectedList) {
-    content = <section className="pageScreen">
+    content = <PageScreen>
       <PageHeading title={detailQuery.error ? "리스트를 불러오지 못했습니다" : "리스트를 찾지 못했습니다"} />
       {detailQuery.error && <Notice state="error">{detailQuery.error.message}</Notice>}
       {detailQuery.error && <ActionButton onClick={() => void detailQuery.refetch()}>다시 시도</ActionButton>}
       <ActionButton onClick={() => onNavigate()}><FontAwesomeIcon icon={faArrowLeft} /> 리스트로 돌아가기</ActionButton>
-    </section>;
+    </PageScreen>;
   } else {
-    content = <section className="pageScreen">
+    content = <PageScreen>
       {selectedList ? <ListDetailView
         list={selectedList}
         manageError={manageMutation.error?.message}
@@ -276,7 +276,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}
         sort={shownSort}
       /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
-    </section>;
+    </PageScreen>;
   }
 
   // The presence sits outside the loading and not-found branches so an open dialog survives them.

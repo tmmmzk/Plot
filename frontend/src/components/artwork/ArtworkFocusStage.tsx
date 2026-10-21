@@ -9,6 +9,8 @@ import {
 import { ActionButton, LoadingSpinner, Notice } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { useObjectUrl } from "./imageProcessing";
+import { cx } from "../../lib/cx";
+import artworkStyles from "./artwork.module.css";
 
 const focusStep = 0.02;
 
@@ -96,11 +98,11 @@ export function ArtworkFocusStage({
   const focusPosition = `${focus.x * 100}% ${focus.y * 100}%`;
   const centered = Math.abs(focus.x - 0.5) < 0.001 && Math.abs(focus.y - 0.5) < 0.001;
   return (
-    <div className="artworkFocusStage">
+    <div className={artworkStyles.focusStage}>
       <button
         aria-busy={!imageLoaded}
         aria-label={`주요하게 보여질 부분을 선택하세요. 현재 가로 ${Math.round(focus.x * 100)}%, 세로 ${Math.round(focus.y * 100)}%`}
-        className="artworkFocusSelector"
+        className={artworkStyles.focusSelector}
         data-dialog-initial-focus
         disabled={busy}
         onKeyDown={handleKeyDown}
@@ -109,7 +111,7 @@ export function ArtworkFocusStage({
         style={{ aspectRatio: String(sourceAspect) }}
         type="button"
       >
-        {!imageLoaded && !imageError && <LoadingSpinner label="이미지를 불러오는 중입니다" />}
+        {!imageLoaded && !imageError && <LoadingSpinner className={artworkStyles.focusSpinner} inverse label="이미지를 불러오는 중입니다" />}
         {resolvedImageUrl && (
           <img
             alt=""
@@ -127,17 +129,17 @@ export function ArtworkFocusStage({
         {imageLoaded && (
           <span
             aria-hidden="true"
-            className="artworkFocusMarker"
+            className={artworkStyles.focusMarker}
             style={{ left: `${focus.x * 100}%`, top: `${focus.y * 100}%` }}
           />
         )}
       </button>
 
-      <div aria-live="polite" className={`artworkFocusPreviews${previewKind === "listCover" ? " is-listCover" : ""}`}>
+      <div aria-live="polite" className={cx(artworkStyles.focusPreviews, previewKind === "listCover" ? artworkStyles["is-listCover"] : "")}>
         {previewKind === "listCover" ? (
           <figure>
             <figcaption><span>리스트 표지</span></figcaption>
-            <div className="artworkFocusPreview is-listCover">
+            <div className={cx(artworkStyles.focusPreview, artworkStyles["is-listCover"])}>
               {resolvedImageUrl && (
                 <img alt="리스트 표지 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
               )}
@@ -146,7 +148,7 @@ export function ArtworkFocusStage({
         ) : <>
           <figure>
             <figcaption><span>PC</span></figcaption>
-            <div className="artworkFocusPreview is-pc">
+            <div className={cx(artworkStyles.focusPreview, artworkStyles["is-pc"])}>
               {resolvedImageUrl && (
                 <img alt="PC 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
               )}
@@ -154,7 +156,7 @@ export function ArtworkFocusStage({
           </figure>
           <figure>
             <figcaption><span>모바일</span></figcaption>
-            <div className="artworkFocusPreview is-mobile">
+            <div className={cx(artworkStyles.focusPreview, artworkStyles["is-mobile"])}>
               {resolvedImageUrl && (
                 <img alt="모바일 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
               )}
@@ -164,7 +166,7 @@ export function ArtworkFocusStage({
       </div>
 
       {(imageError || error) && <Notice state="error">{imageError || error}</Notice>}
-      <div className="artworkFocusActions">
+      <div className={artworkStyles.focusActions}>
         <ActionButton
           disabled={busy || !imageLoaded || centered}
           onClick={() => setFocus(defaultArtworkFocus)}
@@ -173,7 +175,7 @@ export function ArtworkFocusStage({
           <FontAwesomeIcon icon={faRotateLeft} />
           가운데로
         </ActionButton>
-        <div className="artworkCommitActions">
+        <div className={artworkStyles.commitActions}>
           <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
           <ActionButton
             disabled={!imageLoaded || !!imageError}

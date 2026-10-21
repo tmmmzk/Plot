@@ -1,3 +1,4 @@
+import { AuthPosterPickerSkeleton, AuthPostersSkeleton } from "../SettingsSkeleton";
 import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -12,7 +13,9 @@ import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import type { AuthPoster } from "../../../types/auth";
-import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, OverflowText, SegmentedControl, SettingsSection, Tooltip } from "../../../components/ui";
+import { ActionButton, Notice, OverflowText, SegmentedControl, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
+import { cx } from "../../../lib/cx";
+import settingsStyles from "../settings.module.css";
 
 const MAX_AUTH_POSTERS = 30;
 type PosterSource = "search" | "popular";
@@ -44,12 +47,12 @@ function samePosterList(left: AuthPoster[], right: AuthPoster[]) {
 
 function PosterPreview({ poster, selected = false }: { poster: AuthPoster; selected?: boolean }) {
   return (
-    <article className="authPosterPreview">
-      <span className="authPosterArtwork">
+    <article className={settingsStyles.authPosterPreview}>
+      <span className={settingsStyles.authPosterArtwork}>
         <img alt="" decoding="async" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
-        {selected && <span aria-hidden="true" className="authPosterSelectionMark"><FontAwesomeIcon icon={faCheck} /></span>}
+        {selected && <span aria-hidden="true" className={settingsStyles.authPosterSelectionMark}><FontAwesomeIcon icon={faCheck} /></span>}
       </span>
-      <span className="authPosterPreviewCopy">
+      <span className={settingsStyles.authPosterPreviewCopy}>
         <OverflowText as="strong" tooltip={poster.title}>{poster.title}</OverflowText>
         <span>{poster.media_type === "movie" ? "영화" : "TV"}{poster.year ? ` · ${poster.year}` : ""}</span>
       </span>
@@ -58,7 +61,7 @@ function PosterPreview({ poster, selected = false }: { poster: AuthPoster; selec
 }
 
 function PosterPickerScroll({ children, itemCount, label }: { children: ReactNode; itemCount: number; label: string }) {
-  return <FadeScroll className="authPosterPickerResults" contentKey={itemCount} frameClassName="authPosterPickerFrame" label={label}>{children}</FadeScroll>;
+  return <FadeScroll className={settingsStyles.authPosterPickerResults} contentKey={itemCount} frameClassName={settingsStyles.authPosterPickerFrame} label={label}>{children}</FadeScroll>;
 }
 
 function PosterPickerGrid({
@@ -74,7 +77,7 @@ function PosterPickerGrid({
   const full = selected.length >= MAX_AUTH_POSTERS;
 
   return (
-    <div className="authPosterPickerGrid">
+    <div className={settingsStyles.authPosterPickerGrid}>
       {posters.map((poster) => {
         const key = posterKey(poster);
         const active = selectedKeys.has(key);
@@ -84,7 +87,7 @@ function PosterPickerGrid({
           <button
             aria-label={`${posterLabel(poster)} · ${actionLabel}`}
             aria-pressed={active}
-            className="authPosterPickerChoice"
+            className={settingsStyles.authPosterPickerChoice}
             disabled={disabled}
             key={key}
             onClick={() => onToggle(poster)}
@@ -145,11 +148,11 @@ export function AuthPosterSelectionPile({ posters, onRemove }: {
   }, [posters.length, rendered.length]);
 
   return (
-    <div className={`authPosterPileFrame${edges.left ? " hasLeft" : ""}${edges.right ? " hasRight" : ""}`}>
+    <div className={cx(settingsStyles.authPosterPileFrame, edges.left ? settingsStyles.hasLeft : "", edges.right ? settingsStyles.hasRight : "")}>
       <ul
         {...dragProps}
         aria-label="담은 포스터"
-        className={`authPosterSelectionPile${dragging ? " isDragging" : ""}`}
+        className={cx(settingsStyles.authPosterSelectionPile, dragging ? settingsStyles.isDragging : "")}
         ref={pileRef}
         tabIndex={-1}
         style={{ "--poster-count": posters.length } as CSSProperties}
@@ -161,7 +164,7 @@ export function AuthPosterSelectionPile({ posters, onRemove }: {
           return (
             <li
               aria-hidden={leaving || undefined}
-              className={leaving ? "isLeaving" : undefined}
+              className={leaving ? settingsStyles.isLeaving : undefined}
               key={key}
               onAnimationEnd={(event) => {
                 if (event.target === event.currentTarget && leaving) finishLeaving(key);
@@ -244,10 +247,10 @@ function AddPosterDialog({
   };
 
   return (
-    <DialogFrame className="authPosterPickerDialog" onClose={onClose} title="포스터 선택">
+    <DialogFrame className={settingsStyles.authPosterPickerDialog} onClose={onClose} title="포스터 선택">
       <SegmentedControl
         ariaLabel="포스터 선택 방식"
-        className="authPosterSourceSwitch"
+        className={settingsStyles.authPosterSourceSwitch}
         onChange={changeSource}
         options={[
           { label: "검색", value: "search" },
@@ -256,14 +259,13 @@ function AddPosterDialog({
         value={source}
       />
 
-      <div className="authPosterDialogBody">
+      <div className={settingsStyles.authPosterDialogBody}>
         {source === "search" && (
           <>
-            <form aria-busy={searchMutation.isPending} className="authPosterSearchForm" onSubmit={submitSearch}>
-              <input
+            <form aria-busy={searchMutation.isPending} className={settingsStyles.authPosterSearchForm} onSubmit={submitSearch}>
+              <TextInput
                 aria-label="작품 제목"
                 autoFocus
-                className="formControl"
                 enterKeyHint="search"
                 inputMode="search"
                 maxLength={200}
@@ -272,23 +274,23 @@ function AddPosterDialog({
                 type="search"
                 value={query}
               />
-              <select
+              <Select
                 aria-label="검색 분류"
-                className="formControl authPosterSearchScope"
+                className={settingsStyles.authPosterSearchScope}
                 onChange={(event) => setSearchMediaType(event.target.value as "movie" | "tv" | "")}
                 value={searchMediaType}
               >
                 <option value="">전체</option>
                 <option value="movie">영화</option>
                 <option value="tv">TV</option>
-              </select>
+              </Select>
             </form>
 
             {searchMutation.error && <Notice state="error">{searchMutation.error.message}</Notice>}
-            {searchMutation.data && !searchMutation.data.length && <p className="authPosterEmpty">포스터가 있는 검색 결과가 없습니다.</p>}
+            {searchMutation.data && !searchMutation.data.length && <p className={settingsStyles.authPosterEmpty}>포스터가 있는 검색 결과가 없습니다.</p>}
             {!!searchMutation.data?.length && (
               <PosterPickerScroll itemCount={searchMutation.data.length} label="포스터 검색 결과">
-                <div className="authPosterResultHeading">
+                <div className={settingsStyles.authPosterResultHeading}>
                   <strong>검색 결과</strong>
                   <span>{searchMutation.data.length}개</span>
                 </div>
@@ -306,7 +308,7 @@ function AddPosterDialog({
               </PosterPickerScroll>
             )}
             {rankingQuery.error && (
-              <div className="authPosterLoadError">
+              <div className={settingsStyles.authPosterLoadError}>
                 <Notice state="error">{rankingQuery.error.message}</Notice>
                 <ActionButton onClick={() => rankingQuery.refetch()} size="compact">다시 시도</ActionButton>
               </div>
@@ -320,11 +322,11 @@ function AddPosterDialog({
         )}
       </div>
 
-      <div className="authPosterDialogActions">
+      <div className={settingsStyles.authPosterDialogActions}>
         <AuthPosterSelectionPile posters={selection} onRemove={togglePoster} />
-        <div className="authPosterCommitRow">
-          <span className="authPosterSelectionCount">{selection.length} / {MAX_AUTH_POSTERS}</span>
-          <div className="authPosterCommitButtons">
+        <div className={settingsStyles.authPosterCommitRow}>
+          <span className={settingsStyles.authPosterSelectionCount}>{selection.length} / {MAX_AUTH_POSTERS}</span>
+          <div className={settingsStyles.authPosterCommitButtons}>
             {source === "popular" && !!ranked?.length && (
               <ActionButton disabled={!allPopularSelectionChanged} onClick={() => applyAndClose(allPopularPosters)} size="compact">전체 선택</ActionButton>
             )}
@@ -349,14 +351,14 @@ function SelectedPosterGrid({ managing, pending, onRemove, posters }: {
   posters: AuthPoster[];
 }) {
   return (
-    <div className={`authPosterSelectedGrid${managing ? " isManaging" : ""}`}>
+    <div className={cx(settingsStyles.authPosterSelectedGrid, managing ? settingsStyles.isManaging : "")}>
       {posters.map((poster) => (
-        <span className="authPosterSelectedItem" key={posterKey(poster)} title={poster.title}>
+        <span className={settingsStyles.authPosterSelectedItem} key={posterKey(poster)} title={poster.title}>
           <img alt={managing ? "" : poster.title} onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
           <button
             aria-hidden={!managing}
             aria-label={`${posterLabel(poster)} · 제거`}
-            className="authPosterRemove"
+            className={settingsStyles.authPosterRemove}
             disabled={!managing || pending}
             onClick={() => onRemove(poster)}
             title={`${poster.title} 제거`}
@@ -415,14 +417,14 @@ export default function AuthPosterSettings() {
   return (
     <>
       <SettingsSection
-        className="authPosterSettings"
+        className={settingsStyles.authPosterSettings}
         description="로그인 화면 배경에 사용할 포스터를 선택합니다."
         headingActions={(
           managing ? (
-            <div className="authPosterManageActions">
+            <div className={cx(settingsStyles.authPosterManageActions, settingsStyles.authPosterHeadingReveal)}>
               <ActionButton disabled={saveMutation.isPending} onClick={cancelManaging} size="compact">취소</ActionButton>
               <ActionButton
-                className="authPosterManageToggle"
+                className={settingsStyles.authPosterManageToggle}
                 disabled={!changed || saveMutation.isPending}
                 loading={saveMutation.isPending}
                 loadingLabel="저장 중"
@@ -435,7 +437,7 @@ export default function AuthPosterSettings() {
             </div>
           ) : (
             <ActionButton
-              className="authPosterManageToggle"
+              className={cx(settingsStyles.authPosterManageToggle, settingsStyles.authPosterHeadingReveal)}
               disabled={selectedQuery.isLoading || !!selectedQuery.error}
               onClick={startManaging}
               size="compact"
@@ -452,15 +454,15 @@ export default function AuthPosterSettings() {
           <div>
             <div
               aria-hidden={!managing}
-              className={`settingsReveal${managing ? " isExpanded" : ""}`}
+              className={cx(settingsStyles.reveal, managing ? settingsStyles.isExpanded : "")}
               {...(!managing ? { inert: "" } : {})}
             >
-              <div className="settingsRevealContent">
-                <div className="authPosterManageBar">
-                  <div className="authPosterSelectionSummary">
+              <div className={settingsStyles.revealContent}>
+                <div className={settingsStyles.authPosterManageBar}>
+                  <div className={settingsStyles.authPosterSelectionSummary}>
                     <strong>{posters.length} / {MAX_AUTH_POSTERS}</strong>
                   </div>
-                  <div className="authPosterManageActions">
+                  <div className={settingsStyles.authPosterManageActions}>
                     <ActionButton variant="danger" disabled={!posters.length || saveMutation.isPending} onClick={clearPosters} size="compact">
                       전체 선택 해제
                     </ActionButton>
@@ -471,7 +473,7 @@ export default function AuthPosterSettings() {
             </div>
             {posters.length
               ? <SelectedPosterGrid managing={managing} onRemove={removePoster} pending={saveMutation.isPending} posters={posters} />
-              : <p className="authPosterEmpty">선택된 포스터가 없어 기본 배경을 사용합니다.</p>}
+              : <p className={settingsStyles.authPosterEmpty}>선택된 포스터가 없어 기본 배경을 사용합니다.</p>}
           </div>
         )}
         {selectedQuery.data && saveMutation.error && <Notice state="error">{saveMutation.error.message}</Notice>}

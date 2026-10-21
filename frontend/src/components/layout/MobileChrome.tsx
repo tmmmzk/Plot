@@ -8,6 +8,8 @@ import type { Screen } from "../../app/routing";
 import type { MediaType } from "../../types/media";
 import { IconButton } from "../ui";
 import { acquireBodyScrollLock, overlayFocusableElements, trapOverlayTab } from "../../lib/overlay";
+import { cx } from "../../lib/cx";
+import styles from "./mobile-chrome.module.css";
 
 type MobileChromeProps = {
   activeMediaType: MediaType | "";
@@ -177,13 +179,13 @@ export function MobileChrome({
   };
 
   return (
-    <div className="mobileChrome">
-      <header className="mobileTopBar">
-        <div className="mobileTopBarInner">
+    <div className={styles.chrome}>
+      <header className={styles.topBar}>
+        <div className={styles.topBarInner}>
           <IconButton
             aria-controls="mobile-navigation-drawer"
             aria-expanded={navigationOpen}
-            className="mobileMenuButton"
+            className={styles.menuButton}
             label={navigationOpen ? "메뉴 닫기" : "메뉴 열기"}
             onClick={() => {
               searchReturnFocusRef.current = null;
@@ -194,11 +196,11 @@ export function MobileChrome({
           >
             <FontAwesomeIcon icon={faBars} />
           </IconButton>
-          <button className="mobileBrand" onClick={() => navigate({ kind: "home" })} type="button">Plot</button>
+          <button className={styles.brand} onClick={() => navigate({ kind: "home" })} type="button">Plot</button>
           <IconButton
             aria-controls="mobile-search-panel"
             aria-expanded={searchOpen}
-            className="mobileTopSearch"
+            className={styles.topSearch}
             label="작품 검색 열기"
             onClick={() => {
               navigationReturnFocusRef.current = null;
@@ -208,7 +210,7 @@ export function MobileChrome({
           >
             <FontAwesomeIcon icon={faMagnifyingGlass} />
           </IconButton>
-          <SidebarProfile avatar={avatar} username={username} />
+          <SidebarProfile avatar={avatar} topBar username={username} />
         </div>
       </header>
 
@@ -217,7 +219,7 @@ export function MobileChrome({
           <button
             aria-hidden={!searchOpen}
             aria-label="검색 닫기"
-            className={`mobileSearchScrim${searchOpen ? " isOpen" : ""}`}
+            className={cx(styles.searchScrim, searchOpen && styles.open)}
             onClick={closeSearch}
             tabIndex={-1}
             type="button"
@@ -226,7 +228,7 @@ export function MobileChrome({
             aria-hidden={!searchOpen}
             aria-label="작품 검색"
             aria-modal="true"
-            className={`mobileSearchPanel${searchOpen ? " isOpen" : ""}`}
+            className={cx(styles.searchPanel, searchOpen && styles.open)}
             id="mobile-search-panel"
             role="dialog"
             tabIndex={-1}
@@ -238,8 +240,8 @@ export function MobileChrome({
               }
             }}
           >
-            <form className="mobileSearchPanelForm" role="search" onSubmit={submitSearch}>
-              <label className="mobileSearchHeaderInput">
+            <form className={styles.searchForm} role="search" onSubmit={submitSearch}>
+              <label className={styles.searchInput}>
                 <span className="srOnly">작품 검색</span>
                 <FontAwesomeIcon icon={faMagnifyingGlass} />
                 <input
@@ -252,7 +254,7 @@ export function MobileChrome({
                 />
               </label>
             </form>
-            <div aria-label="검색 분야" className="mobileSearchScopeRail" role="group">
+            <div aria-label="검색 분야" className={styles.scopeRail} role="group">
               <button aria-pressed={mediaType === ""} onClick={() => setMediaType("")} type="button">전체</button>
               {mediaTypes.map((type) => (
                 <button
@@ -274,7 +276,7 @@ export function MobileChrome({
           <button
             aria-hidden={!navigationOpen}
             aria-label="메뉴 닫기"
-            className={`mobileChromeScrim${navigationOpen ? " isOpen" : ""}`}
+            className={cx(styles.navigationScrim, navigationOpen && styles.open)}
             onClick={closeNavigation}
             tabIndex={-1}
             type="button"
@@ -282,7 +284,7 @@ export function MobileChrome({
           <aside
             aria-hidden={!navigationOpen}
             aria-label="탐색 메뉴"
-            className={`mobileNavigationDrawer${navigationOpen ? " isOpen" : ""}`}
+            className={cx(styles.drawer, navigationOpen && styles.open)}
             id="mobile-navigation-drawer"
             ref={navigationPanelRef}
             role="dialog"
@@ -296,14 +298,14 @@ export function MobileChrome({
               }
             }}
           >
-            <header className="mobileNavigationHeader">
+            <header className={styles.drawerHeader}>
               <strong>Plot</strong>
-              <IconButton className="mobileNavigationClose" label="메뉴 닫기" onClick={closeNavigation}>
+              <IconButton className={styles.drawerClose} label="메뉴 닫기" onClick={closeNavigation}>
                 <FontAwesomeIcon icon={faXmark} />
               </IconButton>
             </header>
-            <nav aria-label="라이브러리 분류" className="mobileLibraryNavigation">
-              <div className="mobileLibraryNavigationPrimary">
+            <nav aria-label="라이브러리 분류" className={styles.libraryNav}>
+              <div className={styles.libraryPrimary}>
                 {primaryNavigation.map((item) => (
                   <button aria-current={isNavigationActive(item.target, screen) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
                     <FontAwesomeIcon icon={item.icon} />
@@ -312,7 +314,7 @@ export function MobileChrome({
                 ))}
               </div>
               {mediaTypes.map((type) => (
-                <div className="mobileLibraryNavigationGroup" key={type.value}>
+                <div className={styles.libraryGroup} key={type.value}>
                   <button
                     aria-current={isNavigationActive({ kind: "category", mediaType: type.value }, screen) ? "page" : undefined}
                     onClick={() => navigate({ kind: "category", mediaType: type.value })}
@@ -325,11 +327,11 @@ export function MobileChrome({
                   {type.value === "tv" && (
                     <button
                       aria-current={isNavigationActive(tvSeriesNavigation.target, screen) ? "page" : undefined}
-                      className="mobileLibraryNavigationSubItem"
+                      className={styles.librarySubItem}
                       onClick={() => navigate(tvSeriesNavigation.target)}
                       type="button"
                     >
-                      <span aria-hidden="true" className="mobileLibraryBranch" />
+                      <span aria-hidden="true" className={styles.libraryBranch} />
                       <span>{tvSeriesNavigation.label}</span>
                       <strong>{counts.tv ?? 0}</strong>
                     </button>
@@ -337,7 +339,7 @@ export function MobileChrome({
                 </div>
               ))}
             </nav>
-            <nav aria-label="기타 화면" className="mobileUtilityNavigation">
+            <nav aria-label="기타 화면" className={styles.utilityNav}>
               {utilityNavigation.map((item) => (
                 <button aria-current={isNavigationActive(item.target, screen) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
                   <FontAwesomeIcon icon={item.icon} />

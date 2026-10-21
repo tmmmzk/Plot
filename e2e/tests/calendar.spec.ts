@@ -73,7 +73,7 @@ for (const browser of browsers) {
 
       // The list groups by the same days, and its buttons name an event without the separator after the title.
       await page.goto("/calendar?month=2026-03&view=list");
-      const listDay = page.locator("section.calendarListDay").filter({ has: page.locator('time[datetime="2026-03-01"]') });
+      const listDay = page.getByTestId("calendar-day-2026-03-01");
       for (const name of browser.firstOfMarch) {
         await expect(listDay.getByRole("button", { name: name.replace(" · ", " ") })).toBeVisible();
       }

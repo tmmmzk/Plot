@@ -1,0 +1,61 @@
+.typeScroller {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.typeScroller::-webkit-scrollbar {
+  display: none;
+}
+
+.typeControl {
+  min-width: max-content;
+}
+
+.typeSelect {
+  display: none;
+}
+
+.sections {
+  display: grid;
+  gap: 34px;
+  min-width: 0;
+}
+
+.skeletonHeading {
+  width: 150px;
+  height: 23px;
+  border-radius: 8px;
+}
+
+.rank {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 2;
+  display: grid;
+  min-width: 28px;
+  height: 28px;
+  padding-inline: 7px;
+  place-items: center;
+  border-radius: 10px;
+  background: rgb(17 17 16 / 0.72);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 750;
+  backdrop-filter: blur(10px);
+}
+
+@media (max-width: 720px) {
+  .typeScroller {
+    display: none;
+  }
+
+  .typeSelect {
+    display: block;
+  }
+
+  .sections {
+    gap: 28px;
+  }
+}

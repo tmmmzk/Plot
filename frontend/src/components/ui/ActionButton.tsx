@@ -1,6 +1,8 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 
 import { LoadingSpinner } from "./LoadingSpinner";
+import { cx } from "../../lib/cx";
+import styles from "./button.module.css";
 
 type ActionButtonSize = "default" | "compact" | "large";
 
@@ -13,8 +15,8 @@ type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const sizeClassNames: Record<ActionButtonSize, string> = {
   default: "",
-  compact: "actionButtonCompact",
-  large: "actionButtonLarge"
+  compact: styles.compact,
+  large: styles.large
 };
 
 export function ActionButton({
@@ -28,11 +30,11 @@ export function ActionButton({
   type = "button",
   ...props
 }: ActionButtonProps) {
-  const classes = ["actionButton", sizeClassNames[size], className].filter(Boolean).join(" ");
+  const classes = cx(styles.button, sizeClassNames[size], className);
   return (
     <button aria-busy={loading || undefined} className={classes} data-variant={variant} data-loading={loading || undefined} disabled={disabled || loading} type={type} {...props}>
-      {loading && <LoadingSpinner className="actionButtonLoadingSpinner" />}
-      <span className="actionButtonContent">{loading && loadingLabel !== undefined ? loadingLabel : children}</span>
+      {loading && <LoadingSpinner className={styles.spinner} />}
+      <span className={styles.content}>{loading && loadingLabel !== undefined ? loadingLabel : children}</span>
     </button>
   );
 }
@@ -45,10 +47,15 @@ export function ActionLink({
   variant = "secondary",
   ...props
 }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; size?: ActionButtonSize; variant?: ActionButtonProps["variant"] }) {
-  const classes = ["actionButton", sizeClassNames[size], className].filter(Boolean).join(" ");
+  const classes = cx(styles.button, sizeClassNames[size], className);
   return (
     <a className={classes} data-variant={variant} rel="noreferrer" target="_blank" {...props}>
-      <span className="actionButtonContent">{children}</span>
+      <span className={styles.content}>{children}</span>
     </a>
   );
+}
+
+/** A row of buttons that wraps on a narrow screen. */
+export function ButtonRow({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={cx(styles.buttonRow, className)}>{children}</div>;
 }

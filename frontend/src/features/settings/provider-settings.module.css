@@ -1,0 +1,152 @@
+.settings {
+  gap: var(--space-2);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.row {
+  display: grid;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.row.isDisabled .identity {
+  opacity: 0.58;
+}
+
+.row header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 54px;
+  min-width: 0;
+}
+
+.identity {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-half);
+  min-width: 0;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.identity > strong {
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+}
+
+.identity > span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.details {
+  --field-label-size: var(--font-size-label);
+  --control-height: 42px;
+  --control-padding-inline: 13px;
+  --control-radius: 13px;
+  --control-background: var(--control-raised);
+  --control-font-size: 13px;
+  --control-font-size-mobile: 13px;
+  --control-font-weight: 500;
+
+  display: grid;
+  gap: var(--space-2);
+  padding: 14px 2px 2px;
+}
+
+.credentialHeading > p {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.localeSetting {
+  width: min(240px, 100%);
+}
+
+.credentialHeading > p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.credentials {
+  display: grid;
+  gap: 12px;
+}
+
+.credentialHeading {
+  display: grid;
+  gap: var(--space-half);
+}
+
+.credentialHeading > strong {
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 650;
+}
+
+.credentialFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+@media (max-width: 460px) {
+  .credentialFields {
+    grid-template-columns: 1fr;
+  }
+
+  .detailActions > * {
+    flex: 1;
+  }
+}
+
+/* Loading placeholders for the provider list. */
+
+.providerSkeletonName {
+  width: 148px;
+  height: 16px;
+}
+
+.providerSkeletonMeta {
+  width: 220px;
+  height: 12px;
+}
+
+.providerSkeletonManage {
+  width: 70px;
+  height: var(--button-height-compact);
+  border-radius: var(--button-radius-compact);
+}
+
+.providerSkeletonSwitch {
+  width: 48px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+}

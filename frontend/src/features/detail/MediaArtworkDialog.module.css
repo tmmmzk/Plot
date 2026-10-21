@@ -1,0 +1,16 @@
+/* Artwork dialog layout. */
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.72fr) minmax(320px, 1.28fr);
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}

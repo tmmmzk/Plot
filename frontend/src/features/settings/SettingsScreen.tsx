@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import type { SettingsTab } from "../../app/routing";
-import { LoadingSpinner, PageHeading } from "../../components/ui";
+import { LoadingState, PageHeading, PageScreen } from "../../components/ui";
 import type { User } from "../../types/auth";
 import type { UserPreferences } from "../../types/preferences";
 import { AccountSettings } from "./AccountSettings";
@@ -9,6 +9,7 @@ import { AdvancedSettings } from "./AdvancedSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { InfoSettings } from "./InfoSettings";
 import { ProviderSettings } from "./ProviderSettings";
+import settingsStyles from "./settings.module.css";
 
 const AdminUsersPanel = lazy(() => import("./admin/AdminUsers"));
 const NotificationSettingsPanel = lazy(() => import("./NotificationSettings"));
@@ -35,15 +36,15 @@ export function SettingsScreen({
   user: User;
 }) {
   return (
-    <section className="pageScreen utilityPage utilityScreen settingsPage">
+    <PageScreen className={settingsStyles.page} utility>
       <PageHeading title="설정" />
-      <div className="settingsLayout">
-        <nav aria-label="설정 분류" className="settingsTabs">
+      <div className={settingsStyles.layout}>
+        <nav aria-label="설정 분류" className={settingsStyles.tabs}>
           {settingsTabs
             .filter((tab) => !tab.staffOnly || user.is_staff)
             .map((tab) => (
               <button
-                className={activeTab === tab.key ? "active" : ""}
+                className={activeTab === tab.key ? settingsStyles.active : ""}
                 key={tab.key}
                 onClick={() => onTabChange(tab.key)}
                 type="button"
@@ -52,16 +53,16 @@ export function SettingsScreen({
               </button>
             ))}
         </nav>
-        <div className="settingsContent">
+        <div className={settingsStyles.content}>
           {activeTab === "account" && <AccountSettings preferences={preferences} user={user} />}
           {activeTab === "general" && <GeneralSettings preferences={preferences} user={user} />}
           {activeTab === "notifications" && (
-            <Suspense fallback={<SectionLoading label="알림 설정을 불러오는 중입니다" />}>
+            <Suspense fallback={<LoadingState label="알림 설정을 불러오는 중입니다" />}>
               <NotificationSettingsPanel />
             </Suspense>
           )}
           {activeTab === "users" && user.is_staff && (
-            <Suspense fallback={<SectionLoading label="사용자 관리 화면을 불러오는 중입니다" />}>
+            <Suspense fallback={<LoadingState label="사용자 관리 화면을 불러오는 중입니다" />}>
               <AdminUsersPanel currentUser={user} />
             </Suspense>
           )}
@@ -70,14 +71,6 @@ export function SettingsScreen({
           {activeTab === "info" && <InfoSettings />}
         </div>
       </div>
-    </section>
-  );
-}
-
-function SectionLoading({ label }: { label: string }) {
-  return (
-    <div className="sectionLoading">
-      <LoadingSpinner label={label} />
-    </div>
+    </PageScreen>
   );
 }

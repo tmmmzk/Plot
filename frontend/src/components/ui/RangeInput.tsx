@@ -1,3 +1,7 @@
+import { cx } from "../../lib/cx";
+import { TextInput } from "./FormField";
+import styles from "./range-input.module.css";
+
 export type RangeInputValue = { min: string; max: string };
 
 /** Paired lower/upper bound inputs; an empty side leaves that end of the range open. */
@@ -27,7 +31,6 @@ export function RangeInput({
   const numeric = type === "number";
   const inputProps = {
     "aria-invalid": invalid || undefined,
-    className: "formControl",
     disabled,
     inputMode: numeric ? (step !== undefined && step < 1 ? "decimal" as const : "numeric" as const) : undefined,
     max: numeric ? max : undefined,
@@ -36,10 +39,10 @@ export function RangeInput({
     type
   };
   return (
-    <span className={["rangeInput", className].filter(Boolean).join(" ")}>
-      <input {...inputProps} aria-label={`${ariaLabel} 최소`} placeholder={numeric ? "최소" : undefined} value={value.min} onChange={(event) => onChange({ ...value, min: event.target.value })} />
-      <span aria-hidden="true">~</span>
-      <input {...inputProps} aria-label={`${ariaLabel} 최대`} placeholder={numeric ? "최대" : undefined} value={value.max} onChange={(event) => onChange({ ...value, max: event.target.value })} />
+    <span className={cx(styles.range, className)}>
+      <TextInput {...inputProps} aria-label={`${ariaLabel} 최소`} placeholder={numeric ? "최소" : undefined} value={value.min} onChange={(event) => onChange({ ...value, min: event.target.value })} />
+      <span aria-hidden="true" className={styles.separator}>~</span>
+      <TextInput {...inputProps} aria-label={`${ariaLabel} 최대`} placeholder={numeric ? "최대" : undefined} value={value.max} onChange={(event) => onChange({ ...value, max: event.target.value })} />
     </span>
   );
 }

@@ -1,0 +1,43 @@
+/* The app's frame: the sidebar beside the workspace that holds the search bar and the routed screen. */
+
+@layer base, components;
+
+@layer components {
+  .shell {
+    display: block;
+    min-height: 100dvh;
+    background: var(--background);
+  }
+
+  .workspace {
+    position: relative;
+    min-width: 0;
+    min-height: 100dvh;
+    margin-left: var(--sidebar-width);
+    background: var(--background);
+  }
+
+  /* The home background artwork fades into the panel color, and the screen stacks over it. */
+  .workspace[data-home-background] {
+    background: var(--panel);
+    isolation: isolate;
+  }
+
+  .searchChrome,
+  .screenFrame {
+    display: contents;
+  }
+
+  @media (max-width: 720px) {
+    .workspace {
+      min-height: 100dvh;
+      margin-left: 0;
+      padding-top: var(--mobile-topbar-height);
+    }
+
+    /* The mobile top bar has its own search. */
+    .searchChrome {
+      display: none;
+    }
+  }
+}

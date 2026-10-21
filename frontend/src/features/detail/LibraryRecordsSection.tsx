@@ -1,21 +1,25 @@
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
+import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { IconButton, Notice, OverflowText } from "../../components/ui";
+import { DetailSection, IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { formatHourValue, formatRecordDates } from "../../lib/format";
 import { getRecordProgressText, getRecordSectionLabel } from "../../lib/librarySelectors";
 import { getStatusLabel } from "../../lib/mediaDefinitions";
 import type { MediaItem, TrackingRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
+import { cx } from "../../lib/cx";
+import detailStyles from "./detail.module.css";
+import statusStyles from "./tracking-status.module.css";
 
 function RecordCardHeading({ record }: { record: TrackingRecord }) {
   const status = getStatusLabel(record.status);
   const summary = record.scope.summary;
   if (summary) {
     return (
-      <header className="recordCardSeasonHeading">
-        <span className="posterSeasonBadge">시즌 {summary.season_number}</span>
+      <header className={detailStyles.recordCardSeasonHeading}>
+        <PosterSeasonBadge>시즌 {summary.season_number}</PosterSeasonBadge>
         <strong>
           {status} · {summary.playthrough}회차
         </strong>
@@ -56,45 +60,46 @@ export function LibraryRecordsSection({
   const label = getRecordSectionLabel(item.media_type);
 
   return (
-    <section className="recordsSection detailSection">
+    <DetailSection className={detailStyles.recordsSection}>
       <DragScrollRail
         actions={
-          <div className="detailHeadingActions">
-            <button className="activityHistoryButton" onClick={onOpenActivity} type="button">
+          <div className={detailStyles.headingActions}>
+            <button className={cx(detailStyles.headingButton, detailStyles.activityHistoryButton)} onClick={onOpenActivity} type="button">
               활동 히스토리
             </button>
             {!isGame && (
-              <IconButton disabled={createDisabled} label="기록 추가" onClick={onCreate}>
+              <IconButton className={detailStyles.headingButton} disabled={createDisabled} label="기록 추가" onClick={onCreate}>
                 <FontAwesomeIcon icon={faPlus} />
               </IconButton>
             )}
           </div>
         }
-        className="recordRail"
+        className={detailStyles.recordRail}
         heading={<h2>{label}</h2>}
-        headingClassName="detailSectionHeading"
+        headingClassName={detailStyles.sectionHeading}
+        hideEmpty
         itemCount={records.length}
         label={label}
       >
         {records.map((entry) =>
           isGame ? (
-            <article className="recordCard gameRecordCard" key={entry.id}>
+            <article className={cx(detailStyles.recordCard, detailStyles.gameRecordCard)} key={entry.id}>
               <button
                 aria-label={`${label} 수정`}
-                className="recordCardEditTarget"
+                className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"
               />
               <header>
-                <span className={`recordStatusBadge status-${entry.status}`}>{getStatusLabel(entry.status)}</span>
+                <span className={cx(detailStyles.recordStatusBadge, statusStyles[entry.status])}>{getStatusLabel(entry.status)}</span>
               </header>
-              <div className="gameRecordMetric">
-                <p className="gamePlaytimeValue">
+              <div className={detailStyles.gameRecordMetric}>
+                <p className={detailStyles.gamePlaytimeValue}>
                   <strong>{formatHourValue(entry.progress.value)}</strong>
                   <small>시간</small>
                 </p>
               </div>
-              <div className="gameRecordFoot">
+              <div className={detailStyles.gameRecordFoot}>
                 <OverflowText tooltip={formatRecordDates(entry.dates, preferences)}>
                   <FontAwesomeIcon icon={faCalendarDays} />
                   {formatRecordDates(entry.dates, preferences)}
@@ -102,10 +107,10 @@ export function LibraryRecordsSection({
               </div>
             </article>
           ) : (
-            <article className="recordCard" key={entry.id}>
+            <article className={detailStyles.recordCard} key={entry.id}>
               <button
                 aria-label={`${label} 수정`}
-                className="recordCardEditTarget"
+                className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"
               />
@@ -131,10 +136,10 @@ export function LibraryRecordsSection({
       </DragScrollRail>
       {error && <Notice state="error">{error}</Notice>}
       {!records.length && (
-        <div className="emptyRecordsNotice">
+        <div className={detailStyles.emptyRecordsNotice}>
           <Notice>아직 기록이 없습니다</Notice>
         </div>
       )}
-    </section>
+    </DetailSection>
   );
 }

@@ -2,12 +2,15 @@ import { useId, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { OverflowText } from "../../components/ui";
 import { getTrackingNumber } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
 import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
+import { cx } from "../../lib/cx";
+import statsStyles from "./stats.module.css";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 
@@ -34,7 +37,7 @@ type RankedRecord = ScoredRecord & {
 /** Compact completion, score, and time summaries at the top of the stats page. */
 export function StatsSummaryCards({ locale, summary }: StatsSummaryCardsProps) {
   return (
-    <dl aria-label="통계 요약" className="statsPanelsSummary statsOverviewSummary">
+    <dl aria-label="통계 요약" className={cx(statsStyles.summary, statsStyles.overviewSummary)}>
       <SummaryCard label="완료한 항목" secondaryValue={`/ ${summary.work_count}`} value={summary.completed_count.toLocaleString(locale)} />
       <SummaryCard label="평균 점수" secondaryValue="/ 10" value={summary.average_score === null ? "-" : summary.average_score.toFixed(1)} />
       {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
@@ -60,10 +63,10 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
   const allRankedItems = useMemo(() => addRanks(sortedRanking), [sortedRanking]);
 
   return (
-    <section aria-labelledby={headingId} className="statsPanelsPanel">
-      <header className="statsPanelsHeader">
+    <section aria-labelledby={headingId} className={statsStyles.panel}>
+      <header className={statsStyles.header}>
         <h2 id={headingId}>최고 평점 작품</h2>
-        <label className="statsPanelsFilter" htmlFor={filterId}>
+        <label className={statsStyles.filter} htmlFor={filterId}>
           <span className="srOnly">분야</span>
           <select
             aria-label="분야"
@@ -86,7 +89,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
           {sortedRanking.length > ranking.length && (
             <button
               aria-label={`최고 평점 작품 ${sortedRanking.length}개 보기`}
-              className="statsRankingMore"
+              className={statsStyles.rankingMore}
               onClick={() => setRankingDialogOpen(true)}
               type="button"
             >
@@ -95,13 +98,13 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
           )}
         </>
       ) : (
-        <p className="statsPanelsEmpty">
+        <p className={statsStyles.empty}>
           {mediaType === ALL_MEDIA_TYPES ? "점수가 등록된 항목이 없어요" : "이 분야에 등록된 점수가 없어요"}
         </p>
       )}
 
       <DialogPresence>{rankingDialogOpen && (
-        <DialogFrame className="statsRankingDialog" onClose={() => setRankingDialogOpen(false)} title="최고 평점 작품">
+        <DialogFrame className={statsStyles.rankingDialog} onClose={() => setRankingDialogOpen(false)} title="최고 평점 작품">
           <RankingList items={allRankedItems} />
         </DialogFrame>
       )}</DialogPresence>
@@ -111,7 +114,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
 
 function SummaryCard({ label, secondaryValue, unit, value }: { label: string; secondaryValue?: string; unit?: string; value: string }) {
   return (
-    <div className="statsPanelsSummaryCard">
+    <div className={statsStyles.summaryCard}>
       <dt>{label}</dt>
       <dd>
         <strong>{value}</strong>
@@ -123,9 +126,9 @@ function SummaryCard({ label, secondaryValue, unit, value }: { label: string; se
 
 function Poster({ item: { item } }: { item: LibraryRecord }) {
   return item.images.poster.url ? (
-    <img alt="" className="statsPanelsPoster" loading="lazy" src={item.images.poster.url} />
+    <img alt="" className={statsStyles.poster} loading="lazy" src={item.images.poster.url} />
   ) : (
-    <span aria-hidden="true" className="statsPanelsPoster statsPanelsPosterFallback">
+    <span aria-hidden="true" className={cx(statsStyles.poster, statsStyles.posterFallback)}>
       {getMediaTypeLabel(item.classification.effective).slice(0, 2)}
     </span>
   );
@@ -133,21 +136,21 @@ function Poster({ item: { item } }: { item: LibraryRecord }) {
 
 function RankingList({ items }: { items: RankedRecord[] }) {
   return (
-    <ol className="statsPanelsRankingList">
+    <ol className={statsStyles.rankingList}>
       {items.map(({ record, rank, score, showRank }) => (
-        <li className="statsPanelsRankingRow" key={record.id}>
-          <span aria-label={`${rank}위`} className="statsPanelsRank">
+        <li className={statsStyles.rankingRow} key={record.id}>
+          <span aria-label={`${rank}위`} className={statsStyles.rank}>
             {showRank ? rank : <span className="srOnly">{rank}위</span>}
           </span>
           <Poster item={record} />
-          <div className="statsPanelsRankingCopy">
-            <div className="statsPanelsRankingTitle">
+          <div className={statsStyles.rankingCopy}>
+            <div className={statsStyles.rankingTitle}>
               <OverflowText as="strong" tooltip={record.item.title}>{record.item.title}</OverflowText>
-              {getTrackingNumber(record) > 1 && <span className="posterSeasonBadge">{getTrackingNumber(record)}회차</span>}
+              {getTrackingNumber(record) > 1 && <PosterSeasonBadge>{getTrackingNumber(record)}회차</PosterSeasonBadge>}
             </div>
             <span>{getMediaTypeLabel(record.item.classification.effective)}</span>
           </div>
-          <b aria-label={`${score.toFixed(1)}점`} className="statsPanelsScore">
+          <b aria-label={`${score.toFixed(1)}점`} className={statsStyles.score}>
             {score.toFixed(1)}
           </b>
         </li>

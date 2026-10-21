@@ -2,7 +2,7 @@ import { faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-ic
 import { type ChangeEvent, type FormEvent } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice } from "../../components/ui";
+import { ActionButton, FormField, Notice, Select, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { NotificationProvider } from "../../types/notifications";
 import {
@@ -12,6 +12,9 @@ import {
   providerOptions,
   type ChannelDraft
 } from "./notificationConfig";
+import { cx } from "../../lib/cx";
+import settingsStyles from "./settings.module.css";
+import notificationStyles from "./notifications.module.css";
 
 function ConnectionFields({ draft, provider, setDraft }: {
   draft: ChannelDraft;
@@ -23,16 +26,15 @@ function ConnectionFields({ draft, provider, setDraft }: {
     const value = event.target.value;
     setDraft((current) => ({ ...current, [key]: value }));
   };
-  const rowClassName = (length: number) => `notificationConnectionFields${length === 1 ? " singleField" : length === 3 ? " threeFields" : ""}`;
-  return <div className="notificationEmailFields">
+  const rowClassName = (length: number) => cx(notificationStyles.connectionFields, length === 1 ? notificationStyles.singleField : length === 3 ? notificationStyles.threeFields : "");
+  return <div className={notificationStyles.emailFields}>
     {configuration.rows.map((row, rowIndex) => <div className={rowClassName(row.length)} key={rowIndex}>
       {row.map((field) => <FormField label={field.label} key={field.key}>{(controlId) => field.options
-        ? <select className="formControl" id={controlId} onChange={change(field.key)} value={draft[field.key]}>
+        ? <Select id={controlId} onChange={change(field.key)} value={draft[field.key]}>
           {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-        : <input
+        </Select>
+        : <TextInput
           autoComplete={field.autoComplete ?? (field.type === "password" ? "new-password" : undefined)}
-          className="formControl"
           id={controlId}
           max={field.max}
           min={field.min}
@@ -42,7 +44,7 @@ function ConnectionFields({ draft, provider, setDraft }: {
           value={draft[field.key]}
         />}</FormField>)}
     </div>)}
-    <a className="settingsHelpLink" href={configuration.setupUrl} rel="noreferrer" target="_blank">
+    <a className={settingsStyles.helpLink} href={configuration.setupUrl} rel="noreferrer" target="_blank">
       설정 방법 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
     </a>
   </div>;
@@ -59,20 +61,20 @@ export function NotificationConnectionDialog({ draft, error, onChangeProvider, o
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
   return <DialogFrame
-    className="notificationDialog"
+    className={notificationStyles.dialog}
     closeDisabled={pending}
     dirty={channelDraftTouched(provider, draft)}
     discardDescription="입력한 연결 정보는 저장되지 않습니다."
     onClose={onClose}
     title="알림 추가"
   >
-    <form className="notificationChannelForm" onSubmit={onSubmit}>
-      <FormField label="전송 수단">{(controlId) => <select className="formControl" id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
+    <form className={notificationStyles.channelForm} onSubmit={onSubmit}>
+      <FormField label="전송 수단">{(controlId) => <Select id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
         {providerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>}</FormField>
+      </Select>}</FormField>
       <ConnectionFields draft={draft} provider={provider} setDraft={setDraft} />
       {error && <Notice state="error">{error}</Notice>}
-      <div className="notificationDialogActions is-end">
+      <div className={cx(notificationStyles.dialogActions, notificationStyles["is-end"])}>
         <ActionButton variant="primary" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
           <FontAwesomeIcon icon={faPlus} />추가
         </ActionButton>

@@ -61,7 +61,7 @@ function fakePanel() {
 
 const buttonNamed = (renderer, name) => renderer.root.find(node => node.type === 'button' && node.props.children === name);
 const closeButton = renderer => renderer.root.find(node => node.type === 'button' && node.props['aria-label'] === '닫기');
-const backdrops = renderer => renderer.root.findAll(node => node.type === 'div' && String(node.props.className).includes('modalBackdrop'));
+const backdrops = renderer => renderer.root.findAll(node => node.type === 'div' && node.props.role === 'presentation');
 
 function withTimers(run) {
   return () => {
@@ -210,7 +210,8 @@ test('compact 크기는 패널 클래스로 정하고 다이얼로그 클래스�
     renderer = create(React.createElement(context.DialogPresenceContext.Provider, { value: presenceValue },
       React.createElement(frame.DialogFrame, { onClose() {}, size: 'compact', title: '리스트 삭제' })), { createNodeMock: () => fakePanel() });
   });
-  assert.equal(renderer.root.find(node => node.type === 'section').props.className, 'dialogPanel dialogCompact');
+  // CSS Modules read as their own class names in these tests.
+  assert.equal(renderer.root.find(node => node.type === 'section').props.className, 'panel compact');
 });
 
 function frameHarness({ dirty = false, closeDisabled = false, leaving = null } = {}) {
@@ -423,7 +424,8 @@ test('기존 표지 위치를 옮기는 중에 닫으면 저장하지 않은 표
     }),
     '../../components/dialog/DestructiveActionConfirm': { DestructiveActionConfirm: () => null },
     '../../components/dialog/DialogFrame': { DialogFrame: props => { frames.push(props); return props.children; } },
-    '../../components/ui': { ActionButton: () => null, FormField: () => null, Notice: () => null, SegmentedControl: () => null },
+    '../../components/dialog/DialogForm': loadSource('src/components/dialog/DialogForm.tsx', {}, { 'react/jsx-runtime': require('react/jsx-runtime') }),
+    '../../components/ui': { ActionButton: () => null, FormField: () => null, Notice: () => null, SegmentedControl: () => null, Select: 'select', TextArea: 'textarea', TextInput: 'input' },
     '../../lib/artwork': loadSource('src/lib/artwork.ts'),
     './listMetadataChanges': changes
   });

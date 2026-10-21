@@ -18,6 +18,7 @@ test('리스트 화면은 공백이 정리된 응답을 받아도 표지만 재�
   const { ListsScreen } = loadSource('src/features/lists/ListsScreen.tsx', {}, {
     react: React,
     'react/jsx-runtime': { jsx: () => null, jsxs: () => null },
+    '../../components/ui': { PageScreen: 'PageScreen' },
     '@tanstack/react-query': {
       useQueryClient: () => client,
       useQuery: () => ({ data: undefined, isPending: false }),
@@ -101,7 +102,7 @@ test('리스트 생성과 삭제는 성공하면 다이얼로그를 닫고 바�
     '../../components/dialog/DialogPresence': { DialogPresence: ({ children }) => children ?? null },
     '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
     '../../components/ui': {
-      ActionButton: 'button', LoadingSpinner: 'span', Notice: 'div', PageHeading: 'h1'
+      ActionButton: 'button', LoadingState: 'span', Notice: 'div', PageHeading: 'h1', PageScreen: ({ as = 'section', utility: _utility, ...props }) => React.createElement(as, props)
     },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
     '../../lib/listCache': listCache,
@@ -171,6 +172,7 @@ test('리스트의 라이브러리 작품은 목록을 받기 전에도 슬러�
   const { ListsScreen } = loadSource('src/features/lists/ListsScreen.tsx', {}, {
     react: React,
     'react/jsx-runtime': { jsx: (type, props) => { if (type === 'ListDetailView') detail = props; return null; }, jsxs: () => null },
+    '../../components/ui': { PageScreen: 'PageScreen' },
     '@tanstack/react-query': {
       useQueryClient: () => new QueryClient(),
       useQuery: ({ queryKey }) => ({ data: queryKey.includes(1) ? list : [], isPending: false }),

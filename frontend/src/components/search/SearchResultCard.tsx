@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import type { SearchResult } from "../../types/media";
 import { OverflowText } from "../ui";
+import { cx } from "../../lib/cx";
+import searchStyles from "./search.module.css";
 
 export function SearchResultCard({
   action,
@@ -24,10 +26,10 @@ export function SearchResultCard({
   titleLines?: 1 | 2;
 }) {
   return (
-    <article className={`searchCard${layout === "rail" ? " is-rail" : ""}`}>
+    <article className={cx(searchStyles.card, layout === "rail" ? searchStyles["is-rail"] : "")}>
       <button
         aria-label={[`${result.title} 상세 보기`, summaryTitle || summary].filter(Boolean).join(" · ")}
-        className="searchPoster"
+        className={searchStyles.poster}
         onClick={onOpen}
         type="button"
       >
@@ -37,13 +39,13 @@ export function SearchResultCard({
         {posterOverlay}
       </button>
       <button
-        className={`searchResultTitle${titleLines === 2 ? " is-multiline" : ""}`}
+        className={cx(searchStyles.resultTitle, titleLines === 2 ? searchStyles["is-multiline"] : "")}
         onClick={onOpen}
         type="button"
       >
         <OverflowText focusParent lines={titleLines} tooltip={result.title}>{result.title}</OverflowText>
       </button>
-      <OverflowText className="searchResultSummary" lines={2} tooltip={summaryTitle || summary}>
+      <OverflowText className={searchStyles.resultSummary} lines={2} tooltip={summaryTitle || summary}>
         {summary}
       </OverflowText>
       {action}

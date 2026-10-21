@@ -1,0 +1,454 @@
+/* The desktop sidebar, the account menu both chromes share, and the search bar. */
+
+@layer base, components;
+
+@layer components {
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    width: var(--sidebar-width);
+    height: 100vh;
+    min-height: 100dvh;
+    padding: 28px 16px 24px;
+    background: rgb(var(--chrome-rgb) / 0.84);
+  }
+
+  .brand {
+    display: block;
+    align-self: flex-start;
+    width: fit-content;
+    margin: 0 0 44px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .brand:hover {
+    color: var(--text);
+  }
+
+  .nav,
+  .categoryNav,
+  .primaryNav {
+    display: grid;
+  }
+
+  .nav {
+    gap: 16px;
+  }
+
+  .primaryNav {
+    gap: 3px;
+  }
+
+  .utilityNav {
+    display: grid;
+    gap: 3px;
+    margin-top: auto;
+    padding-top: 36px;
+  }
+
+  .profile {
+    position: relative;
+    margin-top: 8px;
+  }
+
+  .trigger {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) 14px;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 54px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 15px;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .trigger:hover,
+  .trigger[aria-expanded="true"] {
+    background: rgb(var(--panel-rgb) / 0.72);
+  }
+
+  .triggerName {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chevron {
+    color: var(--muted);
+    font-size: 12px;
+    transition: transform var(--motion-control) var(--ease-spring-smooth);
+  }
+
+  .chevron.open {
+    transform: rotate(180deg);
+  }
+
+  .flyout {
+    position: absolute;
+    bottom: 0;
+    left: calc(100% + 32px);
+    z-index: 120;
+    display: grid;
+    gap: 5px;
+    width: 220px;
+    padding: 10px;
+    border-radius: 22px;
+    background: rgb(var(--panel-rgb) / 1);
+    box-shadow: var(--shadow-float);
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.975);
+    transform-origin: left bottom;
+    transition:
+      opacity var(--motion-control) var(--ease-ui),
+      transform var(--motion-surface) var(--ease-spring-smooth);
+    will-change: opacity, transform;
+  }
+
+  .flyout.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+  }
+
+  .flyout > button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 13px;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .flyout > button:hover {
+    background: var(--surface-subtle);
+  }
+
+  .flyout > .logout {
+    color: var(--danger-text);
+  }
+
+  .menuError {
+    padding: 6px 10px;
+    color: var(--danger-text);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .categoryNav {
+    gap: 3px;
+  }
+
+  .categoryGroup {
+    display: grid;
+    gap: 3px;
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 450;
+    text-align: left;
+  }
+
+  .item:hover,
+  .item.active {
+    background: rgb(var(--panel-rgb) / 0.7);
+  }
+
+  .item.active {
+    background: var(--panel);
+    font-weight: 600;
+  }
+
+  .categoryNav .item {
+    padding-left: 12px;
+  }
+
+  .categoryNav .subItem {
+    min-height: 36px;
+    padding-left: 38px;
+    font-size: 13px;
+  }
+
+  @media (min-width: 721px) and (max-height: 800px) {
+    .sidebar {
+      padding-block: 20px 16px;
+    }
+
+    .brand {
+      margin-bottom: 28px;
+    }
+
+    .nav {
+      gap: 10px;
+    }
+
+    .categoryNav,
+    .categoryGroup,
+    .primaryNav,
+    .utilityNav {
+      gap: 1px;
+    }
+
+    .item {
+      min-height: 38px;
+    }
+
+    .categoryNav .subItem {
+      min-height: 32px;
+    }
+
+    .utilityNav {
+      padding-top: 18px;
+    }
+
+    .trigger {
+      min-height: 48px;
+    }
+  }
+
+  .branch {
+    width: 10px;
+    height: 10px;
+    margin-left: -15px;
+    border-bottom: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+    border-bottom-left-radius: 4px;
+  }
+
+  .label {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+  }
+
+  .label svg {
+    width: 17px;
+    color: var(--icon-muted);
+  }
+
+  .item.active .label svg {
+    color: var(--text);
+  }
+
+  .count {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .searchOverlay {
+    position: sticky;
+    top: 0;
+    z-index: 70;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .searchBar {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    display: grid;
+    grid-template-columns: 22px minmax(180px, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: min(540px, calc(100% - 52px));
+    min-height: 48px;
+    padding: 0 14px 0 18px;
+    border: 0;
+    border-radius: 20px;
+    background: rgb(var(--panel-rgb) / 0.74);
+    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    pointer-events: auto;
+    transform: translateX(-50%);
+    transition:
+      background-color var(--motion-control) var(--ease-ui),
+      box-shadow var(--motion-control) var(--ease-ui);
+  }
+
+  .searchBar:focus-within {
+    background: rgb(var(--panel-rgb) / 0.88);
+    box-shadow: 0 12px 34px rgba(27, 27, 24, 0.11);
+  }
+
+  .searchInline .searchBar {
+    position: static;
+    width: 100%;
+    transform: none;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+  }
+
+  .searchBar > svg {
+    width: 18px;
+    color: var(--muted);
+  }
+
+  .searchBar input {
+    min-width: 0;
+    height: 46px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 400;
+    text-align: left;
+  }
+
+  .searchBar input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .searchScope {
+    appearance: none;
+    max-width: 126px;
+    height: 42px;
+    padding: 0 30px 0 8px;
+    border: 0;
+    background: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23727272' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 16px 16px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .searchScope option {
+    background-color: var(--panel);
+    color: var(--text);
+  }
+
+  @media (max-width: 720px) {
+    .searchBar {
+      top: 10px;
+      width: calc(100% - 28px);
+    }
+  }
+
+  @media (max-width: 460px) {
+    .searchBar {
+      grid-template-columns: 18px minmax(92px, 1fr) auto;
+      gap: 7px;
+      padding-inline: 13px 8px;
+    }
+
+    .searchScope {
+      max-width: 92px;
+      padding: 0 26px 0 4px;
+      background-position: right 5px center;
+      font-size: 12px;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .sidebar {
+      height: auto;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .searchBar input {
+      font-size: 16px;
+    }
+
+    .item {
+      flex: 0 0 auto;
+      width: auto;
+      min-height: 40px;
+      gap: 8px;
+      padding-inline: 12px;
+    }
+
+    .searchOverlay {
+      top: 64px;
+    }
+
+    /* The mobile chrome takes over the navigation. */
+    .sidebar {
+      display: none;
+    }
+
+    /* The account menu in the mobile top bar shrinks to the picture and opens below it. */
+    .profile.topBar {
+      margin: 0;
+    }
+
+    .topBar .trigger {
+      --user-avatar-size: 34px;
+      display: grid;
+      width: 44px;
+      min-height: 44px;
+      padding: 0;
+      place-items: center;
+      border-radius: var(--radius-circle);
+      background: transparent;
+    }
+
+    .topBar .trigger:hover,
+    .topBar .trigger[aria-expanded="true"] {
+      background: transparent;
+    }
+
+    .topBar .triggerName,
+    .topBar .chevron {
+      display: none;
+    }
+
+    .topBar .flyout {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 60px);
+      right: 12px;
+      bottom: auto;
+      left: auto;
+      width: 168px;
+      padding: 8px;
+      border-radius: 18px;
+      transform-origin: right top;
+    }
+
+    .topBar .flyout > button {
+      min-height: 44px;
+      border-radius: 13px;
+    }
+  }
+}

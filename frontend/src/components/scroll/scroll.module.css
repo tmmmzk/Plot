@@ -1,0 +1,254 @@
+/* Shared horizontal rail layout and controls. */
+
+@layer base, components;
+
+@layer components {
+  .frame {
+    position: relative;
+    min-width: 0;
+  }
+
+  .group {
+    display: grid;
+    gap: inherit;
+    min-width: 0;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  /* Headings keep the controls' height whether or not the rail scrolls, so neighbouring rails line up. */
+  .header.reserveControls {
+    min-height: var(--rail-control-size);
+  }
+
+  .heading {
+    min-width: 0;
+  }
+
+  .headerActions,
+  .controls {
+    display: flex;
+    align-items: center;
+  }
+
+  .headerActions {
+    gap: var(--space-1);
+    margin-left: auto;
+  }
+
+  .controls {
+    gap: var(--rail-control-gap);
+  }
+
+  .controls button {
+    display: inline-grid;
+    flex: 0 0 var(--rail-control-size);
+    width: var(--rail-control-size);
+    height: var(--rail-control-size);
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--control);
+    color: var(--text);
+  }
+
+  .controls button svg {
+    width: 10px;
+  }
+
+  .frame::before,
+  .frame::after {
+    position: absolute;
+    top: 0;
+    bottom: var(--space-1);
+    z-index: 3;
+    width: var(--rail-peek);
+    pointer-events: none;
+    content: "";
+    opacity: 0;
+    transition: opacity var(--motion-hover) var(--ease-ui);
+  }
+
+  .frame::before {
+    left: 0;
+    background: linear-gradient(
+      to right,
+      var(--background),
+      transparent
+    );
+  }
+  .frame::after {
+    right: 0;
+    background: linear-gradient(
+      to left,
+      var(--background),
+      transparent
+    );
+  }
+  .frame.canScrollLeft::before,
+  .frame.canScrollRight::after {
+    opacity: 1;
+  }
+
+  .frame.hideEmpty:has(> .rail:empty) {
+    display: none;
+  }
+
+  /* Over the home background artwork the rail fades its own edges instead of painting the page color over them. */
+  .frame.overArtwork::before,
+  .frame.overArtwork::after {
+    display: none;
+  }
+
+  .frame.overArtwork {
+    --home-rail-left-edge: #000;
+    --home-rail-right-edge: #000;
+  }
+
+  .frame.overArtwork.canScrollLeft {
+    --home-rail-left-edge: transparent;
+  }
+
+  .frame.overArtwork.canScrollRight {
+    --home-rail-right-edge: transparent;
+  }
+
+  .frame.overArtwork > .rail {
+    -webkit-mask-image: linear-gradient(to right, var(--home-rail-left-edge), #000 24px, #000 calc(100% - 24px), var(--home-rail-right-edge));
+    mask-image: linear-gradient(to right, var(--home-rail-left-edge), #000 24px, #000 calc(100% - 24px), var(--home-rail-right-edge));
+  }
+
+  .rail {
+    max-width: 100%;
+    overflow-x: auto;
+    padding-inline-end: var(--rail-peek);
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    cursor: grab;
+    user-select: none;
+  }
+
+  /* Poster shelves lay their cards out themselves; on phones the rail runs to the screen edges (below). */
+  .posterRail {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 28px;
+    padding-block: 0 12px;
+    padding-inline-start: 0;
+    scrollbar-color: #cccccc transparent;
+  }
+
+  /* The rail takes focus for keyboard scrolling; its ring stands clear of the cards it holds. */
+  .rail:focus-visible {
+    outline-offset: var(--space-half);
+  }
+
+  /* The rail clips anything outside its box, so whatever takes focus inside it draws the ring inward, and
+     is scrolled clear of the edge fades. */
+  .rail :focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+    scroll-margin-inline: var(--rail-peek);
+  }
+
+  .rail img,
+  .rail a {
+    -webkit-user-drag: none;
+  }
+
+  .rail::-webkit-scrollbar {
+    display: none;
+  }
+  .rail.dragging {
+    cursor: grabbing;
+    scroll-snap-type: none;
+  }
+
+  /* A loading rail holds still. */
+  .rail.locked {
+    overflow: hidden;
+    cursor: default;
+  }
+
+  @media (max-width: 720px) {
+    .header,
+    .header.reserveControls {
+      min-height: 34px;
+    }
+
+    .controls {
+      display: none;
+    }
+
+    .headerActions:not(:has(> :not(.controls))) {
+      display: none;
+    }
+
+    .frame.posterFrame::before,
+    .frame.posterFrame::after {
+      width: calc(var(--rail-peek) + var(--mobile-page-gutter));
+    }
+
+    .frame.posterFrame::before {
+      left: calc(var(--mobile-page-gutter) * -1);
+    }
+
+    .frame.posterFrame::after {
+      right: calc(var(--mobile-page-gutter) * -1);
+    }
+
+    .posterRail {
+      width: auto;
+      max-width: none;
+      margin-inline: calc(var(--mobile-page-gutter) * -1);
+      gap: 14px;
+      padding: 0 var(--mobile-page-gutter) 10px;
+      scroll-padding-inline: var(--mobile-page-gutter);
+      scroll-snap-type: x mandatory;
+    }
+  }
+
+  /* FadeScroll: vertical scroll areas fade the edge that still has content beyond it. */
+
+  .fadeFrame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .fadeScroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .fadeEdge {
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 3;
+    height: 48px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--motion-hover) var(--ease-ui);
+  }
+
+  .fadeEdge.isTop {
+    top: 0;
+    background: linear-gradient(to bottom, var(--panel), transparent);
+  }
+
+  .fadeEdge.isBottom {
+    bottom: 0;
+    background: linear-gradient(to top, var(--panel), transparent);
+  }
+}

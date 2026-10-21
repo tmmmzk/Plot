@@ -1,0 +1,255 @@
+/* Media structure. */
+
+.section {
+  display: grid;
+  gap: var(--space-5);
+  width: min(100%, var(--detail-content-max));
+  margin-inline: auto;
+  padding: var(--space-5) var(--detail-page-gutter) 0;
+}
+
+.block {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.heading h2 {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.loadingIcon {
+  width: 13px;
+  margin-left: 9px;
+  color: var(--muted);
+}
+.empty {
+  margin: 0;
+  padding: 22px 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.itemList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 120px 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 104px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.item > img {
+  display: block;
+  width: 120px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--media-placeholder);
+}
+
+.number {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.item > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.item strong,
+.item > div > span,
+.item p {
+  overflow: hidden;
+}
+
+.item strong {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item > div > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item p {
+  display: -webkit-box;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.episodeWatchSummary {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item > .itemActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.iconButton {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: var(--control);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.iconButton.isTracked {
+  background: var(--black);
+  color: var(--text-inverse);
+}
+
+.iconButton svg {
+  width: 13px;
+}
+
+.editions .item {
+  grid-template-columns: 68px 34px minmax(0, 1fr) 34px;
+}
+
+.editions .item > img {
+  width: 68px;
+  height: 96px;
+}
+
+.skeletonSelect {
+  width: 180px;
+  height: 42px;
+  border-radius: var(--radius-control);
+}
+
+.skeletonMedia {
+  width: 120px;
+  height: 68px;
+  border-radius: 12px;
+}
+
+.editions .skeletonMedia {
+  width: 68px;
+  height: 96px;
+}
+
+.skeletonNumber {
+  justify-self: center;
+  width: 18px;
+  height: 13px;
+}
+
+.skeletonCopy {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.skeletonTitle {
+  width: 74%;
+  height: 15px;
+}
+
+.skeletonMeta {
+  width: 90%;
+  height: 12px;
+}
+
+.skeletonDescription {
+  width: 62%;
+  height: 12px;
+}
+
+.skeletonAction {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+}
+
+.moreButton {
+  justify-self: center;
+}
+
+@media (max-width: 1180px) {
+  .itemList {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+
+  .section {
+    padding-top: 38px;
+  }
+}
+
+@media (max-width: 460px) {
+  .item {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .item > img {
+    display: none;
+  }
+  .skeletonMedia {
+    display: none;
+  }
+  .editions .item {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .item > .itemActions {
+    flex-direction: column;
+  }
+}

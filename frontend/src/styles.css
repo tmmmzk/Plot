@@ -1,33 +1,10 @@
-@import "./styles/base.css";
-@import "./styles/controls.css";
-@import "./styles/tooltip.css";
-@import "./styles/utility.css";
-@import "./styles/errors.css";
-@import "./styles/shell.css";
-@import "./styles/responsive.css";
-@import "./styles/mobile-chrome.css";
-@import "./styles/auth.css";
-@import "./styles/home.css";
-@import "./styles/discover.css";
-@import "./styles/detail-hero.css";
-@import "./styles/detail-artwork.css";
-@import "./styles/detail.css";
-@import "./styles/detail-structure.css";
-@import "./styles/detail-gallery.css";
-@import "./styles/character-detail.css";
-@import "./styles/drag-rail.css";
-@import "./styles/library.css";
-@import "./styles/dialogs.css";
-@import "./styles/tracking-dialogs.css";
-@import "./styles/home-dialog.css";
-@import "./styles/settings.css";
-@import "./styles/provider-settings.css";
-@import "./styles/setup.css";
-@import "./styles/stats.css";
-@import "./styles/replay.css";
-@import "./styles/dither.css";
-@import "./styles/timeline.css";
-@import "./styles/calendar.css";
-@import "./styles/lists.css";
-@import "./styles/notifications.css";
+/*
+ * Cascade layers fix the order: global base styles, then shared component styles, then everything a
+ * screen writes outside a layer. A screen's own class therefore wins over a shared component's look
+ * whatever order the stylesheets load in. Motion stays outside the layers so its !important
+ * reduced-motion rules keep the last word.
+ */
+@layer base, components;
+
+@import "./styles/base.css" layer(base);
 @import "./styles/motion.css";

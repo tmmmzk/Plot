@@ -1,0 +1,419 @@
+/* Past activity grouped by month and day. */
+
+.page {
+  gap: 34px;
+}
+
+.recordsPanel {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  padding: 26px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+.recordsEmpty {
+  margin: 0;
+  padding: 18px 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.activitySection,
+.activityGraphPanel {
+  display: grid;
+  min-width: 0;
+}
+
+.activityGraphPanel,
+.activityMetrics {
+  padding: 26px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+.activityGraphPanel {
+  gap: var(--space-2);
+}
+
+.activityGraphHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.activityGraphHeader h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.activityGraphHeader span {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.activityFooter,
+.activityLegend {
+  display: flex;
+  align-items: center;
+}
+
+.activityFooter {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.activityLegend {
+  gap: var(--space-half);
+}
+
+.activityLoading {
+  display: grid;
+  min-height: 156px;
+  place-items: center;
+}
+
+.activityScroller {
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: var(--space-half);
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.activityGraph {
+  --activity-cell-gap: 3px;
+  --activity-cell-size: 12px;
+  display: grid;
+  width: max-content;
+  grid-template-columns: 30px auto;
+  grid-template-rows: 18px auto;
+  gap: var(--space-half) var(--space-1);
+}
+
+.activityMonths {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: repeat(var(--activity-weeks, 53), var(--activity-cell-size));
+  gap: var(--activity-cell-gap);
+}
+
+.activityMonths span {
+  overflow: visible;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.activityWeekdays {
+  display: grid;
+  grid-row: 2;
+  grid-template-rows: repeat(7, var(--activity-cell-size));
+  gap: var(--activity-cell-gap);
+}
+
+.activityWeekdays span {
+  align-content: center;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: var(--activity-cell-size);
+}
+
+.activityWeeks {
+  display: flex;
+  grid-column: 2;
+  grid-row: 2;
+  gap: var(--activity-cell-gap);
+}
+
+.activityWeek {
+  display: grid;
+  grid-template-rows: repeat(7, var(--activity-cell-size));
+  gap: var(--activity-cell-gap);
+}
+
+.activityCell {
+  display: block;
+  width: var(--activity-cell-size, 11px);
+  height: var(--activity-cell-size, 11px);
+  border-radius: 3px;
+  background: var(--surface-muted);
+}
+
+.activityWeeks .activityCell:not(.isOutside):hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 42%, transparent);
+}
+
+.activityCell.level1 {
+  background: color-mix(in srgb, var(--success-text) 22%, var(--success-fill));
+}
+
+.activityCell.level2 {
+  background: color-mix(in srgb, var(--success-text) 42%, var(--success-fill));
+}
+
+.activityCell.level3 {
+  background: color-mix(in srgb, var(--success-text) 68%, var(--success-fill));
+}
+
+.activityCell.level4 {
+  background: var(--success-text);
+}
+
+.activityCell.isOutside {
+  visibility: hidden;
+}
+
+.activityLegend .activityCell {
+  --activity-cell-size: 10px;
+}
+
+.activityMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0 0 12px;
+}
+
+.activityMetric {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.activityMetric dt {
+  grid-row: 2;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activityMetric dd {
+  display: flex;
+  grid-row: 1;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+}
+
+.activityMetric dd strong {
+  overflow: hidden;
+  font-size: clamp(20px, 2.5vw, 26px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activityMetric dd span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.loading {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+}
+
+.months,
+.month,
+.days,
+.dayRecords {
+  display: grid;
+  min-width: 0;
+}
+
+.months {
+  gap: 42px;
+}
+
+.month {
+  gap: 20px;
+}
+
+.monthHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.monthHeader h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.monthHeader span {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
+}
+
+.days {
+  gap: 18px;
+}
+
+.day {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.dayHeader {
+  padding-top: 15px;
+}
+
+.dayHeader time {
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.dayRecords {
+  gap: 8px;
+}
+
+.action {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--text);
+  text-align: left;
+}
+
+.action:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.poster {
+  display: grid;
+  width: 44px;
+  height: 60px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--panel-soft);
+  object-fit: cover;
+}
+
+.posterFallback {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.actionCopy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.actionCopy strong,
+.actionTitle,
+.actionMeta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actionCopy strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.actionTitle {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.45;
+}
+
+.actionMeta {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+@media (max-width: 560px) {
+  .activityGraphPanel,
+  .activityMetrics,
+  .recordsPanel {
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+
+  .recordsPanel {
+    gap: 14px;
+  }
+
+  .activityMetrics {
+    gap: 12px;
+  }
+
+  .activityMetric dt {
+    font-size: 11px;
+  }
+
+  .activityMetric dd strong {
+    font-size: clamp(17px, 5vw, 21px);
+  }
+
+  .monthHeader {
+    display: grid;
+    gap: 5px;
+  }
+
+  .monthHeader span {
+    text-align: left;
+  }
+
+  .day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .dayHeader {
+    padding-top: 0;
+  }
+}

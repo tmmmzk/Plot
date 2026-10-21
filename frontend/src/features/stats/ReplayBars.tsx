@@ -1,6 +1,7 @@
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { chartTooltipLabelStyle, chartTooltipStyle } from "./StatsCharts";
+import styles from "./replay.module.css";
 
 export type ReplayBar = { label: string; value: number; highlight?: boolean };
 
@@ -24,7 +25,7 @@ export default function ReplayBars({ data, height = 120, onActiveChange, reach =
   const plot = height - AXIS_HEIGHT - TOP_MARGIN;
   const most = Math.max(1, ...data.map((bar) => bar.value));
   return (
-    <div className="replayBars" style={{ height: height + reach }}>
+    <div className={styles.bars} style={{ height: height + reach }}>
       <ResponsiveContainer height="100%" width="100%">
         <BarChart
           data={data}

@@ -38,7 +38,7 @@ function renderTimeline(timeline) {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '@tanstack/react-query': { useQuery: () => ({ data: timeline, isLoading: false, error: null }) },
     '../../api/activity': { getTimeline() {} },
-    '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', OverflowText: 'span', PageHeading: 'PageHeading' },
+    '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', OverflowText: 'span', PageHeading: 'PageHeading', PageScreen: ({ as = 'section', utility: _utility, ...props }) => require('react').createElement(as, props) },
     '../../lib/format': format,
     '../../lib/korean': korean,
     '../../lib/mediaDefinitions': definitions,
@@ -69,7 +69,7 @@ test('타임라인은 활동을 작품 목록의 작품과 묶고 시즌 기록�
   assert.deepEqual(posters, ['/images/media/7/poster/work', '/images/media/7/season/1']);
   view.buttons.forEach((button) => button.props.onClick());
   assert.deepEqual(view.opened, [['night-harbor', null], ['night-harbor', 1]]);
-  const summary = view.nodes.find((node) => node.type === 'header' && node.props.className === 'timelineMonthHeader');
+  const summary = view.nodes.find((node) => node.type === 'header' && node.props.className === 'monthHeader');
   assert.equal(summary.props.children[1].props.children, '활동 2건 · 작품 1개 · 에피소드 2편');
 });
 

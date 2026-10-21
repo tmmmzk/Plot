@@ -1,4 +1,5 @@
 import { ActionButton } from "../../components/ui";
+import libraryStyles from "./library.module.css";
 
 export function LibraryEmptyState({
   description = "둘러보기에서 작품을 찾아 라이브러리에 추가해 보세요.",
@@ -10,8 +11,8 @@ export function LibraryEmptyState({
   title?: string;
 }) {
   return (
-    <div className="libraryEmptyState">
-      <div className="libraryEmptyCopy">
+    <div className={libraryStyles.emptyState}>
+      <div className={libraryStyles.emptyCopy}>
         <strong>{title}</strong>
         <p>{description}</p>
       </div>

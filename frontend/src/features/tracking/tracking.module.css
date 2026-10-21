@@ -1,0 +1,161 @@
+/* Tracking editor dialogs. The form grid and its fields come from `DialogForm`. */
+
+.dialog {
+  --dialog-header-space: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.seasonField,
+.seasonNotice,
+.notesField {
+  grid-column: 1 / -1;
+}
+
+.mediaSummary {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin: -4px 0 22px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+}
+
+.mediaSummary > img,
+.mediaSummary > span:first-child {
+  display: block;
+  width: 58px;
+  height: 82px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--media-placeholder);
+}
+
+.mediaSummary > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.mediaSummary strong,
+.mediaSummary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mediaSummary strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.mediaSummary span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.formError {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dateField {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dateLabel {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dateControl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.unknownDateToggle {
+  display: block !important;
+  cursor: pointer;
+}
+
+.unknownDateToggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.unknownDateToggle span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 68px;
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--control);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    color var(--motion-hover) var(--ease-ui);
+}
+
+.unknownDateToggle.active span {
+  background: var(--text);
+  color: var(--panel);
+}
+
+.dateField input:disabled {
+  background: var(--control-disabled);
+}
+
+.progressInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+}
+
+.progressInputs > span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.progressInputs.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.scoreRepeatRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.scoreRepeatRow.scoreOnly {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.deleteButton {
+  margin-right: auto;
+}
+
+@media (max-width: 720px) {
+  .notesField,
+  .formError {
+    grid-column: auto;
+  }
+}

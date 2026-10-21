@@ -1,0 +1,28 @@
+/* Placeholder blocks shown while content loads. A caller's class sizes and shapes each block, and a
+   container can tint the blocks with --skeleton-background. */
+
+@layer base, components;
+
+@layer components {
+  /* Zero specificity, so the caller's classes win whatever order the stylesheets load in. */
+  :where(.region) {
+    min-width: 0;
+  }
+
+  :where(.block) {
+    display: block;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    background:
+      linear-gradient(100deg, transparent 30%, var(--skeleton-highlight) 48%, transparent 66%),
+      var(--skeleton-background, var(--surface-muted));
+    background-position: 130% 0;
+    background-size: 250% 100%;
+    animation: shimmer 1.45s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  from { background-position: 130% 0; }
+  to { background-position: -130% 0; }
+}

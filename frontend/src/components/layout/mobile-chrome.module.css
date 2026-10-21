@@ -1,0 +1,354 @@
+/* The mobile top bar, its navigation drawer and its search panel. */
+
+@layer base, components;
+
+@layer components {
+  .chrome {
+    display: none;
+  }
+
+  @media (max-width: 720px) {
+    .brand {
+      justify-self: start;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      text-align: left;
+    }
+
+    .libraryBranch {
+      justify-self: center;
+      width: 10px;
+      height: 10px;
+      margin-top: -5px;
+      border-bottom: 1px solid var(--line);
+      border-left: 1px solid var(--line);
+      border-bottom-left-radius: 4px;
+    }
+
+    .chrome {
+      display: contents;
+    }
+
+    .topBar {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 180;
+      height: var(--mobile-topbar-height);
+      padding-top: env(safe-area-inset-top, 0px);
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
+      background: var(--mobile-chrome-background);
+      backdrop-filter: var(--mobile-chrome-backdrop);
+      -webkit-backdrop-filter: var(--mobile-chrome-backdrop);
+    }
+
+    .topBarInner {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+      align-items: center;
+      gap: 4px;
+      height: 56px;
+      padding: 0 12px 0 8px;
+      animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
+    }
+
+    .menuButton,
+    .topSearch {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      place-items: center;
+      border: 0;
+      border-radius: 14px;
+      background: rgb(var(--panel-rgb) / 0.72);
+      color: var(--text);
+      font-size: 17px;
+    }
+
+    .menuButton {
+      background: transparent;
+      font-size: 18px;
+    }
+
+    .topSearch {
+      background: transparent;
+    }
+
+    .menuButton[aria-expanded="true"] {
+      background: var(--panel);
+    }
+
+    .navigationScrim {
+      position: fixed;
+      inset: 0;
+      z-index: 190;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: var(--overlay);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-surface) var(--ease-ui);
+    }
+
+    .navigationScrim.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      width: min(312px, calc(100vw - 56px));
+      overflow-y: auto;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      border-radius: 0 var(--radius-large) var(--radius-large) 0;
+      background: rgb(var(--chrome-rgb) / 0.96);
+      box-shadow: none;
+      backdrop-filter: blur(28px) saturate(125%);
+      -webkit-backdrop-filter: blur(28px) saturate(125%);
+      pointer-events: none;
+      transform: translateX(-100%);
+      transition: transform var(--motion-surface) var(--ease-ui);
+      will-change: transform;
+    }
+
+    .drawer.open {
+      pointer-events: auto;
+      transform: translateX(0);
+    }
+
+    .drawerHeader {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 4px;
+      min-height: 56px;
+      margin-bottom: 12px;
+    }
+
+    .drawerHeader .drawerClose {
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+      margin-left: auto;
+      border: 0;
+      border-radius: 14px;
+      background: transparent;
+      color: var(--text);
+      font-size: 18px;
+    }
+
+    .drawerHeader > strong {
+      padding-inline: 4px;
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .libraryNav,
+    .utilityNav {
+      display: grid;
+      gap: 3px;
+      animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
+    }
+
+    .libraryPrimary {
+      display: grid;
+      gap: 3px;
+      margin-bottom: 13px;
+    }
+
+    .utilityNav {
+      margin-top: auto;
+      padding-top: 18px;
+    }
+
+    .libraryGroup {
+      display: grid;
+      gap: 3px;
+    }
+
+    .libraryNav button,
+    .utilityNav button {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      width: 100%;
+      min-height: 42px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 14px;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 450;
+      text-align: left;
+    }
+
+    .utilityNav button[aria-current="page"],
+    .libraryNav button[aria-current="page"] {
+      background: var(--panel);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .libraryNav button > svg,
+    .utilityNav button > svg {
+      width: 17px;
+      justify-self: start;
+      color: var(--icon-muted);
+    }
+
+    .utilityNav button[aria-current="page"] > svg,
+    .libraryNav button[aria-current="page"] > svg {
+      color: currentColor;
+    }
+
+    .libraryNav button > span,
+    .utilityNav button > span {
+      overflow: hidden;
+      font-size: inherit;
+      font-weight: inherit;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .libraryNav button > strong {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .libraryNav .librarySubItem {
+      min-height: 36px;
+      font-size: 13px;
+    }
+
+    .searchScrim {
+      position: fixed;
+      inset: 0;
+      z-index: 190;
+      padding: 0;
+      border: 0;
+      background: var(--overlay);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-surface) var(--ease-ui);
+    }
+
+    .searchScrim.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .searchPanel {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 200;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 14px;
+      border-radius: 0 0 var(--radius-large) var(--radius-large);
+      background: var(--mobile-chrome-background);
+      backdrop-filter: var(--mobile-chrome-backdrop);
+      -webkit-backdrop-filter: var(--mobile-chrome-backdrop);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-100%);
+      transition:
+        opacity var(--motion-control) var(--ease-ui),
+        transform var(--motion-surface) var(--ease-ui);
+      will-change: transform;
+    }
+
+    .searchPanel.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .searchForm {
+      display: grid;
+      align-items: center;
+      padding: 0 8px;
+    }
+
+    .searchInput {
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      height: 44px;
+      padding: 0 13px;
+      border-radius: 16px;
+      background: var(--panel);
+      border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+      box-shadow: none;
+    }
+
+    .searchInput > svg {
+      width: 16px;
+      color: var(--icon-muted);
+    }
+
+    .searchInput input {
+      min-width: 0;
+      height: 42px;
+      padding: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 16px;
+    }
+
+    .searchInput input::placeholder {
+      color: var(--muted);
+      opacity: 1;
+    }
+
+    .scopeRail {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 8px 0;
+      scroll-padding-inline: 8px;
+      scrollbar-width: none;
+    }
+
+    .scopeRail::-webkit-scrollbar {
+      display: none;
+    }
+
+    .scopeRail button {
+      flex: 0 0 auto;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--surface-muted);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .scopeRail button[aria-pressed="true"] {
+      background: var(--panel);
+      font-weight: 650;
+    }
+  }
+}

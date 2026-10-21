@@ -2,13 +2,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { getDiscover } from "../../api/catalog";
+import { PosterShelfFrame } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
+import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
-import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl } from "../../components/ui";
+import { ActionButton, Notice, PageHeading, PageScreen, SearchResultCardSkeleton, SegmentedControl, Select } from "../../components/ui";
+import { SkeletonBlock } from "../../components/ui/Skeleton";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
 import type { DiscoverMediaType, DiscoverSection, SearchResult } from "../../types/media";
+import discoverStyles from "./discover.module.css";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
 const typeOptions = mediaTypes.map((type) => ({ label: type.label, value: type.value }));
@@ -38,25 +42,25 @@ export function DiscoverScreen({
   const problems = discoverQuery.data?.problems ?? [];
 
   return (
-    <section className="pageScreen discoverScreen">
+    <PageScreen>
       <PageHeading title="둘러보기" />
-      <div className="discoverTypeScroller">
+      <div className={discoverStyles.typeScroller}>
         <SegmentedControl
           ariaLabel="둘러볼 미디어 종류"
-          className="discoverTypeControl"
+          className={discoverStyles.typeControl}
           options={typeOptions}
           value={mediaType}
           onChange={onMediaTypeChange}
         />
       </div>
-      <select
+      <Select
         aria-label="둘러볼 미디어 종류"
-        className="discoverTypeSelect formControl"
+        className={discoverStyles.typeSelect}
         value={mediaType}
         onChange={(event) => onMediaTypeChange(event.target.value as DiscoverMediaType)}
       >
         {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
+      </Select>
 
       {discoverQuery.isLoading && <DiscoverSkeleton />}
       {discoverQuery.error && (
@@ -76,7 +80,7 @@ export function DiscoverScreen({
       )}
 
       {!!sections.length && (
-        <div className="discoverSections">
+        <div className={discoverStyles.sections}>
           {sections.map((section) => (
             <DiscoverRail
               key={`${mediaType}:${section.key}`}
@@ -87,7 +91,7 @@ export function DiscoverScreen({
           ))}
         </div>
       )}
-    </section>
+    </PageScreen>
   );
 }
 
@@ -101,12 +105,13 @@ function DiscoverRail({
   section: DiscoverSection;
 }) {
   return (
-    <section className="posterShelf">
+    <PosterShelfFrame>
       <DragScrollRail
-        className="posterRail"
         heading={<h2>{section.title}</h2>}
         itemCount={section.items.length}
         label={section.title}
+        reserveControlSpace
+        variant="poster"
       >
         {section.items.map((result, index) => {
           const summary = getSearchResultSummary(result, mediaType, false) || getProviderName(result.source.provider);
@@ -115,7 +120,7 @@ function DiscoverRail({
               key={workKey(result)}
               layout="rail"
               onOpen={() => onOpenCatalog(result)}
-              posterOverlay={<span className="discoverRank">{index + 1}</span>}
+              posterOverlay={<span className={discoverStyles.rank}>{index + 1}</span>}
               result={result}
               summary={summary}
               titleLines={2}
@@ -123,7 +128,7 @@ function DiscoverRail({
           );
         })}
       </DragScrollRail>
-    </section>
+    </PosterShelfFrame>
   );
 }
 
@@ -139,24 +144,20 @@ function uniqueItems(items: SearchResult[]) {
 
 function DiscoverSkeleton() {
   return (
-    <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className="discoverSections">
+    <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className={discoverStyles.sections}>
       {Array.from({ length: 3 }, (_, sectionIndex) => (
-        <section className="posterShelf" key={sectionIndex}>
-          <div className="dragRailGroup">
-            <div className="dragRailHeader">
-              <div className="dragRailHeading">
-                <span aria-hidden="true" className="discoverSkeletonHeading skeletonBlock" />
-              </div>
-            </div>
-            <div className="dragRailFrame">
-              <div className="dragRail posterRail discoverSkeletonRail">
-                {Array.from({ length: 7 }, (_, itemIndex) => (
-                  <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
+        <PosterShelfFrame key={sectionIndex}>
+          <DragScrollRailSkeleton
+            heading={<SkeletonBlock className={discoverStyles.skeletonHeading} />}
+            locked
+            reserveControlSpace
+            variant="poster"
+          >
+            {Array.from({ length: 7 }, (_, itemIndex) => (
+              <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
+            ))}
+          </DragScrollRailSkeleton>
+        </PosterShelfFrame>
       ))}
     </div>
   );

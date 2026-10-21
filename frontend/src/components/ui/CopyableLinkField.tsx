@@ -2,9 +2,11 @@ import { faCheck, faCopy } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
 import { FontAwesomeIcon } from "./FontAwesomeIcon";
-import { FormField } from "./FormField";
+import { FormField, TextInput } from "./FormField";
 import { IconButton } from "./IconButton";
 import { Notice } from "./Notice";
+import { cx } from "../../lib/cx";
+import styles from "./copyable-link-field.module.css";
 
 export function CopyableLinkField({
   copyErrorMessage = "자동으로 복사하지 못했습니다. 위 링크를 선택해 복사해 주세요.",
@@ -42,9 +44,8 @@ export function CopyableLinkField({
   };
 
   return <>
-    <FormField label={label}>{(id) => <div className="copyableLinkControl">
-      <input
-        className="formControl"
+    <FormField label={label}>{(id) => <div className={styles.control}>
+      <TextInput
         id={id}
         onFocus={(event) => event.currentTarget.select()}
         readOnly
@@ -52,13 +53,13 @@ export function CopyableLinkField({
         value={value}
       />
       <IconButton
-        className={`copyableLinkCopyButton${copied ? " isCopied" : ""}`}
+        className={cx(styles.copy, copied && styles.copied)}
         disabled={disabled}
         label={copied ? `${label} 복사됨` : `${label} 복사`}
         onClick={() => void copy()}
       >
         <FontAwesomeIcon
-          className="copyableLinkCopyIcon"
+          className={styles.icon}
           icon={copied ? faCheck : faCopy}
           key={copied ? "copied" : "copy"}
         />

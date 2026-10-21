@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faStar } from "@fortawesome/free-solid-svg-icons";
@@ -20,22 +20,11 @@ import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, Tooltip } from "../ui";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
+import { cx } from "../../lib/cx";
+import posterStyles from "./poster.module.css";
 
-export function PosterShelf({
-  title,
-  items,
-  loading,
-  emptyLabel,
-  layout = "rail",
-  onOpenDetail,
-  preferences,
-  quickProgress = false,
-  showNextRelease = false,
-  showDateMetadata = false,
-  showStatusIcon = false,
-  showStatusSummary = true,
-  trackingNumbers
-}: {
+export const PosterShelf = forwardRef<HTMLElement, {
+  className?: string;
   title: string;
   items: LibraryRecord[];
   loading: boolean;
@@ -49,37 +38,54 @@ export function PosterShelf({
   showStatusIcon?: boolean;
   showStatusSummary?: boolean;
   trackingNumbers?: Map<number, number>;
-}) {
+}>(function PosterShelf({
+  className,
+  title,
+  items,
+  loading,
+  emptyLabel,
+  layout = "rail",
+  onOpenDetail,
+  preferences,
+  quickProgress = false,
+  showNextRelease = false,
+  showDateMetadata = false,
+  showStatusIcon = false,
+  showStatusSummary = true,
+  trackingNumbers
+}, ref) {
   if (loading) {
     return (
       <PosterShelfSkeleton
+        className={className}
         count={layout === "grid" ? 10 : 7}
         layout={layout}
         quickProgress={quickProgress}
         showStatusMetadata={showDateMetadata || showStatusIcon}
+        ref={ref}
         title={title}
       />
     );
   }
   const showStandaloneTitle = Boolean(title) && (!items.length || layout === "grid");
   return (
-    <section className="posterShelf">
+    <section className={cx(posterStyles.shelf, className)} ref={ref}>
       {showStandaloneTitle && <h2>{title}</h2>}
       {!items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!!items.length && (
         layout === "grid"
           ? <PosterGrid items={items} preferences={preferences} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
           : (
-              <DragScrollRail className="posterRail" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || "작품 목록"}>
+              <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || "작품 목록"}>
                 {items.map((item) => (
-                  <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
+                  <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
                 ))}
               </DragScrollRail>
             )
       )}
     </section>
   );
-}
+});
 
 export function PosterGrid({
   items,
@@ -99,7 +105,7 @@ export function PosterGrid({
   trackingNumbers?: Map<number, number>;
 }) {
   return (
-    <div className="posterGrid" role="list">
+    <div className={posterStyles.grid} role="list">
       {items.map((item) => (
         <PosterCard
           item={item}
@@ -130,9 +136,9 @@ export function PosterButton({
   disabled?: boolean;
 }) {
   return (
-    <button disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className="posterCard" onClick={onOpen} type="button">
-      <span className="posterArtwork">
-        {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className="posterPlaceholder">{placeholder}</span>}
+    <button disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className={posterStyles.card} onClick={onOpen} type="button">
+      <span className={posterStyles.artwork}>
+        {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
         {children}
       </span>
       <PosterCardTitle badge={badge} title={title} />
@@ -141,6 +147,7 @@ export function PosterButton({
 }
 
 export function PosterCard({
+  inRail = false,
   item,
   onOpen,
   preferences,
@@ -151,6 +158,8 @@ export function PosterCard({
   showStatusSummary,
   trackingNumber
 }: {
+  /** Sizes the card for a horizontal rail instead of a grid cell. */
+  inRail?: boolean;
   item: LibraryRecord;
   onOpen: () => void;
   preferences: UserPreferences;
@@ -180,12 +189,12 @@ export function PosterCard({
     : "";
   const { title } = item.item;
   return (
-    <article className="posterCardSlot">
+    <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)}>
       <PosterButton title={title} posterUrl={item.item.images.poster.url} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
         label={`${title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
           {nextReleaseText ? (
-            <span className="posterStatusMetadata posterNextRelease">
+            <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease)}>
               <Tooltip announce={false} content={nextReleaseSchedule?.exact ?? nextReleaseTime}>
                 {(triggerProps) => (
                   <time {...triggerProps} dateTime={nextReleaseTime}>{nextReleaseText}</time>
@@ -193,17 +202,17 @@ export function PosterCard({
               </Tooltip>
             </span>
           ) : (showStatusIcon || showDateMetadata && posterDate) && (
-            <span className="posterStatusMetadata">
+            <span className={posterStyles.statusMetadata}>
               {showStatusIcon && (
-                <span className={`posterStatusIcon status-${item.status}`} title={getStatusLabel(item.status)}>
-                  <FontAwesomeIcon className="posterStatusGlyph" icon={getStatusIcon(item.status)} />
+                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${item.status}`])} title={getStatusLabel(item.status)}>
+                  <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon(item.status)} />
                 </span>
               )}
               {showDateMetadata && posterDate && <time>{posterDate}</time>}
             </span>
           )}
           {item.status !== "completed" && (progress > 0 || showQuickProgress) && (
-            <span className="posterProgress" aria-hidden="true">
+            <span className={posterStyles.progress} aria-hidden="true">
               <span style={{ transform: `scaleX(${progress / 100})` }} />
             </span>
           )}
@@ -211,14 +220,14 @@ export function PosterCard({
       {(showQuickProgress || summaryText) && (
         <div
           aria-label={showQuickProgress ? `${title} 진행량 빠른 변경` : undefined}
-          className={`posterMetaRow${showQuickProgress ? " hasQuickProgress" : ""}`}
+          className={cx(posterStyles.metaRow, showQuickProgress ? posterStyles.hasQuickProgress : "")}
           role={showQuickProgress ? "group" : undefined}
         >
           {showQuickProgress && (
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === -1 || undefined}
               aria-label={`${title} 진행량 1 감소`}
-              className="posterQuickProgress"
+              className={posterStyles.quickProgress}
               disabled={progressMutation.isPending || item.progress.value <= 0}
               onClick={() => progressMutation.mutate(-1)}
               type="button"
@@ -227,9 +236,9 @@ export function PosterCard({
             </button>
           )}
           {showQuickProgress ? (
-            <span className="posterSummary"><PosterProgressValue item={item} /></span>
+            <span className={posterStyles.summary}><PosterProgressValue item={item} /></span>
           ) : (
-            <OverflowText className="posterSummary" tooltip={summaryText}>
+            <OverflowText className={posterStyles.summary} tooltip={summaryText}>
               <PosterTrackingSummary item={item} showStatus={showStatusSummary} trackingNumber={trackingNumber} />
             </OverflowText>
           )}
@@ -237,7 +246,7 @@ export function PosterCard({
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
               aria-label={`${title} 진행량 1 증가`}
-              className="posterQuickProgress"
+              className={posterStyles.quickProgress}
               disabled={progressMutation.isPending || (item.progress.total !== null && item.progress.value >= item.progress.total)}
               onClick={() => progressMutation.mutate(1)}
               type="button"
@@ -247,16 +256,16 @@ export function PosterCard({
           )}
         </div>
       )}
-      {progressMutation.error && <span className="posterQuickProgressError" role="alert">변경 실패</span>}
+      {progressMutation.error && <span className={posterStyles.quickProgressError} role="alert">변경 실패</span>}
     </article>
   );
 }
 
 export function PosterCardTitle({ badge, title }: { badge?: string; title: string }) {
   return (
-    <span className="posterCardTitle">
+    <span className={posterStyles.cardTitle}>
       <OverflowText as="strong" focusParent tooltip={title}>{title}</OverflowText>
-      {badge && <span className="posterSeasonBadge">{badge}</span>}
+      {badge && <span className={posterStyles.seasonBadge}>{badge}</span>}
     </span>
   );
 }
@@ -273,7 +282,7 @@ export function PosterTrackingSummary({ item, showStatus = true, trackingNumber 
 
 export function PosterProgressValue({ item }: { item: LibraryRecord }) {
   return (
-    <span className="posterProgressValue">
+    <span className={posterStyles.progressValue}>
       <span>{getRowProgressUnit(item)}</span>
       <NumberFlow
         format={{ maximumFractionDigits: item.item.media_type === "game" ? 1 : 0, useGrouping: false }}

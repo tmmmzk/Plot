@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../features/detail/DetailSkeleton";
 import { lazy, Suspense } from "react";
 
 import { mediaTypes, workKey } from "../lib/mediaDefinitions";
@@ -7,7 +8,7 @@ import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";
 import type { UserPreferences } from "../types/preferences";
-import { DetailSkeleton, LoadingSpinner } from "../components/ui";
+import { LoadingState } from "../components/ui";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
 const DiscoverScreen = lazy(() => import("../features/discover/DiscoverScreen").then((module) => ({ default: module.DiscoverScreen })));
@@ -54,7 +55,7 @@ export function AppScreens({
     : undefined;
 
   return (
-    <Suspense fallback={<div className="screenCodeLoading"><LoadingSpinner label="화면을 불러오는 중입니다" /></div>}>
+    <Suspense fallback={<LoadingState label="화면을 불러오는 중입니다" screen />}>
       {screen.kind === "not-found" && (
         <NotFoundScreen
           posterItems={model.library}

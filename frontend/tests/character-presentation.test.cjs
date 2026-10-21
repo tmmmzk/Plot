@@ -42,9 +42,9 @@ test('서버가 묶은 사람마다 카드 하나에 모든 배역을 보이고,
   assert.equal(creditCountLabel({ total: 6, coverage: 'unknown' }), null);
 });
 
-const ui = { ActionButton: 'button', ActionLink: 'a', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children) };
+const ui = { ActionButton: 'button', ActionLink: 'a', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children), TextInput: 'input', DetailSection: 'section' };
 const dialogFrame = { DialogFrame: (props) => React.createElement('section', { role: 'dialog', 'aria-label': props.title, 'data-stage': props.stage },
-  props.onBack ? React.createElement('button', { className: 'dialogBack', onClick: props.onBack }) : null, props.children) };
+  props.onBack ? React.createElement('button', { 'aria-label': '뒤로가기', onClick: props.onBack }) : null, props.children) };
 
 // `pages` stands in for the server's whole list; each test reads it page by page as the dialog would.
 function component(detail, pages = [{ items: [], next: null, state: 'complete' }]) {
@@ -93,7 +93,7 @@ function component(detail, pages = [{ items: [], next: null, state: 'complete' }
 }
 const library = { kind: 'library', mediaId: 1, work: { provider: 'tmdb', url: 'https://www.themoviedb.org/tv/1' } };
 // The cards that open a detail, not the rail's "전체 보기" buttons.
-const cardButtons = (root) => root.findAll((node) => node.type === 'button' && node.props.className === 'characterItem');
+const cardButtons = (root) => root.findAll((node) => node.type === 'button' && node.props.className === 'item');
 const renderedText = (renderer) => JSON.stringify(renderer.toJSON());
 
 test('실제 캐릭터 화면은 다중 성우의 원어 이름과 링크를 보존한다', async () => {
@@ -205,7 +205,7 @@ test('전체 보기에서 카드를 누르면 같은 창이 상세로 바뀌고,
   await act(async () => { renderer = create(React.createElement(component(detail, pages), { credits, source: library, onOpenRelated() {}, preferences: definitions.defaultPreferences })); });
   // The rail shows its first card and both ways into the whole list.
   assert.equal(cardButtons(renderer.root).length, 1);
-  const openers = renderer.root.findAll((node) => node.type === 'button' && node.props['aria-haspopup'] === 'dialog' && node.props.className !== 'characterItem');
+  const openers = renderer.root.findAll((node) => node.type === 'button' && node.props['aria-haspopup'] === 'dialog' && node.props.className !== 'item');
   assert.equal(openers.length, 2);
   await act(async () => openers[0].props.onClick());
   const dialog = () => renderer.root.findByProps({ role: 'dialog' });
@@ -216,10 +216,12 @@ test('전체 보기에서 카드를 누르면 같은 창이 상세로 바뀌고,
   assert.equal(dialog().props['data-stage'], 'detail');
   assert.equal(dialog().props['aria-label'], 'Bay Actor');
   // The list stays behind the detail, hidden, so its place and pages are kept.
-  assert.equal(renderer.root.findByProps({ className: 'creditListBody' }).props.hidden, true);
-  await act(async () => renderer.root.findByProps({ className: 'dialogBack' }).props.onClick());
+  // The list's wrapper is the only element that can be hidden.
+  const listBody = () => renderer.root.find((node) => node.type === 'div' && 'hidden' in node.props);
+  assert.equal(listBody().props.hidden, true);
+  await act(async () => renderer.root.findByProps({ 'aria-label': '뒤로가기' }).props.onClick());
   assert.equal(dialog().props['data-stage'], 'list');
-  assert.equal(renderer.root.findByProps({ className: 'creditListBody' }).props.hidden, false);
+  assert.equal(listBody().props.hidden, false);
   await act(async () => renderer.unmount());
 });
 
@@ -230,7 +232,7 @@ test('AniList 작품의 전체 보기는 창 대신 성우까지 나오는 AniLi
   let renderer;
   await act(async () => { renderer = create(React.createElement(component(null), { credits, source, onOpenRelated() {}, preferences: definitions.defaultPreferences })); });
   // Only the card itself still opens a detail; nothing opens a list.
-  assert.equal(renderer.root.findAll((node) => node.type === 'button' && node.props['aria-haspopup'] === 'dialog' && node.props.className !== 'characterItem').length, 0);
+  assert.equal(renderer.root.findAll((node) => node.type === 'button' && node.props['aria-haspopup'] === 'dialog' && node.props.className !== 'item').length, 0);
   const links = renderer.root.findAll((node) => node.type === 'a' && node.props.href);
   assert.deepEqual(links.map((node) => node.props.href), ['https://anilist.co/anime/1/characters', 'https://anilist.co/anime/1/characters']);
   await act(async () => renderer.unmount());
@@ -238,7 +240,7 @@ test('AniList 작품의 전체 보기는 창 대신 성우까지 나오는 AniLi
   // Without its AniList address the work still never opens the dialog; only the count is shown.
   const unlinked = { ...source, work: { ...source.work, url: '' } };
   await act(async () => { renderer = create(React.createElement(component(null), { credits, source: unlinked, onOpenRelated() {}, preferences: definitions.defaultPreferences })); });
-  assert.equal(renderer.root.findAll((node) => node.props.className?.includes?.('creditListButton') || node.props.className?.includes?.('characterMoreItem')).length, 0);
+  assert.equal(renderer.root.findAll((node) => node.props.className?.includes?.('listButton') || node.props.className?.includes?.('moreItem')).length, 0);
   assert.match(renderedText(renderer), /60명/);
   await act(async () => renderer.unmount());
 });

@@ -1,0 +1,185 @@
+.screen {
+  display: grid;
+  min-height: 100dvh;
+  padding: 104px 48px 72px;
+  place-items: center;
+  text-align: center;
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
+}
+
+.content {
+  display: grid;
+  justify-items: center;
+  gap: 32px;
+  width: min(700px, 100%);
+}
+
+.visual {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1.55;
+  min-height: 0;
+  isolation: isolate;
+  place-items: center;
+}
+
+.code {
+  position: relative;
+  pointer-events: none;
+  z-index: 10;
+  color: var(--text);
+  font-size: clamp(96px, 14vw, 164px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.8;
+}
+
+.copy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.copy h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(24px, 4vw, 32px);
+  font-weight: 700;
+}
+
+.copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.posterRing {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: auto;
+}
+
+.ringPoster {
+  position: absolute;
+  z-index: var(--poster-layer);
+  left: var(--poster-x);
+  top: var(--poster-y);
+  width: var(--poster-size);
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+  opacity: var(--poster-opacity);
+  transform: translate(-50%, -50%) rotate(var(--poster-angle)) scale(var(--poster-scale, 1));
+}
+
+.posterSlot {
+  display: contents;
+}
+
+/* Crossfade the overlap before changing hit-test order; z-index itself cannot fade. */
+.posterFront {
+  z-index: 7;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: var(--shadow-soft);
+  transition:
+    opacity var(--motion-hover) var(--ease-ui),
+    transform var(--motion-control) var(--ease-spring-smooth);
+}
+
+.posterButton {
+  padding: 0;
+  border: 0;
+  background: var(--media-placeholder);
+  pointer-events: auto;
+  transition:
+    opacity var(--motion-hover) var(--ease-ui),
+    box-shadow var(--motion-control) var(--ease-ui),
+    transform var(--motion-control) var(--ease-spring-smooth),
+    z-index 0s;
+}
+
+.posterButton img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: inherit;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .posterButton:hover {
+    --poster-scale: 1.02;
+    z-index: 6;
+    opacity: 1;
+    box-shadow: var(--shadow-soft);
+    transition-delay: 0s, 0s, 0s, var(--motion-control);
+  }
+
+  .posterButton:hover + .posterFront {
+    --poster-scale: 1.02;
+    opacity: 1;
+  }
+}
+
+.posterButton:active:not(:disabled) {
+  opacity: var(--poster-opacity);
+}
+
+.posterButton:active:not(:disabled) img {
+  opacity: 0.78;
+}
+
+.posterButton:active:not(:disabled) + .posterFront {
+  opacity: 0;
+}
+
+.posterButton:focus-visible {
+  --poster-scale: 1.02;
+  z-index: 6;
+  opacity: 1;
+  box-shadow: var(--shadow-soft);
+  transition-delay: 0s, 0s, 0s, var(--motion-control);
+}
+
+.posterButton:focus-visible + .posterFront {
+  --poster-scale: 1.02;
+  opacity: 1;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen { animation: none; }
+  .posterButton,
+  .posterFront,
+  .posterButton img,
+  .actions > * { transition: none; }
+  .posterButton:is(:hover, :focus-visible),
+  .posterButton:is(:hover, :focus-visible) + .posterFront { --poster-scale: 1; }
+}
+
+@media (max-width: 720px) {
+  .visual { aspect-ratio: 1.25; }
+  .code { font-size: clamp(88px, 24vw, 144px); }
+  .ringPoster {
+    width: calc(var(--poster-size) + 3%);
+    border-radius: 5px;
+  }
+  .screen {
+    min-height: calc(100dvh - var(--mobile-topbar-height));
+    padding: 88px 24px 48px;
+  }
+}

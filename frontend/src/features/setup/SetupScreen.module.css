@@ -1,0 +1,214 @@
+.screen {
+  min-height: 100dvh;
+  padding: 32px;
+  background: var(--background);
+}
+
+.screenHasFloatingActions {
+  padding-bottom: 104px;
+}
+
+.layout {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  width: min(460px, 100%);
+  min-height: calc(100dvh - 64px);
+  margin: 0 auto;
+}
+
+.layoutWide {
+  width: min(720px, 100%);
+  padding-block: 32px;
+}
+
+.panel {
+  display: grid;
+  gap: 32px;
+  animation: setupStepReveal 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes setupStepReveal {
+  from {
+    opacity: 0;
+    filter: blur(1.5px);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.heading {
+  display: grid;
+  gap: 10px;
+}
+
+.heading h1 {
+  margin: 0;
+  font-size: clamp(24px, 4vw, 30px);
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.heading h1:focus {
+  outline: none;
+}
+
+.heading p {
+  max-width: 620px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.import,
+.providers {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.importSurface {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.importCopy {
+  display: grid;
+  gap: 4px;
+}
+
+.importCopy h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.importCopy p,
+.finePrint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.fileName,
+.importResult {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.importResult {
+  color: var(--success-text);
+}
+
+.fileActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.basicSettings {
+  --settings-row-select-width: min(260px, 48%);
+}
+
+/* The step buttons are a little larger than compact ones. */
+.actions {
+  --button-min-width: 84px;
+  --button-height-compact: 44px;
+  --button-padding-inline-compact: 18px;
+  --button-font-size-compact: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.actionsInline .actions {
+  justify-content: space-between;
+}
+
+.actionsFloating {
+  position: fixed;
+  bottom: max(40px, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 100;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+}
+
+.actionsFloating .actions {
+  justify-content: center;
+  animation: setupActionsReveal 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes setupActionsReveal {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.screenHasFloatingActions .layout {
+  min-height: calc(100dvh - 136px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .actionsFloating .actions {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .screen {
+    padding: 24px 18px;
+  }
+
+  .screenHasFloatingActions {
+    padding-bottom: 96px;
+  }
+
+  .layout {
+    min-height: calc(100dvh - 48px);
+  }
+
+  .layoutWide {
+    padding-block: 12px;
+  }
+
+  .heading h1 {
+    font-size: 24px;
+  }
+
+  .panel {
+    gap: 28px;
+  }
+
+  .basicSettings {
+    --settings-row-gap: 9px;
+  }
+
+  .actionsFloating {
+    bottom: max(28px, env(safe-area-inset-bottom));
+  }
+
+  .screenHasFloatingActions .layout {
+    min-height: calc(100dvh - 120px);
+  }
+
+}

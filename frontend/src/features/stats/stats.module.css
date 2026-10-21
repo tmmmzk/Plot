@@ -1,0 +1,532 @@
+/* Statistics summaries, rankings, charts, and completion timeline. */
+
+.chartsLoading {
+  display: grid;
+  min-height: 320px;
+  place-items: center;
+  color: var(--muted);
+}
+
+.donutGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.chartPanel {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: 26px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+.chartPanel h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.donutChart {
+  width: 100%;
+  height: 280px;
+}
+
+.barChart {
+  width: 100%;
+  height: 330px;
+}
+
+:global(.recharts-wrapper),
+:global(.recharts-default-tooltip) {
+  font-family: inherit;
+}
+
+:global(.recharts-default-legend) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 14px;
+  list-style: none;
+  line-height: 1.25;
+}
+
+:global(.recharts-default-legend) :global(.recharts-legend-item) {
+  display: inline-flex !important;
+  align-items: center;
+  margin-right: 0 !important;
+}
+
+:global(.recharts-default-legend) :global(.recharts-legend-item-text) {
+  color: var(--muted) !important;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.page {
+  --page-heading-title-size: clamp(32px, 3.3vw, 38px);
+  --page-heading-title-line-height: 1.4;
+}
+
+/* Replay's way in: a long box of Plot's colors dithered on the left behind its name, turning into the panel color the
+   other cards and buttons have toward the right. */
+.replayBanner {
+  --dither-base: var(--panel);
+  --dither-height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 72px;
+  overflow: hidden;
+  padding: 0 26px;
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.replayBanner > :not([data-dither-backdrop]) {
+  position: relative;
+  z-index: 1;
+}
+
+.replayBanner > strong {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.replayBanner > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  transition: color var(--motion-hover) var(--ease-ui);
+}
+
+.replayBanner:hover > span {
+  color: var(--text);
+}
+
+@media (max-width: 460px) {
+  .replayHint {
+    display: none;
+  }
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.overviewSummary.summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 26px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+.summaryCard,
+.panel {
+  border-radius: var(--radius-large, 18px);
+  background: var(--panel, #fff);
+}
+
+.summaryCard {
+  display: grid;
+  align-content: space-between;
+  gap: 8px;
+  padding: 22px 24px;
+}
+
+.overviewSummary .summaryCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.overviewSummary .summaryCard dt {
+  grid-row: 2;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overviewSummary .summaryCard dd {
+  display: flex;
+  grid-row: 1;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+}
+
+.overviewSummary .summaryCard dd strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: clamp(20px, 2.5vw, 26px);
+  font-weight: 650;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overviewSummary .summaryCard dd span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+@media (max-width: 560px) {
+  .overviewSummary.summary {
+    gap: 12px;
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+}
+
+.panel {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: 26px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.header h2,
+.empty {
+  margin: 0;
+}
+
+.header h2 {
+  color: var(--text, #111);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.filter {
+  flex: 0 0 auto;
+}
+
+.filter select {
+  appearance: none;
+  width: auto;
+  min-width: 138px;
+  height: 42px;
+  padding: 0 38px 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background-color: var(--control);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23727272' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px 16px;
+  color: var(--text, #111);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.rankingList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rankingRow {
+  display: grid;
+  grid-template-columns: 32px 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 10px 4px;
+}
+
+.rank {
+  color: var(--muted, #727272);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+
+.poster {
+  display: grid;
+  width: 48px;
+  height: 56px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--panel-soft, #e4e4e4);
+  object-fit: cover;
+}
+
+.posterFallback {
+  color: var(--muted, #727272);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rankingCopy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rankingTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rankingTitle strong {
+  min-width: 0;
+}
+
+.rankingCopy strong {
+  overflow: hidden;
+  color: var(--text, #111);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rankingCopy > span {
+  overflow: hidden;
+  color: var(--muted, #727272);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score {
+  color: var(--text, #111);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  text-align: center;
+}
+
+.rankingMore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--control);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.rankingMore:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.rankingDialog {
+  --dialog-width: 640px;
+}
+
+@media (min-width: 701px) {
+  .rankingMore {
+    justify-self: center;
+    width: fit-content;
+  }
+}
+
+.empty {
+  padding: 18px 0;
+  color: var(--muted, #727272);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Responsive rules moved from shared styles. */
+
+.barGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+@media (max-width: 960px) {
+  .barGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+
+  .donutGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .barChart {
+    height: 300px;
+  }
+}
+
+@media (max-width: 700px) {
+  .summary {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .summaryCard {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 76px;
+    padding: 18px 20px;
+  }
+
+  .summaryCard strong {
+    font-size: 24px;
+  }
+
+  .panel {
+    padding: 20px;
+  }
+
+  .filter select {
+    min-width: 128px;
+    height: 40px;
+  }
+
+  .rankingRow {
+    grid-template-columns: 22px 42px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .poster {
+    width: 42px;
+    height: 54px;
+  }
+
+  .score {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 720px) {
+
+  .donutGrid::-webkit-scrollbar,
+.barGrid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .page {
+    gap: 22px;
+  }
+
+  .summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .summaryCard {
+    grid-template-columns: 1fr;
+    align-content: space-between;
+    align-items: start;
+    min-height: 96px;
+    padding: 14px 12px;
+    border-radius: 18px;
+  }
+
+  .summaryCard strong {
+    gap: 3px;
+    font-size: clamp(20px, 6vw, 25px);
+  }
+
+  .summaryCard small {
+    font-size: 10px;
+  }
+
+  .donutGrid,
+.barGrid {
+    display: flex;
+    width: auto;
+    margin-inline: calc(var(--mobile-page-gutter) * -1);
+    gap: 12px;
+    overflow-x: auto;
+    padding: 0 var(--mobile-page-gutter) 10px;
+    scroll-padding-inline: var(--mobile-page-gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .donutGrid > .chartPanel,
+.barGrid > .chartPanel {
+    flex: 0 0 min(84vw, 330px);
+    scroll-snap-align: start;
+  }
+
+  .chartPanel {
+    gap: 14px;
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+
+  .donutChart,
+.barChart {
+    height: 240px;
+  }
+
+  .panel {
+    gap: 14px;
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+
+  .header {
+    gap: 10px;
+  }
+
+  .filter select {
+    min-width: 116px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .rankingRow {
+    grid-template-columns: 20px 40px minmax(0, 1fr) auto;
+    gap: 9px;
+    min-height: 66px;
+    padding-block: 7px;
+  }
+
+  .poster {
+    width: 40px;
+    height: 52px;
+  }
+}

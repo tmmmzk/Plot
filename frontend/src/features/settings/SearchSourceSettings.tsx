@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSearchSourceOptions } from "../../api/providers";
 import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
-import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
+import { Description, LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
+import settingsStyles from "./settings.module.css";
 
 const sourceDescriptions: Partial<Record<MediaType, Record<string, string>>> = {
   movie: { anilist: "극장판 애니메이션" },
@@ -40,17 +41,17 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
     >
       {optionsQuery.isPending && <LoadingSpinner label="검색 소스 불러오는 중" />}
       {optionsQuery.error && <Notice state="error">{optionsQuery.error.message}</Notice>}
-      <div className="searchSourceGroups">
+      <div className={settingsStyles.searchSourceGroups}>
         {optionsQuery.data?.map((category) => {
           const selected = preferences.search_sources?.[category.media_type] ?? category.default_sources;
           const label = getMediaTypeLabel(category.media_type);
           return (
-            <fieldset className="searchSourceGroup" key={category.media_type}>
+            <fieldset className={settingsStyles.searchSourceGroup} key={category.media_type}>
               <legend>{label}</legend>
-              <div className="searchSourceList">
+              <div className={settingsStyles.searchSourceList}>
                 {category.sources.map((source) => (
-                  <div className="searchSourceRow" key={source.provider_key}>
-                    <div className="searchSourceCopy">
+                  <div className={settingsStyles.searchSourceRow} key={source.provider_key}>
+                    <div className={settingsStyles.searchSourceCopy}>
                       <strong>{source.display_name}</strong>
                       {sourceDescriptions[category.media_type]?.[source.provider_key] && (
                         <span>{sourceDescriptions[category.media_type]?.[source.provider_key]}</span>
@@ -71,7 +72,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
                   </div>
                 ))}
               </div>
-              {selected.length === 0 && <p className="settingsDescription">이 카테고리는 검색하지 않습니다.</p>}
+              {selected.length === 0 && <Description className={settingsStyles.searchSourceEmpty}>이 카테고리는 검색하지 않습니다.</Description>}
             </fieldset>
           );
         })}

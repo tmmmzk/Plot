@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
-import { ActionButton, LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
-import { PosterCardTitle } from "../../components/poster/PosterCards";
+import { PosterPresentation, PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
+import { ActionButton, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryClassification } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
+import styles from "./lists.module.css";
 
 type SharedList = {
   title: string;
@@ -40,25 +41,22 @@ export default function SharedListScreen({ token }: { token: string }) {
     return () => { document.title = previousTitle; };
   }, [query.data]);
   if (query.isPending) {
-    return <main className="screenCodeLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></main>;
+    return <LoadingState as="main" label="리스트를 불러오는 중입니다" screen />;
   }
-  return <main className="sharedListPage pageScreen">
+  return <PageScreen as="main" className={styles.sharedPage}>
     {query.error && <><Notice state="error">공유가 중단되었거나 리스트를 불러올 수 없습니다.</Notice><ActionButton onClick={() => void query.refetch()}>다시 시도</ActionButton></>}
     {query.data && !query.error && <>
-      <div className="sharedListHeading">
+      <div className={styles.sharedHeading}>
         <PageHeading title={query.data.title} subtitle={query.data.description || undefined} />
-        <p className="sharedListOwner">{query.data.shared_by} 님이 공유한 리스트</p>
+        <p className={styles.sharedOwner}>{query.data.shared_by} 님이 공유한 리스트</p>
       </div>
       {!query.data.items.length && <Notice>아직 추가한 작품이 없습니다.</Notice>}
-      {!!query.data.items.length && <div className="posterGrid" role="list">
-        {query.data.items.map((item, index) => <article className="posterCardSlot" key={index} role="listitem">
-          <div className="posterCard sharedListPoster">
-            <span className="posterArtwork">{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.classification.effective)}</span>}</span>
-            <PosterCardTitle title={item.title} />
-          </div>
-          <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</OverflowText></div>
-        </article>)}
-      </div>}
+      {!!query.data.items.length && <PosterGridFrame role="list">
+        {query.data.items.map((item, index) => <PosterCardSlot key={index} role="listitem">
+          <PosterPresentation placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
+          <PosterMetaRow><PosterSummary textOnly tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
+        </PosterCardSlot>)}
+      </PosterGridFrame>}
     </>}
-  </main>;
+  </PageScreen>;
 }

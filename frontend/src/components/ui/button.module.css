@@ -1,0 +1,97 @@
+/*
+ * ActionButton and IconButton. A caller places a button with `className` (flex, grid placement, width,
+ * outer margin) and changes its size through the button tokens, set on the button or a container:
+ * --button-height, --button-padding-inline, --button-radius and their -compact/-large forms,
+ * --button-content-gap, --button-min-width, --button-font-size(-compact), --button-padding-block,
+ * --button-line-height and --button-icon-size (the loading spinner).
+ */
+
+@layer base, components;
+
+@layer components {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--button-content-gap);
+    min-width: var(--button-min-width, auto);
+    min-height: var(--button-height);
+    padding: var(--button-padding-block, 0) var(--button-padding-inline);
+    border: 0;
+    border-radius: var(--button-radius);
+    font-size: var(--button-font-size, 14px);
+    font-weight: 600;
+    line-height: var(--button-line-height, 1);
+    text-align: center;
+    background: var(--control);
+    color: var(--text);
+  }
+
+  a.button {
+    text-decoration: none;
+  }
+
+  .button[data-variant="primary"] {
+    background: var(--text);
+    color: var(--panel);
+  }
+
+  .button[data-variant="raised"] {
+    background: var(--control-raised);
+    color: var(--text);
+  }
+
+  .button[data-variant="danger"] {
+    background: var(--danger-fill);
+    color: var(--danger-text);
+  }
+
+  .content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--button-content-gap);
+    min-width: 0;
+  }
+
+  .button[data-loading="true"] .content > svg {
+    display: none;
+  }
+
+  .spinner {
+    flex: 0 0 auto;
+    font-size: var(--button-icon-size, 0.9em);
+  }
+
+  .large {
+    min-height: var(--button-height-large);
+    padding-inline: var(--button-padding-inline-large);
+    border-radius: var(--button-radius-large);
+  }
+
+  .compact {
+    min-height: var(--button-height-compact);
+    padding-inline: var(--button-padding-inline-compact);
+    border-radius: var(--button-radius-compact);
+    font-size: var(--button-font-size-compact, 13px);
+  }
+
+  .button:hover:not(:disabled) {
+    opacity: 0.86;
+  }
+
+  /* Icon-only controls: the structure is shared, and each caller owns the size and surface. */
+  .iconButton {
+    display: inline-grid;
+    padding: 0;
+    place-items: center;
+    border: 0;
+  }
+
+  /* A row of buttons that wraps on a narrow screen. */
+  .buttonRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

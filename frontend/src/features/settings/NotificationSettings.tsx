@@ -1,7 +1,7 @@
 import { faPenToSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useState } from "react";
 
-import { ActionButton, LoadingSpinner, Notice, OverflowText, SettingsSection } from "../../components/ui";
+import { ActionButton, LoadingState, Notice, OverflowText, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import type { NotificationChannel, NotificationProvider, NotificationRule } from "../../types/notifications";
@@ -10,6 +10,9 @@ import { channelDestinationIdentifier, NotificationScheduleDialog } from "./Noti
 import { channelDraftIsComplete, channelPayload, emptyChannelDraft, type ChannelDraft } from "./notificationConfig";
 import { leadOptions } from "./notificationSchedule";
 import { useNotificationSettings } from "./useNotificationSettings";
+import { cx } from "../../lib/cx";
+import settingsStyles from "./settings.module.css";
+import notificationStyles from "./notifications.module.css";
 
 export default function NotificationSettings() {
   const [creating, setCreating] = useState(false);
@@ -44,16 +47,16 @@ export default function NotificationSettings() {
   const selectedChannel = channelsQuery.data?.find((channel) => channel.id === selectedChannelId) ?? null;
   const selectedRule = rulesQuery.data?.find((rule) => rule.channel_id === selectedChannelId);
 
-  return <div className="settingsTabPanel notificationSettings">
+  return <div className={cx(settingsStyles.tabPanel, notificationStyles.settings)}>
     <SettingsSection
       headingActions={<ActionButton variant="primary" onClick={openCreate} size="compact"><FontAwesomeIcon icon={faPlus} />알림 추가</ActionButton>}
       title="알림"
       description="작품 일정 알림을 받을 채널을 관리합니다. 알림 채널을 추가하면 작품 일정이 업데이트될 때마다 알림을 받을 수 있습니다."
     >
-      {loading && <div className="sectionLoading"><LoadingSpinner label="알림 설정 불러오는 중" /></div>}
+      {loading && <LoadingState label="알림 설정 불러오는 중" />}
       {queryError && <Notice state="error">{queryError.message}</Notice>}
-      {!loading && !queryError && channelsQuery.data?.length === 0 && <div className="notificationEmpty"><strong>등록된 알림이 없습니다.</strong><span>알림 추가를 눌러 받을 곳을 연결해 주세요.</span></div>}
-      <ul className="notificationChannelList">
+      {!loading && !queryError && channelsQuery.data?.length === 0 && <div className={notificationStyles.empty}><strong>등록된 알림이 없습니다.</strong><span>알림 추가를 눌러 받을 곳을 연결해 주세요.</span></div>}
+      <ul className={notificationStyles.channelList}>
         {channelsQuery.data?.map((channel) => <NotificationChannelListItem
           channel={channel}
           onManage={() => setSelectedChannelId(channel.id)}
@@ -107,13 +110,13 @@ function ruleTimingLabel(rule?: NotificationRule) {
 
 function NotificationChannelListItem({ channel, onManage, rule }: { channel: NotificationChannel; onManage: () => void; rule?: NotificationRule }) {
   const enabled = channel.enabled && (rule?.enabled ?? true);
-  return <li className={`notificationChannelRow${enabled ? "" : " isInactive"}`}>
-    <div className="notificationChannelIdentity">
-      <div className="notificationChannelTitle">
+  return <li className={cx(notificationStyles.channelRow, enabled ? "" : notificationStyles.isInactive)}>
+    <div className={notificationStyles.channelIdentity}>
+      <div className={notificationStyles.channelTitle}>
         <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>
         <OverflowText as="small" tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
       </div>
-      <OverflowText className="notificationTimingSummary" tooltip={`${ruleTimingLabel(rule)} · ${enabled ? "사용 중" : "꺼짐"}`}>{ruleTimingLabel(rule)} · {enabled ? "사용 중" : "꺼짐"}</OverflowText>
+      <OverflowText className={notificationStyles.timingSummary} tooltip={`${ruleTimingLabel(rule)} · ${enabled ? "사용 중" : "꺼짐"}`}>{ruleTimingLabel(rule)} · {enabled ? "사용 중" : "꺼짐"}</OverflowText>
     </div>
     <ActionButton aria-label={`${channel.name} 알림 관리`} disabled={!rule} onClick={onManage} size="compact" type="button" variant="raised">
       <FontAwesomeIcon icon={faPenToSquare} />관리

@@ -1,0 +1,52 @@
+/* One choice out of a few: the pressed option sits on a panel that slides between the cells. */
+
+@layer base, components;
+
+@layer components {
+  .control {
+    position: relative;
+    display: inline-grid;
+    grid-template-columns: repeat(var(--segmented-count), minmax(0, 1fr));
+    justify-self: start;
+    padding: 4px;
+    border-radius: var(--radius-control);
+    background: var(--surface-muted);
+    isolation: isolate;
+  }
+
+  .control::before {
+    position: absolute;
+    z-index: 0;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / var(--segmented-count));
+    border-radius: 11px;
+    background: var(--panel);
+    content: "";
+    transform: translateX(calc(var(--segmented-index) * 100%));
+    transition: transform var(--motion-control) var(--ease-ui);
+  }
+
+  /* An option may pair an icon with its text. */
+  .option {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  .option[aria-pressed="true"] {
+    color: var(--text);
+  }
+}

@@ -7,6 +7,8 @@ import { artworkConfig } from "../../lib/artwork";
 import { cropImageFile, useObjectUrl } from "./imageProcessing";
 import { ActionButton, IconButton, LoadingSpinner, Notice } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
+import { cx } from "../../lib/cx";
+import artworkStyles from "./artwork.module.css";
 
 type ArtworkCropKind = keyof typeof artworkConfig;
 
@@ -142,17 +144,16 @@ export function ArtworkCropStage({
   return (
     <>
       <div
-        className={`artworkCropViewport is-${kind}${interacting ? " isDragging" : ""}${busy ? " isBusy" : ""}`}
+        className={cx(artworkStyles.cropViewport, artworkStyles[`is-${kind}`], interacting && artworkStyles.isDragging, busy && artworkStyles.isBusy)}
         ref={viewportRef}
       >
-        {!imageLoaded && !cropError && <LoadingSpinner label="이미지를 불러오는 중입니다" />}
+        {!imageLoaded && !cropError && <LoadingSpinner className={artworkStyles.cropSpinner} inverse label="이미지를 불러오는 중입니다" />}
         {imageUrl && (
           <Cropper
             aspect={config.aspect}
             classes={{
-              containerClassName: "artworkCropSurface",
-              cropAreaClassName: "artworkCropGuide",
-              mediaClassName: "artworkCropImage"
+              containerClassName: artworkStyles.cropSurface,
+              mediaClassName: artworkStyles.cropImage
             }}
             crop={crop}
             cropSize={cropWindow}
@@ -186,9 +187,10 @@ export function ArtworkCropStage({
           />
         )}
       </div>
-      <div className="artworkCropZoom">
+      <div className={artworkStyles.cropZoom}>
         <span id={zoomLabelId}>확대</span>
         <IconButton
+          className={artworkStyles.zoomButton}
           disabled={!imageLoaded || busy || zoom <= minimumZoom}
           label="축소"
           onClick={() => setZoom((current) => clamp(current - zoomStep, minimumZoom, maximumZoom))}
@@ -208,6 +210,7 @@ export function ArtworkCropStage({
           value={zoom}
         />
         <IconButton
+          className={artworkStyles.zoomButton}
           disabled={!imageLoaded || busy || zoom >= maximumZoom}
           label="확대"
           onClick={() => setZoom((current) => clamp(current + zoomStep, minimumZoom, maximumZoom))}
@@ -217,12 +220,12 @@ export function ArtworkCropStage({
         <output htmlFor={zoomId}>{zoomPercent}%</output>
       </div>
       {(cropError || error) && <Notice state="error">{cropError || error}</Notice>}
-      <div className="artworkCropActions">
+      <div className={artworkStyles.cropActions}>
         <ActionButton disabled={!imageLoaded || busy || !cropChanged} onClick={resetCrop} size="compact">
           <FontAwesomeIcon icon={faRotateLeft} />
           조정 초기화
         </ActionButton>
-        <div className="artworkCommitActions">
+        <div className={artworkStyles.commitActions}>
           <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
           <ActionButton
             disabled={!imageLoaded || !croppedArea}

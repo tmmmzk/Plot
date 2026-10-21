@@ -1,0 +1,99 @@
+/* Toast notifications. */
+
+@layer base, components;
+
+@layer components {
+  .viewport {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 1200;
+    display: grid;
+    width: min(400px, calc(100vw - 48px));
+    gap: 10px;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .toast {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) 30px;
+    align-items: center;
+    gap: 10px;
+    min-height: 58px;
+    padding: 12px 10px 12px 14px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow-soft);
+    color: var(--text);
+    animation: global(toastReveal) var(--motion-surface) var(--ease-spring-smooth) both;
+    pointer-events: auto;
+  }
+
+  .toast.isClosing {
+    animation: global(toastDismiss) 180ms var(--ease-exit) both;
+    pointer-events: none;
+  }
+
+  .icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-circle);
+    background: var(--success-fill);
+    color: var(--success-text);
+    font-size: 13px;
+  }
+
+  .isError .icon {
+    background: var(--danger-fill);
+    color: var(--danger-text);
+  }
+
+  .toast p {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .toast button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-circle);
+    background: transparent;
+    color: var(--icon-muted);
+    font-size: 13px;
+  }
+
+  .toast button:hover {
+    background: var(--control);
+    color: var(--text);
+  }
+
+  @media (max-width: 600px) {
+    .viewport {
+      right: 16px;
+      bottom: 16px;
+      left: 16px;
+      width: auto;
+      transform: none;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .viewport {
+      right: 12px;
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      left: 12px;
+    }
+  }
+}

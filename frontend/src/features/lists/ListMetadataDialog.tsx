@@ -4,8 +4,9 @@ import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
+import { DialogForm, DialogFormActions } from "../../components/dialog/DialogForm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice, SegmentedControl } from "../../components/ui";
+import { ActionButton, Description, FormField, Notice, SegmentedControl, TextArea, TextInput } from "../../components/ui";
 import {
   artworkFocusCoordinate,
   artworkSelectionError,
@@ -14,6 +15,8 @@ import {
 } from "../../lib/artwork";
 import type { MediaList, MediaListKind, MediaListWrite } from "../../types/lists";
 import { describeUnsavedListMetadata, type ListCoverUpdate, listMetadataFieldNames, unsavedListMetadataFields } from "./listMetadataChanges";
+import { cx } from "../../lib/cx";
+import styles from "./lists.module.css";
 
 type ListCoverFocusTarget = { file?: File; imageUrl?: string; initialFocus: ArtworkFocus };
 
@@ -118,7 +121,7 @@ export function ListMetadataDialog({
 
   return (
     <DialogFrame
-      className="listMetadataDialog"
+      className={styles.metadataDialog}
       closeDisabled={busy}
       dirty={unsavedFields.length > 0}
       discardDescription={describeUnsavedListMetadata(unsavedFields, !initial)}
@@ -151,44 +154,44 @@ export function ListMetadataDialog({
         onSave={applyCoverFocus}
         previewKind="listCover"
         saveLabel="변경 적용"
-      /> : <form className="trackingForm listMetadataForm" onSubmit={submit}>
+      /> : <DialogForm single onSubmit={submit}>
         {!initial && <SegmentedControl
           ariaLabel="리스트 종류"
           options={[{ label: kindCopy.manual.label, value: "manual" }, { label: kindCopy.smart.label, value: "smart" }]}
           value={kind}
           onChange={setKind}
         />}
-        {!initial && <p className="settingsDescription listKindDescription">{kindCopy[kind].description}{kind === "smart" && " 만든 뒤 리스트 화면에서 조건을 정합니다."}</p>}
-        {initial && <div className="listMetadataArtwork">
+        {!initial && <Description className={styles.kindDescription}>{kindCopy[kind].description}{kind === "smart" && " 만든 뒤 리스트 화면에서 조건을 정합니다."}</Description>}
+        {initial && <div className={styles.metadataArtwork}>
           <ArtworkOption
             statusLabel={customCover ? "사용자 이미지" : "기본 표지"}
             kind="listCover" label="표지" resetLabel="기본 표지"
             actionsDescription="1600 × 800px (2:1) 권장 · JPG/PNG/WebP · 최대 15MB"
             focus={coverFocus} onAdjustFocus={adjustCover}
             custom={customCover} disabled={busy} imageUrl={previewUrl}
-            preview={<div className="listCoverCard listCoverPreview">{previewUrl && <img alt="표지 미리보기" src={previewUrl} style={{ objectPosition: `${coverFocus.x * 100}% ${coverFocus.y * 100}%` }} />}</div>}
+            preview={<div className={cx(styles.coverCard, styles.coverPreview)}>{previewUrl && <img alt="표지 미리보기" src={previewUrl} style={{ objectPosition: `${coverFocus.x * 100}% ${coverFocus.y * 100}%` }} />}</div>}
             resetting={false} onReset={() => setCoverUpdate({ kind: "remove" })} onSelect={selectCover}
           />
           {selectionError && <Notice state="error">{selectionError}</Notice>}
         </div>}
-        <FormField className="notesField" label="제목">
-          {(controlId) => <input autoFocus className="formControl" id={controlId} maxLength={160} required value={title} onChange={(event) => setTitle(event.target.value)} />}
+        <FormField label="제목">
+          {(controlId) => <TextInput autoFocus id={controlId} maxLength={160} required value={title} onChange={(event) => setTitle(event.target.value)} />}
         </FormField>
-        <FormField className="notesField" label="설명">
-          {(controlId) => <textarea className="formControl" id={controlId} maxLength={10000} placeholder="선택 사항" value={description} onChange={(event) => setDescription(event.target.value)} />}
+        <FormField label="설명">
+          {(controlId) => <TextArea id={controlId} maxLength={10000} placeholder="선택 사항" value={description} onChange={(event) => setDescription(event.target.value)} />}
         </FormField>
-        {initial && onConvert && <div className="listKindRow">
-          <div className="listKindCopy">
+        {initial && onConvert && <div className={styles.kindRow}>
+          <div className={styles.kindCopy}>
             <strong>{kindCopy[kind].label}</strong>
             <span>{kindCopy[kind].description}</span>
           </div>
           <ActionButton disabled={busy} onClick={() => setConfirmingConvert(true)} size="compact" variant="raised">{kindCopy[otherKind].label}로 전환</ActionButton>
         </div>}
         {error && <Notice state="error">{error}</Notice>}
-        <div className="trackingActions">
-          <ActionButton className="saveButton" disabled={!title.trim() || busy || !changed} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">변경 저장</ActionButton>
-        </div>
-      </form>}
+        <DialogFormActions>
+          <ActionButton disabled={!title.trim() || busy || !changed} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">변경 저장</ActionButton>
+        </DialogFormActions>
+      </DialogForm>}
     </DialogFrame>
   );
 }

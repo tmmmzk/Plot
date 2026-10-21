@@ -1,0 +1,113 @@
+/*
+ * A settings panel with its heading, and the label/control rows inside it. A screen changes the rows
+ * through --settings-rows-gap, --settings-row-gap, --settings-row-min-height and
+ * --settings-row-select-width.
+ */
+
+@layer base, components;
+
+@layer components {
+  .section {
+    display: grid;
+    gap: 18px;
+    padding: 24px 26px;
+    border-radius: var(--radius-large);
+    background: var(--panel);
+  }
+
+  /* Inside a page that already provides the panel, such as the setup steps. */
+  .plain {
+    padding: 0;
+    background: transparent;
+  }
+
+  .heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .heading h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .heading > button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .headingCopy {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .rows {
+    display: grid;
+    gap: var(--settings-rows-gap, 4px);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--settings-row-gap, 28px);
+    min-height: var(--settings-row-min-height, 58px);
+  }
+
+  .rowLabel {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .row > .select {
+    width: var(--settings-row-select-width, min(220px, 46%));
+  }
+
+  @media (max-width: 640px) {
+    .row,
+    .heading {
+      align-items: stretch;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .row {
+      gap: var(--settings-row-gap, 12px);
+    }
+
+    .row > .select {
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .section {
+      gap: 16px;
+      padding: 22px 20px;
+      border-radius: 20px;
+    }
+
+    .plain {
+      padding: 0;
+    }
+
+    .heading {
+      gap: 10px;
+    }
+
+    .heading:not(.hasDescription) {
+      align-items: center;
+      flex-direction: row;
+    }
+
+    .hasDescription > button {
+      align-self: flex-start;
+    }
+  }
+}

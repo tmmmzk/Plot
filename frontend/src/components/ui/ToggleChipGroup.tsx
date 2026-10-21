@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { cx } from "../../lib/cx";
+import styles from "./toggle-chip-group.module.css";
 
 /** Multi-select counterpart of SegmentedControl; selected values keep option order. */
 export function ToggleChipGroup<T extends string>({
@@ -21,9 +23,9 @@ export function ToggleChipGroup<T extends string>({
     onChange(options.map((option) => option.value).filter((item) => next.includes(item)));
   };
   return (
-    <div aria-label={ariaLabel} className={["toggleChipGroup", className].filter(Boolean).join(" ")} role="group">
+    <div aria-label={ariaLabel} className={cx(styles.group, className)} role="group">
       {options.map((option) => (
-        <button aria-pressed={values.includes(option.value)} disabled={disabled} key={option.value} onClick={() => toggle(option.value)} type="button">
+        <button aria-pressed={values.includes(option.value)} className={styles.chip} disabled={disabled} key={option.value} onClick={() => toggle(option.value)} type="button">
           {option.label}
         </button>
       ))}

@@ -31,16 +31,21 @@ function render(state, props = {}) {
     '../ui': { OverflowText },
   });
   const pagination = loadSource('src/components/ui/Pagination.tsx', {}, { ...runtime, './ActionButton': { ActionButton } });
+  const searchLayout = loadSource('src/components/search/SearchLayout.tsx', {}, {
+    ...runtime, '../ui/ActionButton': { ActionButton },
+  });
   const { SearchScreen } = loadSource('src/features/library/SearchScreen.tsx', {}, {
     ...runtime,
     '../../components/ui/Pagination': pagination,
     '../../components/search/SearchResultCard': searchResultCard,
+    '../../components/search/SearchLayout': searchLayout,
     '@tanstack/react-query': { useQuery: (value) => { options = value; return state; } },
     '../../api/catalog': { searchMedia: async (...args) => ({ results: [], problems: [], args }) },
     '../../components/ui': {
       ActionButton,
       SearchResultsSkeleton: () => React.createElement('div', null, '로딩'),
       Notice: ({ children }) => React.createElement('div', null, children),
+      PageScreen: ({ as = 'section', utility: _utility, ...props }) => React.createElement(as, props),
       PageHeading: ({ title, subtitle }) => React.createElement('header', null,
         React.createElement('h1', null, title), React.createElement('p', null, subtitle)),
     },
@@ -66,7 +71,7 @@ const data = (page, total_pages, has_next, results = []) => ({
 
 test('search replaces and deduplicates pages using only the numeric page', async () => {
   const view = render(data(2, 5, true, [result('2'), result('2')]), { page: 2 });
-  assert.equal((view.html.match(/class="searchCard"/g) || []).length, 1);
+  assert.equal((view.html.match(/상세 보기/g) || []).length, 1);
   assert.match(view.html, /<p>만화 검색<\/p>/);
   assert.doesNotMatch(view.html, /개 결과|2페이지 ·/);
   view.buttons.find((b) => b.children === 5).onClick();
@@ -140,7 +145,7 @@ test('fetching prevents all navigation including repeated handler calls', () => 
 test('request error retains retry and previous-page escape', () => {
   let retries = 0;
   const view = render({ error: new Error('실패'), refetch: () => { retries++; } }, { page: 3 });
-  assert.doesNotMatch(view.html, /class="searchCard"|이 페이지에는 결과/);
+  assert.doesNotMatch(view.html, /상세 보기|이 페이지에는 결과/);
   view.buttons.find((b) => b.children === '다시 시도').onClick();
   view.buttons.find((b) => b.children === '이전').onClick();
   assert.equal(retries, 1);
@@ -151,7 +156,7 @@ test('single-provider search hides the provider and ebook flag from the summary'
   const item = { ...result('1'), release_year: 2026,
     preview: { ...result('1').preview, creators: ['Tatsuki Fujimoto'], edition: '기타' } };
   const { html } = render(data(1, 1, false, [item]));
-  const summaries = [...html.matchAll(/<span class="searchResultSummary" data-lines="2" data-tooltip="([^"]*)">([^<]*)<\/span>/g)];
+  const summaries = [...html.matchAll(/<span[^>]* data-lines="2" data-tooltip="([^"]*)">([^<]*)<\/span>/g)];
   assert.equal(summaries.length, 1);
   assert.equal(summaries[0][1], 'Tatsuki Fujimoto · 2026 · YES24');
   assert.match(html, /aria-label="책 1 상세 보기 · Tatsuki Fujimoto · 2026 · YES24"/);
@@ -165,14 +170,14 @@ test('mixed-provider search always includes each provider in the summary', () =>
     result('2', 'kakao-books'),
   ];
   const { html } = render(data(1, 1, false, items));
-  const summaries = [...html.matchAll(/<span class="searchResultSummary" data-lines="2" data-tooltip="([^"]*)">([^<]*)<\/span>/g)];
+  const summaries = [...html.matchAll(/<span[^>]* data-lines="2" data-tooltip="([^"]*)">([^<]*)<\/span>/g)];
   assert.deepEqual(summaries.map((match) => match[2]), ['저자 · YES24', 'Kakao Books']);
   assert.deepEqual(summaries.map((match) => match[1]), ['저자 · YES24', 'Kakao Books']);
 });
 
 test('missing summary information keeps the card layout without adding filler', () => {
   const { html } = render(data(1, 1, false, [result('1')]));
-  assert.match(html, /<span class="searchResultSummary" data-lines="2" data-tooltip="YES24"><\/span>/);
+  assert.match(html, /<span[^>]* data-lines="2" data-tooltip="YES24"><\/span>/);
   assert.match(html, /aria-label="책 1 상세 보기 · YES24"/);
   assert.doesNotMatch(html, /정보 없음|미상|undefined/);
 });

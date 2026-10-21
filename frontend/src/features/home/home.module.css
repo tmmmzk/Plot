@@ -1,0 +1,14 @@
+.screen {
+  position: relative;
+  z-index: 1;
+}
+
+/* Words over the background's dark top: the heading, and the sections the screen finds lying there. */
+.screen.overArtwork {
+  --page-heading-title-color: rgba(255, 255, 255, 0.92);
+}
+
+.overBackground {
+  --shelf-title-color: rgba(255, 255, 255, 0.92);
+  --notice-color: rgba(255, 255, 255, 0.78);
+}

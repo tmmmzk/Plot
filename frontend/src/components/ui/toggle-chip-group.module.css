@@ -1,0 +1,61 @@
+/* Multi-select counterpart of SegmentedControl: pressed options rise onto the panel surface. */
+
+@layer base, components;
+
+@layer components {
+  .group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-self: start;
+    gap: 4px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 4px;
+    border-radius: var(--radius-control);
+    background: var(--surface-muted);
+  }
+
+  .chip {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 650;
+    transition:
+      background-color var(--motion-control) var(--ease-ui),
+      color var(--motion-hover) var(--ease-ui);
+  }
+
+  .chip:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .chip[aria-pressed="true"] {
+    background: var(--panel);
+    color: var(--text);
+  }
+
+  .chip:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  /* Wrapped chips turn the track into a ragged block on narrow screens; equal cells keep every row aligned. */
+  @media (max-width: 640px) {
+    .group {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      justify-self: stretch;
+    }
+
+    .chip {
+      padding: 6px 8px;
+      line-height: 1.25;
+      text-wrap: balance;
+      word-break: keep-all;
+    }
+  }
+}

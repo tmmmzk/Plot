@@ -24,4 +24,11 @@
 
 ## 스타일 소유권
 
-컴포넌트의 기본 규칙과 반응형 규칙은 같은 기능별 CSS 파일에 둔다. `responsive.css`에는 페이지 여백, 모바일 viewport, 공통 입력처럼 여러 기능에 동시에 적용되는 규칙만 둔다. 반복되는 값이 이미 디자인 토큰으로 표현될 때만 `base.css`의 변수를 사용한다.
+- 스타일은 그 모양을 그리는 컴포넌트 옆의 CSS Modules(`*.module.css`)에 두고 그 컴포넌트에서 import한다. 여러 화면이 쓰는 부품은 쓰는 곳이 아니라 그 부품을 그리는 폴더가 주인이다. 기본 규칙과 반응형 규칙은 같은 파일에 둔다.
+- 전역 CSS는 `src/styles/base.css`(리셋, 디자인 토큰, 요소 기본값, `srOnly`·`plotIcon` 같은 정말 공용인 클래스)와 `src/styles/motion.css`(공용 애니메이션, 테마 전환)만 둔다. 둘 다 `src/styles.css`에서 불러오고, `main.tsx`가 어떤 컴포넌트보다 먼저 import한다.
+- 우선순위는 CSS 계층이 정한다. `styles.css`가 `@layer base, components`를 선언하고, `base.css`는 `base`, `components/` 아래 공용 부품의 모듈은 `components`, 기능 화면 모듈은 계층 밖에 둔다. 그래서 기능 화면의 클래스는 불러오는 순서와 상관없이 공용 부품의 기본 모양을 이긴다. `motion.css`는 동작 줄이기 `!important` 규칙이 마지막에 오도록 계층 밖에 둔다.
+- 공용 부품의 모양은 그 부품의 모듈이 정하고, 다른 모양은 변형 prop이나 context, CSS 변수(`--control-*`, `--shelf-title-color` 등)로 고른다. 여러 곳에서 반복되는 모양만 변형이나 변수로 만들고, 한 화면에서만 필요한 모양은 그 화면의 클래스로 덮는다. 부품에 넘기는 `className`은 주로 배치(위치, 바깥 여백, 너비, 안쪽 항목 배치)에 쓴다.
+- 다른 기능의 클래스를 가져다 쓰거나 전역 클래스 이름에 기대지 않는다. 같이 쓸 모양은 공용 부품으로 올린다. CSS가 없는 표식 클래스도 붙이지 않는다.
+- 모듈의 `:global(...)`은 바깥 라이브러리(Recharts)와 아이콘(`plotIcon`)에만 쓴다.
+- `data-*` 선택자는 자기 요소의 상태와 변형(`data-theme`, `data-variant`, `data-loading`, `data-current` 등)에만 쓰고, 다른 부품의 안쪽을 찾는 데 쓰지 않는다.
+- 클래스 합치기는 `cx()`를 쓴다. 테스트는 클래스가 아니라 role·텍스트·`data-testid`로 요소를 찾는다. 프론트 테스트 로더는 모듈 import를 클래스 이름 그대로 돌려준다.

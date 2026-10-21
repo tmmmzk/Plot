@@ -1,0 +1,801 @@
+/* Detail content, facts and tracking records. */
+
+.screen {
+  --detail-content-max: 1480px;
+  --detail-page-gutter: var(--space-5);
+  --detail-card-min-height: 112px;
+  --detail-icon-size: 12px;
+  --detail-section-heading-size: var(--font-size-heading);
+  min-height: 100dvh;
+  padding: 0 0 var(--space-10);
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
+}
+
+.stateNotice {
+  display: grid;
+  gap: var(--space-1);
+  width: min(100%, var(--detail-content-max));
+  margin-inline: auto;
+  padding: var(--space-2) var(--detail-page-gutter) 0;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  align-content: start;
+  width: min(100%, var(--detail-content-max));
+  margin-inline: auto;
+  padding: var(--space-4) var(--detail-page-gutter) 0;
+}
+
+.body.isGameDetail {
+  padding-top: var(--space-4);
+}
+
+.libraryDetailBody {
+  grid-template-columns: minmax(0, 1fr) minmax(288px, 340px);
+  align-items: start;
+}
+
+.primary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+  align-items: start;
+}
+
+.primary.hasTimeToBeat {
+  grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.4fr);
+}
+
+.primary.hasTimeToBeat > .charactersSection {
+  grid-column: 1 / -1;
+}
+
+.aside {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.catalogDetailBody {
+  padding-top: var(--space-4);
+}
+
+.catalogDetailBody.hasOverviewContent {
+  grid-template-columns: minmax(0, 1fr) minmax(288px, 340px);
+  align-items: start;
+}
+
+.catalogDetailBody.hasOverviewContent > .catalogDetailPrimary {
+  grid-column: 1;
+}
+
+.catalogDetailBody.hasOverviewContent > .aside {
+  grid-column: 2;
+}
+
+.catalogDetailPrimary {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.catalogPrimaryAction {
+  --button-min-width: 124px;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Buttons in a section heading are icon-sized; the labelled ones below size to their text. */
+.headingButton {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--control);
+  color: var(--text);
+}
+
+.activityHistoryButton {
+  width: auto;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+/* Also a link to AniList, which does not take `.headingButton`, so its corners are set here too. */
+.listButton {
+  width: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.headingActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.recordsSection,
+.timeToBeatSection {
+  min-width: 0;
+}
+
+.recordsSection:has(.recordRail:empty) {
+  gap: var(--space-1);
+}
+
+.emptyRecordsNotice {
+  margin-top: 0;
+}
+
+.factsSection {
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.nextReleaseContent {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.nextReleaseContent strong {
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 550;
+}
+
+.nextReleaseContent time {
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  cursor: help;
+}
+
+.charactersSection {
+  min-width: 0;
+}
+
+.sectionCount {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.timeToBeatSection {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.timeToBeatSection .sectionHeading {
+  min-height: 36px;
+}
+
+.timeToBeatSource {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.timeToBeatGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.timeToBeatGrid.metricCount1 {
+  grid-template-columns: 1fr;
+}
+.timeToBeatGrid.metricCount2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.timeToBeatGrid.metricCount3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.timeToBeatCard {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-content: stretch;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--detail-card-min-height);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.timeToBeatCard > span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.timeToBeatCard p {
+  display: flex;
+  align-items: baseline;
+  align-self: end;
+  gap: var(--space-half);
+  margin: 0;
+}
+
+.timeToBeatCard strong {
+  color: var(--text);
+  font-size: var(--font-size-metric);
+  font-weight: 650;
+  line-height: 1;
+}
+
+.timeToBeatCard small {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.recordRail {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding-block: 0 var(--space-1);
+  padding-inline-start: 0;
+  scroll-snap-type: x proximity;
+}
+
+.isGameDetail .recordRail {
+  padding-bottom: 0;
+}
+
+.isGameDetail .gameRecordCard {
+  flex-basis: 100%;
+  width: 100%;
+  min-height: var(--detail-card-min-height);
+  grid-template-rows: auto 1fr auto;
+  align-content: stretch;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.recordStatusBadge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: var(--space-half) var(--space-1);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-label);
+  font-weight: 650;
+  line-height: 1;
+}
+
+.gameRecordMetric {
+  display: grid;
+  align-content: end;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.gamePlaytimeValue {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-half);
+  margin: 0;
+  align-self: end;
+}
+
+.gamePlaytimeValue strong {
+  color: var(--text);
+  font-size: var(--font-size-metric);
+  font-weight: 650;
+  line-height: 1;
+}
+
+.gamePlaytimeValue small {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.gameRecordFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.gameRecordFoot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gameRecordFoot svg {
+  flex: 0 0 auto;
+  width: var(--detail-icon-size);
+  height: var(--detail-icon-size);
+  color: var(--muted);
+}
+
+.recordCard {
+  position: relative;
+  display: grid;
+  align-content: center;
+  flex: 0 0 min(280px, calc(100% - var(--rail-peek)));
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--panel);
+  scroll-snap-align: start;
+}
+
+.recordCard header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.recordCard header.recordCardSeasonHeading {
+  justify-content: flex-start;
+}
+
+.recordCard > header > strong {
+  font-size: var(--font-size-card-title);
+  font-weight: 600;
+}
+
+.recordCardEditTarget {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+
+.recordCard:has(.recordCardEditTarget:hover) {
+  background: var(--panel);
+}
+
+.recordCard > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+
+.factList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.factList > div {
+  display: grid;
+  grid-template-columns: minmax(72px, 84px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+.factList dt,
+.factList dd {
+  margin: 0;
+  line-height: 1.45;
+}
+.factList dt {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.factList dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 550;
+}
+
+.factList dd a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  color: inherit;
+  text-decoration: none;
+}
+
+.factList dd a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.factList dd a svg {
+  width: var(--detail-icon-size);
+  height: var(--detail-icon-size);
+  color: var(--muted);
+}
+
+/* Loading placeholders mirror the rendered detail layout. */
+
+.skeletonBackdrop {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.skeletonHeadingCopy {
+  width: min(760px, 100%);
+}
+
+.skeletonTitle {
+  width: min(520px, 74%);
+  height: calc(var(--font-size-display) * 1.08);
+}
+
+.skeletonOriginalTitle {
+  width: min(320px, 48%);
+  height: 12px;
+  margin-top: 9px;
+}
+
+.skeletonGenres .skeletonGenre {
+  width: 68px;
+  min-height: 23px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+}
+
+.skeletonGenres .skeletonGenre:nth-child(2) {
+  width: 88px;
+}
+
+.skeletonGenres .skeletonGenre:nth-child(3) {
+  width: 58px;
+}
+
+.skeletonSynopsis {
+  display: grid;
+  align-content: space-around;
+  width: min(760px, 100%);
+  height: calc(var(--font-size-copy) * 1.48 * 3);
+}
+
+.skeletonSynopsisLine {
+  width: 100%;
+  height: 15px;
+}
+
+.skeletonSynopsisLineShort {
+  width: 68%;
+}
+
+.skeletonReadMore {
+  width: 36px;
+  height: calc(var(--font-size-label) * 1.5);
+}
+
+.skeletonStatusAction {
+  width: 138px;
+}
+
+.skeletonIconAction {
+  flex: 0 0 var(--button-height-large);
+  width: var(--button-height-large);
+  height: var(--button-height-large);
+  border-radius: var(--button-radius-large);
+}
+
+.skeletonSectionTitle {
+  width: 116px;
+  height: 19px;
+}
+
+.skeletonHistoryAction {
+  width: 104px;
+  height: 36px;
+  border-radius: var(--radius-control);
+}
+
+.skeletonSquareAction {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+}
+
+.skeletonRecordRail {
+  overflow: hidden;
+}
+
+.skeletonRecordCard {
+  min-height: var(--detail-card-min-height);
+}
+
+.skeletonRecordTitle {
+  width: 58%;
+  height: 16px;
+}
+
+.skeletonRecordText {
+  width: 86%;
+  height: 14px;
+}
+
+.skeletonRecordTextShort {
+  width: 62%;
+}
+
+.skeletonFactLabel,
+.skeletonFactValue {
+  height: 20px;
+}
+
+.skeletonFactLabel {
+  width: 54px;
+}
+
+.skeletonFactValue {
+  width: 78%;
+}
+
+.skeletonFactList > div:nth-child(2n) .skeletonFactValue {
+  width: 52%;
+}
+
+.relatedMediaSkeletonRail {
+  overflow-y: hidden;
+}
+
+.relatedMediaSkeletonControl {
+  width: var(--rail-control-size);
+  height: var(--rail-control-size);
+  border-radius: var(--radius-pill);
+}
+
+.relatedMediaSkeletonResponsiveControls {
+  display: none;
+}
+
+.relatedMediaSkeletonCard > strong,
+.relatedMediaSkeletonCard > em {
+  display: block;
+  width: 100%;
+}
+
+.relatedMediaSkeletonTitle {
+  width: 76%;
+  height: 17px;
+  margin: 0 auto;
+}
+
+.relatedMediaSkeletonMeta {
+  width: 58%;
+  height: 14px;
+  margin: 0 auto;
+}
+
+.relatedMediaRail {
+  display: flex;
+  gap: var(--space-3);
+  max-width: 100%;
+  padding-bottom: var(--space-1);
+  scroll-snap-type: x proximity;
+}
+
+.relatedMediaCard {
+  display: grid;
+  flex: 0 0 150px;
+  justify-items: center;
+  min-width: 0;
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+  scroll-snap-align: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* The focus ring follows the artwork, inside it, so a rail never cuts it; a light line keeps it apart
+   from dark artwork. */
+.relatedMediaCard:focus-visible {
+  outline: 0;
+}
+
+.relatedMediaCard:focus-visible > span::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring), inset 0 0 0 calc(var(--focus-ring-width) + 1px) var(--panel);
+  content: "";
+  pointer-events: none;
+}
+
+.relatedMediaCard > span {
+  position: relative;
+  display: block;
+  width: 150px;
+  height: 225px;
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--media-placeholder);
+}
+
+.relatedMediaCard img,
+.relatedMediaCard .relatedMediaPlaceholder {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  object-fit: cover;
+}
+
+.relatedMediaCard strong,
+.relatedMediaCard em {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.relatedMediaCard strong {
+  margin-top: var(--space-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.relatedMediaCard em {
+  margin-top: var(--space-half);
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+@media (max-width: 1380px) {
+  .primary.hasTimeToBeat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1220px) {
+  .relatedMediaSkeletonResponsiveControls {
+    display: flex;
+  }
+}
+
+@media (max-width: 1180px) {
+  .screen {
+    --detail-page-gutter: var(--space-4);
+  }
+}
+
+@media (max-width: 1080px) {
+  .libraryDetailBody,
+.catalogDetailBody.hasOverviewContent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalogDetailBody.hasOverviewContent > .aside {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 900px) {
+
+  .recordsSection,
+.factsSection {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 720px) {
+
+  .relatedMediaRail {
+    gap: 14px;
+  }
+
+  .screen {
+    --detail-page-gutter: var(--mobile-page-gutter);
+    --font-size-copy: 15px;
+    --font-size-display: 27px;
+    min-height: calc(100dvh - var(--mobile-topbar-height));
+    padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .body {
+    gap: 24px;
+    padding: 22px var(--mobile-page-gutter) 0;
+  }
+
+  .primary,
+.aside {
+    gap: 16px;
+  }
+
+  .factsSection {
+    padding: 22px 20px;
+  }
+
+  .skeletonTitle {
+    height: calc(var(--font-size-display) * 1.06);
+  }
+
+  .skeletonSynopsis {
+    height: calc(15px * 1.55 * 3);
+  }
+
+  .skeletonReadMore {
+    height: calc(13px * 1.5);
+  }
+
+  .skeletonGenres .skeletonGenre {
+    min-height: 22px;
+  }
+
+  .skeletonStatusAction {
+    width: 126px;
+  }
+}
+
+@media (max-width: 520px) {
+
+  .screen {
+    --detail-card-min-height: 112px;
+    --font-size-label: 11px;
+    --font-size-metric: 20px;
+  }
+
+  .timeToBeatCard {
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .timeToBeatCard p {
+    white-space: nowrap;
+  }
+
+}
+
+@media (max-width: 460px) {
+  .screen {
+    --detail-page-gutter: var(--space-2);
+  }
+}

@@ -18,9 +18,11 @@ import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, SegmentedControl, Tooltip } from "../../components/ui";
+import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { queryKeys } from "../../lib/queryKeys";
+import { cx } from "../../lib/cx";
+import styles from "./calendar.module.css";
 
 type CalendarScreenProps = {
   month?: string;
@@ -110,16 +112,16 @@ function CalendarEventButton({
     return (
       <button
         aria-label={`${event.item.title} ${details}`}
-        className="calendarListEvent"
+        className={styles.listEvent}
         onClick={() => onOpenWork(event.item)}
         type="button"
       >
-        <span className="calendarListPoster">
+        <span className={styles.listPoster}>
           {event.item.images.poster.url
             ? <img alt="" src={event.item.images.poster.url} />
             : <FontAwesomeIcon icon={faWandMagicSparkles} />}
         </span>
-        <span className="calendarListCopy">
+        <span className={styles.listCopy}>
           <OverflowText as="strong" focusParent tooltip={event.item.title}>{event.item.title}</OverflowText>
           <OverflowText tooltip={details}>{details}</OverflowText>
         </span>
@@ -134,13 +136,13 @@ function CalendarEventButton({
         <button
           {...triggerProps}
           aria-label={`${event.item.title} · ${details}`}
-          className="calendarGridEvent"
+          className={styles.gridEvent}
           onClick={() => onOpenWork(event.item)}
           type="button"
         >
-          <span className="calendarGridEventCopy">
+          <span className={styles.gridEventCopy}>
             <strong>{event.item.title}</strong>
-            <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
+            <span className={styles.gridEventMeta}><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
           </span>
         </button>
       )}
@@ -221,40 +223,41 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
   const changeView = (nextView: CalendarView) => onChange(currentMonthKey, nextView);
 
   return (
-    <section className="calendarPage pageScreen utilityPage">
+    <PageScreen className={styles.page} utility>
       <PageHeading
+        className={styles.heading}
         actions={(
-          <div className="calendarHeadingActions">
+          <div className={styles.headingActions}>
           <ActionButton onClick={() => setSubscriptionOpen(true)} size="compact">외부 캘린더 연결</ActionButton>
           <ActionButton
             aria-label={refreshMutation.isPending ? "일정 동기화 중" : "일정 새로고침"}
-            className="calendarRefreshButton"
+            className={styles.refreshButton}
             loading={refreshMutation.isPending}
-            loadingLabel={<span className="calendarRefreshLabel">동기화 중</span>}
+            loadingLabel={<span className={styles.refreshLabel}>동기화 중</span>}
             onClick={() => refreshMutation.mutate()}
             size="compact"
           >
-            <FontAwesomeIcon icon={faRotate} /><span className="calendarRefreshLabel">일정 새로고침</span>
+            <FontAwesomeIcon className={styles.refreshIcon} icon={faRotate} /><span className={styles.refreshLabel}>일정 새로고침</span>
           </ActionButton>
           </div>
         )}
         title="캘린더"
       />
 
-      <div className="calendarPanel">
-        <div className="calendarToolbar">
-          <div className="calendarDateControls">
-            <div className="calendarMonthNavigator">
-              <IconButton label="이전 달" onClick={() => changeMonth(addMonths(currentMonth, -1))}>
+      <div className={styles.panel}>
+        <div className={styles.toolbar}>
+          <div className={styles.dateControls}>
+            <div className={styles.monthNavigator}>
+              <IconButton className={styles.monthButton} label="이전 달" onClick={() => changeMonth(addMonths(currentMonth, -1))}>
                 <FontAwesomeIcon icon={faChevronLeft} />
               </IconButton>
               <strong>{monthLabel}</strong>
-              <IconButton label="다음 달" onClick={() => changeMonth(nextMonth)}>
+              <IconButton className={styles.monthButton} label="다음 달" onClick={() => changeMonth(nextMonth)}>
                 <FontAwesomeIcon icon={faChevronRight} />
               </IconButton>
             </div>
             <button
-              className="calendarTodayButton"
+              className={styles.todayButton}
               disabled={currentMonthKey === todayMonthKey}
               onClick={() => changeMonth(selectedMonth(todayMonthKey))}
               type="button"
@@ -262,9 +265,10 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
               <FontAwesomeIcon icon={faCalendarDay} /><span>오늘</span>
             </button>
           </div>
-          <div className="calendarViewControls">
+          <div className={styles.viewControls}>
             <SegmentedControl
               ariaLabel="캘린더 보기 방식"
+              className={styles.viewMode}
               onChange={changeView}
               options={[
                 { label: <><FontAwesomeIcon icon={faTableCellsLarge} /><span>월간</span></>, value: "grid" },
@@ -275,36 +279,36 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
           </div>
         </div>
 
-        {calendarQuery.error && <Notice className="calendarNotice" state="error">{calendarQuery.error.message}</Notice>}
+        {calendarQuery.error && <Notice className={styles.notice} state="error">{calendarQuery.error.message}</Notice>}
         {!calendarQuery.error && refreshMutation.error && !calendarQuery.data?.events.length && (
-          <Notice className="calendarNotice" state="error">{refreshMutation.error.message}</Notice>
+          <Notice className={styles.notice} state="error">{refreshMutation.error.message}</Notice>
         )}
         {calendarQuery.isLoading || isInitialSync ? (
-          <div className="calendarLoading"><LoadingSpinner label="작품 일정 불러오는 중" /></div>
+          <div className={styles.loading}><LoadingSpinner label="작품 일정 불러오는 중" /></div>
         ) : resolvedView === "grid" ? (
-          <div className="calendarGridViewport">
-            <div className="calendarWeekdays" role="row">
+          <div className={styles.gridViewport}>
+            <div className={styles.weekdays} role="row">
               {weekdayHeaders.map((header, index) => <span key={`${header}-${index}`} role="columnheader">{header}</span>)}
             </div>
-            <div className="calendarGrid" role="grid">
+            <div className={styles.grid} role="grid">
               {calendarCells.map((day, index) => {
                 if (day === null) {
                   return (
                     <Fragment key={`outside-${index}`}>
-                      <div aria-hidden="true" className="calendarDay calendarDesktopDay isOutside" />
-                      <div aria-hidden="true" className="calendarDay calendarMobileDay isOutside" />
+                      <div aria-hidden="true" className={cx(styles.day, styles.desktopDay, styles.isOutside)} />
+                      <div aria-hidden="true" className={cx(styles.day, styles.mobileDay, styles.isOutside)} />
                     </Fragment>
                   );
                 }
                 const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
                 const key = localDateKey(date);
                 const dayEvents = eventsByDate.get(key) ?? [];
-                const dayClassName = `calendarDay${key === todayKey ? " isToday" : ""}`;
+                const dayClassName = cx(styles.day, key === todayKey && styles.isToday);
                 return (
                   <Fragment key={key}>
-                    <div className={`${dayClassName} calendarDesktopDay`} role="gridcell">
-                      <time className="calendarDayNumber" dateTime={key}>{day}</time>
-                      <div className="calendarDayEvents">
+                    <div className={cx(dayClassName, styles.desktopDay)} role="gridcell">
+                      <time className={styles.dayNumber} dateTime={key}>{day}</time>
+                      <div className={styles.dayEvents}>
                         {dayEvents.map((event) => (
                           <CalendarEventButton
                             event={event}
@@ -319,24 +323,24 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
                     {dayEvents.length > 0 ? (
                       <button
                         aria-label={`${key} 일정 ${dayEvents.length}개 보기`}
-                        className={`${dayClassName} calendarMobileDay`}
+                        className={cx(dayClassName, styles.mobileDay)}
                         onClick={() => setSelectedDayKey(key)}
                         role="gridcell"
                         type="button"
                       >
-                        <time className="calendarDayNumber" dateTime={key}>{day}</time>
-                        <span className="calendarMobileDayEvents">
+                        <time className={styles.dayNumber} dateTime={key}>{day}</time>
+                        <span className={styles.mobileDayEvents}>
                           {dayEvents.slice(0, 2).map((event) => (
-                            <span className="calendarMobileArtwork" key={event.id} title={event.item.title}>
+                            <span className={styles.mobileArtwork} key={event.id} title={event.item.title}>
                               {event.item.images.poster.url ? <img alt="" src={event.item.images.poster.url} /> : <span>{event.kind === "episode" ? event.episode_number : "일정"}</span>}
                             </span>
                           ))}
-                          {dayEvents.length > 2 && <span className="calendarMobileMore">+{dayEvents.length - 2}</span>}
+                          {dayEvents.length > 2 && <span className={styles.mobileMore}>+{dayEvents.length - 2}</span>}
                         </span>
                       </button>
                     ) : (
-                      <div className={`${dayClassName} calendarMobileDay`} role="gridcell">
-                        <time className="calendarDayNumber" dateTime={key}>{day}</time>
+                      <div className={cx(dayClassName, styles.mobileDay)} role="gridcell">
+                        <time className={styles.dayNumber} dateTime={key}>{day}</time>
                       </div>
                     )}
                   </Fragment>
@@ -347,7 +351,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
         ) : listDays.length === 0 ? (
           <CalendarEmpty message={emptyMessage} />
         ) : (
-          <div className="calendarList">
+          <div className={styles.list}>
             {listDays.map(([key, events]) => {
               const [year, monthNumber, day] = key.split("-").map(Number);
               const date = new Date(year, monthNumber - 1, day);
@@ -357,7 +361,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
                 weekday: "short"
               }).format(date);
               return (
-                <section className="calendarListDay" key={key}>
+                <section className={styles.listDay} data-testid={`calendar-day-${key}`} key={key}>
                   <header>
                     <div><time dateTime={key}>{label}</time>{key === todayKey && <span>오늘</span>}</div>
                     <small>{events.length}개 일정</small>
@@ -380,14 +384,14 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
 
       <DialogPresence>{selectedDayKey && (
         <DialogFrame
-          backdropClassName="calendarDaySheetBackdrop"
-          className="calendarDaySheet"
+          className={styles.daySheet}
           onClose={() => setSelectedDayKey(null)}
           title={`${new Intl.DateTimeFormat(preferences.locale, {
             day: "numeric",
             month: "long",
             weekday: "short"
           }).format(new Date(`${selectedDayKey}T00:00:00`))} 일정`}
+          variant="sheet"
         >
           {selectedDayEvents.map((event) => (
             <CalendarEventButton
@@ -408,13 +412,13 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
         onClose={() => setSubscriptionOpen(false)}
         start={rangeStart}
       />}</DialogPresence>
-    </section>
+    </PageScreen>
   );
 }
 
 function CalendarEmpty({ message }: { message: string }) {
   return (
-    <div className="calendarEmpty">
+    <div className={styles.empty}>
       <span><FontAwesomeIcon icon={faCalendarDay} /></span>
       <strong>{message}</strong>
       <p>라이브러리에서 추적 중인 작품의 방영·개봉·출시 일정이 여기에 표시됩니다.</p>

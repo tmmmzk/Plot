@@ -1,14 +1,18 @@
+import { ProvidersSkeleton } from "./SettingsSkeleton";
 import { faArrowUpRightFromSquare, faSliders, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { listProviders, updateProvider } from "../../api/providers";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, FormField, Notice, OverflowText, ProvidersSkeleton, SettingsSection, Switch } from "../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText, Select, SettingsSection, Switch, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
+import { cx } from "../../lib/cx";
+import settingsStyles from "./settings.module.css";
+import providerStyles from "./provider-settings.module.css";
 
 type CredentialField = { key: string; label: string };
 type LocaleSetting = { options: Array<[string, string]> };
@@ -82,7 +86,9 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
   }
 };
 
-export function ProviderSettings({ onNavigationBlockedChange }: {
+export function ProviderSettings({ embedded = false, onNavigationBlockedChange }: {
+  /** Inside the setup steps, which supply their own heading and panel. */
+  embedded?: boolean;
   onNavigationBlockedChange?: (blocked: boolean) => void;
 } = {}) {
   const [dirtyProviders, setDirtyProviders] = useState<Record<string, boolean>>({});
@@ -136,14 +142,15 @@ export function ProviderSettings({ onNavigationBlockedChange }: {
 
   return (
     <SettingsSection
-      className="providerSettings"
-      description="검색과 작품 정보를 가져올 외부 서비스를 관리합니다."
-      title="제공자"
+      className={providerStyles.settings}
+      description={embedded ? undefined : "검색과 작품 정보를 가져올 외부 서비스를 관리합니다."}
+      plain={embedded}
+      title={embedded ? undefined : "제공자"}
     >
       {providersQuery.isLoading && <ProvidersSkeleton rows={6} />}
       {providersQuery.error && <Notice state="error">{providersQuery.error.message}</Notice>}
       {!!providersQuery.data?.length && (
-        <div className="providerList">
+        <div className={providerStyles.list}>
           {providersQuery.data.map((provider) => (
             <ProviderSettingsRow
               key={provider.provider_key}
@@ -238,17 +245,16 @@ function ProviderSettingsRow({
   };
 
   return (
-    <article aria-busy={updatePending} className={`providerRow${enabled ? "" : " isDisabled"}`}>
+    <article aria-busy={updatePending} className={cx(providerStyles.row, enabled ? "" : providerStyles.isDisabled)}>
       <header>
-        <div className="providerIdentity">
+        <div className={providerStyles.identity}>
           <OverflowText as="strong" tooltip={provider.display_name}>{provider.display_name}</OverflowText>
           <OverflowText tooltip={provider.media_types.map(getMediaTypeLabel).join(" · ")}>{provider.media_types.map(getMediaTypeLabel).join(" · ")}</OverflowText>
         </div>
-        <div className="providerHeaderActions">
+        <div className={providerStyles.headerActions}>
           {hasConfiguration && (
             <ActionButton
               aria-expanded={expanded}
-              className="providerManageButton"
               disabled={updatesDisabled}
               onClick={() => setExpanded((value) => !value)}
               size="compact"
@@ -275,17 +281,16 @@ function ProviderSettingsRow({
       {hasConfiguration && (
         <div
           aria-hidden={!expanded}
-          className={`settingsReveal${expanded ? " isExpanded" : ""}`}
+          className={cx(settingsStyles.reveal, expanded ? settingsStyles.isExpanded : "")}
           {...(!expanded ? { inert: "" } : {})}
         >
-          <div className="settingsRevealContent">
-            <form className="providerDetails" onSubmit={submitConfiguration}>
+          <div className={settingsStyles.revealContent}>
+            <form className={providerStyles.details} onSubmit={submitConfiguration}>
               {!!localeOptions.length && (
-                <div className="providerLocaleSetting">
+                <div className={providerStyles.localeSetting}>
                   <FormField label="메타데이터 언어">
                     {(controlId) => (
-                      <select
-                        className="formControl"
+                      <Select
                         disabled={updatesDisabled}
                         id={controlId}
                         onChange={(event) => setLocale(event.target.value)}
@@ -299,24 +304,23 @@ function ProviderSettingsRow({
                             {label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     )}
                   </FormField>
                 </div>
               )}
               {!!credentialFields.length && (
-                <div className="providerCredentials">
-                  <div className="providerCredentialHeading">
+                <div className={providerStyles.credentials}>
+                  <div className={providerStyles.credentialHeading}>
                     <strong>인증 정보</strong>
                     {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
                   </div>
-                  <div className="providerCredentialFields">
+                  <div className={providerStyles.credentialFields}>
                     {credentialFields.map((field) => (
                       <FormField key={field.key} label={field.label}>
                         {(controlId) => (
-                          <input
+                          <TextInput
                             autoComplete="new-password"
-                            className="formControl"
                             disabled={updatesDisabled}
                             id={controlId}
                             onChange={(event) => {
@@ -335,14 +339,14 @@ function ProviderSettingsRow({
                     ))}
                   </div>
                   {configuration?.helpLink && (
-                    <a className="settingsHelpLink" href={configuration.helpLink.href} rel="noreferrer" target="_blank">
+                    <a className={settingsStyles.helpLink} href={configuration.helpLink.href} rel="noreferrer" target="_blank">
                       {configuration.helpLink.label}
                       <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
                     </a>
                   )}
                 </div>
               )}
-              <div className="providerDetailActions">
+              <div className={providerStyles.detailActions}>
                 {provider.credentials_configured && !!credentialFields.length && (
                   <ActionButton
                     disabled={updatesDisabled}

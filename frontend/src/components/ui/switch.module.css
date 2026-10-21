@@ -1,0 +1,64 @@
+/* On/off switch over a visually hidden checkbox. */
+
+@layer base, components;
+
+@layer components {
+  .switch {
+    position: relative;
+    display: block;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 28px;
+    cursor: pointer;
+  }
+
+  .switch input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    opacity: 0;
+  }
+
+  .track {
+    position: relative;
+    display: block;
+    width: 48px;
+    height: 28px;
+    border-radius: var(--radius-pill);
+    background: var(--control-disabled);
+    transition: background-color var(--motion-hover) var(--ease-ui);
+  }
+
+  .track::after {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-circle);
+    background: var(--panel);
+    content: "";
+    transform: translateX(0);
+    transition: transform var(--motion-control) var(--ease-spring-smooth);
+  }
+
+  .switch input:checked + .track {
+    background: var(--text);
+  }
+
+  .switch input:checked + .track::after {
+    transform: translateX(20px);
+  }
+
+  .switch input:focus-visible + .track {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .switch input:disabled + .track {
+    cursor: not-allowed;
+  }
+}

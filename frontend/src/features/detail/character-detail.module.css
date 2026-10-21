@@ -1,0 +1,572 @@
+.rail {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding-bottom: var(--space-1);
+  scroll-snap-type: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  flex: 0 0 240px;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  min-height: 112px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  scroll-snap-align: none;
+  transition: background var(--motion-hover) var(--ease-ui);
+}
+
+.item:hover {
+  background: var(--control-focus);
+}
+
+div.item {
+  cursor: default;
+}
+
+div.item:hover {
+  background: var(--panel);
+}
+
+.item:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.image {
+  display: block;
+  width: 60px;
+  height: 86px;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--media-placeholder);
+}
+
+.image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.item .image > span,
+.detailDialog .image > span {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: var(--muted);
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.item > div {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.item strong,
+.item span,
+.item em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item strong {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.item span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.item em {
+  margin-top: var(--space-half);
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-style: normal;
+  font-weight: 500;
+}
+
+.detailDialog {
+  --dialog-width: 760px;
+}
+
+/* The rail's last card opens the whole list. */
+.moreItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex-basis: 140px;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-half);
+  text-align: center;
+}
+
+.moreItem span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+.moreItem strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.moreItem svg {
+  width: 12px;
+  color: var(--icon-muted);
+}
+
+/* The whole list: a search field over cards that scroll inside a fixed height, like the list picker. */
+.listDialog {
+  --dialog-width: 760px;
+  --dialog-height: min(800px, calc(100dvh - 48px));
+  --dialog-overflow: hidden;
+  --dialog-header-space: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.listBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.listBody[hidden] {
+  display: none;
+}
+
+.listBody > :not(.listFrame) {
+  flex-shrink: 0;
+}
+
+.listFrame {
+  flex: 1;
+}
+
+.listScroll {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: 4px;
+  scrollbar-gutter: stable;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+}
+
+.grid > [role="listitem"] {
+  display: grid;
+  min-width: 0;
+}
+
+.grid .item {
+  flex: none;
+}
+
+/* The rail's cards sit on a grey band; on the dialog's panel they take the subtle surface, like the
+   detail's voice actors and appearances. */
+.grid .item:hover {
+  background: var(--control-focus);
+}
+
+.grid .item,
+.grid div.item:hover {
+  background: var(--surface-subtle);
+}
+
+.grid .itemSkeleton {
+  --skeleton-background: var(--panel-soft);
+}
+
+/* The portrait keeps its own flat background, in the skeleton colour. */
+.grid .itemSkeleton .image {
+  background-color: var(--panel-soft);
+}
+
+.listError {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.listEnd {
+  height: 1px;
+}
+
+.itemSkeleton {
+  cursor: default;
+}
+
+.itemSkeleton .image {
+  border-radius: var(--radius-control);
+}
+
+.itemSkeleton div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.itemSkeletonLine {
+  width: 80%;
+  height: 14px;
+}
+
+.itemSkeletonLineShort {
+  width: 50%;
+}
+
+.itemSkeleton:hover {
+  background: var(--panel);
+}
+
+.detailContent {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.detailLead {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.image.detailPortrait,
+.detailSkeleton .detailPortrait {
+  width: 132px;
+  height: 188px;
+  border-radius: var(--radius);
+}
+
+.detailIdentity {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.detailIdentity > p {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-size-copy);
+  font-weight: 550;
+}
+
+.detailAliases {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+}
+
+.detailFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.detailSection {
+  display: grid;
+  gap: 12px;
+}
+
+.detailSection h3 {
+  margin: 0;
+  font-size: var(--font-size-card-title);
+  font-weight: 650;
+}
+
+.voiceActorList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.voiceActor {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 11px 13px;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.voiceActor .image {
+  width: 44px;
+  height: 62px;
+}
+
+.voiceActorCopy {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+  font-size: var(--font-size-body);
+}
+
+.voiceActorCopy a {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: var(--space-1);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.voiceActorCopy a:hover {
+  text-decoration: underline;
+}
+
+.voiceActorCopy svg {
+  width: 12px;
+  color: var(--icon-muted);
+}
+
+.voiceActorCopy :is(span, small) {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+.detailDescription {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 450;
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+.detailSpoiler {
+  display: block;
+  width: 100%;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--control);
+  color: var(--muted);
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  white-space: pre-line;
+  cursor: pointer;
+}
+
+.detailSpoiler.isRevealed {
+  background: transparent;
+  color: var(--text);
+}
+
+.detailSpoiler:not(.isRevealed) {
+  padding-left: var(--space-1);
+}
+
+.detailAliasSpoiler {
+  padding-block: 1px;
+  border-radius: 4px;
+  color: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    color var(--motion-hover) var(--ease-ui);
+}
+
+.detailAliasSpoiler:not(.isRevealed) {
+  background: var(--control);
+  color: transparent;
+}
+
+.appearanceList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.appearanceList > :is(a, button) {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 11px 13px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--motion-hover) var(--ease-ui);
+}
+
+.appearanceList > :is(a, button):hover {
+  background: var(--control-focus);
+}
+
+.appearanceList > :is(a, button):focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.appearanceImage {
+  display: grid;
+  width: 44px;
+  height: 62px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--media-placeholder);
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-weight: 650;
+}
+
+.appearanceImage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.appearanceList > :is(a, button) > span:nth-child(2) {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.appearanceList strong,
+.appearanceList em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appearanceList strong {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.appearanceList em {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-style: normal;
+}
+
+.appearanceList svg,
+.detailSourceLink svg {
+  width: 12px;
+  color: var(--icon-muted);
+}
+
+.detailSourceLink {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color var(--motion-hover) var(--ease-ui);
+}
+
+.detailSourceLink:hover {
+  color: var(--text);
+}
+
+.detailSourceLink {
+  justify-self: end;
+}
+
+.detailError {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.detailSkeletonCopy {
+  display: grid;
+  gap: 12px;
+}
+
+.detailSkeletonLine {
+  width: min(320px, 100%);
+  height: 18px;
+}
+
+.detailSkeletonLineShort {
+  width: min(180px, 72%);
+}
+
+.detailSkeletonParagraph {
+  width: 100%;
+  height: 120px;
+  border-radius: var(--radius-control);
+}
+
+@media (max-width: 520px) {
+  .detailLead {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .image.detailPortrait,
+  .detailSkeleton .detailPortrait {
+    width: 92px;
+    height: 132px;
+  }
+
+  .detailFacts,
+  .appearanceList,
+  .voiceActorList {
+    grid-template-columns: 1fr;
+  }
+}
+
+.detailFactWide { grid-column: 1 / -1; }
+.detailFactWide dd span { display: block; }
+
+@media (max-width: 720px) {
+  .listDialog {
+    --dialog-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    --dialog-padding: 22px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

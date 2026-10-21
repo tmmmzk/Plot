@@ -3,9 +3,12 @@ import { type ReactNode, useState } from "react";
 import type { Navigate, Screen } from "../../app/routing";
 import type { MediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
+import { HomeBackground } from "../artwork/HomeBackground";
+import { OverArtworkContext } from "../artwork/overArtwork";
 import { BackgroundRefreshIndicator } from "../ui";
 import { DesktopSidebar, TopSearchBar } from "./AppChrome";
 import { MobileChrome } from "./MobileChrome";
+import styles from "./app-layout.module.css";
 
 export function AppLayout({
   activeSearchMediaType,
@@ -42,7 +45,7 @@ export function AppLayout({
   };
 
   return (
-    <div className="appShell">
+    <div className={styles.shell}>
       {backgroundFetchCount > 0 && <BackgroundRefreshIndicator />}
       <DesktopSidebar
         avatar={preferences.avatar_data_url}
@@ -62,28 +65,24 @@ export function AppLayout({
         onSearch={search}
       />
 
-      <main className={`workspace${showHomeBackground ? " hasHomeBackground" : ""}`}>
+      <main className={styles.workspace} data-home-background={showHomeBackground ? "" : undefined}>
         {showHomeBackground && (
-          <div aria-hidden="true" className="homeBackground">
-            <img
-              alt=""
-              key={preferences.home_background_url}
-              onError={() => setFailedBackground({
+          <HomeBackground
+            onError={() => setFailedBackground({
                 dataUpdatedAt: preferencesUpdatedAt,
                 url: preferences.home_background_url
               })}
-              src={preferences.home_background_url}
-            />
-          </div>
+            src={preferences.home_background_url}
+          />
         )}
-        <div className="desktopSearchChrome">
+        <div className={styles.searchChrome}>
           <TopSearchBar
             activeMediaType={activeSearchMediaType}
             initialQuery={initialQuery}
             onSearch={search}
           />
         </div>
-        <div className="screenFrame">{children}</div>
+        <div className={styles.screenFrame}><OverArtworkContext.Provider value={showHomeBackground}>{children}</OverArtworkContext.Provider></div>
       </main>
     </div>
   );

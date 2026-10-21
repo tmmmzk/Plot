@@ -1,0 +1,125 @@
+/*
+ * A routed screen's frame and its title row. A screen changes the title through
+ * --page-heading-title-size, --page-heading-title-line-height and --page-heading-title-color, and lets
+ * the title and the blocks beside it grow with --page-heading-block-flex.
+ */
+
+@layer base, components;
+
+@layer components {
+  .screen {
+    display: grid;
+    align-content: start;
+    gap: 34px;
+    min-height: 100dvh;
+    padding: 104px 48px 72px;
+    animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
+  }
+
+  /* Settings, stats and other tool pages keep a readable width on a wide window. */
+  .utility {
+    width: min(1180px, 100%);
+    max-width: 1180px;
+    margin-inline: auto;
+  }
+
+  .heading h1 {
+    margin: 0;
+    color: var(--page-heading-title-color, var(--text));
+    font-size: var(--page-heading-title-size, 34px);
+    font-weight: 700;
+    line-height: var(--page-heading-title-line-height, 1.08);
+    letter-spacing: -0.03em;
+  }
+
+  .heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    min-width: 0;
+  }
+
+  .heading > div {
+    flex: var(--page-heading-block-flex, 0 1 auto);
+    min-width: 0;
+  }
+
+  .action {
+    display: grid;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 14px;
+    background: var(--control);
+    color: var(--text);
+  }
+
+  .heading p {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  @media (max-width: 1180px) {
+    .screen {
+      padding-inline: 38px;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .utility {
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .screen {
+      gap: 32px;
+      padding: 94px 22px 60px;
+    }
+
+    .heading h1 {
+      font-size: var(--page-heading-title-size, 32px);
+    }
+  }
+
+  @media (max-width: 460px) {
+    .screen {
+      padding-inline: 16px;
+    }
+
+    .heading {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .screen {
+      gap: 28px;
+      min-height: calc(100dvh - var(--mobile-topbar-height));
+      padding: 24px var(--mobile-page-gutter) calc(36px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .heading {
+      align-items: center;
+      flex-direction: row;
+      gap: 12px;
+    }
+
+    .heading h1 {
+      font-size: var(--page-heading-title-size, clamp(27px, 8vw, 31px));
+      line-height: var(--page-heading-title-line-height, 1.08);
+    }
+
+    .heading p {
+      margin-top: 7px;
+      font-size: 13px;
+    }
+  }
+}

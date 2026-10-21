@@ -1,4 +1,6 @@
 import { type MutableRefObject, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { cx } from "../../lib/cx";
+import scrollStyles from "./scroll.module.css";
 
 /** Vertical scroll area that fades its top and bottom edges while more content lies beyond them. */
 export function FadeScroll({ children, className = "", contentKey, frameClassName = "", label, scrollRef: givenRef }: {
@@ -39,10 +41,10 @@ export function FadeScroll({ children, className = "", contentKey, frameClassNam
   }, [contentKey]);
 
   return (
-    <div className={["fadeScrollFrame", frameClassName].filter(Boolean).join(" ")}>
+    <div className={cx(scrollStyles.fadeFrame, frameClassName)}>
       <div
         aria-label={label}
-        className={["fadeScroll", className].filter(Boolean).join(" ")}
+        className={cx(scrollStyles.fadeScroll, className)}
         onScroll={updateEdges}
         ref={attachScroll}
         role={label ? "region" : undefined}
@@ -50,8 +52,8 @@ export function FadeScroll({ children, className = "", contentKey, frameClassNam
       >
         {children}
       </div>
-      <span aria-hidden="true" className="fadeScrollEdge isTop" style={{ opacity: edges.up ? 1 : 0 }} />
-      <span aria-hidden="true" className="fadeScrollEdge isBottom" style={{ opacity: edges.down ? 1 : 0 }} />
+      <span aria-hidden="true" className={cx(scrollStyles.fadeEdge, scrollStyles.isTop)} style={{ opacity: edges.up ? 1 : 0 }} />
+      <span aria-hidden="true" className={cx(scrollStyles.fadeEdge, scrollStyles.isBottom)} style={{ opacity: edges.down ? 1 : 0 }} />
     </div>
   );
 }
