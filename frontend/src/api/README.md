@@ -7,8 +7,8 @@ tree; application code must not import them.
 Credits, character/person details, original titles, classification and tracking scope types come from the Django Ninja schemas in
 `backend/apps/media/catalog_contract.openapi.json`. `openapi-typescript` is pinned
 to generate `src/types/catalog.generated.ts`; the rest of the response types stay
-handwritten. Shared credits and title fixtures also connect backend API and frontend
-rendering tests.
+handwritten. Frontend tests build their data with these generated types, so a schema change that
+breaks a test's data fails the type check.
 
 After changing these schemas, run `python manage.py export_catalog_contract`
 from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the

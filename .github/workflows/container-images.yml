@@ -107,7 +107,7 @@ jobs:
               case "$file" in
                 # Backend files the frontend tests read to compare definitions; a change here
                 # can break either side. Keep in sync with frontend/tests/ci-shared-files.test.cjs.
-                backend/apps/media/smart_list_contract.json|backend/apps/notifications/models.py|backend/apps/notifications/config.py|backend/apps/media/catalog_contract.openapi.json|backend/apps/media/catalog_credits.fixture.json)
+                backend/apps/media/smart_list_contract.json|backend/apps/notifications/models.py|backend/apps/notifications/config.py|backend/apps/media/catalog_contract.openapi.json)
                   backend=true
                   frontend=true
                   ;;
