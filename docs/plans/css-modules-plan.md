@@ -2,7 +2,7 @@
 
 작성일: 2026-10-14, 다시 씀: 2026-10-15, 갱신: 2026-10-21
 
-상태: 기능 화면 CSS를 모듈로 옮기고(#157·#158·#160–#164), 레일(#165), 포스터·검색(#168), 리스트(#169), 창(#170–#172), 버튼(#173), 입력칸(#174), 폼 부품(#175), 안내와 로딩(#176·#177), 설정·상세 섹션(#178·#179), 페이지 틀(#180)을 정리했다. #173에서 CSS 계층을 도입해 우선순위 원칙이 바뀌었다. 남은 일은 앱 틀의 전역 CSS 2개 파일과, 기능 화면이 전역 클래스 이름에 기대는 곳을 없애는 것이다. 이 문서가 [구조 조사 4-2단계](structure-audit.md#통합-실행-순서)의 남은 범위를 대신한다.
+상태: 기능 화면 CSS를 모듈로 옮기고(#157·#158·#160–#164), 레일(#165), 포스터·검색(#168), 리스트(#169), 창(#170–#172), 버튼(#173), 입력칸(#174), 폼 부품(#175), 안내와 로딩(#176·#177), 설정·상세 섹션(#178·#179), 페이지 틀(#180), 앱 틀(#186)을 정리했다. #173에서 CSS 계층을 도입해 우선순위 원칙이 바뀌었다. 전역 CSS는 `base.css`와 `motion.css`만 남았다. 남은 일은 홈 배경 위 섹션 표시와 이름만 남은 표식 클래스 정리다. 이 문서가 [구조 조사 4-2단계](structure-audit.md#통합-실행-순서)의 남은 범위를 대신한다.
 
 ## 원칙
 
@@ -20,14 +20,9 @@
 
 ## 남은 것
 
-2026-10-21 `develop`(`ed3f6f6`) 기준이다.
+2026-10-21 `develop`(`ec4d650`) 기준이다.
 
-| 전역 CSS | 줄 | 남은 내용 |
-| --- | ---: | --- |
-| `components/layout/shell.css` | 466 | 앱 틀, 사이드바, 검색 바, 프로필 메뉴, 사용자 아바타 |
-| `components/layout/mobile-chrome.css` | 430 | 모바일 상단 바, 검색, 내비게이션 서랍 |
-
-기능 화면이 문자열로 붙이는 전역 클래스는 `base.css`의 `srOnly`(8)뿐이다. 모듈이 `:global`로 건드리는 곳은 설정의 사용자 아바타(1)와, 끝 상태에서도 남길 Recharts(7)·`plotIcon`(2)이다. 홈은 배경 위 섹션 위치를 잴 때 `.workspace`를 찾는다. 다른 부품 안쪽을 찾는 `data-*`는 홈 배경 위 섹션(`data-poster-shelf`·`data-over-background`)만 남았다.
+기능 화면이 문자열로 붙이는 전역 클래스는 `base.css`의 `srOnly`(8)뿐이다. 모듈의 `:global`은 끝 상태에서도 남길 Recharts(7)·`plotIcon`(2)만 남았다. 다른 부품 안쪽을 찾는 `data-*`는 홈 배경 위 섹션(`data-poster-shelf`·`data-over-background`)만 남았다.
 
 ## PR 순서
 
@@ -35,7 +30,7 @@
 2. ~~**폼 부품 안쪽**~~(#175): 폼 부품 7개를 각자의 모듈로 옮기고, 라이브러리 보기 설정 select는 `Select` 부품으로 바꿨다.
 3. ~~**안내와 로딩**~~(#176·#177): Notice·화면 로딩(`LoadingState`)·상태 배지를 모듈로 옮겼다. 스켈레톤 블록은 우선순위 없는 `:where()` 규칙이라 부르는 쪽 클래스가 크기와 모양을 정하고, 짧은 줄(`isShort`)과 기능별 스켈레톤은 각 기능 모듈의 클래스로 바꿨다.
 4. ~~**설정 섹션**~~(#178·#179): SettingsSection과 설정 행(`SettingsRow`·`SettingsSelectRow`), 설명(`Description`), 상세 섹션(`DetailSection`), 버튼 줄(`ButtonRow`)을 부품으로 만들었다. 첫 설정의 제공자 단계는 `embedded`·`plain` prop으로 바꿨고, `controls.css`·`settings-section.css`·`detail-section.css`·`artwork-actions.css`를 지웠다.
-5. **앱 틀**: `shell.css`·`mobile-chrome.css`를 AppLayout, 사이드바, 검색 바, 모바일 상단 바 모듈로 옮기고, 사용자 아바타는 크기를 prop이나 변수로 고르는 부품으로 만든다. 페이지 틀(`PageScreen`·`PageHeading`)과 `srOnly`의 `base.css` 이동은 #180에서 했다.
+5. ~~**앱 틀**~~(#186): `shell.css`·`mobile-chrome.css`를 AppLayout·AppChrome·MobileChrome 모듈로 옮겼다. 모바일 상단 바의 계정 메뉴는 `SidebarProfile`의 `topBar` prop으로 고르고, 사용자 아바타는 `--user-avatar-size`로 크기를 고르는 `UserAvatar` 부품이 됐다. 사이드바 폭·모바일 토큰과 모바일 요소 기본값은 `base.css`로 옮겼다. 페이지 틀(`PageScreen`·`PageHeading`)과 `srOnly` 이동은 #180에서 했다.
 6. **홈 배경 위 섹션 표시**: 홈이 섹션 위치를 재서 `data-*` 속성을 다는 대신, 잰 결과를 상태로 들고 섹션에 prop으로 넘긴다.
 7. **마무리**: CSS 없이 이름만 남은 표식 클래스(`catalogDetailScreen`, `detailSkeleton` 등)를 지우고 끝 상태를 확인한 뒤 이 문서를 지운다. 페이지 화면 표식(`searchResultsScreen`, `tvSeriesScreen` 등)은 #180에서 지웠다.
 
