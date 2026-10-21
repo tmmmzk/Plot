@@ -1,0 +1,96 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+import { updateTracking } from "../src/api/library";
+import { PersonalScoreCard } from "../src/features/detail/PersonalScoreCard";
+import type { TrackingChange, TrackingRecord } from "../src/types/library";
+
+vi.mock("../src/api/library", () => ({ updateTracking: vi.fn() }));
+
+// The latest record of a film watched once and scored 7.
+const watched: TrackingRecord = {
+  id: 4, status: "completed", score: 7, notes: "", created_at: "", updated_at: "",
+  scope: { kind: "work", playthrough: 1, season_number: null, parent_id: null, season: null, summary: null },
+  progress: { value: 1, total: 1, unit: "item" }, dates: { started: null, finished: null }
+};
+const change: TrackingChange = { media_id: 2, entry_id: 4, trackings: [], library: [], synced_season_count: 0 };
+
+beforeEach(() => {
+  vi.mocked(updateTracking).mockResolvedValue(change);
+});
+
+async function openCard(record: TrackingRecord = watched) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PersonalScoreCard record={record} />
+    </QueryClientProvider>
+  );
+  const card = screen.getByRole("button", { name: /내 평점/ });
+  await userEvent.click(card);
+  const stars = await screen.findByRole("slider", { name: "내 평점" });
+  // Ten stars across 200px: each half star is 10px wide.
+  vi.spyOn(stars, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x: 0, width: 200, height: 24 }));
+  return { card, stars };
+}
+
+const press = (stars: HTMLElement, clientX: number, button = 0) => fireEvent.pointerDown(stars, { clientX, button, pointerId: 1 });
+
+describe("내 평점 팝오버", () => {
+  test("별 누르기 → 고르기만 하고 저장 안 함", async () => {
+    const { card, stars } = await openCard();
+    press(stars, 170);
+    press(stars, 95);
+    expect(stars).toHaveAttribute("aria-valuetext", "10점 중 5.0점");
+    expect(card).toHaveTextContent("5.0 / 10");
+    expect(card).toHaveAttribute("aria-expanded", "true");
+    expect(updateTracking).not.toHaveBeenCalled();
+  });
+
+  test("고른 뒤 저장 → 한 번 저장하고 닫힘", async () => {
+    const { card, stars } = await openCard();
+    press(stars, 170);
+    press(stars, 95);
+    await userEvent.click(screen.getByRole("button", { name: "점수 저장" }));
+    await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "false"));
+    expect(updateTracking).toHaveBeenCalledExactlyOnceWith(4, { score: 5 });
+  });
+
+  test("방향키 + Enter → 반 칸씩 고르고 저장", async () => {
+    const { card } = await openCard();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}{Enter}");
+    await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "false"));
+    expect(updateTracking).toHaveBeenCalledExactlyOnceWith(4, { score: 8 });
+  });
+
+  test("지금과 같은 점수 저장 → 요청 없이 닫힘", async () => {
+    const { card, stars } = await openCard();
+    press(stars, 135);
+    await userEvent.click(screen.getByRole("button", { name: "점수 저장" }));
+    expect(card).toHaveAttribute("aria-expanded", "false");
+    expect(updateTracking).not.toHaveBeenCalled();
+  });
+
+  test("Esc → 고른 점수 버리고 닫힘", async () => {
+    const { card, stars } = await openCard();
+    press(stars, 95);
+    await userEvent.keyboard("{Escape}");
+    expect(card).toHaveAttribute("aria-expanded", "false");
+    expect(updateTracking).not.toHaveBeenCalled();
+  });
+
+  test("고른 점수 없이 지우기 → 점수 비움", async () => {
+    await openCard();
+    expect(screen.queryByRole("button", { name: "점수 저장" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "점수 지우기" }));
+    await waitFor(() => expect(updateTracking).toHaveBeenCalledExactlyOnceWith(4, { score: null }));
+  });
+
+  test("오른쪽 버튼 → 점수 안 고름", async () => {
+    const { stars } = await openCard();
+    press(stars, 95, 2);
+    expect(stars).toHaveAttribute("aria-valuetext", "10점 중 7.0점");
+    expect(screen.queryByRole("button", { name: "점수 저장" })).not.toBeInTheDocument();
+  });
+});

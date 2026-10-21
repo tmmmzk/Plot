@@ -6,7 +6,7 @@ const path = require('node:path');
 test('프론트엔드 테스트가 읽는 백엔드 파일이 바뀌면 CI가 프론트엔드 검사도 실행한다', () => {
   const testsDir = __dirname;
   const readByTests = new Set();
-  for (const name of fs.readdirSync(testsDir).filter((file) => file.endsWith('.cjs'))) {
+  for (const name of fs.readdirSync(testsDir).filter((file) => /\.(cjs|ts|tsx)$/.test(file))) {
     const source = fs.readFileSync(path.join(testsDir, name), 'utf8');
     for (const match of source.matchAll(/['"]\.\.\/\.\.\/(backend\/[^'"]+)['"]/g)) readByTests.add(match[1]);
   }
