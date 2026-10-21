@@ -520,7 +520,7 @@
     }
 
     .grid {
-      gap-inline: 10px;
+      column-gap: 10px;
     }
 
     .cardTitle > strong {
