@@ -31,7 +31,7 @@ const BACKGROUND_TEXT_LINE = 300;
 
 /** Marks the sections that start above `BACKGROUND_TEXT_LINE` in the workspace (`data-over-background`). */
 function markSectionsOverBackground(screen: HTMLElement) {
-  const workspace = screen.closest(".workspace");
+  const workspace = screen.closest("main");
   if (!workspace) return;
   const top = workspace.getBoundingClientRect().top;
   for (const section of screen.querySelectorAll<HTMLElement>(":scope > [data-poster-shelf]")) {

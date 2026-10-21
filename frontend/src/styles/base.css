@@ -158,6 +158,29 @@
   --shadow-soft: 0 10px 34px rgb(0 0 0 / 0.24);
 }
 
+/* The sidebar narrows with the window and is gone on a phone, where the mobile top bar takes its place. */
+@media (max-width: 1180px) {
+  :root {
+    --sidebar-width: 224px;
+  }
+}
+
+@media (max-width: 960px) {
+  :root {
+    --sidebar-width: 204px;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --sidebar-width: 0px;
+    --mobile-topbar-height: calc(56px + env(safe-area-inset-top, 0px));
+    --mobile-page-gutter: 20px;
+    --mobile-chrome-background: rgb(var(--chrome-rgb) / 0.86);
+    --mobile-chrome-backdrop: blur(28px) saturate(125%);
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -223,8 +246,23 @@ img {
   max-width: 100%;
 }
 
-.brandButton:hover {
-  color: var(--text);
+/* On a phone the page scrolls under the top bar, and fields stay at 16px so iOS does not zoom into them. */
+@media (max-width: 720px) {
+  html {
+    scroll-padding-top: calc(var(--mobile-topbar-height) + 16px);
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    min-width: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* One keyboard focus ring for the whole app. A control that draws its own (a field's inset line) turns the

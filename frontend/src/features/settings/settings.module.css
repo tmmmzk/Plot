@@ -445,9 +445,8 @@
   align-items: center;
   gap: 18px;
 }
-.avatarEditor :global(.userAvatar) {
-  width: 76px;
-  height: 76px;
+.avatarEditorAvatar {
+  --user-avatar-size: 76px;
   font-size: 22px;
 }
 .avatarActions {
