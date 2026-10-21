@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faStar } from "@fortawesome/free-solid-svg-icons";
@@ -23,21 +23,8 @@ import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/nu
 import { cx } from "../../lib/cx";
 import posterStyles from "./poster.module.css";
 
-export function PosterShelf({
-  title,
-  items,
-  loading,
-  emptyLabel,
-  layout = "rail",
-  onOpenDetail,
-  preferences,
-  quickProgress = false,
-  showNextRelease = false,
-  showDateMetadata = false,
-  showStatusIcon = false,
-  showStatusSummary = true,
-  trackingNumbers
-}: {
+export const PosterShelf = forwardRef<HTMLElement, {
+  className?: string;
   title: string;
   items: LibraryRecord[];
   loading: boolean;
@@ -51,21 +38,38 @@ export function PosterShelf({
   showStatusIcon?: boolean;
   showStatusSummary?: boolean;
   trackingNumbers?: Map<number, number>;
-}) {
+}>(function PosterShelf({
+  className,
+  title,
+  items,
+  loading,
+  emptyLabel,
+  layout = "rail",
+  onOpenDetail,
+  preferences,
+  quickProgress = false,
+  showNextRelease = false,
+  showDateMetadata = false,
+  showStatusIcon = false,
+  showStatusSummary = true,
+  trackingNumbers
+}, ref) {
   if (loading) {
     return (
       <PosterShelfSkeleton
+        className={className}
         count={layout === "grid" ? 10 : 7}
         layout={layout}
         quickProgress={quickProgress}
         showStatusMetadata={showDateMetadata || showStatusIcon}
+        ref={ref}
         title={title}
       />
     );
   }
   const showStandaloneTitle = Boolean(title) && (!items.length || layout === "grid");
   return (
-    <section className={posterStyles.shelf} data-poster-shelf="">
+    <section className={cx(posterStyles.shelf, className)} ref={ref}>
       {showStandaloneTitle && <h2>{title}</h2>}
       {!items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!!items.length && (
@@ -81,7 +85,7 @@ export function PosterShelf({
       )}
     </section>
   );
-}
+});
 
 export function PosterGrid({
   items,

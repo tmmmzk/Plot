@@ -1,18 +1,12 @@
+import { forwardRef } from "react";
+
 import { cx } from "../../lib/cx";
 import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../ui/Skeleton";
 import posterStyles from "./poster.module.css";
 
-export function PosterShelfSkeleton({
-  announce = true,
-  count = 8,
-  layout = "grid",
-  quickProgress = false,
-  seasonBadge = false,
-  showAction = false,
-  showStatusMetadata = false,
-  title
-}: {
+export const PosterShelfSkeleton = forwardRef<HTMLElement, {
   announce?: boolean;
+  className?: string;
   count?: number;
   layout?: "grid" | "rail";
   quickProgress?: boolean;
@@ -20,9 +14,19 @@ export function PosterShelfSkeleton({
   showAction?: boolean;
   showStatusMetadata?: boolean;
   title?: string;
-}) {
+}>(function PosterShelfSkeleton({
+  announce = true,
+  className,
+  count = 8,
+  layout = "grid",
+  quickProgress = false,
+  seasonBadge = false,
+  showAction = false,
+  showStatusMetadata = false,
+  title
+}, ref) {
   return (
-    <SkeletonRegion aria-busy={announce || undefined} as="section" className={posterStyles.shelf} data-poster-shelf="">
+    <SkeletonRegion aria-busy={announce || undefined} as="section" className={cx(posterStyles.shelf, className)} ref={ref}>
       {title && <h2>{title}</h2>}
       {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
       <div className={layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail}>
@@ -55,4 +59,4 @@ export function PosterShelfSkeleton({
       </div>
     </SkeletonRegion>
   );
-}
+});

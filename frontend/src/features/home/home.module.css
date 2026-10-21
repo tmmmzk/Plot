@@ -3,15 +3,12 @@
   z-index: 1;
 }
 
-/* Words over the background's dark top: the heading and the sections that lie there (`data-over-background`). */
+/* Words over the background's dark top: the heading, and the sections the screen finds lying there. */
 .screen.overArtwork {
   --page-heading-title-color: rgba(255, 255, 255, 0.92);
 }
 
-.screen.overArtwork > [data-poster-shelf][data-over-background] h2 {
-  color: rgba(255, 255, 255, 0.92);
-}
-
-.screen.overArtwork > [data-poster-shelf][data-over-background] {
+.overBackground {
+  --shelf-title-color: rgba(255, 255, 255, 0.92);
   --notice-color: rgba(255, 255, 255, 0.78);
 }
