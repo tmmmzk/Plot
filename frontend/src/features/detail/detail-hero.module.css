@@ -492,7 +492,7 @@ button.scoreCard.personal:hover {
   .content,
 .hero.hasBackdrop .content {
     grid-template-columns: 88px minmax(0, 1fr);
-    gap-inline: 12px;
+    column-gap: 12px;
   }
 
   .poster {
