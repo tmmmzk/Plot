@@ -9,7 +9,6 @@ import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
 import type { MediaItem } from "../../types/library";
 import type { NextRelease } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
-import { cx } from "../../lib/cx";
 import detailStyles from "./detail.module.css";
 
 function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRelease; preferences: UserPreferences }) {
@@ -20,7 +19,7 @@ function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRel
   const schedule = formatNextRelease(nextRelease, preferences);
   const when = nextReleaseWhen(nextRelease);
   return (
-    <DetailSection aria-label="다음 방영" className={cx(detailStyles.factsSection, "nextReleaseSection")}>
+    <DetailSection aria-label="다음 방영" className={detailStyles.factsSection}>
       <div className={detailStyles.nextReleaseContent}>
         <strong>{episode}</strong>
         <Tooltip content={schedule?.exact ?? when}>

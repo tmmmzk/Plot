@@ -26,9 +26,9 @@ export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
 export function DetailSkeleton({ variant = "library" }: { variant?: "library" | "catalog" }) {
   const isLibrary = variant === "library";
   return (
-    <SkeletonRegion as="section" className={cx(detailStyles.screen, "detailSkeleton", isLibrary ? "" : " catalogDetailScreen")}>
+    <SkeletonRegion as="section" className={detailStyles.screen}>
       <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>
-      <header className={cx(heroStyles.hero, heroStyles.hasBackdrop, "detailSkeletonHero")}>
+      <header className={cx(heroStyles.hero, heroStyles.hasBackdrop)}>
         <div aria-hidden="true" className={heroStyles.media}><SkeletonBlock className={detailStyles.skeletonBackdrop} /></div>
         <div className={heroStyles.content}>
           <SkeletonBlock className={heroStyles.poster} />
@@ -51,7 +51,7 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
                 <SkeletonBlock className={heroStyles.scoreCard} />
                 <SkeletonBlock className={heroStyles.scoreCard} />
               </div>}
-              <div className={cx(heroStyles.actions, "detailSkeletonHeroActions")}>
+              <div className={heroStyles.actions}>
                 <SkeletonBlock className={isLibrary ? cx(heroStyles.status, detailStyles.skeletonStatusAction) : cx(heroStyles.skeletonAction, detailStyles.catalogPrimaryAction, detailStyles.skeletonStatusAction)} />
                 <SkeletonBlock className={detailStyles.skeletonIconAction} />
                 {isLibrary && <>
@@ -64,7 +64,7 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
         </div>
       </header>
 
-      <div className={cx(detailStyles.body, isLibrary ? detailStyles.libraryDetailBody : detailStyles.catalogDetailBody, "detailSkeletonBody")}>
+      <div className={cx(detailStyles.body, isLibrary ? detailStyles.libraryDetailBody : detailStyles.catalogDetailBody)}>
         {isLibrary && <div className={detailStyles.primary}>
           <DetailSection className={detailStyles.recordsSection}>
             <div className={detailStyles.sectionHeading}>
@@ -108,7 +108,7 @@ function CompactPosterRailSkeleton({
   title: string;
 }) {
   return (
-    <div className={cx(structureStyles.block, "compactPosterRailSkeleton")}>
+    <div className={structureStyles.block}>
       <DragScrollRailSkeleton
         heading={<h2>{title}</h2>}
         headingClassName={structureStyles.heading}
@@ -141,7 +141,7 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
       </div>
       <div className={structureStyles.itemList}>
         {Array.from({ length: rows }, (_, index) => (
-          <article className={cx(structureStyles.item, "structureSkeletonItem")} key={index}>
+          <article className={structureStyles.item} key={index}>
             <SkeletonBlock className={structureStyles.skeletonMedia} />
             <SkeletonBlock className={structureStyles.skeletonNumber} />
             <div className={structureStyles.skeletonCopy}>
@@ -172,12 +172,8 @@ export function StructureSkeleton({
 }) {
   if (mediaType === "boardgame" || mediaType === "comic") return null;
 
-  const structureClass = mediaType === "tv"
-    ? seasonDetail ? "structure-episodes" : "structure-seasons"
-    : mediaType === "book" ? structureStyles["structure-editions"] : "structure-series";
-
   return (
-    <SkeletonRegion as="section" className={cx(structureStyles.section, structureClass, "structureSkeleton")}>
+    <SkeletonRegion as="section" className={cx(structureStyles.section, mediaType === "book" && structureStyles.editions)}>
       <LoadingAnnouncement>작품 구성을 불러오는 중입니다</LoadingAnnouncement>
       {mediaType === "tv" ? (
         seasonDetail ? (

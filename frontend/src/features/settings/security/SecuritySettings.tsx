@@ -257,7 +257,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
         />
       ) : dialog && (
         <DialogFrame className={settingsStyles.securityDialog} onClose={closeDialog} stage={dialog.kind} title={dialogTitle(dialog)}>
-          <div className="securityDialogStage" key={dialog.kind}>
+          <div key={dialog.kind}>
             {dialog.kind === "totp-setup" && (
               startMutation.isPending || !setup ? (
                 <Notice state={startMutation.error ? "error" : "loading"}>{startMutation.error?.message ?? "인증 앱 설정을 준비하는 중입니다"}</Notice>

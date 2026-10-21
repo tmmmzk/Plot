@@ -91,7 +91,7 @@ export function LibraryStructureSection({
 
   if (item.media_type === "tv" && structure.groups.length > 0 && !seasonDetail) {
     return (
-      <section className={cx(structureStyles.section, "structure-seasons")}>
+      <section className={structureStyles.section}>
         <SeasonRail
           groups={structure.groups}
           posterUrl={item.images.poster.url}
@@ -120,7 +120,7 @@ export function LibraryStructureSection({
   const visibleItems = structure.items.slice(0, visibleCount);
   return (
     <>
-      <section className={cx(structureStyles.section, structureStyles[`structure-${structure.kind}`] || `structure-${structure.kind}`)}>
+      <section className={cx(structureStyles.section, structure.kind === "editions" && structureStyles.editions)}>
         {(!!structure.groups.length || !!structure.items.length) && (
           <div className={structureStyles.block}>
             <div className={structureStyles.heading}>

@@ -116,7 +116,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   return (
     <>
       <div className={settingsStyles.tabPanel}>
-        <SettingsSection className="accountSettings" title="프로필">
+        <SettingsSection title="프로필">
           <div className={settingsStyles.avatarEditor}>
             <UserAvatar avatar={avatar} className={settingsStyles.avatarEditorAvatar} username={username || user.username} />
             <div className={settingsStyles.avatarActions}>

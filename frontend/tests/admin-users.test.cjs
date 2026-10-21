@@ -60,7 +60,7 @@ function dialogHarness() {
     resets,
     setActive: checked => act(() => renderer.root.findByType('switch').props.onChange({ target: { checked } })),
     active: () => renderer.root.findByType('switch').props.checked,
-    openPassword: () => act(() => renderer.root.find(node => node.type === 'button' && node.props.className === 'managedUserPasswordTrigger').props.onClick()),
+    openPassword: () => act(() => renderer.root.find(node => node.type === 'button' && [].concat(node.props.children).includes('비밀번호 재설정')).props.onClick()),
     back: () => act(() => frame().onBack()),
     saveTarget: patch => {
       target = { ...target, ...patch };
