@@ -1,3 +1,4 @@
+import { forwardRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "../../api/client";
@@ -15,18 +16,18 @@ import { type ListItemOpeners, openListItem } from "../lists/openListItem";
  * A list on the home, read-only: its first works in the list's own order, opening as they do in the list.
  * It shares the list screen's cache, so record and list changes reach it the way they reach that screen.
  */
-export function HomeListSection({ onOpenCatalog, onOpenWork, section }: ListItemOpeners & { section: ListHomeSection }) {
+export const HomeListSection = forwardRef<HTMLElement, ListItemOpeners & { className?: string; section: ListHomeSection }>(function HomeListSection({ className, onOpenCatalog, onOpenWork, section }, ref) {
   const listQuery = useQuery({
     queryKey: queryKeys.lists.detail(section.list_id),
     queryFn: ({ signal }) => getMediaList(section.list_id, signal)
   });
 
-  if (listQuery.isPending) return <PosterShelfSkeleton announce={false} count={7} layout="rail" />;
+  if (listQuery.isPending) return <PosterShelfSkeleton announce={false} className={className} count={7} layout="rail" ref={ref} />;
   // Deleted elsewhere: the preferences, refetched, no longer hold the section.
   if (listQuery.error instanceof ApiError && listQuery.error.status === 404) return null;
   if (listQuery.isError) {
     return (
-      <PosterShelfFrame>
+      <PosterShelfFrame className={className} ref={ref}>
         <h2>리스트</h2>
         <Notice state="error">{listQuery.error.message}</Notice>
       </PosterShelfFrame>
@@ -38,7 +39,7 @@ export function HomeListSection({ onOpenCatalog, onOpenWork, section }: ListItem
   // A smart list fills itself, so its works come and go as records change.
   const heading = <h2>{list.title}{list.kind === "smart" && <SmartListMark />}</h2>;
   return (
-    <PosterShelfFrame>
+    <PosterShelfFrame className={className} ref={ref}>
       {!items.length && heading}
       {!items.length && <Notice>항목이 없습니다</Notice>}
       {!!items.length && (
@@ -50,4 +51,4 @@ export function HomeListSection({ onOpenCatalog, onOpenWork, section }: ListItem
       )}
     </PosterShelfFrame>
   );
-}
+});

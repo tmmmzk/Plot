@@ -4,9 +4,9 @@ import { OverflowText } from "../ui";
 import { PosterCardTitle } from "./PosterCards";
 import posterStyles from "./poster.module.css";
 
-export function PosterShelfFrame({ className, ...props }: ComponentPropsWithoutRef<"section">) {
-  return <section {...props} data-poster-shelf="" className={cx(posterStyles.shelf, className)} />;
-}
+export const PosterShelfFrame = forwardRef<HTMLElement, ComponentPropsWithoutRef<"section">>(function PosterShelfFrame({ className, ...props }, ref) {
+  return <section {...props} ref={ref} className={cx(posterStyles.shelf, className)} />;
+});
 export function PosterGridFrame({ className, ...props }: ComponentPropsWithoutRef<"div">) {
   return <div {...props} className={cx(posterStyles.grid, className)} />;
 }

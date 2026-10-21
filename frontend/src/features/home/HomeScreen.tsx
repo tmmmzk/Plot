@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faSliders } from "@fortawesome/free-solid-svg-icons";
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from "../../api/auth";
@@ -29,34 +29,51 @@ const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
 // 360px and fades the picture out below): a section starting above this line is over the picture.
 const BACKGROUND_TEXT_LINE = 300;
 
-/** Marks the sections that start above `BACKGROUND_TEXT_LINE` in the workspace (`data-over-background`). */
-function markSectionsOverBackground(screen: HTMLElement) {
-  const workspace = screen.closest("main");
-  if (!workspace) return;
-  const top = workspace.getBoundingClientRect().top;
-  for (const section of screen.querySelectorAll<HTMLElement>(":scope > [data-poster-shelf]")) {
-    section.toggleAttribute("data-over-background", section.getBoundingClientRect().top - top < BACKGROUND_TEXT_LINE);
-  }
-}
-
 /**
- * The sections over the background's dark top, by where they are rather than by their order: an empty first section is
- * short, and the one after it rises over the picture too. Measured after each draw of the page, as sections are
- * reordered, and whenever its size changes, as a section fills or empties.
+ * The sections over the background's dark top, those starting above `BACKGROUND_TEXT_LINE` in the workspace, by where
+ * they are rather than by their order: an empty first section is short, and the one after it rises over the picture
+ * too. Measured after each draw of the page, as sections are reordered, and whenever its size changes, as a section
+ * fills or empties. Each section takes its element from `sectionRef(id)`.
  */
 function useSectionsOverBackground() {
-  const ref = useRef<HTMLElement>(null);
+  const screenRef = useRef<HTMLElement>(null);
+  const elements = useRef(new Map<string, HTMLElement>());
+  const refs = useRef(new Map<string, (element: HTMLElement | null) => void>());
+  const [over, setOver] = useState<ReadonlySet<string>>(() => new Set());
+
+  const measure = useCallback(() => {
+    const workspace = screenRef.current?.closest("main");
+    if (!workspace) return;
+    const top = workspace.getBoundingClientRect().top;
+    const next = new Set<string>();
+    elements.current.forEach((element, id) => {
+      if (element.getBoundingClientRect().top - top < BACKGROUND_TEXT_LINE) next.add(id);
+    });
+    setOver((current) => (current.size === next.size && [...next].every((id) => current.has(id)) ? current : next));
+  }, []);
+
+  useLayoutEffect(measure);
   useLayoutEffect(() => {
-    if (ref.current) markSectionsOverBackground(ref.current);
-  });
-  useLayoutEffect(() => {
-    const screen = ref.current;
+    const screen = screenRef.current;
     if (!screen) return;
-    const observer = new ResizeObserver(() => markSectionsOverBackground(screen));
+    const observer = new ResizeObserver(measure);
     observer.observe(screen);
     return () => observer.disconnect();
+  }, [measure]);
+
+  const sectionRef = useCallback((id: string) => {
+    let ref = refs.current.get(id);
+    if (!ref) {
+      ref = (element) => {
+        if (element) elements.current.set(id, element);
+        else elements.current.delete(id);
+      };
+      refs.current.set(id, ref);
+    }
+    return ref;
   }, []);
-  return ref;
+
+  return { over, screenRef, sectionRef };
 }
 
 export function HomeScreen({
@@ -75,8 +92,9 @@ export function HomeScreen({
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
-  const screenRef = useSectionsOverBackground();
+  const { over, screenRef, sectionRef } = useSectionsOverBackground();
   const overArtwork = useOverArtwork();
+  const sectionClassName = (id: string) => (overArtwork && over.has(id) ? homeStyles.overBackground : undefined);
   const [customizing, setCustomizing] = useState(false);
   const sections = preferences.home_sections ?? defaultPreferences.home_sections;
   const sectionOrderRef = useRef(new Map<HomeSectionKey, number[]>());
@@ -127,25 +145,36 @@ export function HomeScreen({
       {loading && sections.slice(0, 2).map((section, index) => (
         <PosterShelfSkeleton
           announce={index === 0}
+          className={sectionClassName(homeSectionId(section))}
           count={7}
           key={homeSectionId(section)}
           layout="rail"
           quickProgress={!isListSection(section)}
+          ref={sectionRef(homeSectionId(section))}
           title={isListSection(section) ? undefined : getHomeSectionLabel(section.key)}
         />
       ))}
       {!loading && !library.length && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
       {/* A list can hold works outside the library, so its section shows even when the library is empty. */}
       {!loading && sections.filter((section) => library.length || isListSection(section)).map((section) => isListSection(section) ? (
-        <HomeListSection key={homeSectionId(section)} section={section} onOpenCatalog={onOpenCatalog} onOpenWork={onOpenWork} />
+        <HomeListSection
+          className={sectionClassName(homeSectionId(section))}
+          key={homeSectionId(section)}
+          ref={sectionRef(homeSectionId(section))}
+          section={section}
+          onOpenCatalog={onOpenCatalog}
+          onOpenWork={onOpenWork}
+        />
       ) : (
         <PosterShelf
+          className={sectionClassName(section.key)}
           emptyLabel="항목이 없습니다"
           items={(sectionItems.get(section.key) ?? []).slice(0, section.limit)}
           key={section.key}
           loading={false}
           preferences={preferences}
           quickProgress
+          ref={sectionRef(section.key)}
           showNextRelease={section.key === "in_progress" || section.key === "planned"}
           showStatusSummary={!(["in_progress", "planned", "completed"] as HomeSectionKey[]).includes(section.key)}
           title={getHomeSectionLabel(section.key)}
