@@ -148,11 +148,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .progressValue number-flow {
-    min-width: 1ch;
-    text-align: center;
-  }
-
   .quickProgress {
     display: grid;
     width: 24px;
