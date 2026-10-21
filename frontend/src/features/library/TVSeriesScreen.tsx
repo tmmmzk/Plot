@@ -6,7 +6,8 @@ import { getItemStructures } from "../../api/library";
 import { PosterShelfFrame, PosterGridFrame } from "../../components/poster/PosterLayout";
 import { TVSeasonCard } from "../../components/poster/TVSeasonCard";
 import { preferencesMutationScope } from "../../lib/preferences";
-import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { Notice, PageHeading, PageScreen, PosterShelfSkeleton } from "../../components/ui";
+import libraryStyles from "./library.module.css";
 import { MEDIA_GC_TIME_MS, mediaClientCacheTtl } from "../../lib/cache";
 import { dateTime } from "../../lib/format";
 import { getLatestEntriesByMedia, getProgressPercent } from "../../lib/librarySelectors";
@@ -112,7 +113,7 @@ export function TVSeriesScreen({
   ].filter((group) => group.cards.length > 0);
 
   return (
-    <section className="pageScreen tvSeriesScreen">
+    <PageScreen className={libraryStyles.emptyStateScreen}>
       <PageHeading
         actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={(value) => preferenceMutation.mutate({ library_sort: value })} />}
         subtitle={loadingStructures ? "시리즈 정보를 확인하는 중" : `${visibleSeriesCount}개 작품 · ${seasonCount}개 시즌`}
@@ -166,6 +167,6 @@ export function TVSeriesScreen({
         </PosterGridFrame>
       )}
       {preferenceMutation.error && <Notice state="error">{preferenceMutation.error.message}</Notice>}
-    </section>
+    </PageScreen>
   );
 }

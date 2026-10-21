@@ -4,7 +4,10 @@
 }
 
 /* Words over the background's dark top: the heading and the sections that lie there (`data-over-background`). */
-.screen.overArtwork > :global(.pageHeading) h1,
+.screen.overArtwork {
+  --page-heading-title-color: rgba(255, 255, 255, 0.92);
+}
+
 .screen.overArtwork > [data-poster-shelf][data-over-background] h2 {
   color: rgba(255, 255, 255, 0.92);
 }

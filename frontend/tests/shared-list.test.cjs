@@ -19,7 +19,7 @@ test('공유 목록은 원래 도서 유형을 유지한 응답의 최종 만화
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     '@tanstack/react-query': { useQuery: () => ({ data: { title: 'List', shared_by: 'Owner', items: [item] } }) },
     '../../api/client': { apiFetch() {} },
-    '../../components/ui': { ActionButton: passthrough, LoadingSpinner: passthrough, Notice: passthrough, OverflowText: passthrough, PageHeading: () => null },
+    '../../components/ui': { ActionButton: passthrough, LoadingSpinner: passthrough, Notice: passthrough, OverflowText: passthrough, PageHeading: () => null, PageScreen: ({ as = 'section', utility: _utility, ...props }) => React.createElement(as, props) },
     '../../components/poster/PosterLayout': posterLayout,
     '../../lib/mediaDefinitions': loadSource('src/lib/mediaDefinitions.ts'),
     '../../lib/queryKeys': loadSource('src/lib/queryKeys.ts')

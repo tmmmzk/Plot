@@ -1,6 +1,6 @@
 /* Library screen, view controls, and filters. */
 
-:global(.pageScreen):has(> .emptyState) {
+.emptyStateScreen:has(> .emptyState) {
   grid-template-rows: auto minmax(0, 1fr);
 }
 

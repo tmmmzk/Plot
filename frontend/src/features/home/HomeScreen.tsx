@@ -16,10 +16,11 @@ import type { ListItemOpeners } from "../lists/openListItem";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { HomeListSection } from "./HomeListSection";
 import { homeSectionId, isListSection } from "./homeSections";
-import { IconButton, LoadingState, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { LoadingState, PageHeading, PageHeadingAction, PageScreen, PosterShelfSkeleton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useOverArtwork } from "../../components/artwork/overArtwork";
 import { cx } from "../../lib/cx";
+import libraryStyles from "../library/library.module.css";
 import homeStyles from "./home.module.css";
 
 const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
@@ -118,9 +119,9 @@ export function HomeScreen({
   });
 
   return (
-    <section className={cx("pageScreen", homeStyles.screen, overArtwork && homeStyles.overArtwork)} ref={screenRef}>
+    <PageScreen className={cx(libraryStyles.emptyStateScreen, homeStyles.screen, overArtwork && homeStyles.overArtwork)} ref={screenRef}>
       <PageHeading
-        actions={<IconButton className="pageHeadingAction" label="홈 구성 편집" onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></IconButton>}
+        actions={<PageHeadingAction label="홈 구성 편집" onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></PageHeadingAction>}
         title="홈"
       />
       {loading && sections.slice(0, 2).map((section, index) => (
@@ -163,6 +164,6 @@ export function HomeScreen({
           />
         )}</DialogPresence>
       </Suspense>
-    </section>
+    </PageScreen>
   );
 }

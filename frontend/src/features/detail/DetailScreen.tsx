@@ -13,7 +13,7 @@ import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
 import type { TrackingChange, TrackingRecord } from "../../types/library";
 import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, IconButton, Notice } from "../../components/ui";
+import { ActionButton, IconButton, Notice, PageScreen } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";
@@ -86,16 +86,16 @@ export function DetailScreen({
 
   if (itemQuery.error || !item) {
     return (
-      <section className="pageScreen">
+      <PageScreen>
         <Notice state="error">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice>
-      </section>
+      </PageScreen>
     );
   }
 
   if (isSeasonDetail && !requestedStructure.data) {
     if (requestedStructure.isError) {
       return (
-        <section className="pageScreen">
+        <PageScreen>
           <Notice state="error">{requestedStructure.error.message || "시즌 정보를 불러오지 못했습니다"}</Notice>
           <ActionButton onClick={() => onSeasonChanged()} type="button">
             <FontAwesomeIcon icon={faArrowLeft} />
@@ -104,20 +104,20 @@ export function DetailScreen({
           <ActionButton onClick={() => requestedStructure.refetch()} type="button">
             다시 시도
           </ActionButton>
-        </section>
+        </PageScreen>
       );
     }
     return <DetailSkeleton />;
   }
   if (isSeasonDetail && requestedStructure.data?.selected_group !== effectiveGroup) {
     return (
-      <section className="pageScreen">
+      <PageScreen>
         <Notice state="error">해당 시즌 정보를 찾지 못했습니다.</Notice>
         <ActionButton onClick={() => onSeasonChanged()}>
           <FontAwesomeIcon icon={faArrowLeft} />
           시즌 목록
         </ActionButton>
-      </section>
+      </PageScreen>
     );
   }
   const model = createLibraryDetailModel({

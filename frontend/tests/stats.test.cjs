@@ -61,7 +61,7 @@ test('통계 화면은 서버 집계를 차트에 빠짐없이 옮기고 순위�
     './StatsPanels': { ScoreRankingPanel: 'ScoreRankingPanel', StatsSummaryCards: 'StatsSummaryCards' },
     '../../components/dither/DitherBackdrop': { DitherBackdrop: 'DitherBackdrop', plotColors: [] },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: 'FontAwesomeIcon' },
-    '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', PageHeading: 'PageHeading' },
+    '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', PageHeading: 'PageHeading', PageScreen: ({ as = 'section', utility: _utility, ...props }) => require('react').createElement(as, props) },
   });
   const library = new Map([[2, { ...rescored, score: null }], [3, row(3, '한 번 본 영화', 'movie')]]);
 

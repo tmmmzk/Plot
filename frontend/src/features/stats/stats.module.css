@@ -66,9 +66,9 @@
   font-weight: 500;
 }
 
-.page :global(.pageHeading) h1 {
-  font-size: clamp(32px, 3.3vw, 38px);
-  line-height: 1.4;
+.page {
+  --page-heading-title-size: clamp(32px, 3.3vw, 38px);
+  --page-heading-title-line-height: 1.4;
 }
 
 /* Replay's way in: a long box of Plot's colors dithered on the left behind its name, turning into the panel color the
