@@ -1232,7 +1232,7 @@ class MediaApiTests(TestCase):
 
     def test_discover_rejects_invalid_media_type_before_provider_calls(self):
         with patch("apps.providers.discover.discover_media_type") as discover:
-            response = self.client.get("/api/media/discover", {"media_type": "comic"})
+            response = self.client.get("/api/media/discover", {"media_type": "invalid"})
         self.assertEqual(response.status_code, 400)
         discover.assert_not_called()
 

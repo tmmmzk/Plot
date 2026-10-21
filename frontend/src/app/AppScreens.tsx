@@ -1,7 +1,7 @@
 import { DetailSkeleton } from "../features/detail/DetailSkeleton";
 import { lazy, Suspense } from "react";
 
-import { mediaTypes, workKey } from "../lib/mediaDefinitions";
+import { workKey } from "../lib/mediaDefinitions";
 import type { AppLibraryModel } from "./libraryModel";
 import { detailScreenForItem, detailScreenForRecord, type Navigate, type Screen } from "./routing";
 import type { LibraryRecord } from "../types/library";
@@ -50,10 +50,6 @@ export function AppScreens({
   screen,
   user
 }: AppScreensProps) {
-  const categoryDiscoverMediaType = screen.kind === "category"
-    ? mediaTypes.find((type) => type.value === screen.mediaType)?.value
-    : undefined;
-
   return (
     <Suspense fallback={<LoadingState label="화면을 불러오는 중입니다" screen />}>
       {screen.kind === "not-found" && (
@@ -89,9 +85,7 @@ export function AppScreens({
           loading={libraryLoading}
           mediaType={screen.mediaType}
           preferences={preferences}
-          onOpenDiscover={categoryDiscoverMediaType
-            ? () => navigate({ kind: "discover", mediaType: categoryDiscoverMediaType })
-            : undefined}
+          onOpenDiscover={() => navigate({ kind: "discover", mediaType: screen.mediaType })}
           onOpenDetail={onOpenDetail}
         />
       )}

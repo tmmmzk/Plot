@@ -574,37 +574,6 @@ class ReleaseCalendarTests(TestCase):
         self.assertIn(book.id, latest_schedule_entries(self.user))
         self.assertEqual(result.event_count, 1)
 
-    def test_comic_and_boardgame_metadata_dates_are_not_schedulable(self):
-        for media_type in (MediaItem.MediaType.COMIC, MediaItem.MediaType.BOARDGAME):
-            item = MediaItem.objects.create(
-                media_type=media_type,
-                title=f"Unsupported {media_type}",
-                primary_provider="metadata-provider",
-                primary_provider_id=f"{media_type}-1",
-                metadata=publication_date_metadata(),
-            )
-            TrackingEntry.objects.create(
-                user=self.user,
-                media=item,
-                status=TrackingEntry.Status.PLANNED,
-                playthrough=1,
-            )
-
-        result = sync_metadata_release_events(
-            list(MediaItem.objects.filter(media_type__in=[MediaItem.MediaType.COMIC, MediaItem.MediaType.BOARDGAME]))
-        )
-
-        self.assertEqual(result.media_count, 0)
-        self.assertFalse(ReleaseEvent.objects.filter(media__media_type__in=["comic", "boardgame"]).exists())
-        self.assertNotIn(
-            "comic",
-            {entry.media.media_type for entry in latest_schedule_entries(self.user).values()},
-        )
-        self.assertNotIn(
-            "boardgame",
-            {entry.media.media_type for entry in latest_schedule_entries(self.user).values()},
-        )
-
     @override_settings(PLOT_RELEASE_SCHEDULE_REFRESH_SECONDS=86_400)
     def test_calendar_api_returns_user_events_and_freshness(self):
         airs_at = datetime(2026, 7, 22, 12, 30, tzinfo=UTC)

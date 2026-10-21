@@ -186,7 +186,7 @@ class NotificationTests(TestCase):
                 "excluded_media_ids": [excluded.id],
             }
         )
-        invalid_type = patch_rule({"media_types": ["comic"]})
+        invalid_type = patch_rule({"media_types": ["invalid"]})
         others_media = patch_rule({"excluded_media_ids": [other_media.id]})
 
         self.assertEqual(response.status_code, 200)

@@ -27,7 +27,7 @@ export function CategoryScreen({
   library: LibraryRecord[];
   loading: boolean;
   mediaType: MediaType;
-  onOpenDiscover?: () => void;
+  onOpenDiscover: () => void;
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
 }) {
@@ -62,13 +62,12 @@ export function CategoryScreen({
         title={getMediaTypeLabel(mediaType)}
       />
       {loading && <PosterShelfSkeleton count={10} layout="grid" showStatusMetadata />}
-      {!loading && !allOfType.length && (onOpenDiscover
-        ? <LibraryEmptyState
-            description={`${getMediaTypeLabel(mediaType)} 둘러보기에서 작품을 찾아 라이브러리에 추가해 보세요.`}
-            onOpenDiscover={onOpenDiscover}
-            title={`${getMediaTypeLabel(mediaType)} 라이브러리가 비어 있어요`}
-          />
-        : <Notice>아직 항목이 없습니다</Notice>
+      {!loading && !allOfType.length && (
+        <LibraryEmptyState
+          description={`${getMediaTypeLabel(mediaType)} 둘러보기에서 작품을 찾아 라이브러리에 추가해 보세요.`}
+          onOpenDiscover={onOpenDiscover}
+          title={`${getMediaTypeLabel(mediaType)} 라이브러리가 비어 있어요`}
+        />
       )}
       {!loading && !!visible.length && grouping === "status" && grouped.map((group) => (
         <PosterShelf

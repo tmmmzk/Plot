@@ -88,8 +88,8 @@ test('활동 문구의 조사는 바뀐 값의 마지막 소리를 따른다', (
     ['전체 진행량을 10으로 변경했어요', '전체 진행량을 12로 변경했어요', '이전 반복 횟수를 3으로 변경했어요', '시작 날짜를 2025-03-10으로 변경했어요', '종료 날짜를 2025-03-01로 변경했어요']
   );
   assert.deepEqual(
-    [text('progress_changed', 3), text('progress_changed', 3, { media_type: 'movie', progress_unit: 'issue' })],
-    ['진행량을 3회로 변경했어요', '진행량을 3권으로 변경했어요']
+    [text('progress_changed', 3), text('progress_changed', 3, { media_type: 'movie', progress_unit: 'hour' })],
+    ['진행량을 3회로 변경했어요', '진행량을 3시간으로 변경했어요']
   );
 });
 

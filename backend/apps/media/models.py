@@ -75,8 +75,6 @@ class MediaItem(models.Model):
         MANGA = "manga", "Manga"
         GAME = "game", "Game"
         BOOK = "book", "Book"
-        COMIC = "comic", "Comic"
-        BOARDGAME = "boardgame", "Board Game"
 
     media_type = models.CharField(max_length=20, choices=MediaType.choices)
     title = models.CharField(max_length=255)

@@ -170,8 +170,6 @@ export function StructureSkeleton({
   rows?: number;
   seasonDetail?: boolean;
 }) {
-  if (mediaType === "boardgame" || mediaType === "comic") return null;
-
   return (
     <SkeletonRegion as="section" className={cx(structureStyles.section, mediaType === "book" && structureStyles.editions)}>
       <LoadingAnnouncement>작품 구성을 불러오는 중입니다</LoadingAnnouncement>

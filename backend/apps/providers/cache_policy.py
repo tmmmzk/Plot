@@ -27,7 +27,7 @@ STABLE_STATUSES = {
     "FINISHED",
     "RELEASED",
 }
-STATIC_MEDIA_TYPES = {"book", "manga", "comic"}
+STATIC_MEDIA_TYPES = {"book", "manga"}
 BOOK_PROVIDERS = {"kakao-books", "national-library-korea", "open-library", "yes24"}
 # Details of a work that just ended or came out still change (final counts, corrections).
 RECENT_END = timedelta(days=30)
@@ -80,7 +80,7 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
         return "upcoming"
     if media_type == "movie" and release_date and release_date <= date.today():
         return "stable"
-    if media_type in {"game", "boardgame"}:
+    if media_type == "game":
         timestamp = payload.get("first_release_date")
         if timestamp:
             try:
@@ -105,7 +105,7 @@ def release_state(provider_key: str, media_type: str, *, code: str, released: st
     release = _release_date(released)
     if release and release > date.today():
         return "upcoming"
-    if release and media_type in {"movie", "game", "boardgame"}:
+    if release and media_type in {"movie", "game"}:
         return "stable"
     return "active"
 

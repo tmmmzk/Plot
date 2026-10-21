@@ -11,7 +11,7 @@ import { SkeletonBlock } from "../../components/ui/Skeleton";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
-import type { DiscoverMediaType, DiscoverSection, SearchResult } from "../../types/media";
+import type { DiscoverSection, MediaType, SearchResult } from "../../types/media";
 import discoverStyles from "./discover.module.css";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
@@ -22,8 +22,8 @@ export function DiscoverScreen({
   onMediaTypeChange,
   onOpenCatalog
 }: {
-  mediaType: DiscoverMediaType;
-  onMediaTypeChange: (mediaType: DiscoverMediaType) => void;
+  mediaType: MediaType;
+  onMediaTypeChange: (mediaType: MediaType) => void;
   onOpenCatalog: (result: SearchResult) => void;
 }) {
   const discoverQuery = useQuery({
@@ -57,7 +57,7 @@ export function DiscoverScreen({
         aria-label="둘러볼 미디어 종류"
         className={discoverStyles.typeSelect}
         value={mediaType}
-        onChange={(event) => onMediaTypeChange(event.target.value as DiscoverMediaType)}
+        onChange={(event) => onMediaTypeChange(event.target.value as MediaType)}
       >
         {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </Select>
@@ -100,7 +100,7 @@ function DiscoverRail({
   onOpenCatalog,
   section
 }: {
-  mediaType: DiscoverMediaType;
+  mediaType: MediaType;
   onOpenCatalog: (result: SearchResult) => void;
   section: DiscoverSection;
 }) {

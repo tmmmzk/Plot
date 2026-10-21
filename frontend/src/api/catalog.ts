@@ -1,12 +1,12 @@
 import type { MediaStructure } from "../types/library";
-import type { CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverMediaType, DiscoverResponse, MediaType, SearchResponse, SearchResult } from "../types/media";
+import type { CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverResponse, MediaType, SearchResponse, SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
 export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal, page = 1): Promise<SearchResponse> {
   const params = new URLSearchParams({ query }); if (page > 1) params.set("page", String(page)); if (mediaType) params.set("media_type", mediaType);
   return apiFetch(`/api/media/search?${params.toString()}`, { signal });
 }
-export function getDiscover(mediaType: DiscoverMediaType, signal?: AbortSignal): Promise<DiscoverResponse> {
+export function getDiscover(mediaType: MediaType, signal?: AbortSignal): Promise<DiscoverResponse> {
   return apiFetch(`/api/media/discover?${new URLSearchParams({ media_type: mediaType }).toString()}`, { signal });
 }
 export function clearSearchCache(): Promise<{ ok: boolean }> { return apiFetch("/api/media/search/cache", { method: "DELETE" }); }

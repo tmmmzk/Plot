@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 PEOPLE_SOURCES = {
     ("tmdb", "movie"): ("credits.crew",),
     ("tmdb", "tv"): ("created_by",),
-    **{(provider, media_type): sources for media_type in ("book", "manga", "comic") for provider, sources in (
+    **{(provider, media_type): sources for media_type in ("book", "manga") for provider, sources in (
         ("yes24", ("author",)),
         ("national-library-korea", ("AUTHOR",)),
         ("kakao-books", ("authors", "translators")),
