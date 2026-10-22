@@ -435,9 +435,13 @@
               }
             ],
             "title": "Release Year"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CatalogDetailSourceOut"
           }
         },
         "required": [
+          "source",
           "original_title",
           "classification",
           "catalog",
@@ -446,6 +450,19 @@
           "progress_unit"
         ],
         "title": "CatalogDetailOut",
+        "type": "object"
+      },
+      "CatalogDetailSourceOut": {
+        "properties": {
+          "supports_rating": {
+            "title": "Supports Rating",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "supports_rating"
+        ],
+        "title": "CatalogDetailSourceOut",
         "type": "object"
       },
       "CatalogImagesOut": {

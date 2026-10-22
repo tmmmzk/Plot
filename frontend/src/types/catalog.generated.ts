@@ -148,6 +148,12 @@ export interface components {
             progress_unit: "item" | "episode" | "chapter" | "hour" | "page";
             /** Release Year */
             release_year?: number | null;
+            source: components["schemas"]["CatalogDetailSourceOut"];
+        };
+        /** CatalogDetailSourceOut */
+        CatalogDetailSourceOut: {
+            /** Supports Rating */
+            supports_rating: boolean;
         };
         /** CatalogImagesOut */
         CatalogImagesOut: {

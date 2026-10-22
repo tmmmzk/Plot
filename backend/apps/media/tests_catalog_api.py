@@ -198,6 +198,21 @@ class CatalogDetailApiTests(CatalogApiTestCase):
         self.assertEqual(response.json()["catalog"]["overview"]["description"], "Preview description")
         self.assertEqual(response.json()["catalog"]["publication"]["edition"]["pages"]["value"], 275)
 
+    @patch("apps.providers.search.fetch_provider_detail", return_value={})
+    def test_detail_exposes_rating_support_without_fetching_rating(self, fetch_detail):
+        with patch("apps.providers.ratings.fetch_anilist_rating") as fetch_rating:
+            for provider, provider_id, media_type, supported in [
+                ("anilist", "1", "anime", True),
+                ("open-library", "/works/OL2W", "book", False),
+            ]:
+                with self.subTest(provider=provider):
+                    response = self.client.get("/api/media/catalog/detail", {
+                        "provider_key": provider, "provider_id": provider_id, "media_type": media_type,
+                    })
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()["source"], {"supports_rating": supported})
+            fetch_rating.assert_not_called()
+
     @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
     @patch("apps.providers.search.fetch_provider_detail", return_value={})
     def test_detail_returns_server_artwork_point_color(self, fetch_detail, point_color):
