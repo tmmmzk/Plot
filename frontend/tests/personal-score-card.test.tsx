@@ -35,6 +35,21 @@ async function openCard(record: TrackingRecord = watched) {
   return { card, stars };
 }
 
+/** The card opened, with a button beside it that counts its presses. */
+async function openBesideButton() {
+  const pressedBehind = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PersonalScoreCard record={watched} />
+      <button type="button" onClick={pressedBehind}>기록 편집</button>
+    </QueryClientProvider>
+  );
+  const card = screen.getByRole("button", { name: /내 평점/ });
+  await userEvent.click(card);
+  await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "true"));
+  return { card, outside: screen.getByRole("button", { name: "기록 편집" }), pressedBehind };
+}
+
 const press = (stars: HTMLElement, clientX: number, button = 0) => fireEvent.pointerDown(stars, { clientX, button, pointerId: 1 });
 
 describe("내 평점 팝오버", () => {
@@ -85,6 +100,43 @@ describe("내 평점 팝오버", () => {
     expect(screen.queryByRole("button", { name: "점수 저장" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "점수 지우기" }));
     await waitFor(() => expect(updateTracking).toHaveBeenCalledExactlyOnceWith(4, { score: null }));
+  });
+
+  test("열린 채 바깥 버튼 누름 → 닫기만 하고 그 버튼은 안 눌림, 다음엔 눌림", async () => {
+    const { card, pressedBehind } = await openBesideButton();
+    await userEvent.click(screen.getByRole("button", { name: "기록 편집" }));
+    await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "false"));
+    expect(pressedBehind).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "기록 편집" }));
+    expect(pressedBehind).toHaveBeenCalledOnce();
+  });
+
+  test("바깥을 오른쪽 버튼으로 눌러 닫음 → 다음 클릭은 그대로 눌림", async () => {
+    const { card, outside, pressedBehind } = await openBesideButton();
+    fireEvent.pointerDown(outside, { button: 2, pointerId: 1 });
+    await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "false"));
+    await userEvent.click(outside);
+    expect(pressedBehind).toHaveBeenCalledOnce();
+  });
+
+  test("바깥을 누르고 클릭 없이 뗌(끌기) → 다음 클릭은 그대로 눌림", async () => {
+    const { card, outside, pressedBehind } = await openBesideButton();
+    fireEvent.pointerDown(outside, { button: 0, pointerId: 1 });
+    fireEvent.pointerUp(document.body, { button: 0, pointerId: 1 });
+    await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "false"));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await userEvent.click(outside);
+    expect(pressedBehind).toHaveBeenCalledOnce();
+  });
+
+  test("닫히는 동안 → 팝오버는 inert", async () => {
+    const { card } = await openCard();
+    const popover = screen.getByRole("dialog", { name: "내 평점 매기기" });
+    expect(popover).not.toHaveAttribute("inert");
+    await userEvent.keyboard("{Escape}");
+    expect(card).toHaveAttribute("aria-expanded", "false");
+    // jsdom runs no transition, so the popover stays as it is mid-close.
+    expect(popover).toHaveAttribute("inert");
   });
 
   test("오른쪽 버튼 → 점수 안 고름", async () => {

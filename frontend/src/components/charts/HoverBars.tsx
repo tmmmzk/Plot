@@ -1,11 +1,10 @@
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { chartTooltipLabelStyle, chartTooltipStyle } from "./StatsCharts";
-import styles from "./replay.module.css";
+import { chartTooltipLabelStyle, chartTooltipStyle } from "./chartTooltip";
 
-export type ReplayBar = { label: string; value: number; highlight?: boolean };
+export type ChartBar = { label: string; value: number; highlight?: boolean };
 
-// The room the chart leaves under its bars for the hour labels, and over them.
+// The room the chart leaves under its bars for their labels, and over them.
 const AXIS_HEIGHT = 30;
 const TOP_MARGIN = 4;
 
@@ -15,17 +14,21 @@ const TOP_MARGIN = 4;
  * chart that many pixels up while its bars keep to `height`, so a drawing laid behind that stretch answers the pointer
  * as the bars do.
  */
-export default function ReplayBars({ data, height = 120, onActiveChange, reach = 0, unit }: {
-  data: ReplayBar[];
+export default function HoverBars({ className, data, format, formatLabel, height = 120, onActiveChange, reach = 0 }: {
+  className?: string;
+  data: ChartBar[];
+  /** The value as the tooltip names it, such as "3시간". */
+  format: (value: number, bar: ChartBar) => string;
+  /** The tooltip's heading when it says more than the label under the bar, such as "9점" over "9". */
+  formatLabel?: (label: string) => string;
   height?: number;
   onActiveChange?: (index: number | null) => void;
   reach?: number;
-  unit: string;
 }) {
   const plot = height - AXIS_HEIGHT - TOP_MARGIN;
   const most = Math.max(1, ...data.map((bar) => bar.value));
   return (
-    <div className={styles.bars} style={{ height: height + reach }}>
+    <div className={className} style={{ height: height + reach, minWidth: 0 }}>
       <ResponsiveContainer height="100%" width="100%">
         <BarChart
           data={data}
@@ -47,7 +50,8 @@ export default function ReplayBars({ data, height = 120, onActiveChange, reach =
             labelStyle={chartTooltipLabelStyle}
             // Over a stretch the drawing behind it answers the pointer, so no column is shaded.
             cursor={reach ? false : { fill: "var(--surface-subtle)" }}
-            formatter={(value) => [`${value}${unit}`, ""]}
+            formatter={(value, _name, item) => [format(Number(value), item.payload as ChartBar), ""]}
+            labelFormatter={formatLabel ? (label) => formatLabel(String(label)) : undefined}
             separator=""
           />
           <Bar dataKey="value" radius={[4, 4, 2, 2]}>

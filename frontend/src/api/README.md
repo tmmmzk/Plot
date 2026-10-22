@@ -37,6 +37,12 @@ credits) or `/catalog/credits/{characters|performers}` (a catalog work's details
 returned `next` back unchanged as `cursor`, with the same `query`; a 400 means the list changed and is
 read again from its start. `state` is `complete` or `limited`: the server holds only part and never
 reads more, as with an AniList work, which keeps its first page and links its whole list at AniList.
+
+A provider's score in detail (`GET /catalog/rating?provider_key=&provider_id=&media_type=`: averages, how many
+gave each score, rankings and counts) is not stored with the work. The detail screen asks for it only when the
+score card opens, and only for a work whose `source.supports_rating` is true; the server keeps each answer for a
+day, so a work costs the provider at most one request a day.
+
 `GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
 screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only
 as an old link that turns into that address.
