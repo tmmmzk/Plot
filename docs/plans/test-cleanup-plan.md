@@ -20,7 +20,7 @@
 5. **설정·계정**: `admin-users`, `setup`, `auth-session`, `auth-poster-selection`, `notification-settings`, `preferences`, `image-processing`, `api-client`. 로그인 세션은 세션 함수(`auth-session`), 로그인/로그아웃 화면(`auth-screen`), 앱 시작 오류(`app-bootstrap`)로, 처음 설정은 `setup-screen`으로 나눔
 6. **앱 뼈대**: `navigation-menu`, `app-navigation`, `routing`, `not-found`, `module-boundaries`, `ci-shared-files`
 7. **공용 부품·통계**: `dialog-presence`, `tooltip`, `overlay`, `stats`. 다이얼로그는 등장/퇴장(`dialog-presence`), 창 틀(`dialog-frame`), 리스트 정보 변경(`list-metadata-dialog`), 기록 폼 변경(`tracking-draft`)으로, 통계는 화면(`stats-screen`)과 Replay 계산(`replay-model`)으로 나눔
-8. **마무리**: `load-source.cjs`와 react-test-renderer 제거, [프론트엔드 안내](../../frontend/README.md)의 테스트 설명 갱신
+8. **마무리**: `load-source.cjs`와 react-test-renderer 제거, `npm test`를 Vitest 하나로, [프론트엔드 안내](../../frontend/README.md)의 테스트 설명 갱신
 
 ## 백엔드
 
