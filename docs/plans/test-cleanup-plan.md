@@ -4,7 +4,7 @@
 
 ## 현재 상태
 
-- **프론트**: 끝났다(#193–#200, #200은 머지 대기). 테스트 53개 파일 754개가 모두 Vitest + jsdom + Testing Library로 돌고, 옛 vm 로더와 react-test-renderer는 지웠다. 실행 방법은 [프론트엔드 안내](../../frontend/README.md)에 있다.
+- **프론트**: 끝났다(#193–#200). 새 규칙(상수 베끼기, 같은 경로 표 입력)에 맞춰 한 번 더 걸렀다. 테스트 52개 파일 715개가 모두 Vitest + jsdom + Testing Library로 돌고, 옛 vm 로더와 react-test-renderer는 지웠다. 실행 방법은 [프론트엔드 안내](../../frontend/README.md)에 있다.
 - **다음**: 백엔드 1번 `providers`부터.
 
 ## 진행 방식
