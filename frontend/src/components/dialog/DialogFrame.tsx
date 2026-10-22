@@ -147,6 +147,27 @@ export function DialogFrame({
     trapOverlayTab(panel, event);
   }, [requestClose]);
 
+  // A focused control that turns itself off, such as a button that becomes "added", drops focus to the
+  // page, where the panel hears no keys. Keys pressed then still belong to the dialog on top.
+  useEffect(() => {
+    if (leaving) return;
+    const handleLostKeyDown = (event: KeyboardEvent) => {
+      const panel = panelRef.current;
+      const active = document.activeElement;
+      if (!panel || blockedRef.current || (active && active !== document.body)) return;
+      const dialogs = document.querySelectorAll("[role=dialog][aria-modal=true]");
+      if (dialogs[dialogs.length - 1] !== panel) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        requestClose();
+        return;
+      }
+      trapOverlayTab(panel, event);
+    };
+    document.addEventListener("keydown", handleLostKeyDown);
+    return () => document.removeEventListener("keydown", handleLostKeyDown);
+  }, [leaving, requestClose]);
+
   // The presence returns focus to the opener when the last dialog starts closing.
   useLayoutEffect(() => {
     if (panelRef.current) focusDialogStart(panelRef.current);

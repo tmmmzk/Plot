@@ -43,7 +43,8 @@ test("a work added from its detail shows in the list already loaded, and taking 
   await option.getByRole("button", { name: "추가" }).click();
   expect((await added).status()).toBe(200);
   await expect(option.getByRole("button", { name: "추가됨" })).toBeDisabled();
-  await close.click();
+  // The button turned itself off and dropped focus to the page; Esc still closes the dialog.
+  await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
   await openLists(page);

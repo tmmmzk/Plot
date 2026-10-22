@@ -136,6 +136,43 @@ describe("닫기 요청", () => {
   });
 });
 
+// A focused button that turns itself off leaves focus on the page; jsdom does not move it, so blur stands in.
+describe("포커스가 페이지로 빠진 뒤", () => {
+  const dropFocus = () => (document.activeElement as HTMLElement).blur();
+
+  test("Esc → 닫기 요청", () => {
+    open();
+    dropFocus();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test("Tab → 포커스가 창 안으로", () => {
+    open();
+    dropFocus();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    // jsdom lays nothing out, so the trap finds no visible control and takes the panel itself.
+    expect(panel().contains(document.activeElement)).toBe(true);
+  });
+
+  test("묻는 중 → 아래 창은 Esc로 닫지 않음", () => {
+    open({ dirty: true });
+    pressClose();
+    dropFocus();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test("창 밖 다른 칸에 포커스 → 무시", () => {
+    open();
+    const outside = document.body.appendChild(document.createElement("input"));
+    outside.focus();
+    fireEvent.keyDown(outside, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    outside.remove();
+  });
+});
+
 describe("창이 묻는 질문", () => {
   const onCancel = vi.fn();
   beforeEach(() => onCancel.mockReset());
