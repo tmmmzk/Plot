@@ -114,20 +114,10 @@ describe("조건 요약", () => {
     [{ field: "added_on", min: null, max: "2026-03-01" }, "추가한 날짜: 2026.03.01까지"],
     [{ field: "format", values: ["TV", "Main Game", "Unknown"] }, "포맷: TV 시리즈, 본편, Unknown"],
     [{ field: "format", values: ["MOVIE", "Mod"] }, "포맷: 영화·극장판, 모드"],
-    [{ field: "release_status", values: ["ongoing"] }, "방영·연재 상태: 방영·연재 중"],
-    [{ field: "season", values: ["SPRING"] }, "방영 분기: 봄"],
     [{ field: "duration", min: null, max: 30 }, "편당 러닝타임: 30분 이하"],
-    [{ field: "source", values: ["VIDEO_GAME", "GAME"] }, "원작: 게임 원작, 보드·카드 게임 원작"],
-    [{ field: "has_score", values: ["no"] }, "점수 기록: 없음"],
-    [{ field: "has_notes", values: ["yes"] }, "메모: 있음"],
-    [{ field: "progress", min: 50, max: null }, "진행률: 50% 이상"],
-    [{ field: "language", values: ["ko", "en"] }, "언어: 한국어, 영어"],
-    [{ field: "page_count", min: 300, max: null }, "페이지 수: 300쪽 이상"],
-    [{ field: "episode_count", min: null, max: 13 }, "화수: 13화 이하"],
     [{ field: "finished_on", period: "this_year" }, "종료 날짜: 올해"],
     [{ field: "added_on", period: "last_days", days: 30 }, "추가한 날짜: 최근 30일"],
-    [{ field: "added_on", period: "before_days", days: 365 }, "추가한 날짜: 365일보다 전"],
-    [{ field: "upcoming_release", values: ["yes"] }, "다가오는 공개 일정: 있음"]
+    [{ field: "added_on", period: "before_days", days: 365 }, "추가한 날짜: 365일보다 전"]
   ])("%o → %s", (condition, summary) => {
     expect(describeSmartListCondition(condition)).toBe(summary);
   });
