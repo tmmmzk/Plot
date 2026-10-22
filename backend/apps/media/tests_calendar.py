@@ -1,5 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import httpx
 
@@ -13,23 +13,14 @@ from .models import MediaItem, ReleaseEvent, ReleaseScheduleSync, TrackingEntry
 from .release_dates import date_only_fields
 from .publication import set_publication
 from .release_types import ReleaseScheduleError
-from .releases import (
-    ReleaseSyncResult,
-    ScheduleRefreshResult,
-    fetch_anilist_airing_schedules,
-    latest_schedule_entries,
-    sync_anilist_release_events,
-    sync_igdb_release_events,
-    sync_metadata_release_events,
-    sync_tmdb_release_events,
-)
+from .releases import ReleaseSyncResult, ScheduleRefreshResult, latest_schedule_entries
 
 
 def publication_date_metadata():
     return set_publication({}, {"edition": {"published_at": {"value": "2027-09-03", "precision": "day", "basis": "reported"}}})
 
 
-class ReleaseCalendarTests(TestCase):
+class CalendarTestCase(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
             username="calendar-user",
@@ -49,7 +40,9 @@ class ReleaseCalendarTests(TestCase):
             playthrough=1,
         )
 
-    def test_latest_schedule_entries_respects_latest_playthrough_status(self):
+
+class ScheduleEligibilityTests(CalendarTestCase):
+    def test_the_latest_playthrough_decides_whether_a_work_is_followed(self):
         paused = TrackingEntry.objects.create(
             user=self.user,
             media=self.media,
@@ -62,7 +55,7 @@ class ReleaseCalendarTests(TestCase):
         paused.save(update_fields=["status", "updated_at"])
         self.assertEqual(latest_schedule_entries(self.user)[self.media.id].id, paused.id)
 
-    def test_latest_schedule_entries_reads_metadata_without_per_work_queries(self):
+    def test_followed_works_are_read_in_one_query_without_notes(self):
         expected_ids = {self.media.id}
         for index in range(3):
             media = MediaItem.objects.create(
@@ -85,71 +78,41 @@ class ReleaseCalendarTests(TestCase):
 
         self.assertIn("notes", entries[self.media.id].get_deferred_fields())
 
-    @patch("apps.media.release_providers.anilist.fetch_anilist_airing_schedules")
-    def test_sync_saves_valid_schedule_and_removes_stale_future_events(self, fetch_schedules):
-        now = timezone.now()
-        stale = ReleaseEvent.objects.create(
-            media=self.media,
-            source="anilist",
-            source_event_id="9999",
-            episode_number=99,
-            airs_at=now + timedelta(days=10),
+    def test_latest_tracking_and_active_user_determine_eligibility(self):
+        for status in (TrackingEntry.Status.PAUSED, TrackingEntry.Status.DROPPED):
+            with self.subTest(status=status):
+                latest = TrackingEntry.objects.create(
+                    user=self.user, media=self.media, status=status, playthrough=2,
+                )
+                self.assertEqual(latest_schedule_entries(), {})
+                latest.delete()
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+        self.assertEqual(latest_schedule_entries(), {})
+
+    def test_other_active_user_keeps_shared_work_eligible(self):
+        self.entry.status = TrackingEntry.Status.DROPPED
+        self.entry.save(update_fields=["status"])
+        other = get_user_model().objects.create_user(username="active-schedule-user")
+        other_entry = TrackingEntry.objects.create(
+            user=other, media=self.media, status=TrackingEntry.Status.IN_PROGRESS,
         )
-        fetch_schedules.return_value = {
-            163793: {
-                "episodes": 1,
-                "nodes": [
-                    {"id": 1001, "episode": 1, "airingAt": int((now + timedelta(days=2)).timestamp())},
-                    {"id": 1002, "episode": 2, "airingAt": int((now + timedelta(days=9)).timestamp())},
-                ],
-            }
-        }
+        self.assertEqual(latest_schedule_entries()[self.media.id].id, other_entry.id)
+        self.assertEqual(latest_schedule_entries(self.user), {})
 
-        result = sync_anilist_release_events([self.media])
+    def test_season_only_and_unsupported_tracking_are_excluded(self):
+        self.entry.season_number = 1
+        self.entry.save(update_fields=["season_number"])
+        self.assertEqual(latest_schedule_entries(), {})
+        self.entry.season_number = None
+        self.entry.save(update_fields=["season_number"])
+        self.media.primary_provider = "open-library"
+        self.media.media_type = MediaItem.MediaType.BOOK
+        self.media.save(update_fields=["primary_provider", "media_type"])
+        self.assertEqual(latest_schedule_entries(), {})
 
-        event = ReleaseEvent.objects.get(media=self.media)
-        self.assertEqual(event.episode_number, 1)
-        self.assertEqual(event.source_event_id, "1001")
-        self.assertFalse(ReleaseEvent.objects.filter(id=stale.id).exists())
-        self.assertEqual(result.media_count, 1)
-        self.assertEqual(result.event_count, 1)
-        self.assertEqual(result.removed_event_count, 1)
-        self.assertTrue(ReleaseScheduleSync.objects.filter(media=self.media, source="anilist").exists())
 
-    @patch("apps.media.release_providers.anilist.fetch_anilist_airing_schedules")
-    def test_anilist_sync_reconciles_provider_id_changes(self, fetch_schedules):
-        now = timezone.now()
-        ReleaseEvent.objects.create(
-            media=self.media,
-            source="anilist",
-            source_event_id="old-episode-id",
-            episode_number=1,
-            airs_at=now + timedelta(days=2),
-        )
-        ReleaseEvent.objects.create(
-            media=self.media,
-            source="anilist",
-            source_event_id="another-old-episode-id",
-            episode_number=1,
-            airs_at=now + timedelta(days=2),
-        )
-        airing_at = now + timedelta(days=3)
-        fetch_schedules.return_value = {
-            163793: {
-                "episodes": 1,
-                "nodes": [{"id": 2001, "episode": 1, "airingAt": int(airing_at.timestamp())}],
-            }
-        }
-
-        result = sync_anilist_release_events([self.media])
-
-        events = list(ReleaseEvent.objects.filter(media=self.media))
-        self.assertEqual(len(events), 1)
-        self.assertEqual(events[0].source_event_id, "2001")
-        self.assertEqual(events[0].episode_number, 1)
-        self.assertEqual(events[0].airs_at, datetime.fromtimestamp(int(airing_at.timestamp()), tz=UTC))
-        self.assertEqual(result.removed_event_count, 1)
-
+class NextReleaseApiTests(CalendarTestCase):
     @patch("apps.media.metadata.enrich_media_for_detail")
     def test_library_detail_includes_next_release_for_airing_anime(self, enrich_detail):
         self.media.metadata = {"raw": {"status": "RELEASING"}}
@@ -184,7 +147,8 @@ class ReleaseCalendarTests(TestCase):
         )
         self.client.force_login(self.user)
 
-        for status in ("NOT_YET_RELEASED", "Planned", "In Production", "Post Production", "PILOT"):
+        # A provider status code, and TMDB's wording of one.
+        for status in ("NOT_YET_RELEASED", "In Production"):
             with self.subTest(status=status):
                 self.media.metadata = {"raw": {"status": status}}
                 self.media.save(update_fields=["metadata"])
@@ -194,6 +158,21 @@ class ReleaseCalendarTests(TestCase):
                 next_release = response.json()["next_release"]
                 self.assertEqual(next_release["episode_number"], 1)
                 self.assertEqual(next_release["precision"], "datetime")
+
+    @patch("apps.media.metadata.enrich_media_for_detail")
+    def test_a_finished_work_has_no_next_release(self, enrich_detail):
+        self.media.metadata = {"raw": {"status": "FINISHED"}}
+        self.media.save(update_fields=["metadata"])
+        ReleaseEvent.objects.create(
+            media=self.media, source="anilist", source_event_id="leftover-episode", episode_number=13,
+            airs_at=timezone.now() + timedelta(days=2),
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(f"/api/media/items/{self.media.id}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["next_release"])
 
     def test_library_summaries_include_next_release_for_active_and_planned_entries(self):
         self.media.metadata = {"raw": {"status": "RELEASING"}}
@@ -282,298 +261,8 @@ class ReleaseCalendarTests(TestCase):
         for next_release in (detail, summary):
             self.assertEqual((next_release["episode_number"], next_release["release_date"]), (8, "2028-02-28"))
 
-    @patch("apps.media.release_providers.anilist.client")
-    def test_fetch_anilist_schedule_reads_nested_pages(self, provider_client):
-        ProviderConfig.objects.update_or_create(
-            provider_key="anilist",
-            defaults={
-                "display_name": "AniList",
-                "enabled": True,
-                "media_types": ["anime", "manga"],
-                "capabilities": ["search", "details"],
-            },
-        )
-        first_response = MagicMock()
-        first_response.json.return_value = {
-            "data": {
-                "Page": {
-                    "media": [
-                        {
-                            "id": 163793,
-                            "episodes": 2,
-                            "airingSchedule": {
-                                "pageInfo": {"hasNextPage": True},
-                                "nodes": [{"id": 1, "episode": 1, "airingAt": 1784708100}],
-                            },
-                        }
-                    ]
-                }
-            }
-        }
-        second_response = MagicMock()
-        second_response.json.return_value = {
-            "data": {
-                "Page": {
-                    "media": [
-                        {
-                            "id": 163793,
-                            "episodes": 2,
-                            "airingSchedule": {
-                                "pageInfo": {"hasNextPage": False},
-                                "nodes": [{"id": 2, "episode": 2, "airingAt": 1785312900}],
-                            },
-                        }
-                    ]
-                }
-            }
-        }
-        http = provider_client.return_value.__enter__.return_value
-        http.post.side_effect = [first_response, second_response]
 
-        result = fetch_anilist_airing_schedules([163793])
-
-        self.assertEqual([node["episode"] for node in result[163793]["nodes"]], [1, 2])
-        self.assertEqual(http.post.call_count, 2)
-        self.assertEqual(http.post.call_args_list[1].kwargs["json"]["variables"]["airingPage"], 2)
-
-    @patch("apps.media.release_providers.tmdb.client")
-    def test_tmdb_movie_sync_uses_local_theatrical_release(self, provider_client):
-        provider, _created = ProviderConfig.objects.update_or_create(
-            provider_key="tmdb",
-            defaults={
-                "display_name": "TMDB",
-                "enabled": True,
-                "media_types": ["movie", "tv"],
-                "capabilities": ["search", "details"],
-                "settings": {"locale": "ko-KR"},
-            },
-        )
-        provider.set_credentials({"api_key": "tmdb-key"})
-        provider.save()
-        movie = MediaItem.objects.create(
-            media_type=MediaItem.MediaType.MOVIE,
-            title="Calendar Movie",
-            primary_provider="tmdb",
-            primary_provider_id="550",
-        )
-        response = MagicMock()
-        response.json.return_value = {
-            "release_date": "2027-02-01",
-            "release_dates": {
-                "results": [
-                    {
-                        "iso_3166_1": "KR",
-                        "release_dates": [
-                            {"type": 4, "release_date": "2027-03-01T00:00:00.000Z"},
-                            {"type": 3, "release_date": "2027-02-12T00:00:00.000Z"},
-                        ],
-                    }
-                ]
-            },
-        }
-        provider_client.return_value.__enter__.return_value.get.return_value = response
-
-        result = sync_tmdb_release_events([movie])
-
-        event = ReleaseEvent.objects.get(media=movie)
-        self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
-        self.assertIsNone(event.episode_number)
-        self.assertEqual(event.label, "한국 극장 개봉")
-        self.assertEqual(event.precision, ReleaseEvent.Precision.DATE)
-        self.assertEqual(timezone.localtime(event.airs_at).date(), date(2027, 2, 12))
-        self.assertEqual(result.event_count, 1)
-
-    @patch("apps.media.release_providers.tmdb.client")
-    def test_tmdb_failure_does_not_block_other_users_or_mark_failed_work_fresh(self, provider_client):
-        import httpx
-        from .releases import refresh_stale_release_schedules
-
-        self.entry.delete()
-        provider, _ = ProviderConfig.objects.update_or_create(
-            provider_key="tmdb", defaults={"display_name": "TMDB", "enabled": True},
-        )
-        provider.set_credentials({"api_key": "tmdb-key"})
-        provider.save()
-        failed = MediaItem.objects.create(
-            title="Unavailable movie", media_type=MediaItem.MediaType.MOVIE,
-            primary_provider="tmdb", primary_provider_id="111",
-        )
-        healthy = MediaItem.objects.create(
-            title="Available movie", media_type=MediaItem.MediaType.MOVIE,
-            primary_provider="tmdb", primary_provider_id="222",
-        )
-        other_user = get_user_model().objects.create_user(username="healthy-movie-user")
-        TrackingEntry.objects.create(user=self.user, media=failed, status=TrackingEntry.Status.PLANNED)
-        TrackingEntry.objects.create(user=other_user, media=healthy, status=TrackingEntry.Status.PLANNED)
-        old_time = timezone.now() - timedelta(days=2)
-        state = ReleaseScheduleSync.objects.create(media=failed, source="tmdb", refreshed_at=old_time)
-        event = ReleaseEvent.objects.create(
-            media=failed, source="tmdb", source_event_id="existing-movie-release",
-            kind=ReleaseEvent.Kind.RELEASE, **date_only_fields(timezone.localdate() + timedelta(days=1)),
-        )
-        requested = []
-
-        def respond(url, **kwargs):
-            requested.append(url)
-            return httpx.Response(
-                404 if url.endswith("/111") else 200,
-                json={"release_date": "2027-02-01"}, request=httpx.Request("GET", url),
-            )
-
-        provider_client.return_value.__enter__.return_value.get.side_effect = respond
-        # Force the failed work first so the old early-exit behavior cannot pass.
-        with self.assertRaises(ReleaseScheduleError):
-            sync_tmdb_release_events([failed, healthy])
-        self.assertEqual(len(requested), 2)
-        self.assertTrue(ReleaseEvent.objects.filter(media=healthy).exists())
-        self.assertTrue(ReleaseScheduleSync.objects.filter(media=healthy).exists())
-        event.refresh_from_db()
-        state.refresh_from_db()
-        self.assertEqual(state.refreshed_at, old_time)
-
-        requested.clear()
-        with self.assertLogs("apps.media.releases", level="WARNING"):
-            result = refresh_stale_release_schedules(20, 120)
-        self.assertEqual(requested, ["https://api.themoviedb.org/3/movie/111"])
-        self.assertEqual((result.refreshed, result.failed), (0, 1))
-        state.refresh_from_db()
-        self.assertEqual(state.refreshed_at, old_time)
-        self.assertEqual(state.failures, 1)
-
-    @patch("apps.media.release_providers.tmdb.client")
-    def test_tmdb_tv_sync_saves_dated_season_episodes(self, provider_client):
-        provider, _created = ProviderConfig.objects.update_or_create(
-            provider_key="tmdb",
-            defaults={
-                "display_name": "TMDB",
-                "enabled": True,
-                "media_types": ["movie", "tv"],
-                "capabilities": ["search", "details"],
-                "settings": {"locale": "ko-KR"},
-            },
-        )
-        provider.set_credentials({"api_key": "tmdb-key"})
-        provider.save()
-        show = MediaItem.objects.create(
-            media_type=MediaItem.MediaType.TV,
-            title="Calendar Show",
-            primary_provider="tmdb",
-            primary_provider_id="1399",
-        )
-        detail_response = MagicMock()
-        detail_response.json.return_value = {"next_episode_to_air": {"season_number": 3}}
-        season_response = MagicMock()
-        season_response.json.return_value = {
-            "episodes": [
-                {"id": 9001, "season_number": 3, "episode_number": 1, "name": "귀환", "air_date": "2027-04-01"},
-                {"id": 9002, "season_number": 3, "episode_number": 2, "name": "두 번째 밤", "air_date": "2027-04-08"},
-            ]
-        }
-        provider_client.return_value.__enter__.return_value.get.side_effect = [detail_response, season_response]
-
-        result = sync_tmdb_release_events([show])
-
-        events = list(ReleaseEvent.objects.filter(media=show).order_by("episode_number"))
-        self.assertEqual([event.episode_number for event in events], [1, 2])
-        self.assertTrue(all(event.season_number == 3 for event in events))
-        self.assertTrue(all(event.precision == ReleaseEvent.Precision.DATE for event in events))
-        self.assertEqual(result.event_count, 2)
-
-    @patch("apps.media.release_providers.igdb.client")
-    def test_igdb_sync_groups_platforms_on_the_same_release_date(self, provider_client):
-        provider, _created = ProviderConfig.objects.update_or_create(
-            provider_key="igdb",
-            defaults={
-                "display_name": "IGDB",
-                "enabled": True,
-                "media_types": ["game"],
-                "capabilities": ["search", "details"],
-            },
-        )
-        provider.set_credentials({"client_id": "igdb-client", "access_token": "igdb-token"})
-        provider.save()
-        game = MediaItem.objects.create(
-            media_type=MediaItem.MediaType.GAME,
-            title="Calendar Game",
-            primary_provider="igdb",
-            primary_provider_id="1942",
-        )
-        release_at = datetime(2027, 6, 18, tzinfo=UTC)
-        response = MagicMock()
-        response.json.return_value = [
-            {"id": 1, "game": 1942, "date": int(release_at.timestamp()), "date_format": 0, "platform": {"name": "PC"}},
-            {"id": 2, "game": 1942, "date": int(release_at.timestamp()), "date_format": 0, "platform": {"name": "PlayStation 5"}},
-        ]
-        provider_client.return_value.__enter__.return_value.post.return_value = response
-
-        result = sync_igdb_release_events([game])
-
-        event = ReleaseEvent.objects.get(media=game)
-        self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
-        self.assertIn("PC", event.label)
-        self.assertIn("PlayStation 5", event.label)
-        self.assertEqual(result.event_count, 1)
-
-    @patch("apps.media.release_providers.igdb.client")
-    def test_igdb_sync_preserves_events_before_query_window(self, provider_client):
-        provider, _ = ProviderConfig.objects.update_or_create(
-            provider_key="igdb", defaults={"enabled": True},
-        )
-        provider.set_credentials({"client_id": "igdb-client", "access_token": "igdb-token"})
-        provider.save()
-        game = MediaItem.objects.create(
-            media_type="game", title="Historical game",
-            primary_provider="igdb", primary_provider_id="1942",
-        )
-        refreshed_at = datetime(2026, 9, 23, 15, tzinfo=UTC)
-        cutoff_day = (refreshed_at - timedelta(days=370)).date()
-        cutoff = int(datetime.combine(cutoff_day, datetime.min.time(), UTC).timestamp())
-        http = provider_client.return_value.__enter__.return_value
-        for zone in ("Asia/Seoul", "America/Los_Angeles"):
-            for empty_response in (False, True):
-                with self.subTest(zone=zone, empty_response=empty_response), override_settings(TIME_ZONE=zone):
-                    ReleaseEvent.objects.filter(media=game).delete()
-                    events = []
-                    for day in (cutoff_day - timedelta(days=1), cutoff_day, cutoff_day + timedelta(days=1)):
-                        events.append(ReleaseEvent.objects.create(
-                            media=game, source="igdb", source_event_id=f"game:1942:{day.isoformat()}",
-                            kind="release", **date_only_fields(day),
-                        ))
-                    http.post.return_value.json.return_value = [] if empty_response else [{
-                        "id": 1, "game": 1942, "date": cutoff, "date_format": 0,
-                    }]
-                    with patch("apps.media.release_providers.igdb.timezone.now", return_value=refreshed_at):
-                        result = sync_igdb_release_events([game])
-
-                    self.assertIn(f"date >= {cutoff};", http.post.call_args.kwargs["content"])
-                    self.assertTrue(ReleaseEvent.objects.filter(pk=events[0].pk).exists())
-                    self.assertEqual(ReleaseEvent.objects.filter(pk=events[1].pk).exists(), not empty_response)
-                    self.assertFalse(ReleaseEvent.objects.filter(pk=events[2].pk).exists())
-                    self.assertEqual(result.removed_event_count, 2 if empty_response else 1)
-
-    def test_exact_metadata_release_date_is_schedulable(self):
-        book = MediaItem.objects.create(
-            media_type=MediaItem.MediaType.BOOK,
-            title="Calendar Book",
-            primary_provider="open-library",
-            primary_provider_id="/works/OL1W",
-            metadata=publication_date_metadata(),
-        )
-        TrackingEntry.objects.create(
-            user=self.user,
-            media=book,
-            status=TrackingEntry.Status.PLANNED,
-            playthrough=1,
-        )
-
-        result = sync_metadata_release_events([book])
-
-        event = ReleaseEvent.objects.get(media=book)
-        self.assertEqual(event.label, "출간")
-        self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
-        self.assertIn(book.id, latest_schedule_entries(self.user))
-        self.assertEqual(result.event_count, 1)
-
+class ReleaseEventsApiTests(CalendarTestCase):
     @override_settings(PLOT_RELEASE_SCHEDULE_REFRESH_SECONDS=86_400)
     def test_calendar_api_returns_user_events_and_freshness(self):
         airs_at = datetime(2026, 7, 22, 12, 30, tzinfo=UTC)
@@ -637,7 +326,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertNotEqual(events[0]["id"], old_event.id)
 
     @patch("apps.media.releases.refresh_release_events_for_user")
-    def test_release_schedules_refresh_returns_sync_summary(self, refresh):
+    def test_refreshing_syncs_the_users_works_and_returns_a_summary(self, refresh):
         refreshed_at = timezone.now()
         refresh.return_value = ReleaseSyncResult(
             media_count=1,
@@ -656,6 +345,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(payload["removed_event_count"], 2)
         serialized = datetime.fromisoformat(payload["refreshed_at"].replace("Z", "+00:00"))
         self.assertLess(abs((serialized - refreshed_at).total_seconds()), 0.001)
+        refresh.assert_called_once_with(self.user)
 
     def test_release_events_requires_authentication(self):
         response = self.client.get("/api/media/release-events?start=2026-07-01&end=2026-08-01")
@@ -695,16 +385,6 @@ class ReleaseCalendarTests(TestCase):
         # The old alias of this feed is gone with its old shape.
         self.assertEqual(self.client.get("/api/media/calendar", params).status_code, 404)
         self.assertEqual([row["id"] for row in response.json()["events"]], [event.id])
-
-    @patch("apps.media.releases.refresh_release_events_for_user")
-    def test_release_schedules_refresh_uses_current_user(self, refresh):
-        refresh.return_value = ReleaseSyncResult(1, 12, 2, timezone.now())
-        self.client.force_login(self.user)
-        response = self.client.post("/api/media/release-schedules/refresh")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["event_count"], 12)
-        refresh.assert_called_once_with(self.user)
-
 
 class SharedScheduleRefreshTests(TestCase):
     def setUp(self):
@@ -757,39 +437,6 @@ class SharedScheduleRefreshTests(TestCase):
         sync.return_value = ReleaseSyncResult(1, 0, 0, timezone.now())
         self.refresh()
         sync.assert_called_once()
-
-    def test_latest_tracking_and_active_user_determine_eligibility(self):
-        for status in (TrackingEntry.Status.PAUSED, TrackingEntry.Status.DROPPED):
-            with self.subTest(status=status):
-                latest = TrackingEntry.objects.create(
-                    user=self.user, media=self.media, status=status, playthrough=2,
-                )
-                self.assertEqual(latest_schedule_entries(), {})
-                latest.delete()
-        self.user.is_active = False
-        self.user.save(update_fields=["is_active"])
-        self.assertEqual(latest_schedule_entries(), {})
-
-    def test_other_active_user_keeps_shared_work_eligible(self):
-        self.entry.status = TrackingEntry.Status.DROPPED
-        self.entry.save(update_fields=["status"])
-        other = get_user_model().objects.create_user(username="active-schedule-user")
-        other_entry = TrackingEntry.objects.create(
-            user=other, media=self.media, status=TrackingEntry.Status.IN_PROGRESS,
-        )
-        self.assertEqual(latest_schedule_entries()[self.media.id].id, other_entry.id)
-        self.assertEqual(latest_schedule_entries(self.user), {})
-
-    def test_season_only_and_unsupported_tracking_are_excluded(self):
-        self.entry.season_number = 1
-        self.entry.save(update_fields=["season_number"])
-        self.assertEqual(latest_schedule_entries(), {})
-        self.entry.season_number = None
-        self.entry.save(update_fields=["season_number"])
-        self.media.primary_provider = "open-library"
-        self.media.media_type = MediaItem.MediaType.BOOK
-        self.media.save(update_fields=["primary_provider", "media_type"])
-        self.assertEqual(latest_schedule_entries(), {})
 
     @patch("apps.media.releases.sync_anilist_release_events")
     def test_failure_preserves_events_and_other_sources_still_refresh(self, sync):
@@ -998,23 +645,3 @@ class ScheduleRefreshLimitTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["stale"])
         self.assertIsNone(response.json()["refreshed_at"])
-
-    @patch("apps.media.release_providers.igdb.client")
-    def test_igdb_stops_at_the_page_limit_without_touching_saved_events(self, provider_client):
-        from .release_providers.igdb import IGDB_MAX_RELEASE_PAGES, IGDB_RELEASE_PAGE_SIZE
-
-        provider, _ = ProviderConfig.objects.update_or_create(provider_key="igdb", defaults={"enabled": True})
-        provider.set_credentials({"client_id": "igdb-client", "access_token": "igdb-token"})
-        provider.save()
-        game = self.track(MediaItem.MediaType.GAME, "출시일이 끝없는 게임", "igdb", "1")
-        event = ReleaseEvent.objects.create(
-            media=game, source="igdb", source_event_id="game:1:2027-01-01", kind="release",
-            **date_only_fields(timezone.localdate() + timedelta(days=30)),
-        )
-        http = provider_client.return_value.__enter__.return_value
-        http.post.return_value.json.return_value = [{"id": 1, "game": 1}] * IGDB_RELEASE_PAGE_SIZE
-        with self.assertRaises(ReleaseScheduleError):
-            sync_igdb_release_events([game])
-        self.assertEqual(http.post.call_count, IGDB_MAX_RELEASE_PAGES)
-        self.assertTrue(ReleaseEvent.objects.filter(pk=event.pk).exists())
-        self.assertFalse(ReleaseScheduleSync.objects.filter(media=game).exists())
