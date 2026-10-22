@@ -313,6 +313,9 @@ class KoreanBookNormalizationTests(SimpleTestCase):
         self.assertEqual(normalize_metadata("kakao-books", "book", self.kakao)["release_date"], "2024-01-02")
         self.assertEqual(normalize_metadata("naver-books", "book", self.naver)["release_date"], "2024-01-03")
 
+    def test_kakao_authors_become_creators(self):
+        self.assertEqual(creator_names(normalize_metadata("kakao-books", "book", self.kakao)), ["Writer"])
+
     def test_legacy_naver_author_line_is_split_and_unescaped(self):
         self.assertEqual(creator_names(normalize_metadata("naver-books", "book", self.naver)), ["Writer", "Editor"])
         marked = normalize_metadata("naver-books", "book", {"author": "<b>Writer</b>^Editor &amp; Co"})
