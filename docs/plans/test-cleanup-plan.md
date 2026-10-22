@@ -5,7 +5,8 @@
 ## 현재 상태
 
 - **프론트**: 끝났다(#193–#200). 새 규칙(상수 베끼기, 같은 경로 표 입력)에 맞춰 한 번 더 걸렀다. 테스트 52개 파일 715개가 모두 Vitest + jsdom + Testing Library로 돌고, 옛 vm 로더와 react-test-renderer는 지웠다. 실행 방법은 [프론트엔드 안내](../../frontend/README.md)에 있다.
-- **다음**: 백엔드 1번 `providers`부터.
+- **백엔드 `providers`**: 끝났다(#202–#204). 테스트를 제공처·주제별 클래스로 나누고 규칙마다 쪼갰으며, 캐시는 mock 대신 locmem에 실제로 저장해 확인한다. 백업 이행 테스트 2개는 media로 옮겼고, IGDB 토큰·검색 캐시 비우기 제한·인기작 요청 오류 테스트를 더했다.
+- **다음**: 백엔드 2번 `media`. `national_library_creators`는 media의 `test_creator_filter_names_match_the_previous_book_parsers`만 기대값으로 쓰므로, 이 테스트를 고칠 때 함수도 지운다.
 
 ## 진행 방식
 
@@ -31,7 +32,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm -T --use
 
 순서(줄 수는 2026-10-23 기준):
 
-1. `providers`: `tests.py`(1,715), `tests_book_details`, `tests_search_sources`, `tests_pagination`. 실제 샘플이 많아 지울 것보다 이름 정리가 중심
+1. ~~`providers`~~: 끝났다(#202–#204)
 2. `media`(약 10,000줄, 여러 PR): `tests.py`(2,189)를 먼저 주제별로 나누고, 일정(`tests_calendar` 1,020, `tests_icalendar`), 이미지(`tests_images` 803), 통계(`tests_activity_stats` 747), 리스트(`tests_smart_lists` 729), 작품 정보 계약(`tests_publication`, `tests_credits`, `tests_media_summary`, `tests_titles`, `tests_details`, `tests_remaining_fields`, `tests_metadata_refresh`), 기록(`tests_tracking_contract`)
 3. `core`: `tests.py`(1,415), `tests_admin`, `tests_auth_posters`
 4. `notifications`: `tests.py`(1,007)

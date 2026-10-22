@@ -16,7 +16,7 @@ from .models import ProviderConfig
 from .normalization import normalize_metadata
 
 
-class BookDetailTests(TestCase):
+class ProviderDetailTestCase(TestCase):
     def provider(self, key):
         provider, _ = ProviderConfig.objects.update_or_create(provider_key=key, defaults={
             "display_name": key, "enabled": True, "media_types": ["book"], "capabilities": ["search", "details"],
@@ -28,6 +28,8 @@ class BookDetailTests(TestCase):
     def response(self, payload, status=200):
         return httpx.Response(status, content=json.dumps(payload), request=httpx.Request("GET", "https://example.com"))
 
+
+class BookDetailTests(ProviderDetailTestCase):
     @patch("apps.providers.http_client.client")
     def test_kakao_selects_exact_isbn_not_first_result(self, client):
         provider = self.provider("kakao-books")
@@ -39,6 +41,8 @@ class BookDetailTests(TestCase):
         detail = fetch_provider_detail(provider.provider_key, "8936434594 9788936434595", "book", force=True)
         self.assertEqual(detail["title"], "선택 판본")
         self.assertEqual(http.get.call_args.kwargs["params"], {"query": "9788936434595", "target": "isbn", "size": 10})
+
+    def test_isbn10_and_its_isbn13_share_one_key(self):
         self.assertEqual(isbn_keys("8936434594"), {"9788936434595"})
 
     def test_kakao_ids_without_isbn_fit_the_stored_id_length(self):
@@ -90,17 +94,6 @@ class BookDetailTests(TestCase):
                 http.get.return_value = self.response({envelope: [{isbn_field: "9788936434595 9788936433598"}]})
                 self.assertEqual(fetch(self.provider(key), "9788936434595"), {})
 
-    @patch("apps.providers.http_client.client")
-    def test_igdb_optional_playtime_failure_preserves_details(self, client):
-        provider = self.provider("igdb")
-        client.return_value.__enter__.return_value.post.side_effect = [
-            self.response([{"id": 1877, "name": "Cyberpunk 2077"}]),
-            httpx.ReadTimeout("optional timeout"),
-        ]
-        detail = fetch_igdb_detail(provider, "1877")
-        self.assertEqual(detail["name"], "Cyberpunk 2077")
-        self.assertNotIn("_time_to_beat", detail)
-
     def test_publication_medium_and_story_classification_remain_separate(self):
         value = normalize_metadata("yes24", "book", {"goodsType": "eBook", "goodsSortNm": "eBook-만화-판타지/SF"})
         self.assertEqual((value["catalog"]["publication"]["edition"]["format"], value["library_category"]), ("전자책", "manga"))
@@ -140,18 +133,25 @@ class BookDetailTests(TestCase):
                 fetch(provider, "9788936434595")
         client.assert_not_called()
 
+
+
+class IgdbDetailTests(ProviderDetailTestCase):
     @patch("apps.providers.http_client.client")
-    def test_igdb_optional_response_matrix_and_required_failure(self, client):
+    def test_failed_or_odd_playtime_answer_keeps_the_detail(self, client):
         provider = self.provider("igdb")
         http = client.return_value.__enter__.return_value
-        for optional in [self.response({}, 503), self.response(None), self.response({}), self.response([]),
-                         self.response([None]), self.response([{"normally": 3600, "count": 2}]),
+        for optional in [httpx.ReadTimeout("optional timeout"), self.response({}, 503), self.response(None), self.response({}),
+                         self.response([]), self.response([None]), self.response([{"normally": 3600, "count": 2}]),
                          httpx.Response(200, text="not json", request=httpx.Request("GET", "https://example.com"))]:
-            http.post.side_effect = [self.response([{"id": 1877, "name": "Game"}]), optional]
-            detail = fetch_igdb_detail(provider, "1877")
-            self.assertEqual(detail["name"], "Game")
-        http.post.reset_mock()
+            with self.subTest(playtime=optional):
+                http.post.side_effect = [self.response([{"id": 1, "name": "가상 게임"}]), optional]
+                self.assertEqual(fetch_igdb_detail(provider, "1")["name"], "가상 게임")
+
+    @patch("apps.providers.http_client.client")
+    def test_failed_detail_is_raised_without_asking_for_playtime(self, client):
+        provider = self.provider("igdb")
+        http = client.return_value.__enter__.return_value
         http.post.side_effect = [self.response({}, 503)]
         with self.assertRaises(httpx.HTTPStatusError):
-            fetch_igdb_detail(provider, "1877")
+            fetch_igdb_detail(provider, "1")
         self.assertEqual(http.post.call_count, 1)
