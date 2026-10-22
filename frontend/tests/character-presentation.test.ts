@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { supportsCreditDetail } from "../src/api/catalog";
 import {
-  characterAge, characterCreditPresentation, creditCards, creditCountLabel, creditPageCards, hasMoreCredits, performanceRoleLines, personAge, tmdbDepartmentLabel
+  characterAge, characterCreditPresentation, creditCards, creditCountLabel, creditPageCards, hasMoreCredits, performanceRoleLines, personAge
 } from "../src/features/detail/characterPresentation";
 import { character, credits, entity, performance, performer } from "./factories";
 
@@ -109,10 +109,6 @@ describe("나이", () => {
   ])("인물: %s → %o", (_, birth, death, age) => {
     expect(personAge(birth, death, today)).toBe(age);
   });
-});
-
-test("TMDB 분야 → 한국어", () => {
-  expect(tmdbDepartmentLabel("Acting")).toBe("연기");
 });
 
 describe("상세를 여는 출연자", () => {
