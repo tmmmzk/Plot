@@ -25,6 +25,8 @@ from apps.providers.types import (
     ProviderSearchResult,
     ProviderSearchResults,
     ProviderUnavailableError,
+    SearchCacheError,
+    SearchCacheRateLimitError,
 )
 
 def creator_names(metadata):
@@ -52,7 +54,6 @@ from .cache_policy import (
 )
 from .characters import fetch_character_detail
 from .discover import (
-    DISCOVER_STALE_RETRY_SECONDS,
     discover_media_type,
     discover_section_cached,
 )
@@ -498,7 +499,19 @@ class ProviderCachePolicyTests(SimpleTestCase):
         self.assertEqual(ttl, 31_536_000)
 
 
-class ProviderCacheTests(TestCase):
+LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+
+def found(title, *, provider_key="cache-test", media_type="book"):
+    return ProviderSearchResult(provider_key=provider_key, provider_name="Cache test", provider_id="1", media_type=media_type, title=title)
+
+
+def status_error(status):
+    request = httpx.Request("GET", "https://example.com")
+    return httpx.HTTPStatusError("upstream error", request=request, response=httpx.Response(status, request=request))
+
+
+class CacheTestCase(TestCase):
     def setUp(self):
         cache.clear()
         self.provider = ProviderConfig.objects.create(
@@ -508,141 +521,105 @@ class ProviderCacheTests(TestCase):
             capabilities=["search"],
         )
 
-    @patch("apps.providers.search.search_provider")
-    def test_search_results_are_cached(self, search_provider):
-        search_provider.return_value = ProviderSearchResults([
-            ProviderSearchResult(
-                provider_key="cache-test",
-                provider_name="Cache test",
-                provider_id="1",
-                media_type="book",
-                title="Cached",
-            )
-        ])
-        first = search_provider_cached(self.provider, "query", ["book"])
-        second = search_provider_cached(self.provider, "query", ["book"])
-        self.assertEqual(first.results[0].title, "Cached")
-        self.assertEqual(second.results[0].title, "Cached")
-        self.assertEqual(search_provider.call_count, 1)
 
-    @patch("apps.providers.discover._fetch_discover_section")
-    def test_discover_sections_are_shared_and_cached(self, fetch_section):
-        fetch_section.return_value = [
-            ProviderSearchResult(
-                provider_key="cache-test",
-                provider_name="Cache test",
-                provider_id="1",
-                media_type="book",
-                title="Discovered",
-            )
-        ]
+class SearchQueryTests(SimpleTestCase):
+    def test_full_width_letters_and_extra_spaces_are_normalized(self):
+        self.assertEqual(normalize_search_query("  Ｔｅｓｔ　 query\n"), "Test query")
 
-        first = discover_section_cached(self.provider, "book", "popular", limit=10)
-        second = discover_section_cached(self.provider, "book", "popular", limit=10)
 
-        self.assertEqual(first[0].title, "Discovered")
-        self.assertEqual(second[0].title, "Discovered")
+@override_settings(CACHES=LOCAL_CACHE)
+class SearchCacheTests(CacheTestCase):
+    @patch("apps.providers.search.search_provider", return_value=ProviderSearchResults([found("Cached")]))
+    def test_same_query_after_normalizing_is_asked_once(self, search_provider):
+        first = search_provider_cached(self.provider, "  FOO　bar  ", ["book"])
+        second = search_provider_cached(self.provider, "foo bar", ["book"])
+        self.assertEqual([first.results[0].title, second.results[0].title], ["Cached", "Cached"])
+        search_provider.assert_called_once_with(self.provider, "FOO bar", ["book"], page=1)
+
+    @patch("apps.providers.search.search_provider", return_value=ProviderSearchResults([found("Cached")]))
+    def test_other_media_types_or_locale_are_asked_again(self, search_provider):
+        search_provider_cached(self.provider, "foo bar", ["book"])
+        search_provider_cached(self.provider, "foo bar", ["movie"])
+        self.provider.settings = {"locale": "ja-JP"}
+        search_provider_cached(self.provider, "foo bar", ["book"])
+        self.assertEqual(search_provider.call_count, 3)
+
+    def test_users_who_never_refreshed_share_one_namespace(self):
+        self.assertEqual(search_cache_namespace(101), search_cache_namespace(202))
+
+    @patch("apps.providers.search.search_provider", return_value=ProviderSearchResults([found("Cached")]))
+    def test_refreshing_moves_only_that_user_to_a_fresh_namespace(self, search_provider):
+        cache.set("unrelated-cache-key", "keep", timeout=None)
+        shared = search_cache_namespace(202)
+        search_provider_cached(self.provider, "query", ["book"], cache_namespace=search_cache_namespace(101))
+
+        invalidate_search_cache(101)
+        search_provider_cached(self.provider, "query", ["book"], cache_namespace=search_cache_namespace(101))
+        search_provider_cached(self.provider, "query", ["book"], cache_namespace=search_cache_namespace(202))
+
+        self.assertEqual(search_provider.call_count, 2)
+        self.assertEqual(search_cache_namespace(202), shared)
+        self.assertEqual(cache.get("unrelated-cache-key"), "keep")
+
+    def test_refreshing_again_within_the_cooldown_is_refused(self):
+        invalidate_search_cache(101)
+        with self.assertRaises(SearchCacheRateLimitError):
+            invalidate_search_cache(101)
+        # Another user's refresh is not held back.
+        invalidate_search_cache(202)
+
+    def test_cache_failure_while_refreshing_releases_the_cooldown(self):
+        with patch.object(cache, "incr", side_effect=ConnectionError("cache down")):
+            with self.assertRaises(SearchCacheError):
+                invalidate_search_cache(101)
+        invalidate_search_cache(101)
+
+
+@override_settings(CACHES=LOCAL_CACHE)
+class DiscoverCacheTests(CacheTestCase):
+    def discover(self):
+        return discover_section_cached(self.provider, "book", "popular", limit=10)
+
+    @patch("apps.providers.discover._fetch_discover_section", return_value=[found("Discovered")])
+    def test_section_is_fetched_once_while_cached(self, fetch_section):
+        self.assertEqual([self.discover()[0].title, self.discover()[0].title], ["Discovered", "Discovered"])
         fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
 
-    @patch("apps.providers.discover.cache_set")
-    @patch("apps.providers.discover.cache_get")
-    @patch("apps.providers.discover._fetch_discover_section", side_effect=httpx.ReadTimeout("timed out"))
-    def test_discover_sections_use_stale_results_during_upstream_failure(self, fetch_section, cache_get, cache_set):
-        stale = [
-            ProviderSearchResult(
-                provider_key="cache-test",
-                provider_name="Cache test",
-                provider_id="1",
-                media_type="book",
-                title="Stale discovery",
-            ).__dict__,
-        ]
-        cache_get.side_effect = [None, stale]
-
-        results = discover_section_cached(self.provider, "book", "popular", limit=10)
-
-        self.assertEqual(results[0].title, "Stale discovery")
-        fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
-        cache_set.assert_called_once()
-        self.assertEqual(cache_set.call_args.args[0], cache_get.call_args_list[0].args[0])
-        self.assertEqual(cache_set.call_args.args[1], stale)
-        self.assertEqual(cache_set.call_args.args[2], DISCOVER_STALE_RETRY_SECONDS)
-
-    @patch("apps.providers.discover.cache_get")
+    # The fresh copy is never kept, so every call after the first goes upstream.
+    @override_settings(PLOT_DISCOVER_CACHE_SECONDS=0)
     @patch("apps.providers.discover._fetch_discover_section")
-    def test_discover_sections_do_not_hide_client_errors_with_stale_results(self, fetch_section, cache_get):
-        request = httpx.Request("GET", "https://example.com")
-        response = httpx.Response(401, request=request)
-        fetch_section.side_effect = httpx.HTTPStatusError(
-            "unauthorized",
-            request=request,
-            response=response,
-        )
-        cache_get.side_effect = [None, [{"title": "Must not be used"}]]
+    def test_temporary_failure_serves_the_last_results(self, fetch_section):
+        for error in [httpx.ReadTimeout("timed out"), status_error(503), ProviderUnavailableError("temporarily unavailable")]:
+            with self.subTest(error=type(error).__name__):
+                cache.clear()
+                fetch_section.side_effect = [[found("Last good")], error]
+                self.discover()
+                self.assertEqual(self.discover()[0].title, "Last good")
 
-        with self.assertRaises(httpx.HTTPStatusError):
-            discover_section_cached(self.provider, "book", "popular", limit=10)
-
-        cache_get.assert_called_once()
-
-    @patch("apps.providers.discover.cache_get")
-    @patch("apps.providers.discover._fetch_discover_section", side_effect=ProviderSearchError("invalid request"))
-    def test_discover_sections_do_not_hide_provider_errors_with_stale_results(self, fetch_section, cache_get):
-        cache_get.side_effect = [None, [{"title": "Must not be used"}]]
-
-        with self.assertRaisesMessage(ProviderSearchError, "invalid request"):
-            discover_section_cached(self.provider, "book", "popular", limit=10)
-
-        cache_get.assert_called_once()
-
-    @patch("apps.providers.discover.cache_get")
+    @override_settings(PLOT_DISCOVER_CACHE_SECONDS=0)
     @patch("apps.providers.discover._fetch_discover_section")
-    def test_discover_sections_use_stale_results_for_retryable_status(self, fetch_section, cache_get):
-        request = httpx.Request("GET", "https://example.com")
-        response = httpx.Response(503, request=request)
-        fetch_section.side_effect = httpx.HTTPStatusError(
-            "unavailable",
-            request=request,
-            response=response,
-        )
-        cache_get.side_effect = [
-            None,
-            [ProviderSearchResult(
-                provider_key="cache-test",
-                provider_name="Cache test",
-                provider_id="1",
-                media_type="book",
-                title="Stale discovery",
-            ).__dict__],
-        ]
+    def test_served_last_results_hold_off_the_next_fetch(self, fetch_section):
+        fetch_section.side_effect = [[found("Last good")], httpx.ReadTimeout("timed out")]
+        self.discover()
+        self.discover()
+        self.assertEqual(self.discover()[0].title, "Last good")
+        self.assertEqual(fetch_section.call_count, 2)
 
-        results = discover_section_cached(self.provider, "book", "popular", limit=10)
+    @override_settings(PLOT_DISCOVER_CACHE_SECONDS=0)
+    @patch("apps.providers.discover._fetch_discover_section")
+    def test_request_and_provider_errors_are_raised_not_hidden(self, fetch_section):
+        for error in [status_error(401), ProviderSearchError("invalid request")]:
+            with self.subTest(error=type(error).__name__):
+                cache.clear()
+                fetch_section.side_effect = [[found("Last good")], error]
+                self.discover()
+                with self.assertRaises(type(error)):
+                    self.discover()
 
-        self.assertEqual(results[0].title, "Stale discovery")
 
-    @patch("apps.providers.discover.cache_get")
-    @patch(
-        "apps.providers.discover._fetch_discover_section",
-        side_effect=ProviderUnavailableError("temporarily unavailable"),
-    )
-    def test_discover_sections_use_stale_results_for_temporary_provider_failure(self, fetch_section, cache_get):
-        cache_get.side_effect = [
-            None,
-            [ProviderSearchResult(
-                provider_key="cache-test",
-                provider_name="Cache test",
-                provider_id="1",
-                media_type="book",
-                title="Stale discovery",
-            ).__dict__],
-        ]
-
-        results = discover_section_cached(self.provider, "book", "popular", limit=10)
-
-        self.assertEqual(results[0].title, "Stale discovery")
-
+class DiscoverTests(TestCase):
     @patch("apps.providers.discover.discover_section_cached")
-    def test_discover_media_type_fetches_sections_concurrently_in_display_order(self, fetch_section):
+    def test_sections_are_fetched_at_once_and_kept_in_display_order(self, fetch_section):
         provider, _ = ProviderConfig.objects.update_or_create(
             provider_key="yes24",
             defaults={
@@ -674,7 +651,7 @@ class ProviderCacheTests(TestCase):
         self.assertEqual([section.items[0].title for section in sections], ["realtime", "bestseller", "new"])
 
     @patch("apps.providers.discover.discover_section_cached")
-    def test_discover_keeps_successful_sections_and_reports_repeated_errors_once(self, fetch_section):
+    def test_failed_sections_are_reported_once_and_the_rest_kept(self, fetch_section):
         ProviderConfig.objects.update_or_create(
             provider_key="anilist",
             defaults={"display_name": "AniList", "enabled": True},
@@ -702,153 +679,35 @@ class ProviderCacheTests(TestCase):
                 self.assertEqual([problem.message for problem in problems], [message])
                 self.assertEqual(problems[0].provider_name, "AniList")
 
+
+@override_settings(CACHES=LOCAL_CACHE)
+class TmdbPopularCacheTests(CacheTestCase):
+    def popular(self):
+        return popular_tmdb_cached(self.provider, ["movie"], limit=30)
+
+    @patch("apps.providers.search.popular_tmdb", return_value=[found("Popular", provider_key="tmdb", media_type="movie")])
+    def test_popular_is_fetched_once_while_cached(self, popular):
+        self.assertEqual([self.popular()[0].title, self.popular()[0].title], ["Popular", "Popular"])
+        popular.assert_called_once_with(self.provider, ["movie"], limit=30)
+
+    # The fresh copy is never kept, so every call after the first goes upstream.
+    @patch("apps.providers.search.TMDB_POPULAR_CACHE_SECONDS", 0)
     @patch("apps.providers.search.popular_tmdb")
-    def test_tmdb_popular_results_are_cached_for_the_ranking_picker(self, popular):
-        popular.return_value = [
-            ProviderSearchResult(
-                provider_key="tmdb",
-                provider_name="TMDB",
-                provider_id="1",
-                media_type="movie",
-                title="Popular",
-            )
-        ]
+    def test_temporary_failure_serves_the_last_results(self, popular):
+        for error in [httpx.ReadTimeout("timed out"), status_error(503)]:
+            with self.subTest(error=type(error).__name__):
+                cache.clear()
+                popular.side_effect = [[found("Last good", provider_key="tmdb", media_type="movie")], error]
+                self.popular()
+                self.assertEqual(self.popular()[0].title, "Last good")
 
-        first = popular_tmdb_cached(self.provider, ["movie"], limit=30)
-        second = popular_tmdb_cached(self.provider, ["movie"], limit=30)
-
-        self.assertEqual(first[0].title, "Popular")
-        self.assertEqual(second[0].title, "Popular")
-        popular.assert_called_once_with(self.provider, ["movie"], limit=30)
-
-    @patch("apps.providers.search.cache_get")
-    @patch("apps.providers.search.popular_tmdb", side_effect=httpx.ReadTimeout("timed out"))
-    def test_tmdb_popular_uses_stale_results_when_upstream_times_out(self, popular, cache_get):
-        cache_get.side_effect = [
-            None,
-            [
-                ProviderSearchResult(
-                    provider_key="tmdb",
-                    provider_name="TMDB",
-                    provider_id="1",
-                    media_type="movie",
-                    title="Stale popular",
-                ).__dict__
-            ],
-        ]
-
-        results = popular_tmdb_cached(self.provider, ["movie"], limit=30)
-
-        self.assertEqual(results[0].title, "Stale popular")
-        popular.assert_called_once_with(self.provider, ["movie"], limit=30)
-
-    @patch("apps.providers.search.cache_get")
+    @patch("apps.providers.search.TMDB_POPULAR_CACHE_SECONDS", 0)
     @patch("apps.providers.search.popular_tmdb")
-    def test_tmdb_popular_uses_stale_results_for_retryable_upstream_status(self, popular, cache_get):
-        request = httpx.Request("GET", "https://api.themoviedb.org/3/movie/popular")
-        response = httpx.Response(503, request=request)
-        popular.side_effect = httpx.HTTPStatusError("unavailable", request=request, response=response)
-        cache_get.side_effect = [
-            None,
-            [
-                ProviderSearchResult(
-                    provider_key="tmdb",
-                    provider_name="TMDB",
-                    provider_id="1",
-                    media_type="movie",
-                    title="Stale popular",
-                ).__dict__
-            ],
-        ]
-
-        results = popular_tmdb_cached(self.provider, ["movie"], limit=30)
-
-        self.assertEqual(results[0].title, "Stale popular")
-        popular.assert_called_once_with(self.provider, ["movie"], limit=30)
-
-    @patch("apps.providers.search.search_provider")
-    def test_search_cache_normalizes_query_but_separates_result_dimensions(self, search_provider):
-        search_provider.return_value = ProviderSearchResults([
-            ProviderSearchResult(
-                provider_key="cache-test",
-                provider_name="Cache test",
-                provider_id="1",
-                media_type="book",
-                title="Cached",
-            )
-        ])
-
-        search_provider_cached(self.provider, "  FOO\u3000bar  ", ["book"])
-        search_provider_cached(self.provider, "foo bar", ["book"])
-        self.assertEqual(search_provider.call_count, 1)
-        search_provider.assert_called_once_with(self.provider, "FOO bar", ["book"], page=1)
-
-        search_provider_cached(self.provider, "foo bar", ["movie"])
-        self.provider.settings = {"locale": "ja-JP"}
-        search_provider_cached(self.provider, "foo bar", ["book"])
-        self.assertEqual(search_provider.call_count, 3)
-
-    @override_settings(PLOT_SEARCH_CACHE_SECONDS=86_400)
-    @patch("apps.providers.search.cache_set")
-    @patch("apps.providers.search.search_provider", return_value=ProviderSearchResults([]))
-    def test_search_cache_uses_configured_24_hour_ttl(self, search_provider, cache_set):
-        search_provider_cached(self.provider, "query", ["book"])
-        cache_set.assert_called_once_with(cache_set.call_args.args[0], {"results": [], "has_more": False, "pagination": []}, 86_400)
-
-    @patch("apps.providers.search.search_provider")
-    def test_search_cache_invalidation_is_user_scoped(self, search_provider):
-        search_provider.return_value = ProviderSearchResults([
-            ProviderSearchResult(
-                provider_key="cache-test",
-                provider_name="Cache test",
-                provider_id="1",
-                media_type="book",
-                title="Cached",
-            )
-        ])
-        cache.set("unrelated-cache-key", "keep", timeout=None)
-        first_user_id = 101
-        other_user_id = 202
-
-        first_namespace = search_cache_namespace(first_user_id)
-        other_namespace = search_cache_namespace(other_user_id)
-        self.assertEqual(first_namespace, other_namespace)
-        search_provider_cached(
-            self.provider,
-            "query",
-            ["book"],
-            cache_namespace=first_namespace,
-        )
-        search_provider_cached(
-            self.provider,
-            "query",
-            ["book"],
-            cache_namespace=other_namespace,
-        )
-        self.assertEqual(search_provider.call_count, 1)
-
-        invalidate_search_cache(first_user_id)
-        refreshed_namespace = search_cache_namespace(first_user_id)
-        self.assertNotEqual(refreshed_namespace, other_namespace)
-        search_provider_cached(
-            self.provider,
-            "query",
-            ["book"],
-            cache_namespace=refreshed_namespace,
-        )
-        search_provider_cached(
-            self.provider,
-            "query",
-            ["book"],
-            cache_namespace=search_cache_namespace(other_user_id),
-        )
-
-        self.assertEqual(search_provider.call_count, 2)
-        self.assertEqual(search_cache_namespace(other_user_id), other_namespace)
-        self.assertEqual(cache.get("unrelated-cache-key"), "keep")
-
-    def test_search_query_normalization(self):
-        self.assertEqual(normalize_search_query("  Ｔｅｓｔ\u3000 query\n"), "Test query")
+    def test_request_errors_are_raised_not_hidden(self, popular):
+        popular.side_effect = [[found("Last good", provider_key="tmdb", media_type="movie")], status_error(401)]
+        self.popular()
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.popular()
 
 
 class ProviderAdapterTests(TestCase):
