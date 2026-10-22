@@ -342,8 +342,10 @@
   color: var(--muted);
 }
 
+/* Its edit target covers the card from inside; isolated, it rises over the card alone. */
 .recordCard {
   position: relative;
+  isolation: isolate;
   display: grid;
   align-content: center;
   flex: 0 0 min(280px, calc(100% - var(--rail-peek)));

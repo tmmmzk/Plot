@@ -3,9 +3,11 @@
 @layer base, components;
 
 @layer components {
+  /* Its edge fades sit over the cards; isolated, they rise only within the rail, never over a popover from above it. */
   .frame {
     position: relative;
     min-width: 0;
+    isolation: isolate;
   }
 
   .group {
@@ -219,6 +221,7 @@
 
   .fadeFrame {
     position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     min-height: 0;
