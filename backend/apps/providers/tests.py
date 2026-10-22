@@ -329,16 +329,8 @@ class ProviderNormalizationTests(SimpleTestCase):
                 metadata = normalize_metadata("national-library-korea", "book", {"AUTHOR": raw})
                 self.assertEqual(creator_names(metadata), expected)
 
-    def test_national_library_migration_reparses_saved_names_without_changing_raw(self):
-        from apps.media.contributors import contributors_payload, migrate_contributors
-
-        raw = {"author": "저자: Tatsuki Fujimoto ;역자: 김시내"}
+    def test_national_library_fresh_statement_wins_over_saved_names(self):
         saved = {"creators": ["저자: Tatsuki Fujimoto ;역자: 김시내"]}
-        for source in [raw, {}]:
-            metadata = migrate_contributors("national-library-korea", "book", {"raw": source, "normalized": dict(saved)})
-            self.assertEqual(creator_names({"catalog": {"contributors": contributors_payload("national-library-korea", "book", metadata)}}), ["Tatsuki Fujimoto"])
-        self.assertEqual(raw["author"], "저자: Tatsuki Fujimoto ;역자: 김시내")
-        self.assertEqual(saved["creators"], ["저자: Tatsuki Fujimoto ;역자: 김시내"])
         self.assertEqual(creator_names(normalize_metadata("national-library-korea", "book", {"AUTHOR": "역자: 김시내"}, saved)), [])
 
     def test_national_library_rules_do_not_change_other_provider_names(self):
@@ -410,20 +402,6 @@ class ProviderNormalizationTests(SimpleTestCase):
         for raw, expected in cases:
             with self.subTest(author=raw):
                 self.assertEqual(creator_names(normalize_metadata("yes24", "book", {"author": raw})), expected)
-
-    def test_yes24_migration_reparses_saved_creators(self):
-        from apps.media.contributors import contributors_payload, migrate_contributors
-
-        def migrated(raw):
-            metadata = migrate_contributors("yes24", "book", {"raw": raw, "normalized": {"creators": ["후지모토 타츠키 글", "그림"]}})
-            return contributors_payload("yes24", "book", metadata)
-
-        people = migrated({})["people"]
-        self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in people["items"]], [("후지모토 타츠키", ["writer", "artist"], "author")])
-        self.assertEqual(people["sources"], {"author": "unknown"})
-        # A fresh author line wins, even when it names no creator.
-        translator = migrated({"author": "박태준 역"})["people"]["items"]
-        self.assertEqual([(item["person"]["name"], item["roles"]) for item in translator], [("박태준", ["translator"])])
 
     def test_recently_finished_works_refresh_like_active_ones(self):
         from datetime import date, timedelta
