@@ -34,6 +34,12 @@ export const works = {
   othersOnly: "안녕 에리"
 } as const;
 
+/**
+ * Signs in with an authenticator code after the password, so no session is saved for it up front.
+ * The secret is the test value seed_e2e stores for it.
+ */
+export const twoFactorAccount = { email: "guarded@e2e.test", secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" } as const;
+
 /** The empty account's seeded list and the work in it. */
 export const emptyAccountList = { title: "나중에 볼 것", work: works.editable } as const;
 

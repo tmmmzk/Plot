@@ -186,6 +186,19 @@ export class PlotApi {
     }
   }
 
+  /** A manual list holding the works of these records, in order. */
+  async createList(title: string, entries: Pick<Entry, "item">[] = []): Promise<number> {
+    const headers = { "X-CSRFToken": await csrfToken(this.request) };
+    const created = await this.request.post("/api/media/lists", { data: { title, description: "", kind: "manual" }, headers });
+    expect(created.status(), await created.text()).toBe(200);
+    const { id } = await created.json() as { id: number };
+    for (const entry of entries) {
+      const added = await this.request.post(`/api/media/lists/${id}/items/${entry.item.id}`, { headers });
+      expect(added.status(), await added.text()).toBe(200);
+    }
+    return id;
+  }
+
   /** A smart list holding what matches `conditions`, newest change first. */
   async createSmartList(title: string, conditions: Record<string, unknown>[]): Promise<number> {
     const headers = { "X-CSRFToken": await csrfToken(this.request) };

@@ -1,0 +1,100 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+import { works } from "./data";
+
+// Lists change from other screens than their own: a work's detail adds to them, and the list screen
+// takes works out. Each change must reach the other screens' cached copies.
+
+async function openMovie(page: Page, title: string) {
+  await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^영화 \d+$/ }).click();
+  await page.getByRole("main").getByRole("button", { name: title }).click();
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+}
+
+function openLists(page: Page) {
+  return page.getByRole("navigation", { name: "계정 및 설정" }).getByRole("button", { name: "리스트" }).click();
+}
+
+test("a work added from its detail shows in the list already loaded, and taking it out there frees it in the detail", async ({ page, api }) => {
+  const title = "주말에 볼 영화";
+  await api.deleteLists([title]);
+  const listId = await api.createList(title);
+  const entry = await api.entry(works.editable);
+  const card = page.getByRole("button", { name: new RegExp(`^${title}`) });
+  const listed = page.getByRole("main").getByRole("listitem").filter({ hasText: works.editable });
+
+  // Load the index and the list first, so both are cached when the work is added from its detail.
+  await page.goto("/lists");
+  await expect(card).toContainText("0개 항목");
+  await card.click();
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(page.getByText("아직 추가한 작품이 없습니다.")).toBeVisible();
+  await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
+
+  await openMovie(page, works.editable);
+  await page.getByRole("button", { name: "리스트에 추가" }).click();
+  const dialog = page.getByRole("dialog", { name: "리스트에 추가" });
+  const option = dialog.getByRole("listitem").filter({ hasText: title });
+  // The header's close button and the one under the lists have the same name; this is the one below.
+  const close = dialog.getByRole("button", { name: "닫기" }).last();
+  const added = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items/${entry.item.id}`);
+  await option.getByRole("button", { name: "추가" }).click();
+  expect((await added).status()).toBe(200);
+  await expect(option.getByRole("button", { name: "추가됨" })).toBeDisabled();
+  await close.click();
+  await expect(dialog).toBeHidden();
+
+  await openLists(page);
+  await expect(card).toContainText("1개 항목");
+  await card.click();
+  await expect(listed).toBeVisible();
+
+  // The first save of the works fails; the editor keeps the change, and saving again goes through.
+  let failed = false;
+  await page.route((url) => url.pathname === `/api/media/lists/${listId}/items`, async (route) => {
+    if (route.request().method() !== "PUT" || failed) return route.fallback();
+    failed = true;
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "저장하지 못했습니다" }) });
+  });
+  await page.getByRole("button", { name: "관리" }).click();
+  await page.getByRole("button", { name: `${works.editable} 빼기` }).click();
+  const save = page.getByRole("button", { name: "저장", exact: true });
+  await save.click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("button", { name: `${works.editable} 빼기` })).toHaveCount(0);
+  const saved = page.waitForResponse((response) =>
+    response.request().method() === "PUT" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items`);
+  await save.click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByText("아직 추가한 작품이 없습니다.")).toBeVisible();
+
+  await openMovie(page, works.editable);
+  await page.getByRole("button", { name: "리스트에 추가" }).click();
+  await expect(option.getByRole("button", { name: "추가" })).toBeEnabled();
+  await close.click();
+  await expect(dialog).toBeHidden();
+  expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
+});
+
+test("a new list opens once its dialog closes, and a deleted one goes back to an index without it", async ({ page, api }) => {
+  const title = "새로 만든 리스트";
+  await api.deleteLists([title]);
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "새 리스트" }).click();
+  const create = page.getByRole("dialog", { name: "새 리스트" });
+  await create.getByLabel("제목").fill(title);
+  await create.getByRole("button", { name: "변경 저장" }).click();
+  await expect(create).toBeHidden();
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/lists\/\d+$/);
+
+  await page.getByRole("button", { name: "삭제", exact: true }).click();
+  const remove = page.getByRole("dialog", { name: "리스트 삭제" });
+  await remove.getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(remove).toBeHidden();
+  await expect(page.getByRole("heading", { name: "리스트", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/lists$/);
+  await expect(page.getByRole("button", { name: new RegExp(`^${title}`) })).toHaveCount(0);
+});
