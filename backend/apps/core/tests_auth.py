@@ -179,7 +179,7 @@ class LoginAttemptReservationTests(TestCase):
         self.assertEqual(client_address(request), "203.0.113.10")
 
 
-class AccountSecurityApiTests(TestCase):
+class AccountSecurityApiTestCase(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
             username="secure-user",
@@ -209,213 +209,201 @@ class AccountSecurityApiTests(TestCase):
             {"current_password": "Strong-pass-123"},
         )
 
-    def test_sensitive_actions_require_recent_authentication_and_sudo_expires(self):
-        status = self.client.get("/api/auth/security")
-        self.assertEqual(status.status_code, 200)
-        self.assertIsNone(status.json()["sudo_mode_expires_at"])
-        self.assertEqual(self.post("/api/auth/security/totp/setup").status_code, 403)
-
-        old_session_key = self.client.session.session_key
-        self.assertEqual(
-            self.post("/api/auth/security/sudo", {"current_password": "wrong"}).status_code,
-            400,
-        )
-        authenticated = self.enter_sudo_with_password()
-        self.assertEqual(authenticated.status_code, 200)
-        self.assertIsNotNone(authenticated.json()["sudo_mode_expires_at"])
-        self.assertNotEqual(self.client.session.session_key, old_session_key)
-        self.assertEqual(self.post("/api/auth/security/totp/setup").status_code, 200)
-
+    def expire_sudo(self):
         session = self.client.session
         sudo_state = session[SECURITY_SUDO_SESSION_KEY]
         sudo_state["issued_at"] -= 301
         session[SECURITY_SUDO_SESSION_KEY] = sudo_state
         session.save()
+
+
+class RecentSignInApiTests(AccountSecurityApiTestCase):
+    def test_security_changes_need_a_recent_sign_in(self):
+        status = self.client.get("/api/auth/security")
+        self.assertEqual(status.status_code, 200)
+        self.assertIsNone(status.json()["sudo_mode_expires_at"])
+        self.assertEqual(self.post("/api/auth/security/totp/setup").status_code, 403)
+
+    def test_signing_in_again_takes_the_right_password_and_a_new_session(self):
+        old_session_key = self.client.session.session_key
+        self.assertEqual(self.post("/api/auth/security/sudo", {"current_password": "wrong"}).status_code, 400)
+
+        authenticated = self.enter_sudo_with_password()
+
+        self.assertEqual(authenticated.status_code, 200)
+        self.assertIsNotNone(authenticated.json()["sudo_mode_expires_at"])
+        self.assertNotEqual(self.client.session.session_key, old_session_key)
+        self.assertEqual(self.post("/api/auth/security/totp/setup").status_code, 200)
+
+    def test_a_recent_sign_in_runs_out_after_five_minutes(self):
+        self.assertEqual(self.enter_sudo_with_password().status_code, 200)
+        self.expire_sudo()
         self.assertEqual(self.post("/api/auth/security/totp/setup").status_code, 403)
         self.assertIsNone(self.client.get("/api/auth/security").json()["sudo_mode_expires_at"])
 
-    def test_enabled_totp_requires_password_and_second_factor_and_cannot_reuse_totp(self):
-        secret = pyotp.random_base32()
-        security = UserSecurity.objects.create(
-            user=self.user,
-            totp_secret_encrypted=encrypt_secret(secret),
-            totp_confirmed_at=timezone.now(),
-        )
-        code = pyotp.TOTP(secret).now()
-        self.assertEqual(
-            self.post(
-                "/api/auth/security/sudo",
-                {"current_password": "Strong-pass-123"},
-            ).status_code,
-            400,
-        )
-        self.assertEqual(
-            self.post("/api/auth/security/sudo", {"code": code}).status_code,
-            400,
-        )
-        self.assertEqual(
-            self.post(
-                "/api/auth/security/sudo",
-                {"current_password": "wrong", "code": code},
-            ).status_code,
-            400,
-        )
-        authenticated = self.post(
-            "/api/auth/security/sudo",
-            {"current_password": "Strong-pass-123", "code": code},
-        )
-        self.assertEqual(authenticated.status_code, 200)
-
-        session = self.client.session
-        session.pop(SECURITY_SUDO_SESSION_KEY, None)
-        session.save()
-        reused = self.post(
-            "/api/auth/security/sudo",
-            {"current_password": "Strong-pass-123", "code": code},
-        )
-        self.assertEqual(reused.status_code, 409)
-        self.assertIn("이미 사용한 인증 코드", reused.json()["detail"])
-
-        security.refresh_from_db()
-        security.recovery_code_hashes = [make_password("ABCDE12345")]
-        security.save(update_fields=["recovery_code_hashes", "updated_at"])
-        recovered = self.post(
-            "/api/auth/security/sudo",
-            {"current_password": "Strong-pass-123", "code": "ABCDE-12345"},
-        )
-        self.assertEqual(recovered.status_code, 200)
-        security.refresh_from_db()
-        self.assertEqual(security.recovery_code_hashes, [])
-
-    def test_passkey_sudo_can_authorize_its_own_deletion(self):
-        passkey = PasskeyCredential.objects.create(
-            user=self.user,
-            credential_id=b"sudo-credential",
-            public_key=b"public-key",
-            name="삭제할 패스키",
-        )
+    def test_signing_in_again_with_a_passkey_can_authorize_deleting_it(self):
+        passkey = PasskeyCredential.objects.create(user=self.user, credential_id=b"sudo-credential", public_key=b"public-key", name="삭제할 패스키")
         encoded = base64.urlsafe_b64encode(bytes(passkey.credential_id)).rstrip(b"=").decode("ascii")
 
         options = self.post("/api/auth/security/sudo/passkeys/options")
         self.assertEqual(options.status_code, 200)
-        self.assertEqual(
-            [credential["id"] for credential in options.json()["allowCredentials"]],
-            [encoded],
-        )
+        self.assertEqual([credential["id"] for credential in options.json()["allowCredentials"]], [encoded])
         verification = SimpleNamespace(
-            new_sign_count=1,
-            credential_device_type=SimpleNamespace(value="multi_device"),
-            credential_backed_up=True,
+            new_sign_count=1, credential_device_type=SimpleNamespace(value="multi_device"), credential_backed_up=True,
         )
         with patch("apps.core.security_api.verify_authentication_response", return_value=verification):
-            authenticated = self.post(
-                "/api/auth/security/sudo/passkeys",
-                {"credential": {"id": encoded, "rawId": encoded}},
-            )
+            authenticated = self.post("/api/auth/security/sudo/passkeys", {"credential": {"id": encoded, "rawId": encoded}})
         self.assertEqual(authenticated.status_code, 200)
 
-        deleted = self.client.delete(
-            f"/api/auth/security/passkeys/{passkey.id}",
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
+        deleted = self.client.delete(f"/api/auth/security/passkeys/{passkey.id}", HTTP_X_CSRFTOKEN=self.csrf)
         self.assertEqual(deleted.status_code, 200)
         self.assertEqual(self.post("/api/auth/security/sudo/passkeys/options").status_code, 400)
 
-    def test_totp_setup_forces_second_factor_and_consumes_recovery_code(self):
+
+class TwoFactorSignInApiTests(AccountSecurityApiTestCase):
+    def enable_totp(self):
+        self.secret = pyotp.random_base32()
+        self.security = UserSecurity.objects.create(
+            user=self.user, totp_secret_encrypted=encrypt_secret(self.secret), totp_confirmed_at=timezone.now(),
+        )
+        return pyotp.TOTP(self.secret).now()
+
+    def sudo(self, **payload):
+        return self.post("/api/auth/security/sudo", payload)
+
+    def test_with_two_factor_signing_in_again_takes_the_password_and_a_code(self):
+        code = self.enable_totp()
+        for payload in ({"current_password": "Strong-pass-123"}, {"code": code}, {"current_password": "wrong", "code": code}):
+            with self.subTest(fields=sorted(payload)):
+                self.assertEqual(self.sudo(**payload).status_code, 400)
+        self.assertEqual(self.sudo(current_password="Strong-pass-123", code=code).status_code, 200)
+
+    def test_a_code_cannot_be_used_twice(self):
+        code = self.enable_totp()
+        self.assertEqual(self.sudo(current_password="Strong-pass-123", code=code).status_code, 200)
+        session = self.client.session
+        session.pop(SECURITY_SUDO_SESSION_KEY, None)
+        session.save()
+
+        reused = self.sudo(current_password="Strong-pass-123", code=code)
+
+        self.assertEqual(reused.status_code, 409)
+        self.assertIn("이미 사용한 인증 코드", reused.json()["detail"])
+
+    def test_a_recovery_code_works_once_in_place_of_a_code(self):
+        self.enable_totp()
+        self.security.recovery_code_hashes = [make_password("ABCDE12345")]
+        self.security.save(update_fields=["recovery_code_hashes", "updated_at"])
+
+        self.assertEqual(self.sudo(current_password="Strong-pass-123", code="ABCDE-12345").status_code, 200)
+
+        self.security.refresh_from_db()
+        self.assertEqual(self.security.recovery_code_hashes, [])
+
+
+class TwoFactorSetupApiTests(AccountSecurityApiTestCase):
+    def set_up_totp(self):
         self.assertEqual(self.enter_sudo_with_password().status_code, 200)
         setup = self.post("/api/auth/security/totp/setup")
         self.assertEqual(setup.status_code, 200)
+        self.confirmation_code = pyotp.TOTP(setup.json()["secret"]).now()
+        confirmed = self.post("/api/auth/security/totp/confirm", {"code": self.confirmation_code})
+        self.assertEqual(confirmed.status_code, 200)
+        return confirmed.json()["recovery_codes"]
+
+    def sign_in_with_password(self):
+        self.client.post("/api/auth/logout", HTTP_X_CSRFTOKEN=self.csrf)
+        self.refresh_csrf()
+        return self.post("/api/auth/login", {"email": self.user.email, "password": "Strong-pass-123"})
+
+    def test_setup_is_confirmed_with_a_code_and_gives_eight_recovery_codes(self):
+        self.assertEqual(self.enter_sudo_with_password().status_code, 200)
+        setup = self.post("/api/auth/security/totp/setup")
         self.assertTrue(setup.json()["qr_code_data_url"].startswith("data:image/png;base64,"))
         self.assertEqual(self.post("/api/auth/security/totp/confirm", {"code": "000000"}).status_code, 400)
 
-        secret = setup.json()["secret"]
-        confirmation_code = pyotp.TOTP(secret).now()
-        confirmed = self.post("/api/auth/security/totp/confirm", {"code": confirmation_code})
+        confirmed = self.post("/api/auth/security/totp/confirm", {"code": pyotp.TOTP(setup.json()["secret"]).now()})
+
         self.assertEqual(confirmed.status_code, 200)
-        recovery_codes = confirmed.json()["recovery_codes"]
-        self.assertEqual(len(recovery_codes), 8)
+        self.assertEqual(len(confirmed.json()["recovery_codes"]), 8)
         self.assertEqual(self.client.get("/api/auth/security").json()["recovery_codes_remaining"], 8)
 
-        self.client.post("/api/auth/logout", HTTP_X_CSRFTOKEN=self.csrf)
-        self.refresh_csrf()
-        password_login = self.post(
-            "/api/auth/login",
-            {"email": self.user.email, "password": "Strong-pass-123"},
-        )
+    def test_after_setup_a_password_alone_does_not_sign_in(self):
+        self.set_up_totp()
+        password_login = self.sign_in_with_password()
         self.assertEqual(password_login.status_code, 200)
         self.assertEqual(password_login.json(), {"requires_two_factor": True})
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
 
+    def test_the_setup_code_cannot_finish_a_sign_in_but_a_recovery_code_can(self):
+        recovery_codes = self.set_up_totp()
+        self.sign_in_with_password()
+        # Retried past the sign-in limit, a used code is still reported as used.
         for _ in range(6):
-            reused = self.post("/api/auth/two-factor", {"code": confirmation_code})
+            reused = self.post("/api/auth/two-factor", {"code": self.confirmation_code})
             self.assertEqual(reused.status_code, 409)
             self.assertIn("이미 사용한 인증 코드", reused.json()["detail"])
 
         completed = self.post("/api/auth/two-factor", {"code": recovery_codes[0]})
+
         self.assertEqual(completed.status_code, 200)
         self.assertTrue(completed.json()["used_recovery_code"])
         self.assertEqual(self.client.get("/api/auth/security").json()["recovery_codes_remaining"], 7)
 
-    def test_passkey_registration_and_passwordless_login_flow(self):
-        unauthorized = self.post("/api/auth/security/passkeys/register/options")
-        self.assertEqual(unauthorized.status_code, 403)
+
+class PasskeyApiTests(AccountSecurityApiTestCase):
+    encoded_id = base64.urlsafe_b64encode(b"credential-id").rstrip(b"=").decode("ascii")
+
+    def register_passkey(self):
         self.assertEqual(self.enter_sudo_with_password().status_code, 200)
         options = self.post("/api/auth/security/passkeys/register/options")
         self.assertEqual(options.status_code, 200)
         self.assertEqual(options.json()["authenticatorSelection"]["residentKey"], "required")
-
         verification = SimpleNamespace(
-            credential_id=b"credential-id",
-            credential_public_key=b"public-key",
-            sign_count=0,
-            credential_device_type=SimpleNamespace(value="multi_device"),
-            credential_backed_up=True,
+            credential_id=b"credential-id", credential_public_key=b"public-key", sign_count=0,
+            credential_device_type=SimpleNamespace(value="multi_device"), credential_backed_up=True,
         )
         with patch("apps.core.security_api.verify_registration_response", return_value=verification):
             registered = self.post(
                 "/api/auth/security/passkeys/register",
-                {
-                    "name": "테스트 패스키",
-                    "credential": {"id": "ignored", "response": {"transports": ["internal"]}},
-                },
+                {"name": "테스트 패스키", "credential": {"id": "ignored", "response": {"transports": ["internal"]}}},
             )
         self.assertEqual(registered.status_code, 200)
-        passkey = PasskeyCredential.objects.get(user=self.user)
-        self.assertEqual(passkey.name, "테스트 패스키")
+        return PasskeyCredential.objects.get(user=self.user)
 
+    def test_registering_a_passkey_needs_a_recent_sign_in(self):
+        self.assertEqual(self.post("/api/auth/security/passkeys/register/options").status_code, 403)
+
+    def test_a_registered_passkey_is_kept_under_its_name(self):
+        self.assertEqual(self.register_passkey().name, "테스트 패스키")
+
+    def test_a_passkey_signs_in_without_a_password(self):
+        passkey = self.register_passkey()
         login_client = Client(enforce_csrf_checks=True)
         login_client.get("/api/auth/csrf")
         csrf = login_client.cookies["csrftoken"].value
-        login_options = login_client.post(
-            "/api/auth/passkeys/login/options",
-            data="{}",
-            content_type="application/json",
-            HTTP_X_CSRFTOKEN=csrf,
-        )
+        login_options = login_client.post("/api/auth/passkeys/login/options", data="{}", content_type="application/json", HTTP_X_CSRFTOKEN=csrf)
         self.assertEqual(login_options.status_code, 200)
-        encoded_id = base64.urlsafe_b64encode(b"credential-id").rstrip(b"=").decode("ascii")
         authentication = SimpleNamespace(
-            new_sign_count=1,
-            credential_device_type=SimpleNamespace(value="multi_device"),
-            credential_backed_up=True,
+            new_sign_count=1, credential_device_type=SimpleNamespace(value="multi_device"), credential_backed_up=True,
         )
         with patch("apps.core.security_api.verify_authentication_response", return_value=authentication):
             logged_in = login_client.post(
                 "/api/auth/passkeys/login",
-                data=json.dumps({"credential": {"id": encoded_id, "rawId": encoded_id}}),
+                data=json.dumps({"credential": {"id": self.encoded_id, "rawId": self.encoded_id}}),
                 content_type="application/json",
                 HTTP_X_CSRFTOKEN=csrf,
             )
+
         self.assertEqual(logged_in.status_code, 200)
         self.assertEqual(logged_in.json()["email"], self.user.email)
         passkey.refresh_from_db()
         self.assertEqual(passkey.sign_count, 1)
         self.assertIsNotNone(passkey.last_used_at)
 
-        deleted = self.client.delete(
-            f"/api/auth/security/passkeys/{passkey.id}",
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
+    def test_a_passkey_can_be_deleted(self):
+        passkey = self.register_passkey()
+        deleted = self.client.delete(f"/api/auth/security/passkeys/{passkey.id}", HTTP_X_CSRFTOKEN=self.csrf)
         self.assertEqual(deleted.status_code, 200)
         self.assertEqual(deleted.json()["passkeys"], [])
 
@@ -472,30 +460,18 @@ class RegistrationAndLogoutTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
 
-    def test_registration_requires_a_unique_email(self):
-        missing = self.post(
-            "/api/auth/register",
-            {"username": "missing-email", "password": "Missing-pass-123"},
-        )
-        self.assertEqual(missing.status_code, 400)
+    def test_registration_needs_an_email(self):
+        self.assertEqual(self.post("/api/auth/register", {"username": "missing-email", "password": "Missing-pass-123"}).status_code, 400)
 
+    def test_an_email_already_in_use_is_refused_whatever_its_case(self):
         duplicate = self.post(
-            "/api/auth/register",
-            {
-                "username": "duplicate-email",
-                "email": "EXISTING@EXAMPLE.COM",
-                "password": "Duplicate-pass-123",
-            },
+            "/api/auth/register", {"username": "duplicate-email", "email": "EXISTING@EXAMPLE.COM", "password": "Duplicate-pass-123"},
         )
         self.assertEqual(duplicate.status_code, 409)
 
+    def test_a_new_account_keeps_its_email_tidied_and_has_setup_to_do(self):
         created = self.post(
-            "/api/auth/register",
-            {
-                "username": "new-user",
-                "email": "  New.User@Example.COM ",
-                "password": "New-user-pass-123",
-            },
+            "/api/auth/register", {"username": "new-user", "email": "  New.User@Example.COM ", "password": "New-user-pass-123"},
         )
         self.assertEqual(created.status_code, 200)
         self.assertEqual(created.json()["email"], "new.user@example.com")

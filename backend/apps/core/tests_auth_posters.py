@@ -89,88 +89,67 @@ class AuthPosterApiTests(TestCase):
             HTTP_X_CSRFTOKEN=csrf,
         )
 
-    @patch("apps.core.admin_api.search_provider_cached")
-    def test_search_is_staff_only_and_uses_validated_same_origin_preview(self, search):
-        search.return_value = ProviderSearchResults([
-            ProviderSearchResult(
-                provider_key="tmdb",
-                provider_name="TMDB",
-                provider_id="101",
-                media_type="movie",
-                title="Example Movie",
-                year=2025,
-                poster_url="https://untrusted.invalid/poster.jpg",
-                raw={"poster_path": "/example-poster.jpg"},
-            ),
-            ProviderSearchResult(
-                provider_key="tmdb",
-                provider_name="TMDB",
-                provider_id="102",
-                media_type="movie",
-                title="Invalid poster",
-                poster_url="https://image.tmdb.org/t/p/w500/invalid.svg",
-                raw={"poster_path": "/invalid.svg"},
-            ),
-        ])
-
+    def test_searching_posters_is_staff_only(self):
         self.assertEqual(Client().get("/api/admin/auth-posters/search", {"query": "example"}).status_code, 401)
         self.assertEqual(self.user_client.get("/api/admin/auth-posters/search", {"query": "example"}).status_code, 403)
+
+    @patch("apps.core.admin_api.search_provider_cached")
+    def test_search_previews_only_valid_tmdb_posters_through_the_proxy(self, search):
+        search.return_value = ProviderSearchResults([
+            ProviderSearchResult(
+                provider_key="tmdb", provider_name="TMDB", provider_id="101", media_type="movie", title="Example Movie", year=2025,
+                poster_url="https://untrusted.invalid/poster.jpg", raw={"poster_path": "/example-poster.jpg"},
+            ),
+            ProviderSearchResult(
+                provider_key="tmdb", provider_name="TMDB", provider_id="102", media_type="movie", title="Invalid poster",
+                poster_url="https://image.tmdb.org/t/p/w500/invalid.svg", raw={"poster_path": "/invalid.svg"},
+            ),
+        ])
 
         response = self.admin_client.get("/api/admin/auth-posters/search", {"query": "example"})
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()), 1)
+        # The preview is built from TMDB's poster path, not the URL the result came with.
         self.assertEqual(response.json()[0]["poster_path"], "/example-poster.jpg")
         self.assertTrue(response.json()[0]["image_url"].startswith("/images/proxy/"))
-        search.assert_called_once_with(
-            self.provider,
-            "example",
-            ["movie", "tv"],
-            cache_namespace="auth-posters",
-        )
+        search.assert_called_once_with(self.provider, "example", ["movie", "tv"], cache_namespace="auth-posters")
 
-    @patch("apps.core.admin_api.cache_auth_poster")
-    def test_update_requires_staff_and_csrf_then_exposes_only_local_public_urls(self, cache_poster):
+    def test_saving_posters_needs_staff_and_csrf(self):
         payload = [self.selection()]
-        missing_csrf = self.admin_client.put(
-            "/api/admin/auth-posters",
-            data=json.dumps({"posters": payload}),
-            content_type="application/json",
-        )
+        missing_csrf = self.admin_client.put("/api/admin/auth-posters", data=json.dumps({"posters": payload}), content_type="application/json")
         self.assertEqual(missing_csrf.status_code, 403)
         self.assertEqual(self.put(self.user_client, self.user_csrf, payload).status_code, 403)
+        self.assertFalse(AuthPoster.objects.exists())
 
-        response = self.put(self.admin_client, self.admin_csrf, payload)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(AuthPoster.objects.count(), 1)
-        self.assertEqual(AuthPoster.objects.get().position, 0)
+    @patch("apps.core.admin_api.cache_auth_poster")
+    def test_saved_posters_appear_on_the_sign_in_page_from_this_server_only(self, cache_poster):
+        self.assertEqual(self.put(self.admin_client, self.admin_csrf, [self.selection()]).status_code, 200)
+        self.assertEqual(list(AuthPoster.objects.values_list("position", flat=True)), [0])
         cache_poster.assert_called_once_with("/example-poster.jpg")
 
         public_response = Client().get("/api/auth/posters")
-        manifest = public_response.json()
+
         self.assertEqual(public_response.status_code, 200)
+        manifest = public_response.json()
         self.assertEqual(set(manifest), {"posters", "items", "registration_open"})
         self.assertEqual(manifest["posters"], [auth_poster_image_url("/example-poster.jpg")])
         self.assertEqual(manifest["items"], [{
-            "tmdb_id": 101,
-            "media_type": "movie",
-            "title": "Example Movie",
-            "year": 2025,
-            "image_url": manifest["posters"][0],
+            "tmdb_id": 101, "media_type": "movie", "title": "Example Movie", "year": 2025, "image_url": manifest["posters"][0],
         }])
         self.assertFalse(manifest["registration_open"])
         self.assertNotIn("image.tmdb.org", public_response.content.decode())
+
+    @patch("apps.core.admin_api.cache_auth_poster")
+    def test_the_sign_in_posters_are_cached_until_they_change(self, cache_poster):
+        self.put(self.admin_client, self.admin_csrf, [self.selection()])
+        public_response = Client().get("/api/auth/posters")
         self.assertIn("public", public_response["Cache-Control"])
-        self.assertIn("ETag", public_response)
-        conditional_response = Client().get(
-            "/api/auth/posters",
-            HTTP_IF_NONE_MATCH=public_response["ETag"],
-        )
-        self.assertEqual(conditional_response.status_code, 304)
+        self.assertEqual(Client().get("/api/auth/posters", HTTP_IF_NONE_MATCH=public_response["ETag"]).status_code, 304)
 
         AuthPoster.objects.update(title="Updated title")
         updated_response = Client().get("/api/auth/posters", HTTP_IF_NONE_MATCH=public_response["ETag"])
+
         self.assertEqual(updated_response.status_code, 200)
         self.assertEqual(updated_response.json()["items"][0]["title"], "Updated title")
         self.assertNotEqual(updated_response["ETag"], public_response["ETag"])
