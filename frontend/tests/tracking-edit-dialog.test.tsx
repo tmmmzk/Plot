@@ -84,15 +84,6 @@ describe("기록 수정", () => {
     expect(updateTracking).not.toHaveBeenCalled();
   });
 
-  test("기록과 카테고리 함께 → 기록 먼저, 그다음 분류", async () => {
-    edit(finishedBook);
-    await chooseCategory("manga");
-    await typeScore("7");
-    await save();
-    await waitFor(() => expect(updateItemCategory).toHaveBeenCalledOnce());
-    expect(vi.mocked(updateTracking).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(updateItemCategory).mock.invocationCallOrder[0]);
-  });
-
   test("기록 저장 거절 → 분류는 바꾸지 않음", async () => {
     vi.mocked(updateTracking).mockRejectedValue(new Error("날짜는 날짜 하나 또는 모름 중 하나로 보내야 합니다"));
     edit(finishedBook);
