@@ -1,0 +1,461 @@
+"""Exercise series records through the API: the season records under them and the episode watches under those."""
+
+from datetime import date, timedelta
+from unittest.mock import patch
+
+from django.utils import timezone
+from plot.test_client import CatalogClient as Client
+
+from apps.core.models import get_user_preferences
+from apps.providers.models import ProviderConfig
+
+from .models import MediaItem, MediaStructureSnapshot, TrackingEntry
+from .structures import structure_revision
+from .test_support import MediaApiTestCase
+
+
+def season(number, item_count, released="2020-01-01", **fields):
+    """One season group as a provider structure lists it."""
+    released_at = {"value": released, "precision": "day", "basis": "reported"} if released else None
+    return {"id": str(number), "number": number, "title": f"시즌 {number}", "item_count": item_count, "poster_url": "", "released_at": released_at, **fields}
+
+
+class TvApiTestCase(MediaApiTestCase):
+    def make_tv(self, provider_id, title="A Series"):
+        return MediaItem.objects.create(media_type="tv", title=title, primary_provider="tmdb", primary_provider_id=provider_id)
+
+    def make_season(self, parent, number=1, **fields):
+        return TrackingEntry.objects.create(
+            user=self.user, media=parent.media, parent_entry=parent, season_number=number, season_title=f"시즌 {number}", **fields,
+        )
+
+
+@patch("apps.media.structures.fetch_provider_structure")
+class SeasonRecordApiTests(TvApiTestCase):
+    def start_season_two(self, fetch_structure):
+        tv = self.make_tv("77")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", progress=3, total=18)
+        fetch_structure.return_value = {
+            "kind": "episodes", "provider": "tmdb", "selected_group": "2",
+            "groups": [season(2, 8, released="2025-01-01", poster_url="https://example.com/season-2.jpg")],
+            "items": [], "related": [],
+        }
+        created = self.post_json(f"/api/media/trackings/{parent.id}/seasons/2", {"status": "in_progress", "progress": {"value": 3}})
+        self.assertEqual(created.status_code, 200)
+        return parent, created
+
+    def replay(self, season_record):
+        replayed = self.post_json(f"/api/media/trackings/{season_record['id']}/playthroughs", {"status": "completed", "progress": {"value": 1}})
+        self.assertEqual(replayed.status_code, 200)
+        return replayed
+
+    def test_recording_a_season_starts_a_new_series_record(self, fetch_structure):
+        parent, created = self.start_season_two(fetch_structure)
+        record = self.record(created)
+        self.assertEqual(record["scope"]["season_number"], 2)
+        self.assertEqual(record["scope"]["season"]["title"], "시즌 2")
+        self.assertEqual(record["progress"]["total"], 8)
+        self.assertEqual(record["scope"]["playthrough"], 1)
+        first_parent = TrackingEntry.objects.get(id=record["scope"]["parent_id"])
+        self.assertNotEqual(first_parent.id, parent.id)
+        # The change carries every record of the work and their library summaries.
+        self.assertEqual({row["id"] for row in created.json()["trackings"]}, {parent.id, first_parent.id, record["id"]})
+        self.assertEqual({row["id"] for row in created.json()["library"]}, {parent.id, first_parent.id, record["id"]})
+
+    def test_replaying_a_season_starts_another_series_record(self, fetch_structure):
+        parent, created = self.start_season_two(fetch_structure)
+        repeat = self.record(self.replay(self.record(created)))
+        self.assertEqual(repeat["scope"]["season_number"], 2)
+        self.assertEqual(repeat["scope"]["playthrough"], 2)
+        self.assertEqual(repeat["progress"]["value"], 8)
+
+        parent.refresh_from_db()
+        self.assertEqual((parent.playthrough, parent.status, parent.progress), (1, "in_progress", 3))
+        second_parent = TrackingEntry.objects.get(id=repeat["scope"]["parent_id"])
+        self.assertNotEqual(second_parent.id, self.record(created)["scope"]["parent_id"])
+        self.assertEqual((second_parent.status, second_parent.progress, second_parent.score), ("completed", 8, None))
+        self.assertEqual(TrackingEntry.objects.filter(user=self.user, media=parent.media, season_number=2).count(), 2)
+
+    def test_deleting_a_series_records_only_season_deletes_the_series_record(self, fetch_structure):
+        _parent, created = self.start_season_two(fetch_structure)
+        repeat = self.record(self.replay(self.record(created)))
+
+        deleted = self.client.delete(f"/api/media/trackings/{repeat['id']}", HTTP_X_CSRFTOKEN=self.csrf)
+
+        self.assertEqual(deleted.status_code, 200)
+        self.assertIsNone(deleted.json()["entry_id"])
+        second_parent = repeat["scope"]["parent_id"]
+        self.assertNotIn(second_parent, {row["id"] for row in deleted.json()["trackings"]})
+        self.assertFalse(TrackingEntry.objects.filter(id=second_parent).exists())
+
+    def test_a_series_record_cannot_be_replayed_without_choosing_a_season(self, _fetch_structure):
+        tv = MediaItem.objects.create(media_type="tv", title="Season Required TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+
+        response = self.post_json(f"/api/media/trackings/{parent.id}/playthroughs", {"status": "completed"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(TrackingEntry.objects.filter(user=self.user, media=tv, season_number__isnull=True).count(), 1)
+
+    def test_deleting_a_series_playthrough_deletes_only_its_own_seasons(self, _fetch_structure):
+        tv = MediaItem.objects.create(media_type="tv", title="Delete Parent Playthrough TV")
+        parent_one = TrackingEntry.objects.create(user=self.user, media=tv, playthrough=1)
+        parent_two = TrackingEntry.objects.create(user=self.user, media=tv, playthrough=2)
+        season_one = TrackingEntry.objects.create(user=self.user, media=tv, parent_entry=parent_one, season_number=1, playthrough=1)
+        season_two = TrackingEntry.objects.create(user=self.user, media=tv, parent_entry=parent_two, season_number=1, playthrough=2)
+
+        response = self.client.delete(f"/api/media/trackings/{parent_two.id}", HTTP_X_CSRFTOKEN=self.csrf)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(TrackingEntry.objects.filter(id=parent_one.id).exists())
+        self.assertTrue(TrackingEntry.objects.filter(id=season_one.id).exists())
+        self.assertFalse(TrackingEntry.objects.filter(id=parent_two.id).exists())
+        self.assertFalse(TrackingEntry.objects.filter(id=season_two.id).exists())
+
+    def test_notes_and_score_do_not_load_the_provider_structure(self, fetch_structure):
+        self.media.media_type = "tv"
+        self.media.save(update_fields=["media_type"])
+        response = self.patch_entry({
+            "notes": "메모", "score": 8,
+            "status": self.entry.status, "progress": {"value": float(self.entry.progress)},
+        })
+        self.assertEqual(response.status_code, 200)
+        self.entry.refresh_from_db()
+        self.assertEqual((self.entry.notes, self.entry.score), ("메모", 8))
+        fetch_structure.assert_not_called()
+
+
+@patch("apps.media.structures.fetch_provider_structure")
+class SeriesAdditionApiTests(TvApiTestCase):
+    def add_synced_tv(self, fetch_structure):
+        ProviderConfig.objects.update_or_create(
+            provider_key="tmdb",
+            defaults={
+                "display_name": "TMDB", "enabled": True, "media_types": ["movie", "tv"],
+                "capabilities": ["search", "details"], "settings": {"locale": "ko-KR"},
+            },
+        )
+        fetch_structure.return_value = {
+            "kind": "episodes", "provider": "tmdb", "selected_group": "1",
+            "groups": [season(1, 8, released=None), season(2, 10, released=None)],
+            "items": [], "related": [],
+        }
+        response = self.add_entry({
+            "provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": "Synced TV",
+            "status": "in_progress", "progress": {"value": 3},
+        })
+        self.assertEqual(response.status_code, 200)
+        fetch_structure.reset_mock(return_value=True)
+        return response
+
+    def test_adding_a_series_records_only_its_first_season(self, fetch_structure):
+        response = self.add_synced_tv(fetch_structure)
+        parent = TrackingEntry.objects.get(id=response.json()["entry_id"])
+        self.assertEqual(response.json()["item"]["id"], parent.media_id)
+        first = TrackingEntry.objects.get(user=self.user, media=parent.media, season_number=1)
+        self.assertEqual((first.status, float(first.progress), first.total), ("in_progress", 3, 8))
+        initial_watches = list(first.episode_watches.order_by("episode_number"))
+        self.assertEqual([watch.episode_number for watch in initial_watches], [1, 2, 3])
+        self.assertTrue(all(watch.watched_at_unknown for watch in initial_watches))
+        self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=parent.media, season_number=2).exists())
+
+    def test_adding_again_keeps_the_current_structure_and_season_snapshots(self, fetch_structure):
+        self.add_synced_tv(fetch_structure)
+        media = MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="501")
+        media.metadata = {**media.metadata, "detail_refreshed_at": "new-revision"}
+        media.save()
+        latest = {"groups": [{"id": "1", "number": 1, "item_count": 15}]}
+        MediaStructureSnapshot.objects.update_or_create(
+            media=media, group_key="", defaults={"payload": latest, "revision": structure_revision(media)},
+        )
+        MediaStructureSnapshot.objects.create(media=media, group_key="2", payload={"items": []}, revision=structure_revision(media))
+
+        response = self.add_entry({"provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": media.title})
+
+        self.assertEqual(response.status_code, 200)
+        fetch_structure.assert_not_called()
+        self.assertEqual(MediaStructureSnapshot.objects.get(media=media, group_key="").payload, latest)
+        self.assertTrue(MediaStructureSnapshot.objects.filter(media=media, group_key="2").exists())
+        self.assertEqual(TrackingEntry.objects.filter(media=media, season_number=1).latest("id").total, 15)
+
+    def test_adding_is_refused_when_the_work_changes_while_its_seasons_are_read(self, fetch_structure):
+        self.add_synced_tv(fetch_structure)
+        media = MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="501")
+        media.metadata = {**media.metadata, "detail_refreshed_at": "before"}
+        media.save()
+        count = TrackingEntry.objects.filter(media=media).count()
+
+        def collect(*args, **kwargs):
+            self.assertEqual(kwargs["cache_revision"], structure_revision(media))
+            concurrent = MediaItem.objects.get(pk=media.pk)
+            concurrent.metadata = {**media.metadata, "detail_refreshed_at": "after"}
+            concurrent.save(update_fields=["metadata"])
+            return {"groups": []}
+
+        fetch_structure.side_effect = collect
+        response = self.add_entry({"provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": media.title})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(TrackingEntry.objects.filter(media=media).count(), count)
+
+
+@patch("apps.media.structures.fetch_provider_structure")
+class SeriesStatusApiTests(TvApiTestCase):
+    def test_series_status_carries_to_its_season(self, fetch_structure):
+        tv = self.make_tv("502", "Status TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        season_one = self.make_season(parent, status="planned", total=8)
+        fetch_structure.return_value = {
+            "groups": [season(0, 2, released=None, title="스페셜"), season(1, 8, released=None), season(2, 10, released=None)],
+        }
+
+        self.assertEqual(self.patch_entry({"status": "in_progress"}, parent).status_code, 200)
+        season_one.refresh_from_db()
+        self.assertEqual(season_one.status, "in_progress")
+
+        self.assertEqual(self.patch_entry({"status": "completed"}, parent).status_code, 200)
+        season_one.refresh_from_db()
+        self.assertEqual(season_one.status, "completed")
+        self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=tv, season_number=2).exists())
+
+    def current_season_two(self, fetch_structure):
+        """A series rewatch whose current record is season 2, beside a finished first playthrough."""
+        tv = self.make_tv("aggregate-status-tv", "Aggregate Status TV")
+        other_parent = TrackingEntry.objects.create(user=self.user, media=tv, status="completed", progress=8, total=8)
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, playthrough=2, status="planned", total=8)
+        self.make_season(other_parent, status="completed", progress=8, total=8)
+        season_two = self.make_season(parent, 2, status="planned", total=8)
+        fetch_structure.return_value = {"groups": [season(1, 8), season(2, 8, released="2021-01-01")]}
+        return parent, season_two
+
+    def test_the_current_seasons_status_becomes_the_series_status(self, fetch_structure):
+        parent, season_two = self.current_season_two(fetch_structure)
+        for status in ("paused", "dropped", "planned"):
+            with self.subTest(status=status):
+                self.assertEqual(self.patch_entry({"status": status}, season_two).status_code, 200)
+                parent.refresh_from_db()
+                self.assertEqual(parent.status, status)
+
+    def test_resuming_the_current_season_resumes_the_series_with_a_dated_watch(self, fetch_structure):
+        parent, season_two = self.current_season_two(fetch_structure)
+
+        resumed = self.patch_entry({"status": "in_progress", "progress": {"value": 1}}, season_two)
+
+        self.assertEqual(resumed.status_code, 200)
+        parent.refresh_from_db()
+        self.assertEqual((parent.status, float(parent.progress)), ("in_progress", 1))
+        self.assertFalse(season_two.episode_watches.get(episode_number=1).watched_at_unknown)
+
+    def test_completing_a_series_can_complete_every_released_season(self, fetch_structure):
+        tv = self.make_tv("503", "Completed TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress")
+        preferences = get_user_preferences(self.user)
+        preferences.complete_all_tv_seasons = True
+        preferences.save(update_fields=["complete_all_tv_seasons"])
+        fetch_structure.return_value = {
+            "groups": [season(1, 8), season(2, 10, released="2021-01-01"), season(3, 12, released="2999-01-01"), season(4, 0, released=None)],
+        }
+
+        completed = self.patch_entry({"status": "completed"}, parent)
+
+        self.assertEqual(completed.status_code, 200)
+        self.assertEqual(completed.json()["synced_season_count"], 2)
+        released = TrackingEntry.objects.filter(user=self.user, media=tv, season_number__in=[1, 2])
+        self.assertEqual(released.count(), 2)
+        self.assertTrue(all(entry.status == "completed" for entry in released))
+        self.assertTrue(all(entry.progress == entry.total for entry in released))
+        self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=tv, season_number__in=[3, 4]).exists())
+
+    def test_resuming_a_completed_series_resumes_its_season(self, fetch_structure):
+        tv = self.make_tv("next-season-tv", "Next Season TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="completed", progress=8, total=8)
+        season_one = self.make_season(parent, status="completed", progress=8, total=8)
+        fetch_structure.return_value = {"groups": [season(1, 8), season(2, 8, released="2021-01-01")]}
+
+        self.assertEqual(self.patch_entry({"status": "in_progress"}, parent).status_code, 200)
+
+        season_one.refresh_from_db()
+        self.assertEqual(season_one.status, "in_progress")
+        self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=tv, season_number=2).exists())
+
+    def test_season_progress_dates_its_watches_and_moves_the_series(self, fetch_structure):
+        fetch_structure.return_value = {"groups": [season(1, 2)]}
+        tv = self.make_tv("automatic-episode-tv", "Automatic Episode TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned", total=2)
+        season_one = self.make_season(parent, status="in_progress", total=2)
+
+        self.assertEqual(self.post_json(f"/api/media/trackings/{season_one.id}/progress", {"delta": 1}).status_code, 200)
+        first_watch = season_one.episode_watches.get(episode_number=1)
+        self.assertFalse(first_watch.watched_at_unknown)
+        self.assertIsNotNone(first_watch.watched_at)
+        parent.refresh_from_db()
+        self.assertEqual((parent.status, float(parent.progress)), ("in_progress", 1))
+
+        self.assertEqual(self.patch_entry({"progress": {"value": 2}}, season_one).status_code, 200)
+        season_one.refresh_from_db()
+        second_watch = season_one.episode_watches.get(episode_number=2)
+        self.assertFalse(second_watch.watched_at_unknown)
+        self.assertIsNotNone(second_watch.watched_at)
+        self.assertEqual(season_one.status, "completed")
+        parent.refresh_from_db()
+        self.assertEqual((parent.status, float(parent.progress)), ("completed", 2))
+
+    def test_series_progress_steps_its_current_season_at_the_request_time(self, fetch_structure):
+        fetch_structure.return_value = {"groups": [season(1, 3)]}
+        tv = self.make_tv("parent-progress-tv", "Parent Progress TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", total=3)
+        season_one = self.make_season(parent, status="in_progress", total=3)
+
+        requested_at = timezone.now()
+        incremented = self.post_json(f"/api/media/trackings/{parent.id}/progress", {"delta": 1})
+        completed_at = timezone.now()
+
+        self.assertEqual(incremented.status_code, 200)
+        self.assertEqual(incremented.json()["entry_id"], parent.id)
+        self.assertEqual(self.record(incremented)["progress"]["value"], 1)
+        # The series record shows the season it moved, and the library gets both summaries.
+        self.assertEqual(self.record(incremented)["scope"]["summary"]["entry_id"], season_one.id)
+        self.assertEqual({summary["id"] for summary in incremented.json()["library"]}, {parent.id, season_one.id})
+        season_one.refresh_from_db()
+        self.assertEqual(float(season_one.progress), 1)
+        first_watch = season_one.episode_watches.get(episode_number=1)
+        self.assertFalse(first_watch.watched_at_unknown)
+        self.assertGreaterEqual(first_watch.watched_at, requested_at)
+        self.assertLessEqual(first_watch.watched_at, completed_at)
+
+        decremented = self.post_json(f"/api/media/trackings/{parent.id}/progress", {"delta": -1})
+        self.assertEqual(decremented.status_code, 200)
+        self.assertEqual(self.record(decremented)["progress"]["value"], 0)
+        season_one.refresh_from_db()
+        self.assertEqual(float(season_one.progress), 0)
+        self.assertFalse(season_one.episode_watches.exists())
+
+
+class EpisodeWatchApiTests(TvApiTestCase):
+    def three_episode_season(self):
+        tv = self.make_tv("episode-tv", "Episode TV")
+        self.parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        self.season = self.make_season(self.parent, status="planned", total=3)
+
+    def watch(self, episode_number, watched_at, **fields):
+        return self.post_json(
+            f"/api/media/trackings/{self.parent.id}/seasons/1/episode-watches",
+            {"episode_number": episode_number, "watched_at": watched_at, **fields},
+        )
+
+    def history(self):
+        response = self.client.get(f"/api/media/items/{self.parent.media_id}/seasons/1/episode-watches")
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_a_rewatch_keeps_both_watches_but_counts_the_episode_once(self):
+        self.three_episode_season()
+        self.assertEqual(self.watch(1, "2026-07-10T20:00:00+09:00", provider_episode_id="ep-1").status_code, 200)
+        self.assertEqual(self.watch(1, "2026-07-11T21:00:00+09:00", provider_episode_id="ep-1").status_code, 200)
+
+        self.season.refresh_from_db()
+        self.assertEqual((float(self.season.progress), self.season.status), (1, "in_progress"))
+        # The list belongs to the work and season; recording goes through the series record.
+        self.assertEqual([watch["episode_number"] for watch in self.history()], [1, 1])
+
+    def test_a_watch_that_has_not_happened_yet_is_refused(self):
+        self.three_episode_season()
+        response = self.watch(2, (timezone.now() + timedelta(hours=1)).isoformat())
+        self.assertEqual(response.status_code, 400)
+
+    def test_the_finale_completes_the_season_and_fills_skipped_episodes(self):
+        self.three_episode_season()
+        self.watch(1, "2026-07-10T20:00:00+09:00", provider_episode_id="ep-1")
+
+        finale = self.watch(3, "2026-07-12T22:00:00+09:00", provider_episode_id="ep-3")
+
+        self.assertEqual(finale.status_code, 200)
+        self.season.refresh_from_db()
+        self.assertEqual((float(self.season.progress), self.season.status), (3, "completed"))
+        self.assertTrue(self.season.episode_watches.get(episode_number=2).watched_at_unknown)
+        # A watch answers like a record change: the work's records and library rows, with the season's watches.
+        # Finishing the season filled in episode 2, so the list carries it as GET lists it.
+        self.assertEqual((finale.json()["entry_id"], finale.json()["season_number"]), (self.season.id, 1))
+        self.assertEqual(finale.json()["watches"], self.history())
+        self.assertEqual(sorted(watch["episode_number"] for watch in finale.json()["watches"]), [1, 2, 3])
+        self.assertEqual((self.record(finale)["progress"]["value"], self.record(finale)["status"]), (3, "completed"))
+        self.assertIn(self.season.id, {row["id"] for row in finale.json()["library"]})
+
+    def test_deleting_a_watch_moves_the_season_back(self):
+        self.three_episode_season()
+        self.watch(1, "2026-07-10T20:00:00+09:00")
+        finale = self.watch(3, "2026-07-12T22:00:00+09:00")
+        finale_watch = next(watch for watch in finale.json()["watches"] if watch["episode_number"] == 3)
+
+        deleted = self.client.delete(f"/api/media/episode-watches/{finale_watch['id']}", HTTP_X_CSRFTOKEN=self.csrf)
+
+        self.assertEqual(deleted.status_code, 200)
+        self.assertEqual(sorted(watch["episode_number"] for watch in deleted.json()["watches"]), [1, 2])
+        self.season.refresh_from_db()
+        self.assertEqual((float(self.season.progress), self.season.status), (2, "in_progress"))
+        self.assertEqual(self.record(deleted, self.season.id)["progress"]["value"], 2)
+
+    def test_dates_read_from_watches_keep_the_records_dates_in_order(self):
+        tv = self.make_tv("backdated-tv", "Backdated TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv)
+        path = f"/api/media/trackings/{parent.id}/seasons/1/episode-watches"
+        # A finale dated before the start the user gave leaves the finish empty, and a first watch after the finish
+        # the user gave leaves the start empty; the watch is saved either way.
+        for given, watched_at, empty in (
+            ({"started_on": date(2026, 9, 10)}, "2026-09-01T20:00:00+09:00", "finished_on"),
+            ({"finished_on": date(2026, 9, 1)}, "2026-09-10T20:00:00+09:00", "started_on"),
+        ):
+            with self.subTest(given=sorted(given)):
+                TrackingEntry.objects.filter(parent_entry=parent).delete()
+                season_one = self.make_season(parent, status="in_progress", total=1, **given)
+                response = self.post_json(path, {"episode_number": 1, "provider_episode_id": "ep-1", "watched_at": watched_at})
+                self.assertEqual(response.status_code, 200, response.content)
+                season_one.refresh_from_db()
+                self.assertEqual((season_one.status, getattr(season_one, empty)), ("completed", None))
+                self.assertEqual(season_one.episode_watches.count(), 1)
+
+    def test_completing_a_season_records_its_episodes_with_unknown_dates(self):
+        tv = MediaItem.objects.create(media_type="tv", title="Completed Episode TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress")
+        season_one = self.make_season(parent, status="in_progress", progress=2, total=4)
+
+        self.assertEqual(self.patch_entry({"status": "completed", "progress": {"value": 2}}, season_one).status_code, 200)
+
+        watches = list(season_one.episode_watches.order_by("episode_number"))
+        self.assertEqual([watch.episode_number for watch in watches], [1, 2, 3, 4])
+        self.assertTrue(all(watch.watched_at is None and watch.watched_at_unknown for watch in watches))
+
+        recorded = self.post_json(
+            f"/api/media/trackings/{parent.id}/seasons/1/episode-watches",
+            {"episode_number": 2, "watched_at": "2026-07-13T20:00:00+09:00"},
+        )
+        self.assertEqual(recorded.status_code, 200)
+        self.assertFalse(next(watch for watch in recorded.json()["watches"] if watch["episode_number"] == 2)["watched_at_unknown"])
+        self.assertEqual(season_one.episode_watches.count(), 4)
+        episode_two = season_one.episode_watches.get(episode_number=2)
+        self.assertFalse(episode_two.watched_at_unknown)
+        self.assertIsNotNone(episode_two.watched_at)
+
+    @patch("apps.media.structures.fetch_provider_structure")
+    def test_a_first_watch_starts_its_season_record_for_that_user_only(self, fetch_structure):
+        tv = self.make_tv("new-season-tv", "New Season TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        fetch_structure.return_value = {"groups": [{"number": 2, "title": "두 번째 시즌", "poster_url": "", "item_count": 8}]}
+
+        created = self.post_json(
+            f"/api/media/trackings/{parent.id}/seasons/2/episode-watches",
+            {"episode_number": 2, "watched_at": "2026-07-12T20:00:00+09:00"},
+        )
+
+        self.assertEqual(created.status_code, 200)
+        season_two = TrackingEntry.objects.get(user=self.user, media=tv, season_number=2)
+        self.assertEqual((season_two.season_title, season_two.total, float(season_two.progress)), ("두 번째 시즌", 8, 2))
+        self.assertEqual(created.json()["entry_id"], season_two.id)
+
+        other_client = Client()
+        other_client.force_login(self.other_user)
+        other_client.get("/api/auth/csrf")
+        other_csrf = other_client.cookies["csrftoken"].value
+        self.assertEqual(other_client.get(f"/api/media/items/{tv.id}/seasons/2/episode-watches").json(), [])
+        self.assertEqual(len(self.client.get(f"/api/media/items/{tv.id}/seasons/2/episode-watches").json()), 1)
+        watch_id = created.json()["watches"][0]["id"]
+        self.assertEqual(other_client.delete(f"/api/media/episode-watches/{watch_id}", HTTP_X_CSRFTOKEN=other_csrf).status_code, 404)
