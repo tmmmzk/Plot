@@ -156,10 +156,15 @@ class AdminUserUpdateApiTests(AdminUserApiTestCase):
                 target.refresh_from_db()
                 self.assertTrue(target.is_active)
 
-    def test_the_owner_can_make_a_user_an_admin(self):
+    def test_the_owner_can_reactivate_a_user_as_an_admin(self):
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+
         promoted = self.as_owner(self.user, is_active=True, role="admin")
+
         self.assertEqual(promoted.status_code, 200)
         self.assertEqual((promoted.json()["role"], promoted.json()["is_active"]), ("admin", True))
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.is_active, self.user.is_staff), (True, True))
 
     def test_the_owner_cannot_give_up_their_own_role(self):
         self.assertEqual(self.as_owner(self.owner, role="user").status_code, 400)
