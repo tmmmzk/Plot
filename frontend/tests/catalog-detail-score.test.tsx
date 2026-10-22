@@ -74,3 +74,9 @@ test("TV 시즌 상세 → 시리즈 대신 시즌 평점 표시", async () => {
   const label = await screen.findByText("TMDB 평점");
   expect(label.parentElement).toHaveTextContent("7.1");
 });
+
+test("평점 없음 + 상세 미지원 → 점수 줄 없음", async () => {
+  renderDetail({ ...rated, source: { supports_rating: false }, catalog: emptyCatalog }, searchResult());
+  await screen.findByRole("heading", { level: 1 });
+  expect(screen.queryByLabelText("점수 및 기록")).not.toBeInTheDocument();
+});

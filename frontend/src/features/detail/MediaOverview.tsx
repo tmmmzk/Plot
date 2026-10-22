@@ -292,10 +292,13 @@ export function HeroScoreSummary({
 }) {
   const rating = item.catalog.overview?.rating;
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
+  // A provider that tells more keeps its card without an average, as before a work airs, for its spread and rankings.
+  const hasProviderCard = communityScore !== null || item.source.supports_rating;
+  // With no card the row would still take the footer's gap on a phone.
+  if (!hasProviderCard && !children) return null;
   return (
     <div aria-label="점수 및 기록" className={heroStyles.scores}>
-      {/* A provider that tells more keeps its card without an average, as before a work airs, for its spread and rankings. */}
-      {(communityScore !== null || item.source.supports_rating) && <ProviderScoreCard item={item} score={communityScore} />}
+      {hasProviderCard && <ProviderScoreCard item={item} score={communityScore} />}
       {children}
     </div>
   );
