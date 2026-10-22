@@ -3,8 +3,6 @@
 import copy
 from unittest.mock import patch
 
-import httpx
-
 from django.contrib.auth import get_user_model
 from plot.test_client import media_seed
 from django.db import connection, transaction
@@ -205,26 +203,6 @@ class DetailsPersistenceTests(TestCase):
         restored = MediaItem.objects.get(primary_provider_id="restored-book")
         self.assertEqual(details_payload("naver-books", "book", restored.metadata)["overview"]["description"], "옛 소개")
         self.assertNotIn("normalized", restored.metadata)
-
-
-class IgdbAdapterTests(SimpleTestCase):
-    @patch("apps.providers.http_client.client")
-    def test_requested_fields_left_out_mean_none_but_a_failed_time_request_is_unknown(self, client):
-        from apps.providers.adapters.igdb import fetch_igdb_detail
-        from apps.providers.tests import StubClient
-        class Unavailable:
-            def raise_for_status(self):
-                raise httpx.HTTPError("down")
-
-        provider = ProviderConfig(provider_key="igdb", display_name="IGDB")
-        with patch.object(ProviderConfig, "get_credentials", return_value={"client_id": "id", "access_token": "token"}):
-            client.return_value = StubClient([{"id": 9, "name": "Game"}], [])
-            detail = fetch_igdb_detail(provider, "9")
-            self.assertEqual((detail["platforms"], detail["version_title"], detail["_time_to_beat"]), ([], None, None))
-            stub = StubClient([{"id": 9, "name": "Game"}])
-            stub.responses.append(Unavailable())
-            client.return_value = stub
-            self.assertNotIn("_time_to_beat", fetch_igdb_detail(provider, "9"))
 
 
 class DetailsDataMigrationTests(TransactionTestCase):

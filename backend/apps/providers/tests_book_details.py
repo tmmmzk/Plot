@@ -148,6 +148,20 @@ class IgdbDetailTests(ProviderDetailTestCase):
                 self.assertEqual(fetch_igdb_detail(provider, "1")["name"], "가상 게임")
 
     @patch("apps.providers.http_client.client")
+    def test_an_empty_playtime_answer_means_no_playtime(self, client):
+        http = client.return_value.__enter__.return_value
+        http.post.side_effect = [self.response([{"id": 1, "name": "가상 게임"}]), self.response([])]
+        detail = fetch_igdb_detail(self.provider("igdb"), "1")
+        # Fields the detail asked for but did not get are empty, not unknown.
+        self.assertEqual((detail["platforms"], detail["version_title"], detail["_time_to_beat"]), ([], None, None))
+
+    @patch("apps.providers.http_client.client")
+    def test_a_failed_playtime_request_leaves_playtime_unknown(self, client):
+        http = client.return_value.__enter__.return_value
+        http.post.side_effect = [self.response([{"id": 1, "name": "가상 게임"}]), self.response({}, 503)]
+        self.assertNotIn("_time_to_beat", fetch_igdb_detail(self.provider("igdb"), "1"))
+
+    @patch("apps.providers.http_client.client")
     def test_failed_detail_is_raised_without_asking_for_playtime(self, client):
         provider = self.provider("igdb")
         http = client.return_value.__enter__.return_value
