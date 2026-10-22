@@ -47,10 +47,10 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
             </div>
             <SkeletonBlock className={cx(heroStyles.readMoreButton, detailStyles.skeletonReadMore)} />
             <div className={heroStyles.footer}>
-              {isLibrary && <div className={cx(heroStyles.scores, heroStyles.skeletonScores)}>
+              <div className={cx(heroStyles.scores, heroStyles.skeletonScores)}>
                 <SkeletonBlock className={heroStyles.scoreCard} />
-                <SkeletonBlock className={heroStyles.scoreCard} />
-              </div>}
+                {isLibrary && <SkeletonBlock className={heroStyles.scoreCard} />}
+              </div>
               <div className={heroStyles.actions}>
                 <SkeletonBlock className={isLibrary ? cx(heroStyles.status, detailStyles.skeletonStatusAction) : cx(heroStyles.skeletonAction, detailStyles.catalogPrimaryAction, detailStyles.skeletonStatusAction)} />
                 <SkeletonBlock className={detailStyles.skeletonIconAction} />
@@ -170,8 +170,6 @@ export function StructureSkeleton({
   rows?: number;
   seasonDetail?: boolean;
 }) {
-  if (mediaType === "boardgame" || mediaType === "comic") return null;
-
   return (
     <SkeletonRegion as="section" className={cx(structureStyles.section, mediaType === "book" && structureStyles.editions)}>
       <LoadingAnnouncement>작품 구성을 불러오는 중입니다</LoadingAnnouncement>

@@ -1,7 +1,7 @@
 [
   {"provider": "anilist", "media_type": "anime", "original_title": "原題", "raw": {"title": {"english": "Title", "native": "原題"}}},
   {"provider": "tmdb", "media_type": "movie", "original_title": "Original film", "raw": {"title": "영화", "original_title": "Original film"}},
-  {"provider": "tmdb", "media_type": "tv", "original_title": "Severance", "raw": {"name": "세브란스", "original_name": "Severance"}},
+  {"provider": "tmdb", "media_type": "tv", "original_title": "Quiet Floor", "raw": {"name": "조용한 층", "original_name": "Quiet Floor"}},
   {"provider": "yes24", "media_type": "book", "original_title": null, "raw": {"title": "책", "author": "저자"}},
   {"provider": "kakao-books", "media_type": "book", "original_title": null, "raw": {"title": "책", "authors": ["저자"]}},
   {"provider": "national-library-korea", "media_type": "book", "original_title": null, "raw": {"TITLE": "책", "AUTHOR": "저자: 저자"}},

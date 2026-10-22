@@ -1,13 +1,13 @@
 import { lazy, Suspense } from "react";
 
-import type { ReplayBar } from "./ReplayBars";
+import type { ChartBar } from "../../components/charts/HoverBars";
 import styles from "./replay.module.css";
 
-const ReplayBars = lazy(() => import("./ReplayBars"));
+const HoverBars = lazy(() => import("../../components/charts/HoverBars"));
 
 /** Replay's bar charts, whose chart library loads only when the page first shows one. */
 export function Bars({ data, height = 120, onActiveChange, reach = 0, unit }: {
-  data: ReplayBar[];
+  data: ChartBar[];
   height?: number;
   onActiveChange?: (index: number | null) => void;
   reach?: number;
@@ -15,7 +15,7 @@ export function Bars({ data, height = 120, onActiveChange, reach = 0, unit }: {
 }) {
   return (
     <Suspense fallback={<div className={styles.bars} style={{ height: height + reach }} />}>
-      <ReplayBars data={data} height={height} onActiveChange={onActiveChange} reach={reach} unit={unit} />
+      <HoverBars className={styles.bars} data={data} format={(value) => `${value}${unit}`} height={height} onActiveChange={onActiveChange} reach={reach} />
     </Suspense>
   );
 }

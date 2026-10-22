@@ -12,10 +12,8 @@ PROGRESS_UNITS: dict[str, ProgressUnit] = {
     "tv": "episode",
     "anime": "episode",
     "manga": "chapter",
-    "comic": "issue",
     "game": "hour",
     "book": "page",
-    "boardgame": "play",
 }
 
 ANILIST_GENRE_LABELS_KO = {
@@ -254,15 +252,6 @@ def national_library_credits(value: Any) -> list[tuple[str, str | None, bool]]:
         if part:
             credits.append((part, role, is_creator))
     return credits
-
-
-def national_library_creators(value: Any) -> list[str]:
-    """Extract creators from NL responsibility statements; keep other credits in raw."""
-    names: list[str] = []
-    for name, _role, is_creator in national_library_credits(value):
-        if is_creator and name not in names:
-            names.append(name)
-    return names
 
 
 # YES24 credits read "이름[,이름] 역할[,역할]", joined by "/" (sometimes "|" or ","), e.g.

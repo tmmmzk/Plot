@@ -207,10 +207,11 @@
   margin-top: var(--space-2);
 }
 
+/* Wide enough for "10.0", so a score changing its digit count leaves the card as it was. */
 .scoreCard {
   display: grid;
   gap: var(--space-half);
-  min-width: 98px;
+  min-width: 108px;
   padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius);
@@ -220,8 +221,13 @@
   white-space: nowrap;
 }
 
-button.scoreCard.personal:hover {
+button.scoreCard:hover,
+button.scoreCard[aria-expanded="true"] {
   background: rgb(var(--panel-rgb) / 0.82);
+}
+
+button.scoreCard[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .scoreCard em,
@@ -248,6 +254,226 @@ button.scoreCard.personal:hover {
   font-size: var(--font-size-score);
   font-weight: 650;
   line-height: 1;
+}
+
+/* The rolling digits are masked inside padding as tall as the mask; the margin takes it back, so the line
+   is as tall as a plain number. */
+.scoreFlow {
+  --number-flow-mask-height: 4px;
+  margin-block: -4px;
+}
+
+/* No score is NaN after a "-" prefix; only the dash shows. */
+.scoreFlow::part(nan) {
+  display: none;
+}
+
+.scoreFlow::part(suffix) {
+  color: var(--muted);
+  font-size: var(--font-size-micro);
+  font-weight: 500;
+}
+
+.scoreAnchor {
+  position: relative;
+  display: grid;
+}
+
+/* Floats over what follows, so opening it moves nothing; the hero stops clipping while it is open. */
+.hero:has(.scorePopover) {
+  overflow: visible;
+}
+
+.scorePopover {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 10;
+  display: grid;
+  gap: var(--space-1);
+  padding: 10px 10px 10px 14px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px) scale(0.975);
+  transform-origin: left top;
+  transition:
+    opacity var(--motion-control) var(--ease-ui),
+    transform var(--motion-surface) var(--ease-spring-smooth);
+  will-change: opacity, transform;
+}
+
+.scorePopover.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.scorePopoverRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.scoreStars {
+  display: grid;
+  width: 250px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  touch-action: none;
+  transition: opacity var(--motion-control) var(--ease-ui);
+}
+
+.scorePopover[aria-busy="true"] :is(.scoreStars, .scoreConfirm) {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.scoreStarsEmpty,
+.scoreStarsFilled {
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-columns: repeat(10, 1fr);
+  justify-items: center;
+  padding-block: 6px;
+}
+
+/* The stars stand alone on their line, so they drop the lift that sets a star beside text on its baseline. */
+.scoreStarsEmpty svg,
+.scoreStarsFilled svg {
+  width: 21px;
+  height: 21px;
+  transform: none;
+}
+
+.scoreStarsEmpty {
+  color: var(--line);
+}
+
+.scoreStarsFilled {
+  color: var(--text);
+  clip-path: inset(0 calc(100% - var(--score-fill)) 0 0);
+  transition: clip-path var(--motion-hover) var(--ease-ui);
+}
+
+.scoreAction {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.scoreConfirm {
+  border-radius: var(--radius-circle);
+  background: var(--text);
+  color: var(--panel);
+  transition: opacity var(--motion-control) var(--ease-ui);
+}
+
+.scoreClear {
+  border-radius: var(--radius-circle);
+  background: transparent;
+  color: var(--muted);
+}
+
+.scoreClear:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+/* The provider's score in detail: its average, how its users' scores spread, its rankings and counts. */
+.ratingPopover {
+  width: 300px;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+/* The panel takes focus only to hear Esc and to be read out, like a dialog's panel, so it shows no ring. */
+.ratingPopover:focus {
+  outline: 0;
+}
+
+.ratingLoading {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+}
+
+/* The score at the start of the line, and how many scored it at the end. */
+.ratingSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ratingSummary strong {
+  font-size: var(--font-size-score);
+  font-weight: 650;
+  line-height: 1;
+}
+
+.ratingSummary small,
+.ratingSummary span,
+.ratingNote,
+.ratingCounts dt,
+.ratingLink {
+  color: var(--muted);
+  font-size: var(--font-size-micro);
+  font-weight: 500;
+}
+
+.ratingRanks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ratingRanks li {
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  font-size: var(--font-size-micro);
+  font-weight: 500;
+}
+
+.ratingRanks li.ratingTop {
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  color: var(--accent);
+}
+
+.ratingCounts {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.ratingCounts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ratingLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  justify-self: start;
+  text-decoration: none;
+}
+
+.ratingLink:hover {
+  color: var(--text);
+}
+
+.scoreConfirm svg,
+.scoreClear svg {
+  width: 14px;
+  height: 14px;
 }
 
 .status {
@@ -331,7 +557,7 @@ button.scoreCard.personal:hover {
 }
 
 .skeletonScores .scoreCard {
-  width: 98px;
+  width: 108px;
   height: 62px;
   padding: 0;
 }
@@ -435,12 +661,33 @@ button.scoreCard.personal:hover {
 
   .footer {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 12px;
     margin-top: 2px;
   }
 
+  /* The cards share the line, so a card's popover spans the whole line under them, wherever its card sits. */
+  .scoreAnchor {
+    position: static;
+  }
+
+  .scorePopover {
+    right: 0;
+    transform-origin: center top;
+  }
+
+  .scoreStars {
+    flex: 1;
+    width: auto;
+  }
+
+  .ratingPopover {
+    width: auto;
+  }
+
   .scores {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;

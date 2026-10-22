@@ -7,8 +7,8 @@ tree; application code must not import them.
 Credits, character/person details, original titles, classification and tracking scope types come from the Django Ninja schemas in
 `backend/apps/media/catalog_contract.openapi.json`. `openapi-typescript` is pinned
 to generate `src/types/catalog.generated.ts`; the rest of the response types stay
-handwritten. Shared credits and title fixtures also connect backend API and frontend
-rendering tests.
+handwritten. Frontend tests build their data with these generated types, so a schema change that
+breaks a test's data fails the type check.
 
 After changing these schemas, run `python manage.py export_catalog_contract`
 from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the
@@ -37,6 +37,13 @@ credits) or `/catalog/credits/{characters|performers}` (a catalog work's details
 returned `next` back unchanged as `cursor`, with the same `query`; a 400 means the list changed and is
 read again from its start. `state` is `complete` or `limited`: the server holds only part and never
 reads more, as with an AniList work, which keeps its first page and links its whole list at AniList.
+
+A provider's score in detail (`GET /catalog/rating?provider_key=&provider_id=&media_type=`: averages, how many
+gave each score, rankings and counts) is not stored with the work. The detail screen asks for it only when the
+score card opens, and only for a work whose `source.supports_rating` is true (a catalog work gets it from its
+details, which return only that field under `source`); the server keeps each answer for a
+day, so a work costs the provider at most one request a day.
+
 `GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
 screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only
 as an old link that turns into that address.

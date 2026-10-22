@@ -265,7 +265,6 @@ function AddPosterDialog({
             <form aria-busy={searchMutation.isPending} className={settingsStyles.authPosterSearchForm} onSubmit={submitSearch}>
               <TextInput
                 aria-label="작품 제목"
-                autoFocus
                 enterKeyHint="search"
                 inputMode="search"
                 maxLength={200}

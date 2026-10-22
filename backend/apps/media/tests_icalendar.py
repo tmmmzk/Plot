@@ -1,3 +1,4 @@
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from threading import Barrier
@@ -263,3 +264,14 @@ class CalendarSubscriptionConcurrencyTests(TransactionTestCase):
 
         self.assertEqual(results[0], results[1])
         self.assertEqual(CalendarSubscription.objects.filter(user=user).count(), 1)
+
+
+class CalendarFeedLogTests(TestCase):
+    def test_a_feed_token_is_kept_out_of_the_request_log(self):
+        token = str(uuid.uuid4())
+        with self.assertLogs("django.request", level="WARNING") as logs:
+            self.assertEqual(self.client.get(f"/api/calendar/feeds/{token}.ics").status_code, 404)
+        output = "\n".join(logs.output)
+        self.assertNotIn(token, output)
+        self.assertIn("/api/calendar/feeds/[redacted].ics", output)
+

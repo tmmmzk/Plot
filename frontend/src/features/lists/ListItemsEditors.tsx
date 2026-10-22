@@ -74,7 +74,7 @@ export function AddListItemsDialog({
       <SegmentedControl ariaLabel="작품을 찾을 곳" className={styles.sourceControl} options={[{ label: "라이브러리", value: "library" }, { label: "전체 검색", value: "search" }]} value={source} onChange={setSource} />
       {source === "library" ? (
         <div className={styles.pickerBody}>
-          <TextInput aria-label="라이브러리 작품 검색" autoFocus placeholder="제목 검색" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />
+          <TextInput aria-label="라이브러리 작품 검색" placeholder="제목 검색" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />
           {loadingLibrary ? <div className={cx(styles.pickerScroll, styles.pickerLoading)}><LoadingSpinner label="라이브러리를 불러오는 중입니다" /></div> : <>
             {!filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
             <PosterGridFrame className={styles.pickerScroll}>

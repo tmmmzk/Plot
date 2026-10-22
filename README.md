@@ -234,10 +234,14 @@ npm run dev
 cd frontend
 npm run build
 
-# 백엔드 테스트
+# 백엔드 테스트: 돌고 있는 이미지는 빌드할 때의 소스라서, 작업 트리를 덮어 씌운 일회성 컨테이너로 돌림
 cd ..
-docker compose exec -T backend python manage.py test --keepdb
+docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm -T --user "$(id -u):$(id -g)" \
+  -v "$PWD/backend/apps:/app/apps" -v "$PWD/backend/plot:/app/plot" \
+  --entrypoint python backend manage.py test --keepdb
 ```
+
+로컬에서 `--parallel`은 실패한 테스트의 traceback을 넘기지 못해 멈추므로 직렬로 돌린다(CI는 `--parallel 2`).
 
 ## 의존성 업데이트
 

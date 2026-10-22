@@ -1,0 +1,119 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+import { createMediaList, deleteMediaList, getMediaList, listMediaLists, updateMediaList, uploadMediaListCover } from "../src/api/lists";
+import { ToastProvider } from "../src/components/feedback/Toast";
+import { ListsScreen } from "../src/features/lists/ListsScreen";
+import { defaultPreferences } from "../src/lib/mediaDefinitions";
+import { queryKeys } from "../src/lib/queryKeys";
+import type { MediaList } from "../src/types/lists";
+
+vi.mock("../src/api/lists");
+// Object URLs need a real browser; a preview shows which file it is.
+vi.mock("../src/components/artwork/imageProcessing", () => ({ useObjectUrl: (file?: File) => file ? `preview:${file.name}` : "" }));
+// Placing the cover draws on a canvas; the dialog only needs where it ends up.
+vi.mock("../src/components/artwork/ArtworkFocusStage", () => ({
+  ArtworkFocusStage: ({ onSave }: { onSave: (focus: { x: number; y: number }) => void }) =>
+    <button onClick={() => onSave({ x: 0.5, y: 0.5 })} type="button">위치 적용</button>
+}));
+
+const list = (overrides: Partial<MediaList> = {}): MediaList => ({
+  id: 1, title: "기존", description: "", kind: "manual", cover_url: "", cover_focus_x: 0.5, cover_focus_y: 0.5, has_custom_cover: false,
+  item_count: 0, rules: null, share_path: "", items: [], created_at: "", updated_at: "", ...overrides
+});
+
+const onNavigate = vi.fn();
+function show(listId: number | undefined, cached: MediaList[] = []) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
+  client.setQueryData(queryKeys.lists.all, cached);
+  for (const item of cached) client.setQueryData(queryKeys.lists.detail(item.id), item);
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <ListsScreen library={[]} listId={listId} loadingLibrary={false} onNavigate={onNavigate} onOpenCatalog={() => {}} onOpenWork={() => {}} preferences={defaultPreferences} />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
+const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
+beforeEach(() => {
+  onNavigate.mockReset();
+  vi.mocked(listMediaLists).mockResolvedValue([]);
+  vi.mocked(getMediaList).mockResolvedValue(list());
+});
+
+describe("리스트 수정 중 표지 실패", () => {
+  // The server trims what it saves, so the saved title is never the typed one.
+  beforeEach(() => {
+    let saved = list();
+    vi.mocked(getMediaList).mockImplementation(async () => saved);
+    vi.mocked(updateMediaList).mockImplementation(async (id, payload) => {
+      saved = list({ id, title: payload.title.trim(), description: payload.description.trim() });
+      return saved;
+    });
+    vi.mocked(uploadMediaListCover).mockRejectedValue(new Error("표지 실패"));
+  });
+
+  async function editWithCover(title: string) {
+    const dialog = screen.getByRole("dialog", { name: "리스트 수정" });
+    const field = within(dialog).getByLabelText("제목");
+    await userEvent.clear(field);
+    await userEvent.type(field, title);
+    await userEvent.upload(dialog.querySelector<HTMLInputElement>("input[type=file]")!, new File(["x"], "cover.png", { type: "image/png" }));
+    await press("위치 적용");
+    await press("변경 저장");
+    await screen.findByText(/표지 변경만 다시 저장해 주세요/);
+  }
+
+  test("첫 저장 → 정보 저장, 표지 실패 안내", async () => {
+    show(1, [list()]);
+    await press("수정");
+    await editWithCover(" 제목 ");
+    expect(updateMediaList).toHaveBeenCalledExactlyOnceWith(1, { title: " 제목 ", description: "" });
+    // The screen behind the open dialog shows the trimmed title the server saved.
+    expect(screen.getByRole("heading", { name: "제목", hidden: true })).toBeInTheDocument();
+  });
+
+  test("같은 입력으로 다시 저장 → 표지만 다시 보냄", async () => {
+    show(1, [list()]);
+    await press("수정");
+    await editWithCover(" 제목 ");
+    await press("변경 저장");
+    await waitFor(() => expect(uploadMediaListCover).toHaveBeenCalledTimes(2));
+    expect(updateMediaList).toHaveBeenCalledOnce();
+  });
+
+  test("입력을 고쳐 다시 저장 → 정보도 다시 보냄", async () => {
+    show(1, [list()]);
+    await press("수정");
+    await editWithCover(" 제목 ");
+    const field = screen.getByLabelText("제목");
+    await userEvent.clear(field);
+    await userEvent.type(field, "바꾼 제목");
+    await press("변경 저장");
+    await waitFor(() => expect(updateMediaList).toHaveBeenCalledTimes(2));
+    expect(uploadMediaListCover).toHaveBeenCalledTimes(2);
+  });
+});
+
+test("리스트 만들기 → 창을 닫고 새 리스트로 이동", async () => {
+  vi.mocked(createMediaList).mockResolvedValue(list({ id: 7, title: "새 리스트" }));
+  show(undefined);
+  await press("새 리스트");
+  await userEvent.type(screen.getByLabelText("제목"), "새 리스트");
+  await press("변경 저장");
+  await waitFor(() => expect(onNavigate).toHaveBeenCalledExactlyOnceWith(7, { editRules: false }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("리스트 삭제 → 창을 닫고 모든 리스트로 이동", async () => {
+  vi.mocked(deleteMediaList).mockResolvedValue({ ok: true });
+  show(1, [list({ title: "지울 리스트" })]);
+  await press("삭제");
+  await userEvent.click(within(screen.getByRole("dialog", { name: "리스트 삭제" })).getByRole("button", { name: "삭제" }));
+  await waitFor(() => expect(onNavigate).toHaveBeenCalledExactlyOnceWith());
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});

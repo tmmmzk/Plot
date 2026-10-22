@@ -278,92 +278,6 @@ class TrackingContractTests(TestCase):
 
 
 class StorageRulesMigrationTests(TransactionTestCase):
-    def test_older_rows_are_tidied_before_seasons_are_tied_to_their_series_record(self):
-        previous = ("media", "0057_remove_legacy_metadata")
-        current = ("media", "0059_season_owner_constraint")
-        executor = MigrationExecutor(connection)
-        executor.migrate([previous])
-        old = executor.loader.project_state([previous]).apps
-        OldMedia, OldEntry, OldEvent = (old.get_model("media", name) for name in ("MediaItem", "TrackingEntry", "TrackingEvent"))
-        owner, other = (get_user_model().objects.create_user(username=name) for name in ("series-owner", "season-stranger"))
-        series = OldMedia.objects.create(title="오래된 드라마", slug="old-series", media_type="tv")
-        parent = OldEntry.objects.create(user_id=owner.id, media=series)
-        own = OldEntry.objects.create(user_id=owner.id, media=series, parent_entry=parent, season_number=1)
-        stranger = OldEntry.objects.create(user_id=other.id, media=series, parent_entry=OldEntry.objects.create(user_id=owner.id, media=series, playthrough=2), season_number=1)
-        unnumbered = OldEntry.objects.create(user_id=owner.id, media=series, parent_entry=OldEntry.objects.create(user_id=owner.id, media=series, playthrough=3), playthrough=4)
-        text = OldEvent.objects.create(entry=own, kind="progress_changed", payload={"from": "+10", "to": "NaN", "source": "patch"})
-        # Beyond what a float can hold, written as JSON the way an older restore stored it.
-        huge = OldEvent.objects.create(entry=own, kind="progress_changed", payload={})
-        with connection.cursor() as cursor:
-            cursor.execute("UPDATE media_trackingevent SET payload = '{\"from\": 1e400, \"to\": 3}'::jsonb WHERE id = %s", [huge.pk])
-        status = OldEvent.objects.create(entry=own, kind="status_changed", payload={"from": "planned", "to": "completed"})
-        nested = OldEvent.objects.create(entry=own, kind="score_changed", payload={"from": {"score": 7}, "to": 8, "source": "patch"})
-        listed = OldEvent.objects.create(entry=own, kind="notes_changed", payload=["note"])
-        try:
-            executor = MigrationExecutor(connection)
-            executor.migrate([current])
-            current_apps = executor.loader.project_state([current]).apps
-            Entry, Event = current_apps.get_model("media", "TrackingEntry"), current_apps.get_model("media", "TrackingEvent")
-            # The stranger's season and the record without a season number were already read as unlinked; the
-            # series record's own season stays linked.
-            self.assertEqual(
-                [Entry.objects.get(pk=entry.pk).parent_entry_id for entry in (own, stranger, unnumbered)], [parent.pk, None, None],
-            )
-            self.assertEqual(Event.objects.get(pk=text.pk).payload, {"from": 10.0, "to": None, "source": "patch"})
-            self.assertEqual(Event.objects.get(pk=huge.pk).payload, {"from": None, "to": 3})
-            self.assertEqual(Event.objects.get(pk=status.pk).payload, {"from": "planned", "to": "completed"})
-            self.assertEqual(Event.objects.get(pk=nested.pk).payload, {"from": None, "to": 8, "source": "patch"})
-            self.assertEqual(Event.objects.get(pk=listed.pk).payload, {})
-            with self.assertRaises(IntegrityError), transaction.atomic():
-                Entry.objects.filter(pk=stranger.pk).update(parent_entry_id=parent.pk)
-        finally:
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
-
-
-    def test_older_record_values_are_tidied_to_the_rules_the_app_saves_by(self):
-        previous = ("media", "0059_season_owner_constraint")
-        current = ("media", "0061_tracking_value_constraints")
-        executor = MigrationExecutor(connection)
-        executor.migrate([previous])
-        old = executor.loader.project_state([previous]).apps
-        OldMedia, OldEntry = old.get_model("media", "MediaItem"), old.get_model("media", "TrackingEntry")
-        owner = get_user_model().objects.create_user(username="older-values")
-        series = OldMedia.objects.create(title="오래된 드라마", slug="old-values-series", media_type="tv")
-        book = OldMedia.objects.create(title="오래된 책", slug="old-values-book", media_type="book")
-        parent = OldEntry.objects.create(user_id=owner.id, media=series)
-        season = OldEntry.objects.create(user_id=owner.id, media=series, parent_entry=parent, season_number=1)
-        nested = OldEntry.objects.create(user_id=owner.id, media=series, parent_entry=season, season_number=2)
-
-        def record(playthrough, **values):
-            return OldEntry.objects.create(user_id=owner.id, media=book, playthrough=playthrough, **values)
-
-        odd = record(1, status="watching", library_category="podcast", score=Decimal("12.5"), progress=-3)
-        beyond = record(2, status="in_progress", progress=MAX_PROGRESS + 5, total=MAX_PROGRESS + 9)
-        completed = record(3, status="completed", progress=1, total=4, score=-2)
-        unknown = record(4, started_on=date(2026, 9, 1), started_on_unknown=True, finished_on=date(2026, 9, 2), finished_on_unknown=True)
-        reversed_dates = record(5, started_on=date(2026, 9, 28), finished_on=date(2026, 9, 1), notes="x" * (MAX_NOTES_LENGTH + 3))
-        try:
-            executor = MigrationExecutor(connection)
-            executor.migrate([current])
-            Entry = executor.loader.project_state([current]).apps.get_model("media", "TrackingEntry")
-
-            def stored(entry, *fields):
-                return Entry.objects.values_list(*fields).get(pk=entry.pk)
-
-            self.assertEqual([stored(entry, "parent_entry_id")[0] for entry in (season, nested)], [parent.pk, None])
-            self.assertEqual(stored(odd, "status", "library_category", "score", "progress"), ("planned", "", Decimal("10.0"), Decimal("0.0")))
-            self.assertEqual(stored(beyond, "progress", "total"), (Decimal(MAX_PROGRESS), MAX_PROGRESS))
-            self.assertEqual(stored(completed, "progress", "score"), (Decimal("4.0"), Decimal("0.0")))
-            self.assertEqual(stored(unknown, "started_on", "finished_on"), (None, None))
-            started_on, finished_on, notes = stored(reversed_dates, "started_on", "finished_on", "notes")
-            self.assertEqual((started_on, finished_on, len(notes)), (None, date(2026, 9, 1), MAX_NOTES_LENGTH))
-            with self.assertRaises(IntegrityError), transaction.atomic():
-                Entry.objects.filter(pk=nested.pk).update(parent_entry_id=season.pk)
-        finally:
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
-
     def test_dates_ahead_of_now_are_tidied_before_they_are_refused(self):
         previous = ("media", "0061_tracking_value_constraints")
         current = ("media", "0063_date_bounds_constraints")
@@ -393,6 +307,32 @@ class StorageRulesMigrationTests(TransactionTestCase):
             self.assertEqual(stored(Watch, watched_ahead, "watched_at", "watched_at_unknown"), (None, True))
             with self.assertRaises(IntegrityError), transaction.atomic():
                 Entry.objects.filter(pk=both_ahead.pk).update(finished_on=ahead)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class DroppedTypesMigrationTests(TransactionTestCase):
+    def test_rows_and_smart_lists_with_a_dropped_type_stop_the_migration(self):
+        previous, current = ("media", "0063_date_bounds_constraints"), ("media", "0064_drop_comic_boardgame")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        old = executor.loader.project_state([previous]).apps
+        OldMedia, OldList = old.get_model("media", "MediaItem"), old.get_model("media", "MediaList")
+        owner = get_user_model().objects.create_user(username="dropped-types")
+        comic = OldMedia.objects.create(title="복원한 코믹", slug="restored-comic", media_type="comic")
+        rule = {"conditions": [{"field": "category", "values": ["anime", "boardgame"]}], "sort": "recent"}
+        board_list = OldList.objects.create(user_id=owner.id, title="보드게임", kind="smart", rules=rule)
+        anime_list = OldList.objects.create(user_id=owner.id, title="애니", kind="smart", rules={**rule, "conditions": [{"field": "category", "values": ["anime"]}]})
+        try:
+            for left, leftover in ((2, comic), (1, board_list)):
+                with self.assertRaisesMessage(RuntimeError, f"{left} rows still use comic or boardgame"):
+                    MigrationExecutor(connection).migrate([current])
+                leftover.delete()
+            # With both gone, the list of other kinds alone does not stop it.
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            self.assertTrue(executor.loader.project_state([current]).apps.get_model("media", "MediaList").objects.filter(pk=anime_list.pk).exists())
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

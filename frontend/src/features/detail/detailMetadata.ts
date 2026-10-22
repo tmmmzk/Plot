@@ -47,7 +47,7 @@ function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] 
 }
 
 export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
-  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences);
+  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
 }
 
 function releaseDate(date: PartialDate | null | undefined, year: number | null, preferences: UserPreferences) {
@@ -71,7 +71,7 @@ export type DetailRowsSource = {
 export function getDetailRows(item: DetailRowsSource, preferences: UserPreferences, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
   const common: Array<[string, string]> = [["카테고리", getMediaTypeLabel(item.classification?.effective ?? (item.library_category || item.media_type))]];
   const { contributors, overview, screen, game, publication } = item.catalog;
-  if (["book", "manga", "comic"].includes(item.media_type)) {
+  if (["book", "manga"].includes(item.media_type)) {
     const edition = publication?.edition;
     const rows: Array<[string, string]> = [
       ["저자", bookCreators(contributors)], ["번역", peopleWith(contributors, ["translator"])], ["감수", peopleWith(contributors, ["supervisor"])],
@@ -88,7 +88,7 @@ export function getDetailRows(item: DetailRowsSource, preferences: UserPreferenc
       ["판사항", edition?.statement ?? ""], ["권차", edition?.volume_label ?? ""], ["총서", edition?.series_title ?? ""],
       ["판매 상태", edition?.availability ?? ""], ["주제어", publication?.subjects?.join(", ") ?? ""]
     ];
-    if (item.media_type === "manga" || item.media_type === "comic") rows.push(
+    if (item.media_type === "manga") rows.push(
       ["연재 상태", getReleaseStatusLabel(publication?.status, "serial")], formatRow(publication?.work_format), ratingRow(overview, includeAverageScore)
     );
     return [...common, ...rows].filter(([, value]) => value);

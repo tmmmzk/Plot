@@ -121,7 +121,6 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
 
 export function TrackingEditDialog({
   createNew = false,
-  initialFocus = null,
   initialTotal = null,
   item,
   onClose,
@@ -133,7 +132,6 @@ export function TrackingEditDialog({
   seasonOptions = []
 }: {
   createNew?: boolean;
-  initialFocus?: "score" | null;
   // The total a new record starts from, such as the episode count on a season screen.
   initialTotal?: number | null;
   item: MediaItem;
@@ -245,7 +243,6 @@ export function TrackingEditDialog({
       <TrackingForm
         error={mutation.error?.message}
         form={form}
-        initialFocus={initialFocus}
         mediaType={item.media_type}
         progressUnit={item.progress_unit}
         pending={mutation.isPending}
@@ -328,7 +325,6 @@ function TrackingForm({
   progressUnit,
   error,
   form,
-  initialFocus = null,
   mediaType,
   onDelete,
   onSubmit,
@@ -340,7 +336,6 @@ function TrackingForm({
 }: {
   error?: string;
   form: ReturnType<typeof useTrackingDraft>;
-  initialFocus?: "score" | null;
   mediaType: string;
   progressUnit?: string;
   onDelete?: () => void;
@@ -352,7 +347,7 @@ function TrackingForm({
   submitDisabled?: boolean;
 }) {
   const { draft, update, changeStatus } = form;
-  const isGame = mediaType === "game" || mediaType === "boardgame";
+  const isGame = mediaType === "game";
   const maxProgress = draft.total === "" ? undefined : Math.max(Number(draft.total) || 0, 0);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -374,7 +369,7 @@ function TrackingForm({
           </Select>
         }
         </FormField>
-        <FormFieldGroup label={progressUnit === "page" ? "읽은 페이지" : progressUnit === "chapter" ? "진행 챕터" : progressUnit === "issue" ? "읽은 권" : progressLabel(mediaType)}>
+        <FormFieldGroup label={progressUnit === "page" ? "읽은 페이지" : progressUnit === "chapter" ? "진행 챕터" : progressLabel(mediaType)}>
           <span className={cx(styles.progressInputs, isGame && styles.single)}>
             <TextInput
               aria-label={mediaType === "game" ? "플레이 시간" : "현재 진행량"}
@@ -391,7 +386,7 @@ function TrackingForm({
         </FormFieldGroup>
         <div className={cx(styles.scoreRepeatRow, isGame && styles.scoreOnly)}>
           <FormField label="점수">{(controlId) =>
-            <TextInput autoFocus={initialFocus === "score"} id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
+            <TextInput id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
           }
           </FormField>
           {!isGame && (
@@ -463,10 +458,8 @@ function progressLabel(mediaType: string) {
     anime: "진행 에피소드",
     tv: "진행 에피소드",
     manga: "진행 챕터",
-    comic: "진행 이슈",
     book: "읽은 페이지",
-    game: "플레이 시간",
-    boardgame: "플레이 횟수"
+    game: "플레이 시간"
   };
   return labels[mediaType] ?? "진행 상황";
 }

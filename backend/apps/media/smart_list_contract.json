@@ -14,9 +14,7 @@
       "kind": "choice",
       "values": [
         "anime",
-        "boardgame",
         "book",
-        "comic",
         "game",
         "manga",
         "movie",
@@ -46,9 +44,6 @@
       "kind": "options"
     },
     "source": {
-      "kind": "options"
-    },
-    "language": {
       "kind": "options"
     },
     "has_score": {
@@ -85,6 +80,9 @@
       "kind": "options"
     },
     "publisher": {
+      "kind": "options"
+    },
+    "language": {
       "kind": "options"
     },
     "score": {

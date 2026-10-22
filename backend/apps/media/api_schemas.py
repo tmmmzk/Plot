@@ -113,6 +113,8 @@ class LibraryClassificationOut(Schema):
 class ItemSourceOut(SourceOut):
     # Whether the provider's detail lookup takes this ID; book IDs without an ISBN cannot be refreshed.
     supports_refresh: bool
+    # Whether the provider's score can be read in detail (`GET /catalog/rating`).
+    supports_rating: bool
 
 
 class CatalogImagesOut(SummaryImagesOut):
@@ -364,8 +366,14 @@ class CatalogDetailImagesOut(Schema):
     point_color: str
 
 
+class CatalogDetailSourceOut(Schema):
+    # Joins the search result's source, so a catalog work reads it where a library work does.
+    supports_rating: bool
+
+
 class CatalogDetailOut(Schema):
     """What a provider's details add to the search result the screen opened."""
+    source: CatalogDetailSourceOut
     # Omitted means no year evidence; null explicitly replaces/clears a fallback.
     release_year: int | None = None
     original_title: str | None

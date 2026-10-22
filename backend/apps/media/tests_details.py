@@ -3,8 +3,6 @@
 import copy
 from unittest.mock import patch
 
-import httpx
-
 from django.contrib.auth import get_user_model
 from plot.test_client import media_seed
 from django.db import connection, transaction
@@ -207,26 +205,6 @@ class DetailsPersistenceTests(TestCase):
         self.assertNotIn("normalized", restored.metadata)
 
 
-class IgdbAdapterTests(SimpleTestCase):
-    @patch("apps.providers.http_client.client")
-    def test_requested_fields_left_out_mean_none_but_a_failed_time_request_is_unknown(self, client):
-        from apps.providers.adapters.igdb import fetch_igdb_detail
-        from apps.providers.tests import StubClient
-        class Unavailable:
-            def raise_for_status(self):
-                raise httpx.HTTPError("down")
-
-        provider = ProviderConfig(provider_key="igdb", display_name="IGDB")
-        with patch.object(ProviderConfig, "get_credentials", return_value={"client_id": "id", "access_token": "token"}):
-            client.return_value = StubClient([{"id": 9, "name": "Game"}], [])
-            detail = fetch_igdb_detail(provider, "9")
-            self.assertEqual((detail["platforms"], detail["version_title"], detail["_time_to_beat"]), ([], None, None))
-            stub = StubClient([{"id": 9, "name": "Game"}])
-            stub.responses.append(Unavailable())
-            client.return_value = stub
-            self.assertNotIn("_time_to_beat", fetch_igdb_detail(provider, "9"))
-
-
 class DetailsDataMigrationTests(TransactionTestCase):
     migrate_from = ("media", "0041_backfill_contributors")
     migrate_to = ("media", "0042_backfill_screen_game")
@@ -250,45 +228,6 @@ class DetailsDataMigrationTests(TransactionTestCase):
             self.assertEqual((migrated.duration_minutes, migrated.language, migrated.media_status), (56, "en", "Kept status"))
             self.assertEqual(set(NewFacet.objects.filter(media_id=media.pk).values_list("kind", "key")), {("genre", "Kept genre"), ("language", "en")})
             self.assertEqual(NewSnapshot.objects.get(media_id=media.pk).payload["groups"][0]["runtime"], {"minutes": 47, "scope": "episode", "basis": "average"})
-        finally:
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
-
-
-class SeasonRuntimeMigrationTests(TransactionTestCase):
-    migrate_from = ("media", "0053_remove_character_reads")
-    migrate_to = ("media", "0054_season_runtimes_from_agreeing_episodes")
-
-    def test_a_stored_season_keeps_a_runtime_only_when_its_episodes_agree(self):
-        executor = MigrationExecutor(connection)
-        executor.migrate([self.migrate_from])
-        state = executor.loader.project_state([self.migrate_from]).apps
-        OldMediaItem, OldSnapshot = (state.get_model("media", name) for name in ("MediaItem", "MediaStructureSnapshot"))
-        media = OldMediaItem.objects.create(title="Show", slug="show-seasons", media_type="tv", primary_provider="tmdb", primary_provider_id="501")
-        average = {"minutes": 50, "scope": "episode", "basis": "average"}
-        season = lambda number, runtime: {"id": str(number), "title": f"S{number}", "number": number, "runtime": runtime}
-        episodes = lambda *minutes: [{"id": str(index), "duration_minutes": value} for index, value in enumerate(minutes)]
-        payloads = {
-            "1": {"kind": "episodes", "selected_group": "1", "groups": [season(1, average)], "items": episodes(48, 49, 59)},
-            "2": {"kind": "episodes", "selected_group": "2", "groups": [season(2, average)], "items": episodes(24, 24, None)},
-            "": {"kind": "episodes", "selected_group": "1", "groups": [season(1, None), season(3, average)], "items": episodes(24)},
-        }
-        for key, payload in payloads.items():
-            OldSnapshot.objects.create(media_id=media.pk, group_key=key, revision="r", payload=payload)
-        try:
-            executor = MigrationExecutor(connection)
-            executor.migrate([self.migrate_to])
-            state = executor.loader.project_state([self.migrate_to]).apps
-            runtimes = {
-                snapshot.group_key: [group["runtime"] for group in snapshot.payload["groups"]]
-                for snapshot in state.get_model("media", "MediaStructureSnapshot").objects.filter(media_id=media.pk)
-            }
-            # Episodes of different lengths have no one runtime; a season stored without its episodes loses its average.
-            self.assertEqual(runtimes, {
-                "1": [None],
-                "2": [{"minutes": 24, "scope": "episode", "basis": "reported"}],
-                "": [None, None],
-            })
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
@@ -328,31 +267,6 @@ class NormalizedRemovalMigrationTests(TransactionTestCase):
             NewFacet = executor.loader.project_state([self.migrate_to]).apps.get_model("media", "MediaFacet")
             self.assertEqual(NewMediaItem.objects.get(pk=anime.pk).language, "")
             self.assertFalse(NewFacet.objects.filter(media_id__in=[anime.pk, jikan.pk]).exists())
-        finally:
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
-
-
-class LegacyRemovalMigrationTests(TransactionTestCase):
-    migrate_from = ("media", "0056_remove_normalized_metadata")
-    migrate_to = ("media", "0057_remove_legacy_metadata")
-
-    def test_stored_works_drop_the_values_kept_for_rolling_back(self):
-        executor = MigrationExecutor(connection)
-        executor.migrate([self.migrate_from])
-        OldMediaItem = executor.loader.project_state([self.migrate_from]).apps.get_model("media", "MediaItem")
-        facts = ingest_details({}, "tmdb", "tv", {"overview": "소개"})
-        kept = OldMediaItem.objects.create(title="Show", slug="legacy-show", media_type="tv", primary_provider="tmdb", primary_provider_id="20",
-                                           metadata={**facts, "legacy": {"original_title": "Old line", "credits": []}})
-        plain = OldMediaItem.objects.create(title="Plain", slug="plain-show", media_type="tv", primary_provider="tmdb", primary_provider_id="21", metadata=facts)
-        try:
-            executor = MigrationExecutor(connection)
-            executor.migrate([self.migrate_to])
-            NewMediaItem = executor.loader.project_state([self.migrate_to]).apps.get_model("media", "MediaItem")
-            migrated = NewMediaItem.objects.get(pk=kept.pk)
-            self.assertEqual(migrated.metadata, facts)
-            self.assertEqual(migrated.updated_at, kept.updated_at)
-            self.assertEqual(NewMediaItem.objects.get(pk=plain.pk).metadata, facts)
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

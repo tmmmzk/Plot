@@ -1,0 +1,201 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+import { addToLibrary, createPlaythrough, createSeasonTracking, updateItemCategory, updateTracking } from "../src/api/library";
+import { DialogPresence } from "../src/components/dialog/DialogPresence";
+import { ToastProvider } from "../src/components/feedback/Toast";
+import { AddTrackingDialog, TrackingEditDialog } from "../src/features/tracking/TrackingDialogs";
+import { defaultPreferences as preferences } from "../src/lib/mediaDefinitions";
+import type { MediaItem, TrackingChange, TrackingRecord } from "../src/types/library";
+import { libraryRecord, mediaItem, searchResult, trackingRecord, workScope } from "./factories";
+
+vi.mock("../src/api/library", async (original) => ({
+  ...await original<typeof import("../src/api/library")>(),
+  addToLibrary: vi.fn(), createPlaythrough: vi.fn(), createSeasonTracking: vi.fn(), updateItemCategory: vi.fn(), updateTracking: vi.fn()
+}));
+
+const change: TrackingChange = { media_id: 2, entry_id: 2, trackings: [], library: [], synced_season_count: 0 };
+// A book read once to its last page.
+const book = (classification: Partial<MediaItem["classification"]> = {}) =>
+  mediaItem({ id: 2, media_type: "book", progress_unit: "page", classification: { automatic: "book", override: null, effective: "book", ...classification } });
+const finishedBook = trackingRecord({ id: 2, status: "completed", progress: { value: 300, total: 300, unit: "page" } });
+const tvSeries = mediaItem({ id: 2, media_type: "tv", progress_unit: "episode" });
+
+beforeEach(() => {
+  vi.mocked(updateTracking).mockResolvedValue(change);
+  vi.mocked(updateItemCategory).mockResolvedValue({ item: book(), library: [] });
+  vi.mocked(createPlaythrough).mockResolvedValue({ ...change, entry_id: 3 });
+  vi.mocked(createSeasonTracking).mockResolvedValue(change);
+});
+
+function show(dialog: ReactNode) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider><DialogPresence>{dialog}</DialogPresence></ToastProvider>
+    </QueryClientProvider>
+  );
+}
+const edit = (record: TrackingRecord | null, item = book(), props: Partial<Parameters<typeof TrackingEditDialog>[0]> = {}) =>
+  show(<TrackingEditDialog item={item} onClose={() => {}} onDeleted={() => {}} preferences={preferences} record={record} {...props} />);
+const typeScore = async (score: string) => {
+  await userEvent.clear(screen.getByLabelText("점수"));
+  await userEvent.type(screen.getByLabelText("점수"), score);
+};
+const chooseCategory = (value: string) => userEvent.selectOptions(screen.getByLabelText("카테고리"), value);
+const save = () => userEvent.click(screen.getByRole("button", { name: "저장" }));
+// The patch the last record save sent.
+const sentRecord = () => vi.mocked(updateTracking).mock.lastCall?.[1];
+
+describe("기록 수정", () => {
+  const watched = trackingRecord({
+    id: 1, score: 9, progress: { value: 1, total: 1, unit: "item" },
+    dates: { started: { date: "2026-05-01", unknown: false }, finished: { date: "2026-05-02", unknown: false } }
+  });
+  const movie = mediaItem({ id: 1 });
+
+  test("점수만 바꿈 → 점수/날짜/진행만 저장", async () => {
+    edit(watched, movie);
+    await typeScore("9.5");
+    await save();
+    await waitFor(() => expect(updateTracking).toHaveBeenCalledOnce());
+    expect(updateTracking).toHaveBeenCalledWith(1, expect.objectContaining({
+      score: 9.5, dates: { started: { date: "2026-05-01" }, finished: { date: "2026-05-02" } }, progress: { value: 1, total: 1 }
+    }));
+  });
+
+  test("점수만 바꿈 → 회차/카테고리는 보내지 않음", async () => {
+    edit(watched, movie);
+    await typeScore("9.5");
+    await save();
+    await waitFor(() => expect(updateTracking).toHaveBeenCalledOnce());
+    expect(sentRecord()).not.toHaveProperty("repeats");
+    expect(sentRecord()).not.toHaveProperty("library_category_override");
+    expect(updateItemCategory).not.toHaveBeenCalled();
+  });
+
+  test("카테고리만 바꿈 → 작품 분류만 저장", async () => {
+    edit(finishedBook);
+    await chooseCategory("manga");
+    await save();
+    await waitFor(() => expect(updateItemCategory).toHaveBeenCalledExactlyOnceWith(2, "manga"));
+    expect(updateTracking).not.toHaveBeenCalled();
+  });
+
+  test("기록 저장 거절 → 분류는 바꾸지 않음", async () => {
+    vi.mocked(updateTracking).mockRejectedValue(new Error("날짜는 날짜 하나 또는 모름 중 하나로 보내야 합니다"));
+    edit(finishedBook);
+    await chooseCategory("manga");
+    await typeScore("7");
+    await save();
+    expect(await screen.findByText("날짜는 날짜 하나 또는 모름 중 하나로 보내야 합니다")).toBeInTheDocument();
+    expect(updateItemCategory).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["자동 분류를 같은 값으로 고정", "book", null, "book"],
+    ["지정 분류를 자동으로", null, "book", ""]
+  ] as const)("%s → %o 저장", async (_, saved, override, chosen) => {
+    edit(finishedBook, book({ override }));
+    await chooseCategory(chosen);
+    await save();
+    await waitFor(() => expect(updateItemCategory).toHaveBeenCalledExactlyOnceWith(2, saved));
+    expect(updateTracking).not.toHaveBeenCalled();
+  });
+
+  test("TV 부모 → 대표 시즌과 그 회차를 읽기 전용으로, 번호는 보내지 않음", async () => {
+    const series = trackingRecord({
+      progress: { value: 300, total: 300, unit: "episode" },
+      scope: workScope({ kind: "season_summary", playthrough: 3, summary: { entry_id: 9, season_number: 0, playthrough: 2 } })
+    });
+    edit(series, tvSeries);
+    expect(screen.getByLabelText("회차")).toHaveValue(2);
+    expect(screen.getByLabelText("시즌")).toHaveValue("시즌 0");
+    expect(screen.getByLabelText("시즌")).toHaveAttribute("readonly");
+    await typeScore("8");
+    await save();
+    await waitFor(() => expect(updateTracking).toHaveBeenCalledOnce());
+    expect(sentRecord()).not.toHaveProperty("playthrough");
+    expect(sentRecord()).not.toHaveProperty("repeats");
+  });
+});
+
+describe("기록 추가", () => {
+  test("시즌 화면 첫 기록 → 시즌 회차 수를 전체 진행량으로", async () => {
+    edit(null, tvSeries, { createNew: true, initialTotal: 8, parentEntryId: 1, seasonNumber: 2 });
+    await save();
+    await waitFor(() => expect(createSeasonTracking).toHaveBeenCalledOnce());
+    expect(vi.mocked(createSeasonTracking).mock.calls[0].slice(0, 2)).toEqual([1, 2]);
+    expect(vi.mocked(createSeasonTracking).mock.calls[0][2].progress).toEqual({ value: 0, total: 8 });
+  });
+
+  test("새 회차 → 계획됨으로, 회차 번호는 보내지 않음", async () => {
+    edit(finishedBook, book(), { createNew: true });
+    await save();
+    await waitFor(() => expect(createPlaythrough).toHaveBeenCalledOnce());
+    const [entryId, payload] = vi.mocked(createPlaythrough).mock.calls[0];
+    expect(entryId).toBe(2);
+    expect(payload.status).toBe("planned");
+    expect(payload).not.toHaveProperty("repeats");
+    expect(payload).not.toHaveProperty("playthrough");
+  });
+
+  test("카테고리 안 바꿈 → 작품 분류 저장 안 함", async () => {
+    edit(finishedBook, book(), { createNew: true });
+    await save();
+    await waitFor(() => expect(createPlaythrough).toHaveBeenCalledOnce());
+    expect(updateItemCategory).not.toHaveBeenCalled();
+  });
+
+  test("카테고리 바꿈 → 작품 분류도 저장", async () => {
+    edit(finishedBook, book(), { createNew: true });
+    await chooseCategory("manga");
+    await save();
+    await waitFor(() => expect(updateItemCategory).toHaveBeenCalledExactlyOnceWith(2, "manga"));
+  });
+});
+
+describe("라이브러리에 추가", () => {
+  const added = libraryRecord({ id: 4, item: { id: 2 } });
+  const onAdded = vi.fn();
+  const addResult = (result: ReturnType<typeof searchResult>) => {
+    vi.mocked(addToLibrary).mockResolvedValue({ ...change, entry_id: 4, item: book(), library: [added] });
+    show(<AddTrackingDialog onAdded={onAdded} onClose={() => {}} preferences={preferences} result={result} />);
+  };
+  const sent = () => vi.mocked(addToLibrary).mock.calls[0][0];
+  // A YES24 book its provider files as manga.
+  const classified = searchResult({
+    media_type: "book", title: "분류된 책", release_year: 2026, source: { provider: "yes24", id: "100", url: "" },
+    classification: { automatic: "manga", basis: "goodsType" }
+  });
+
+  test("자동 분류된 작품 → 지정 분류 null", async () => {
+    addResult(classified);
+    await save();
+    await waitFor(() => expect(addToLibrary).toHaveBeenCalledOnce());
+    expect(sent().library_category_override).toBeNull();
+  });
+
+  test("작품 → 식별에 필요한 값만, 분류/회차는 보내지 않음", async () => {
+    addResult(classified);
+    await save();
+    await waitFor(() => expect(addToLibrary).toHaveBeenCalledOnce());
+    expect(sent().item).toEqual({ source: { provider: "yes24", id: "100", url: "" }, media_type: "book", title: "분류된 책", release_year: 2026, images: { poster: { url: "" } } });
+    for (const field of ["classification", "repeats", "playthrough"]) expect(sent()).not.toHaveProperty(field);
+  });
+
+  test("추가 → 새 라이브러리 줄 넘김", async () => {
+    addResult(classified);
+    await save();
+    await waitFor(() => expect(onAdded).toHaveBeenCalledExactlyOnceWith(added));
+  });
+
+  test("분류 미상 + 연 탭 → 그 탭을 지정 분류로", async () => {
+    addResult(searchResult({ media_type: "book", classification: { automatic: "book", basis: "unknown" }, context_category: "manga" }));
+    await save();
+    await waitFor(() => expect(addToLibrary).toHaveBeenCalledOnce());
+    expect(sent().library_category_override).toBe("manga");
+  });
+});

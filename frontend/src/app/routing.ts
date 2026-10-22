@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { emptyPreview, unloadedCatalogFacts } from "../lib/mediaDefinitions";
-import type { DiscoverMediaType, MediaType, SearchResult } from "../types/media";
+import type { MediaType, SearchResult } from "../types/media";
 import type { LibraryRecord } from "../types/library";
 
 export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
@@ -12,7 +12,7 @@ export type Screen =
   | { kind: "home" }
   | { kind: "setup" }
   | { kind: "not-found" }
-  | { kind: "discover"; mediaType: DiscoverMediaType }
+  | { kind: "discover"; mediaType: MediaType }
   | { kind: "category"; mediaType: MediaType }
   | { kind: "tv-series" }
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
@@ -27,16 +27,11 @@ export type Screen =
   | { kind: "replay"; year?: number }
   | { kind: "settings"; tab: SettingsTab };
 
-const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]);
-const discoverMediaTypes = new Set<DiscoverMediaType>(["movie", "tv", "anime", "manga", "game", "book"]);
+const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book"]);
 const settingsTabs = new Set<SettingsTab>(["account", "general", "notifications", "users", "providers", "advanced", "info"]);
 
 function mediaType(value: string | undefined): MediaType | "" {
   return value && mediaTypes.has(value as MediaType) ? value as MediaType : "";
-}
-
-function discoverMediaType(value: string | undefined): DiscoverMediaType | "" {
-  return value && discoverMediaTypes.has(value as DiscoverMediaType) ? value as DiscoverMediaType : "";
 }
 
 function positiveInteger(value: string | undefined) {
@@ -133,7 +128,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   }
   if (parts[0] === "setup" && parts.length === 1) return { kind: "setup" };
   if (parts[0] === "discover" && parts.length <= 2) {
-    const type = discoverMediaType(parts[1]);
+    const type = mediaType(parts[1]);
     if (parts.length === 1 || type) return { kind: "discover", mediaType: type || "movie" };
   }
   if (parts[0] === "tv" && parts[1] === "series" && parts.length === 2) {

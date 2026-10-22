@@ -19,6 +19,7 @@ import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { LibraryStructureSection } from "./LibraryStructureSection";
 import { MediaArtworkDialog } from "./MediaArtworkDialog";
+import { PersonalScoreCard } from "./PersonalScoreCard";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createLibraryDetailModel } from "./detailModels";
 import { useLibraryDetailData } from "./useDetailData";
@@ -47,18 +48,11 @@ export function DetailScreen({
   const [activityOpen, setActivityOpen] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<TrackingRecord | null>(null);
-  const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const openRelated = (work: ItemSummary) => onOpenCatalog(summaryToSearchResult(work));
-  const openTrackingEditor = (entry: TrackingRecord, focus: "score" | null = null) => {
-    setEditingFocus(focus);
-    setEditingEntry(entry);
-  };
-  const closeTrackingEditor = () => {
-    setEditingEntry(null);
-    setEditingFocus(null);
-  };
+  const openTrackingEditor = (entry: TrackingRecord) => setEditingEntry(entry);
+  const closeTrackingEditor = () => setEditingEntry(null);
   const {
     baseQuery: baseStructureQuery,
     eventsQuery,
@@ -205,11 +199,9 @@ export function DetailScreen({
         originalTitle={item.original_title}
         posterUrl={seasonMetadata.images.poster.url}
         scoreSummary={
-          <HeroScoreSummary
-            item={seasonMetadata}
-            personalScore={latest?.score ?? null}
-            onPersonalScoreClick={latest ? () => openTrackingEditor(latest, "score") : undefined}
-          />
+          <HeroScoreSummary item={seasonMetadata}>
+            <PersonalScoreCard record={latest} />
+          </HeroScoreSummary>
         }
         title={seasonMetadata.title}
         onReadMore={() => setSynopsisOpen(true)}
@@ -289,7 +281,6 @@ export function DetailScreen({
       )}</DialogPresence>
       <DialogPresence>{editingEntry && (
         <TrackingEditDialog
-          initialFocus={editingFocus}
           item={item}
           preferences={preferences}
           record={editingEntry}

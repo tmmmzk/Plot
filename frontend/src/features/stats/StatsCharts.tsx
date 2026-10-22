@@ -1,6 +1,7 @@
 import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ReactNode } from "react";
 
+import { chartTooltipLabelStyle, chartTooltipStyle } from "../../components/charts/chartTooltip";
 import { Notice } from "../../components/ui";
 import statsStyles from "./stats.module.css";
 
@@ -26,19 +27,6 @@ type StatsChartsProps = {
   scoreDistribution: ChartRow[];
   statusSeries: ChartSeries[];
 };
-
-export const chartTooltipStyle = {
-  border: "none",
-  background: "var(--panel)",
-  color: "var(--text)",
-  borderRadius: 12,
-  boxShadow: "0 12px 30px rgba(0, 0, 0, 0.08)",
-  fontSize: 12,
-  fontWeight: 500
-};
-
-// The tooltip's heading, what the values are of, stands above them in bold.
-export const chartTooltipLabelStyle = { fontWeight: 700 };
 
 const barLegendStyle = { left: 0, paddingTop: 14, width: "100%" };
 const donutLegendStyle = { left: 0, paddingTop: 12, width: "100%" };

@@ -1,9 +1,9 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { faChevronLeft, faChevronRight, faMagnifyingGlass, faStar } from "@fortawesome/free-solid-svg-icons";
+import { faChevronLeft, faChevronRight, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
-import { getMediaTypeLabel, getProviderName, getRelationLabel } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
@@ -17,6 +17,7 @@ import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 import galleryStyles from "./detail-gallery.module.css";
+import { ProviderScoreCard, type ProviderScoreWork } from "./ProviderScoreCard";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
 
@@ -282,36 +283,23 @@ export function RelatedMediaRail({
 }
 
 export function HeroScoreSummary({
-  item,
-  onPersonalScoreClick,
-  personalScore
+  children,
+  item
 }: {
-  item: MediaItem;
-  onPersonalScoreClick?: () => void;
-  personalScore: number | null;
+  // A library work's personal card, after the provider's.
+  children?: ReactNode;
+  item: ProviderScoreWork & Pick<MediaItem, "catalog">;
 }) {
   const rating = item.catalog.overview?.rating;
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
-  const source = getProviderName(item.source.provider);
+  // A provider that tells more keeps its card without an average, as before a work airs, for its spread and rankings.
+  const hasProviderCard = communityScore !== null || item.source.supports_rating;
+  // With no card the row would still take the footer's gap on a phone.
+  if (!hasProviderCard && !children) return null;
   return (
     <div aria-label="점수 및 기록" className={heroStyles.scores}>
-      {communityScore !== null && (
-        <span className={heroStyles.scoreCard}>
-          <em>{source} 평점</em>
-          <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{communityScore.toFixed(1)}</strong><small>/ 10</small></span>
-        </span>
-      )}
-      {onPersonalScoreClick ? (
-        <button className={cx(heroStyles.scoreCard, heroStyles.personal)} onClick={onPersonalScoreClick} type="button">
-          <em>내 평점</em>
-          <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
-        </button>
-      ) : (
-        <span className={cx(heroStyles.scoreCard, heroStyles.personal)}>
-          <em>내 평점</em>
-          <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
-        </span>
-      )}
+      {hasProviderCard && <ProviderScoreCard item={item} score={communityScore} />}
+      {children}
     </div>
   );
 }

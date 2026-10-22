@@ -1,0 +1,129 @@
+import { describe, expect, test } from "vitest";
+
+import { appRedirect, detailTarget, findDetailEntry } from "../src/app/appNavigation";
+import { buildAppLibraryModel } from "../src/app/libraryModel";
+import type { Screen } from "../src/app/routing";
+import { findCatalogEntry } from "../src/lib/librarySelectors";
+import type { LibraryItem, LibraryRecord } from "../src/types/library";
+import { libraryRecord, searchResult, workScope } from "./factories";
+
+// A library row: a record of work `mediaId` (its own ID by default), optionally a season under `parent`.
+function row(id: number, { mediaId = id, kind = "movie", slug = `entry-${mediaId}`, playthrough = 1, season, parent, classification }: {
+  mediaId?: number; kind?: LibraryItem["media_type"]; slug?: string; playthrough?: number; season?: number; parent?: number; classification?: LibraryItem["classification"];
+} = {}): LibraryRecord {
+  return libraryRecord({
+    id, status: "planned",
+    scope: workScope({ kind: season === undefined ? "work" : "season", playthrough, season_number: season ?? null, parent_id: parent ?? null }),
+    item: { id: mediaId, slug, media_type: kind, source: { provider: "tmdb", id: String(mediaId), url: "" }, ...(classification ? { classification } : {}) }
+  });
+}
+const ids = (rows: LibraryRecord[]) => rows.map((item) => item.id);
+
+describe("앱 라이브러리 모델", () => {
+  const model = buildAppLibraryModel([
+    row(1, { mediaId: 100 }), row(2, { mediaId: 100, playthrough: 2 }),
+    row(10, { kind: "tv" }), row(11, { kind: "tv", mediaId: 10, season: 1, parent: 10 }), row(20, { kind: "tv" })
+  ]);
+
+  test("작품 기록과 시즌 기록 → 따로 나눔", () => {
+    expect(ids(model.parentEntries)).toEqual([1, 2, 10, 20]);
+    expect(ids(model.seasonEntries)).toEqual([11]);
+  });
+
+  test("라이브러리 목록 → 작품마다 최신 회차 하나", () => {
+    expect(ids(model.library)).toEqual([2, 10, 20]);
+  });
+
+  test("분류별 수 → 작품 수", () => {
+    expect([model.counts.movie, model.counts.tv]).toEqual([1, 2]);
+  });
+
+  test("TV를 애니로 지정 → 애니로 세고, 시즌 주소는 TV 그대로", () => {
+    const anime = { automatic: "tv", override: "anime", effective: "anime" } as const;
+    const season = row(11, { kind: "tv", mediaId: 10, season: 0, parent: 10, classification: anime });
+    const asAnime = buildAppLibraryModel([row(10, { kind: "tv", classification: anime }), season]);
+    expect([asAnime.counts.anime, asAnime.counts.tv]).toEqual([1, 0]);
+    expect(detailTarget(season.id, undefined, asAnime.entriesById)).toEqual({ kind: "detail", mediaType: "tv", slug: "entry-10", season: "0" });
+  });
+});
+
+describe("상세 이동", () => {
+  const series = row(10, { kind: "tv", slug: "series" });
+  const season = row(11, { kind: "tv", mediaId: 10, slug: "series", season: 1, parent: 10 });
+  const model = buildAppLibraryModel([series, season]);
+
+  test("시즌 기록 → 시리즈 주소에 시즌 선택", () => {
+    expect(detailTarget(season.id, undefined, model.entriesById)).toEqual({ kind: "detail", mediaType: "tv", slug: "series", season: "1" });
+  });
+
+  test("작품 주소 → 시리즈 기록", () => {
+    expect(findDetailEntry({ kind: "detail", mediaType: "tv", slug: "series" }, model)?.id).toBe(series.id);
+  });
+
+  test("옛 기록 주소 → 그 기록", () => {
+    expect(findDetailEntry({ kind: "detail", entryId: 11 }, model)?.id).toBe(season.id);
+  });
+
+  test("연 회차를 지움 → 작품의 남은 회차", () => {
+    // The screen names the work, so deleting the playthrough it was opened from leaves the work's other one.
+    const rewatch = row(12, { mediaId: 20, slug: "rewatched", playthrough: 2 });
+    const first = row(13, { mediaId: 20, slug: "rewatched" });
+    const opened = detailTarget(rewatch.id, rewatch, buildAppLibraryModel([rewatch, first]).entriesById);
+    expect(findDetailEntry(opened, buildAppLibraryModel([first]))?.id).toBe(first.id);
+  });
+
+  test("검색 결과 → 같은 작품의 라이브러리 기록", () => {
+    expect(findCatalogEntry(searchResult({ media_type: "tv", source: { provider: "tmdb", id: "10", url: "" } }), model.library)?.id).toBe(series.id);
+  });
+});
+
+describe("주소 바꾸기", () => {
+  const signedIn = { search: "", setupCompleted: true, isStaff: false, libraryLoaded: true, entriesById: new Map<number, LibraryRecord>() };
+  const providers: Screen = { kind: "settings", tab: "providers" };
+
+  test.each<[string, Parameters<typeof appRedirect>[0], Screen]>([
+    ["처음 설정 전", { ...signedIn, pathname: "/login", screen: providers, setupCompleted: false }, { kind: "setup" }],
+    ["로그인한 채 로그인 주소", { ...signedIn, pathname: "/login", screen: { kind: "home" } }, { kind: "home" }],
+    ["관리자 아닌데 제공자 설정", { ...signedIn, pathname: "/settings/providers", screen: providers }, { kind: "settings", tab: "account" }]
+  ])("%s → %o", (_, context, target) => {
+    expect(appRedirect(context)).toEqual(target);
+  });
+
+  const movie = row(7, { slug: "movie-7" });
+  const detail: Screen = { kind: "detail", mediaType: "movie", slug: "movie-7" };
+  const admin = { ...signedIn, isStaff: true, detailEntry: movie, entriesById: new Map([[movie.id, movie]]) };
+
+  test("옛 /library 상세 주소 → 작품 주소", () => {
+    expect(appRedirect({ ...admin, pathname: "/library/movie/movie-7", screen: detail })).toEqual(detail);
+  });
+
+  test("작품 주소 → 그대로", () => {
+    expect(appRedirect({ ...admin, pathname: "/movie/movie-7", screen: detail })).toBeNull();
+  });
+
+  test("기록 주소로 연 시즌 → 시리즈 주소에 시즌 선택", () => {
+    const series = row(10, { kind: "tv", slug: "series" });
+    const seasonZero = row(11, { kind: "tv", mediaId: 10, slug: "series", season: 0, parent: 10 });
+    expect(appRedirect({
+      ...admin, pathname: "/library/entry/11", screen: { kind: "detail", entryId: 11 },
+      entriesById: new Map([[series.id, series], [seasonZero.id, seasonZero]]), detailEntry: seasonZero
+    })).toEqual({ kind: "detail", mediaType: "tv", slug: "series", season: "0" });
+  });
+
+  describe("카탈로그 주소", () => {
+    const catalog: Screen = { kind: "catalog", season: "2", result: searchResult({ media_type: "tv", title: "Series", release_year: 2026, total: 12, source: { provider: "tmdb", id: "7", url: "" } }) };
+
+    test("라이브러리에 있는 작품 → 작품 주소에 시즌 선택", () => {
+      const tv = row(8, { kind: "tv", slug: "series", mediaId: 7 });
+      expect(appRedirect({ ...admin, pathname: "/catalog/tv/tmdb/7/series", screen: catalog, catalogEntry: tv })).toEqual({ kind: "detail", mediaType: "tv", slug: "series", season: "2" });
+    });
+
+    test("전체 주소 → 그대로", () => {
+      expect(appRedirect({ ...admin, pathname: "/catalog/tv/tmdb/7/series", search: "?title=Series&year=2026&total=12&season=2", screen: catalog })).toBeNull();
+    });
+
+    test("짧은 주소 → 전체 주소로", () => {
+      expect(appRedirect({ ...admin, pathname: "/catalog/tv/tmdb/7", screen: catalog })).toBe(catalog);
+    });
+  });
+});

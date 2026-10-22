@@ -1,0 +1,151 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, test, vi } from "vitest";
+
+import { DialogPresence } from "../src/components/dialog/DialogPresence";
+import { ToastProvider } from "../src/components/feedback/Toast";
+import { MediaArtworkDialog } from "../src/features/detail/MediaArtworkDialog";
+import type { MediaItem } from "../src/types/library";
+import { mediaItem } from "./factories";
+
+vi.mock("../src/api/library", () => ({ deleteItemArtwork: vi.fn(), updateItemBackdropFocus: vi.fn(), uploadItemArtwork: vi.fn() }));
+// Object URLs need a real browser; a preview shows which file it is.
+vi.mock("../src/components/artwork/imageProcessing", () => ({ useObjectUrl: (file?: File) => file ? `preview:${file.name}` : "" }));
+// Cropping and placing draw on a canvas; the dialog only needs their results, so each step is a few buttons.
+vi.mock("../src/components/artwork/ArtworkCropStage", () => ({
+  ArtworkCropStage: ({ file, onCancel, onSave }: { file: File; onCancel: () => void; onSave: (file: File) => void }) => <div>
+    <p>자르는 파일: {file.name}</p>
+    <button onClick={() => onSave(new File(["x"], "cropped.webp", { type: "image/webp" }))} type="button">자르기 완료</button>
+    <button onClick={onCancel} type="button">자르기 취소</button>
+  </div>
+}));
+vi.mock("../src/components/artwork/ArtworkFocusStage", () => ({
+  ArtworkFocusStage: ({ file, onCancel, onFocusChange, onSave }: {
+    file?: File; onCancel: () => void; onFocusChange: (focus: { x: number; y: number }) => void; onSave: (focus: { x: number; y: number }) => void;
+  }) => <div>
+    <p>위치 잡는 파일: {file?.name ?? "지금 배경"}</p>
+    <button onClick={() => onFocusChange({ x: 0.5, y: 0.5 })} type="button">제자리</button>
+    <button onClick={() => onFocusChange({ x: 0.3, y: 0.5 })} type="button">왼쪽으로</button>
+    <button onClick={() => onSave({ x: 0.2, y: 0.7 })} type="button">위치 적용</button>
+    <button onClick={onCancel} type="button">위치 취소</button>
+  </div>
+}));
+
+const images = (backdropCustom: boolean): MediaItem["images"] => ({
+  poster: { url: "/poster", default_url: "/default-poster", custom: false },
+  backdrop: { url: "/backdrop", default_url: "/default-backdrop", custom: backdropCustom, focus: { x: 0.5, y: 0.5 } },
+  point_color: ""
+});
+
+function open(backdropCustom = false) {
+  const onClose = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>
+        <DialogPresence><MediaArtworkDialog item={mediaItem({ id: 2, images: images(backdropCustom) })} onClose={onClose} /></DialogPresence>
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+  return { onClose };
+}
+const image = (name: string) => new File(["x"], name, { type: "image/png" });
+const option = (heading: string) => screen.getByRole("heading", { name: heading }).closest("section")!;
+const choose = (heading: string, file: File) => userEvent.upload(option(heading).querySelector<HTMLInputElement>("input[type=file]")!, file);
+const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
+// Closing asks first only when something would be lost; the question says what.
+async function closingQuestion() {
+  await press("닫기");
+  const question = screen.queryByText("저장하지 않고 닫을까요?")?.closest("[role=alertdialog], [role=dialog]");
+  return question ? within(question as HTMLElement).queryByText(/변경은 저장되지 않습니다/)?.textContent ?? "" : null;
+}
+
+describe("작품 이미지 단계", () => {
+  test("배경 고르기 → 자르기 → 위치 → 뒤로 → 원래 파일 자르기로", async () => {
+    open();
+    await choose("배경", image("original.png"));
+    expect(screen.getByText("자르는 파일: original.png")).toBeInTheDocument();
+    await press("자르기 완료");
+    expect(screen.getByText("위치 잡는 파일: cropped.webp")).toBeInTheDocument();
+    await press("뒤로가기");
+    expect(screen.getByText("자르는 파일: original.png")).toBeInTheDocument();
+  });
+
+  test("위치 적용 → 미리보기에 자른 파일과 위치", async () => {
+    open();
+    await choose("배경", image("original.png"));
+    await press("자르기 완료");
+    await press("위치 적용");
+    const preview = within(option("배경")).getByRole("img", { name: "배경 미리보기" });
+    expect(preview).toHaveAttribute("src", "preview:cropped.webp");
+    expect(preview).toHaveStyle({ objectPosition: "20% 70%" });
+  });
+
+  test("다른 파일 고른 뒤 자르기 취소 → 적용한 배경 유지", async () => {
+    open();
+    await choose("배경", image("original.png"));
+    await press("자르기 완료");
+    await press("위치 적용");
+    await choose("배경", image("replacement.png"));
+    await press("자르기 취소");
+    const preview = within(option("배경")).getByRole("img", { name: "배경 미리보기" });
+    expect(preview).toHaveAttribute("src", "preview:cropped.webp");
+    expect(preview).toHaveStyle({ objectPosition: "20% 70%" });
+  });
+});
+
+describe("닫기 전 확인", () => {
+  test("바꾼 것 없음 → 묻지 않고 닫힘", async () => {
+    const { onClose } = open(true);
+    expect(await closingQuestion()).toBeNull();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test("자르는 중인 포스터 → 포스터 변경 확인", async () => {
+    open(true);
+    await choose("포스터", image("poster.png"));
+    expect(await closingQuestion()).toBe("포스터 변경은 저장되지 않습니다.");
+  });
+
+  test("자르기 취소 → 묻지 않음", async () => {
+    const { onClose } = open(true);
+    await choose("포스터", image("poster.png"));
+    await press("자르기 취소");
+    expect(await closingQuestion()).toBeNull();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test("배경 위치 제자리 → 묻지 않음", async () => {
+    open(true);
+    await press("위치 조정");
+    await press("제자리");
+    expect(await closingQuestion()).toBeNull();
+  });
+
+  test("배경 위치 옮김 → 배경 변경 확인", async () => {
+    open(true);
+    await press("위치 조정");
+    await press("왼쪽으로");
+    expect(await closingQuestion()).toBe("배경 변경은 저장되지 않습니다.");
+  });
+
+  test("위치 조정 취소 → 묻지 않음", async () => {
+    open(true);
+    await press("위치 조정");
+    await press("왼쪽으로");
+    await press("위치 취소");
+    expect(await closingQuestion()).toBeNull();
+  });
+
+  test("포스터/배경 모두 복원 → 둘 다 확인", async () => {
+    const { onClose } = open(true);
+    // Only the custom backdrop can be reset here; the poster is reset after choosing one.
+    await choose("포스터", image("poster.png"));
+    await press("자르기 완료");
+    await userEvent.click(within(option("포스터")).getByRole("button", { name: /기본으로 복원/ }));
+    await userEvent.click(within(option("배경")).getByRole("button", { name: /기본으로 복원/ }));
+    expect(await closingQuestion()).toBe("포스터·배경 변경은 저장되지 않습니다.");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

@@ -41,7 +41,7 @@ export interface components {
             dates?: components["schemas"]["RecordDatesIn"] | null;
             item: components["schemas"]["MediaSeedIn"];
             /** Library Category Override */
-            library_category_override?: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            library_category_override?: ("movie" | "tv" | "anime" | "manga" | "game" | "book") | null;
             /**
              * Notes
              * @default
@@ -110,7 +110,7 @@ export interface components {
              * Automatic
              * @enum {string}
              */
-            automatic: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            automatic: "movie" | "tv" | "anime" | "manga" | "game" | "book";
             /** Basis */
             basis: string;
         };
@@ -145,9 +145,15 @@ export interface components {
              * Progress Unit
              * @enum {string}
              */
-            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+            progress_unit: "item" | "episode" | "chapter" | "hour" | "page";
             /** Release Year */
             release_year?: number | null;
+            source: components["schemas"]["CatalogDetailSourceOut"];
+        };
+        /** CatalogDetailSourceOut */
+        CatalogDetailSourceOut: {
+            /** Supports Rating */
+            supports_rating: boolean;
         };
         /** CatalogImagesOut */
         CatalogImagesOut: {
@@ -419,7 +425,7 @@ export interface components {
         /** ItemPatchIn */
         ItemPatchIn: {
             /** Library Category Override */
-            library_category_override: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            library_category_override: ("movie" | "tv" | "anime" | "manga" | "game" | "book") | null;
         };
         /** ItemSourceOut */
         ItemSourceOut: {
@@ -427,6 +433,8 @@ export interface components {
             id: string;
             /** Provider */
             provider: string;
+            /** Supports Rating */
+            supports_rating: boolean;
             /** Supports Refresh */
             supports_refresh: boolean;
             /** Url */
@@ -438,14 +446,14 @@ export interface components {
              * Automatic
              * @enum {string}
              */
-            automatic: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            automatic: "movie" | "tv" | "anime" | "manga" | "game" | "book";
             /**
              * Effective
              * @enum {string}
              */
-            effective: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            effective: "movie" | "tv" | "anime" | "manga" | "game" | "book";
             /** Override */
-            override: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            override: ("movie" | "tv" | "anime" | "manga" | "game" | "book") | null;
         };
         /**
          * LibraryItemOut
@@ -538,7 +546,7 @@ export interface components {
              * Progress Unit
              * @enum {string}
              */
-            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+            progress_unit: "item" | "episode" | "chapter" | "hour" | "page";
             /**
              * Refreshed
              * @default false
@@ -567,7 +575,7 @@ export interface components {
              * Progress Unit
              * @enum {string}
              */
-            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+            progress_unit: "item" | "episode" | "chapter" | "hour" | "page";
             /** Release Year */
             release_year: number | null;
             /** Slug */
@@ -798,6 +806,59 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** ProviderRanking */
+        ProviderRanking: {
+            /** Format */
+            format: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rated" | "popular";
+            /** Rank */
+            rank: number;
+            /** Season */
+            season: ("WINTER" | "SPRING" | "SUMMER" | "FALL") | null;
+            /** Year */
+            year: number | null;
+        };
+        /** ProviderRatingOut */
+        ProviderRatingOut: {
+            /** Distribution */
+            distribution: components["schemas"]["ProviderScoreCount"][];
+            /** Favourites */
+            favourites: number | null;
+            mean_score: components["schemas"]["ProviderRatingScore"] | null;
+            /** Popularity */
+            popularity: number | null;
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "anilist";
+            /** Rankings */
+            rankings: components["schemas"]["ProviderRanking"][];
+            score: components["schemas"]["ProviderRatingScore"] | null;
+            /** Url */
+            url: string | null;
+        };
+        /** ProviderRatingScore */
+        ProviderRatingScore: {
+            /**
+             * Scale
+             * @constant
+             */
+            scale: 100;
+            /** Value */
+            value: number;
+        };
+        /** ProviderScoreCount */
+        ProviderScoreCount: {
+            /** Count */
+            count: number;
+            /** Score */
+            score: number;
+        };
         /** Publication */
         Publication: {
             chapters?: components["schemas"]["PublicationQuantity"] | null;
@@ -915,7 +976,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+            unit: "item" | "episode" | "chapter" | "hour" | "page";
             /** Value */
             value: number;
         };
@@ -1032,7 +1093,7 @@ export interface components {
              * Progress Unit
              * @enum {string}
              */
-            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+            progress_unit: "item" | "episode" | "chapter" | "hour" | "page";
             /** Release Year */
             release_year: number | null;
             source: components["schemas"]["SourceOut"];
@@ -1124,7 +1185,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+            unit: "item" | "episode" | "chapter" | "hour" | "page";
         };
         /** StatsRankedRecordOut */
         StatsRankedRecordOut: {
@@ -1172,7 +1233,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            key: "movie" | "tv" | "anime" | "manga" | "game" | "book";
             /** Previous Count */
             previous_count: number | null;
         };
@@ -1185,14 +1246,14 @@ export interface components {
          */
         StatsReplayCategoryTrendOut: {
             /** Key */
-            key: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            key: ("movie" | "tv" | "anime" | "manga" | "game" | "book") | null;
             /**
              * Kind
              * @enum {string}
              */
             kind: "first_changed" | "started" | "grew" | "still_mostly" | "still_first" | "similar" | "mostly" | "first" | "spread";
             /** Previous Key */
-            previous_key: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            previous_key: ("movie" | "tv" | "anime" | "manga" | "game" | "book") | null;
         };
         /** StatsReplayColorOut */
         StatsReplayColorOut: {
@@ -1382,7 +1443,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+            unit: "item" | "episode" | "chapter" | "hour" | "page";
         };
         /** StatsReplayReleaseYearOut */
         StatsReplayReleaseYearOut: {
@@ -1485,7 +1546,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+            unit: "item" | "episode" | "chapter" | "hour" | "page";
         };
         /** StatsReplayTotalsOut */
         StatsReplayTotalsOut: {
@@ -1530,7 +1591,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            category: "movie" | "tv" | "anime" | "manga" | "game" | "book";
             /** Count */
             count: number;
             /** Score Point */
@@ -1542,7 +1603,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            category: "movie" | "tv" | "anime" | "manga" | "game" | "book";
             /** Count */
             count: number;
             /** Status */
@@ -1656,7 +1717,7 @@ export interface components {
              * Progress Unit
              * @enum {string}
              */
-            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+            progress_unit: "item" | "episode" | "chapter" | "hour" | "page";
             /** Release Year */
             release_year: number | null;
             /** Slug */
@@ -1822,4 +1883,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1";
+export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-1";

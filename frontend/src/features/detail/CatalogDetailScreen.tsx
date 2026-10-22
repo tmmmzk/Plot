@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { getProviderName, summaryToSearchResult } from "../../lib/mediaDefinitions";
 import {
   GameTimeToBeatSection,
+  HeroScoreSummary,
   MediaHero,
   RelatedMediaRail,
   SynopsisDialog,
@@ -102,6 +103,9 @@ export function CatalogDetailScreen({
         genres={displayCatalog.overview?.genres ?? []}
         originalTitle={enrichedResult.original_title}
         posterUrl={selectedSeason?.poster_url || result.images.poster.url}
+        scoreSummary={(
+          <HeroScoreSummary item={{ ...enrichedResult, catalog: displayCatalog }} />
+        )}
         title={displayTitle}
         onReadMore={() => setSynopsisOpen(true)}
       />

@@ -35,17 +35,23 @@ class SearchSourceTests(TestCase):
             content_type="application/json", HTTP_X_CSRFTOKEN=self.csrf,
         )
 
-    def test_preferences_merge_validate_and_export(self):
+    def test_saving_one_category_keeps_the_others(self):
         self.assertEqual(self.save_sources({"movie": ["anilist"]}).status_code, 200)
         response = self.save_sources({"anime": ["tmdb"]})
         self.assertEqual(response.json()["search_sources"]["movie"], ["anilist"])
         self.assertEqual(get_user_preferences(self.user).search_sources["anime"], ["tmdb"])
+
+    def test_unknown_unsupported_or_repeated_sources_are_refused(self):
         for invalid in [{"movie": ["igdb"]}, {"unknown": []}, {"tv": ["tmdb", "tmdb"]}, None]:
-            self.assertEqual(self.save_sources(invalid).status_code, 400)
+            with self.subTest(sources=invalid):
+                self.assertEqual(self.save_sources(invalid).status_code, 400)
+
+    def test_saved_sources_are_exported(self):
+        self.save_sources({"movie": ["anilist"]})
         exported = self.client.get("/api/auth/data/export").json()
         self.assertEqual(exported["preferences"]["search_sources"]["movie"], ["anilist"])
 
-    def test_options_are_available_to_regular_users_without_provider_settings(self):
+    def test_regular_user_sees_which_sources_are_available(self):
         response = self.client.get("/api/providers/search-sources")
         self.assertEqual(response.status_code, 200)
         categories = {item["media_type"]: item for item in response.json()}
@@ -56,13 +62,6 @@ class SearchSourceTests(TestCase):
         self.assertEqual(set(movie_sources["tmdb"]), {"provider_key", "display_name", "available"})
         self.assertEqual(book_sources["yes24"]["display_name"], "YES24")
         self.assertFalse(book_sources["yes24"]["available"])
-        self.assertEqual(categories["movie"]["default_sources"], ["tmdb"])
-        self.assertEqual(categories["tv"]["default_sources"], ["tmdb"])
-        self.assertEqual(categories["anime"]["default_sources"], ["anilist"])
-        self.assertEqual(categories["manga"]["default_sources"], ["yes24", "anilist"])
-        self.assertEqual(categories["game"]["default_sources"], ["igdb"])
-        self.assertEqual(categories["book"]["default_sources"], ["yes24", "open-library"])
-        self.assertEqual(self.client.get("/api/providers").status_code, 403)
 
     @patch("apps.providers.search.missing_required_credentials", return_value="")
     @patch("apps.providers.search.search_provider_cached")

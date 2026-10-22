@@ -16,7 +16,10 @@ export default defineConfig({
   // One worker until the tests have shown they leave each other alone.
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 2 : 0,
+  // A test that passes only on its retry fails the run; the retry is kept to tell flaky from broken and to
+  // record its trace.
+  retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: Boolean(process.env.CI),
   reporter: [["list"], ["html", { outputFolder: "./artifacts/report", open: "never" }]],
   use: {
     ...devices["Desktop Chrome"],
@@ -35,6 +38,13 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
-    { name: "chromium", dependencies: ["setup"], use: { storageState: authFile("reader") } }
+    { name: "chromium", dependencies: ["setup"], use: { storageState: authFile("reader") } },
+    // Tests tagged @mobile run again at phone width with touch, where dialogs and popovers lay out differently.
+    {
+      name: "mobile",
+      dependencies: ["setup"],
+      grep: /@mobile/,
+      use: { storageState: authFile("reader"), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+    }
   ]
 });

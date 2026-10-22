@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import { detailPath } from "./api";
 import { works } from "./data";
 
-test("closing a changed record asks first, keeps the edit on cancel, and returns focus after closing", async ({ page, api }) => {
+test("closing a changed record asks first, keeps the edit on cancel, and returns focus after closing", { tag: "@mobile" }, async ({ page, api }) => {
   const entry = await api.resetEntry(await api.entry(works.editable), { status: "planned", score: null });
   await page.goto(detailPath(entry));
 

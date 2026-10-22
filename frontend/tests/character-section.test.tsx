@@ -1,0 +1,114 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+import { getCharacterDetail } from "../src/api/catalog";
+import { getItemCredits } from "../src/api/library";
+import { CharacterSection } from "../src/features/detail/CharacterSection";
+import type { CreditListSource } from "../src/features/detail/CreditDialog";
+import { defaultPreferences } from "../src/lib/mediaDefinitions";
+import type { CatalogCredits, CharacterDetail, PersonDetail } from "../src/types/media";
+import { character, credits, entity, performance, performer } from "./factories";
+
+vi.mock("../src/api/catalog", async (original) => ({ ...await original<typeof import("../src/api/catalog")>(), getCharacterDetail: vi.fn(), getCatalogCredits: vi.fn() }));
+vi.mock("../src/api/library", () => ({ getItemCredits: vi.fn() }));
+
+const tmdbWork: CreditListSource = { kind: "library", mediaId: 1, work: { provider: "tmdb", id: "1", url: "https://www.themoviedb.org/tv/1" } };
+const anilistWork = (url: string): CreditListSource => ({ kind: "library", mediaId: 1, work: { provider: "anilist", id: "1", url } });
+
+function show(cast: CatalogCredits, { source = tmdbWork, voices = true } = {}) {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <CharacterSection credits={cast} onOpenRelated={() => {}} preferences={{ ...defaultPreferences, show_voice_actor_info: voices }} source={source} />
+    </QueryClientProvider>
+  );
+}
+const cards = (container: HTMLElement = document.body) => within(container).queryAllByTestId("credit-card");
+
+beforeEach(() => {
+  vi.mocked(getCharacterDetail).mockReset();
+  vi.mocked(getItemCredits).mockReset();
+});
+
+describe("출연진 상세 창", () => {
+  test("캐릭터 → 성우 여럿의 원어 이름과 링크, 연도 없는 생일, 나이", async () => {
+    const voice = (name: string, id: string, native_name: string | null) =>
+      performance(entity(name, { id, provider: "anilist", native_name, external_url: `https://anilist.co/staff/${id}` }), "주인공", { performance_type: "voice" });
+    const hero = entity("주인공", { id: "10", provider: "anilist", type: "character" });
+    const detail: CharacterDetail = {
+      entity_type: "character", ref: hero.ref!, name: "주인공", native_name: "主人公", alternative_names: [], description: null, gender: null,
+      birth_date: { value: "--05-03", precision: "month_day", basis: "reported" }, age: "17", height: null, blood_type: null, image_url: null, external_url: null, appearances: []
+    };
+    vi.mocked(getCharacterDetail).mockResolvedValue(detail);
+    show(credits({ characters: [character(hero, [voice("성우 A", "20", "声優A"), voice("성우 B", "21", null)])] }));
+    await userEvent.click(cards()[0]);
+    const dialog = await screen.findByRole("dialog", { name: "주인공" });
+    expect(await within(dialog).findByRole("link", { name: /성우 A/ })).toHaveAttribute("href", "https://anilist.co/staff/20");
+    expect(dialog).toHaveTextContent("声優A");
+    expect(dialog).toHaveTextContent("성우 B");
+    expect(dialog).toHaveTextContent("생일05-03");
+    expect(dialog).toHaveTextContent("17세");
+  });
+
+  test("배우 → 이 작품의 배역을 정보 행에 함께, 나이는 생년월일로", async () => {
+    const actor = entity("배우", { id: "1" });
+    const detail: PersonDetail = {
+      entity_type: "person", ref: actor.ref!, name: "배우", image_url: null, description: "소개", occupations: ["Acting"], gender: "Male",
+      birth_date: { value: "1980-04-02", precision: "day", basis: "reported" }, death_date: null, home_town: null, external_url: null, appearances: []
+    };
+    vi.mocked(getCharacterDetail).mockResolvedValue(detail);
+    show(credits({ performers: [performer(actor, ["첫 배역", "둘째 배역"], { episode_count: 8 })] }), { voices: false });
+    await userEvent.click(cards()[0]);
+    const dialog = await screen.findByRole("dialog", { name: "배우" });
+    await within(dialog).findByText("남성");
+    expect(dialog).toHaveTextContent("배역첫 배역 (8화)둘째 배역 (8화)분야");
+    expect(dialog).toHaveTextContent("생년월일1980-04-02");
+    expect(dialog).toHaveTextContent(/나이\d+세/);
+    expect(dialog).not.toHaveTextContent("성우");
+  });
+});
+
+test("AniList 성우 → 상세 창 대신 AniList 링크", () => {
+  const voiceActor = entity("성우", { id: "20", provider: "anilist", external_url: "https://anilist.co/staff/20" });
+  show(credits({ performers: [performer(voiceActor, ["주인공"], { performance_type: "voice" })] }));
+  expect(cards()[0]).toHaveAttribute("href", "https://anilist.co/staff/20");
+});
+
+describe("전체 보기", () => {
+  const actor = (id: string, role: string) => performer(entity(`배우 ${id}`, { id }), [role]);
+
+  test("TMDB → 같은 창에서 목록 → 상세 → 뒤로 목록", async () => {
+    vi.mocked(getItemCredits).mockResolvedValue({ items: [actor("1", "첫 배역"), actor("2", "둘째 배역"), actor("3", "셋째 배역")], next: null, state: "complete" });
+    vi.mocked(getCharacterDetail).mockResolvedValue({
+      entity_type: "person", ref: { provider: "tmdb", entity_type: "person", provider_id: "3" }, name: "배우 3", image_url: null, description: null,
+      occupations: [], gender: null, birth_date: null, death_date: null, home_town: null, external_url: null, appearances: []
+    });
+    show(credits({ performers: [actor("1", "첫 배역")], performerTotal: 60 }));
+    expect(cards()).toHaveLength(1);
+
+    await userEvent.click(screen.getAllByRole("button", { name: /전체 보기/ })[0]);
+    const dialog = await screen.findByRole("dialog", { name: "출연진" });
+    await within(dialog).findByText("셋째 배역");
+    expect(cards(dialog)).toHaveLength(3);
+
+    await userEvent.click(cards(dialog)[2]);
+    expect(await screen.findByRole("dialog", { name: "배우 3" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "뒤로가기" }));
+    expect(await screen.findByRole("dialog", { name: "출연진" })).toBeInTheDocument();
+    expect(cards(screen.getByRole("dialog"))).toHaveLength(3);
+  });
+
+  test("AniList → 창 대신 AniList 캐릭터 탭 링크", () => {
+    show(credits({ performers: [actor("1", "첫 배역")], performerTotal: 60 }), { source: anilistWork("https://anilist.co/anime/1") });
+    expect(screen.queryByRole("button", { name: /전체 보기/ })).not.toBeInTheDocument();
+    for (const link of screen.getAllByRole("link", { name: /전체 보기/ })) expect(link).toHaveAttribute("href", "https://anilist.co/anime/1/characters");
+  });
+
+  test("AniList 주소 없음 → 인원 수만", () => {
+    show(credits({ performers: [actor("1", "첫 배역")], performerTotal: 60 }), { source: anilistWork("") });
+    expect(screen.queryByRole("button", { name: /전체 보기/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /전체 보기/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId("credit-count-person")).toHaveTextContent("60명");
+  });
+});

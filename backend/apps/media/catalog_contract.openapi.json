@@ -137,9 +137,7 @@
                   "anime",
                   "manga",
                   "game",
-                  "book",
-                  "comic",
-                  "boardgame"
+                  "book"
                 ],
                 "type": "string"
               },
@@ -322,9 +320,7 @@
               "anime",
               "manga",
               "game",
-              "book",
-              "comic",
-              "boardgame"
+              "book"
             ],
             "title": "Automatic",
             "type": "string"
@@ -423,10 +419,8 @@
               "item",
               "episode",
               "chapter",
-              "issue",
               "hour",
-              "page",
-              "play"
+              "page"
             ],
             "title": "Progress Unit",
             "type": "string"
@@ -441,9 +435,13 @@
               }
             ],
             "title": "Release Year"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CatalogDetailSourceOut"
           }
         },
         "required": [
+          "source",
           "original_title",
           "classification",
           "catalog",
@@ -452,6 +450,19 @@
           "progress_unit"
         ],
         "title": "CatalogDetailOut",
+        "type": "object"
+      },
+      "CatalogDetailSourceOut": {
+        "properties": {
+          "supports_rating": {
+            "title": "Supports Rating",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "supports_rating"
+        ],
+        "title": "CatalogDetailSourceOut",
         "type": "object"
       },
       "CatalogImagesOut": {
@@ -1445,9 +1456,7 @@
                   "anime",
                   "manga",
                   "game",
-                  "book",
-                  "comic",
-                  "boardgame"
+                  "book"
                 ],
                 "type": "string"
               },
@@ -1474,6 +1483,10 @@
             "title": "Provider",
             "type": "string"
           },
+          "supports_rating": {
+            "title": "Supports Rating",
+            "type": "boolean"
+          },
           "supports_refresh": {
             "title": "Supports Refresh",
             "type": "boolean"
@@ -1487,7 +1500,8 @@
           "provider",
           "id",
           "url",
-          "supports_refresh"
+          "supports_refresh",
+          "supports_rating"
         ],
         "title": "ItemSourceOut",
         "type": "object"
@@ -1501,9 +1515,7 @@
               "anime",
               "manga",
               "game",
-              "book",
-              "comic",
-              "boardgame"
+              "book"
             ],
             "title": "Automatic",
             "type": "string"
@@ -1515,9 +1527,7 @@
               "anime",
               "manga",
               "game",
-              "book",
-              "comic",
-              "boardgame"
+              "book"
             ],
             "title": "Effective",
             "type": "string"
@@ -1531,9 +1541,7 @@
                   "anime",
                   "manga",
                   "game",
-                  "book",
-                  "comic",
-                  "boardgame"
+                  "book"
                 ],
                 "type": "string"
               },
@@ -1825,10 +1833,8 @@
               "item",
               "episode",
               "chapter",
-              "issue",
               "hour",
-              "page",
-              "play"
+              "page"
             ],
             "title": "Progress Unit",
             "type": "string"
@@ -1920,10 +1926,8 @@
               "item",
               "episode",
               "chapter",
-              "issue",
               "hour",
-              "page",
-              "play"
+              "page"
             ],
             "title": "Progress Unit",
             "type": "string"
@@ -2692,6 +2696,212 @@
         "title": "PosterOut",
         "type": "object"
       },
+      "ProviderRanking": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "kind": {
+            "enum": [
+              "rated",
+              "popular"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "rank": {
+            "minimum": 1,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "enum": [
+                  "WINTER",
+                  "SPRING",
+                  "SUMMER",
+                  "FALL"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100,
+                "minimum": 1900,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "rank",
+          "kind",
+          "format",
+          "year",
+          "season"
+        ],
+        "title": "ProviderRanking",
+        "type": "object"
+      },
+      "ProviderRatingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "distribution": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderScoreCount"
+            },
+            "title": "Distribution",
+            "type": "array"
+          },
+          "favourites": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favourites"
+          },
+          "mean_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderRatingScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "popularity": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Popularity"
+          },
+          "provider": {
+            "const": "anilist",
+            "title": "Provider",
+            "type": "string"
+          },
+          "rankings": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderRanking"
+            },
+            "title": "Rankings",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderRatingScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "provider",
+          "score",
+          "mean_score",
+          "distribution",
+          "rankings",
+          "popularity",
+          "favourites",
+          "url"
+        ],
+        "title": "ProviderRatingOut",
+        "type": "object"
+      },
+      "ProviderRatingScore": {
+        "additionalProperties": false,
+        "properties": {
+          "scale": {
+            "const": 100,
+            "title": "Scale",
+            "type": "integer"
+          },
+          "value": {
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "scale"
+        ],
+        "title": "ProviderRatingScore",
+        "type": "object"
+      },
+      "ProviderScoreCount": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "score": {
+            "maximum": 100,
+            "minimum": 10,
+            "multipleOf": 10,
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "count"
+        ],
+        "title": "ProviderScoreCount",
+        "type": "object"
+      },
       "Publication": {
         "additionalProperties": false,
         "properties": {
@@ -3166,10 +3376,8 @@
               "item",
               "episode",
               "chapter",
-              "issue",
               "hour",
-              "page",
-              "play"
+              "page"
             ],
             "title": "Unit",
             "type": "string"
@@ -3598,10 +3806,8 @@
               "item",
               "episode",
               "chapter",
-              "issue",
               "hour",
-              "page",
-              "play"
+              "page"
             ],
             "title": "Progress Unit",
             "type": "string"
@@ -3822,10 +4028,8 @@
               "item",
               "episode",
               "chapter",
-              "issue",
               "hour",
-              "page",
-              "play"
+              "page"
             ],
             "title": "Unit",
             "type": "string"
@@ -3961,9 +4165,7 @@
               "anime",
               "manga",
               "game",
-              "book",
-              "comic",
-              "boardgame"
+              "book"
             ],
             "title": "Key",
             "type": "string"
@@ -4000,9 +4202,7 @@
                   "anime",
                   "manga",
                   "game",
-                  "book",
-                  "comic",
-                  "boardgame"
+                  "book"
                 ],
                 "type": "string"
               },
@@ -4036,9 +4236,7 @@
                   "anime",
                   "manga",
                   "game",
-                  "book",
-                  "comic",
-                  "boardgame"
+                  "book"
                 ],
                 "type": "string"
               },
@@ -4664,10 +4862,8 @@
               "item",
               "episode",
               "chapter",
-              "issue",
               "hour",
-              "page",
-              "play"
+              "page"
             ],
             "title": "Unit",
             "type": "string"
@@ -4955,10 +5151,8 @@
               "item",
               "episode",
               "chapter",
-              "issue",
               "hour",
-              "page",
-              "play"
+              "page"
             ],
             "title": "Unit",
             "type": "string"
@@ -5086,9 +5280,7 @@
               "anime",
               "manga",
               "game",
-              "book",
-              "comic",
-              "boardgame"
+              "book"
             ],
             "title": "Category",
             "type": "string"
@@ -5119,9 +5311,7 @@
               "anime",
               "manga",
               "game",
-              "book",
-              "comic",
-              "boardgame"
+              "book"
             ],
             "title": "Category",
             "type": "string"
@@ -5525,10 +5715,8 @@
               "item",
               "episode",
               "chapter",
-              "issue",
               "hour",
-              "page",
-              "play"
+              "page"
             ],
             "title": "Progress Unit",
             "type": "string"
@@ -6029,7 +6217,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1"
+    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-1"
   },
   "openapi": "3.1.0",
   "paths": {}

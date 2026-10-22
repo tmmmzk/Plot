@@ -15,16 +15,14 @@ const CONFIRM_LEAVE_MS = 180;
 /** `discarded` keeps the discard question on screen while the dialog itself leaves. */
 type DiscardState = "idle" | "asking" | "discarded";
 
+/**
+ * Focuses what the dialog marks to start on, or else the panel itself, which shows no ring; Tab then moves to
+ * the first control. Picking the first field instead showed a selected field in every form and raised the
+ * keyboard on a phone, so only a dialog that exists to type one value marks its field.
+ */
 function focusDialogStart(panel: HTMLElement) {
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
-  const firstField = panel.querySelector<HTMLElement>([
-    "input:not(:disabled):not([type='hidden']):not([tabindex='-1']):not([aria-hidden='true'])",
-    "select:not(:disabled):not([tabindex='-1']):not([aria-hidden='true'])",
-    "textarea:not(:disabled):not([tabindex='-1']):not([aria-hidden='true'])"
-  ].join(","));
-  const target = preferred && isVisibleOverlayElement(preferred)
-    ? preferred
-    : firstField && isVisibleOverlayElement(firstField) ? firstField : panel;
+  const target = preferred && isVisibleOverlayElement(preferred) ? preferred : panel;
   target.focus({ preventScroll: true });
 }
 
@@ -148,6 +146,27 @@ export function DialogFrame({
     }
     trapOverlayTab(panel, event);
   }, [requestClose]);
+
+  // A focused control that turns itself off, such as a button that becomes "added", drops focus to the
+  // page, where the panel hears no keys. Keys pressed then still belong to the dialog on top.
+  useEffect(() => {
+    if (leaving) return;
+    const handleLostKeyDown = (event: KeyboardEvent) => {
+      const panel = panelRef.current;
+      const active = document.activeElement;
+      if (!panel || blockedRef.current || (active && active !== document.body)) return;
+      const dialogs = document.querySelectorAll("[role=dialog][aria-modal=true]");
+      if (dialogs[dialogs.length - 1] !== panel) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        requestClose();
+        return;
+      }
+      trapOverlayTab(panel, event);
+    };
+    document.addEventListener("keydown", handleLostKeyDown);
+    return () => document.removeEventListener("keydown", handleLostKeyDown);
+  }, [leaving, requestClose]);
 
   // The presence returns focus to the opener when the last dialog starts closing.
   useLayoutEffect(() => {
