@@ -35,15 +35,25 @@ export function useHeroPopover(onClose?: () => void) {
       if (rootRef.current?.contains(event.target as Node)) return;
       close(false);
       // That press only closes the popover: the click it ends in would also press what lies there, such as the
-      // record button, so that one click is dropped. A press that never ends in a click, as a scroll, lets go.
+      // record button, so that click is dropped. Only a primary press ends in a click, and the block lasts for that
+      // press alone: once it is let go and its click has come, or it is cancelled, the next click goes through.
+      if (event.button !== 0) return;
       const drop = (click: MouseEvent) => {
         click.preventDefault();
         click.stopPropagation();
       };
-      const release = () => document.removeEventListener("click", drop, { capture: true });
+      const release = () => {
+        document.removeEventListener("click", drop, { capture: true });
+        document.removeEventListener("pointerup", releaseAfterClick, { capture: true });
+        document.removeEventListener("pointercancel", release, { capture: true });
+      };
+      // A touch's click can come a moment after the finger lifts, so the block outlasts the release briefly.
+      const releaseAfterClick = (up: PointerEvent) => {
+        if (up.pointerId === event.pointerId) window.setTimeout(release, 100);
+      };
       document.addEventListener("click", drop, { capture: true, once: true });
-      document.addEventListener("pointercancel", release, { once: true });
-      window.setTimeout(release, 600);
+      document.addEventListener("pointerup", releaseAfterClick, { capture: true });
+      document.addEventListener("pointercancel", release, { capture: true });
     };
     document.addEventListener("pointerdown", closeOutside);
     return () => document.removeEventListener("pointerdown", closeOutside);
