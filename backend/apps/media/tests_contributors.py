@@ -19,7 +19,8 @@ from apps.media.media_summary import derived_values
 from apps.media.metadata import update_media_from_detail
 from apps.media.models import MediaItem, TrackingEntry
 from apps.providers.contributors import (
-    CREATIVE_ROLES, NATIONAL_LIBRARY_ROLE_CODES, YES24_ROLE_CODES, contributors_patch, merge_contributors, response_contributors,
+    CREATIVE_ROLES, NATIONAL_LIBRARY_ROLE_CODES, YES24_ROLE_CODES, contributors_patch, is_creative, merge_contributors,
+    response_contributors,
 )
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import YES24_CREATOR_ROLES, YES24_OTHER_ROLES, national_library_creators
@@ -29,6 +30,11 @@ FIXTURE = json.loads(Path(__file__).with_name("catalog_contributors.fixture.json
 
 def names(collection, role=None):
     return [item["person"]["name"] if "person" in item else item["name"] for item in collection["items"] if role is None or role in item["roles"]]
+
+
+def creators(contributors):
+    """Creative people, as the creator filter reads them."""
+    return [item["person"]["name"] for item in contributors["people"]["items"] if is_creative(item)]
 
 
 class ContributorsContractTests(SimpleTestCase):
@@ -147,6 +153,29 @@ class ContributorsMigrationRulesTests(SimpleTestCase):
         self.assertEqual(contributors_payload("tmdb", "tv", migrated)["people"]["availability"], "not_requested")
         migrated = migrate_contributors("tmdb", "tv", {"raw": FIXTURE[1]["raw"], "normalized": {"creators": ["Stale"]}})
         self.assertEqual(names(contributors_payload("tmdb", "tv", migrated)["people"]), ["Show Creator"])
+
+    def test_national_library_saved_names_are_reparsed_without_changing_raw(self):
+        raw = {"author": "저자: Tatsuki Fujimoto ;역자: 김시내"}
+        saved = {"creators": ["저자: Tatsuki Fujimoto ;역자: 김시내"]}
+        for source in [raw, {}]:
+            with self.subTest(raw=source):
+                metadata = migrate_contributors("national-library-korea", "book", {"raw": source, "normalized": dict(saved)})
+                self.assertEqual(creators(contributors_payload("national-library-korea", "book", metadata)), ["Tatsuki Fujimoto"])
+        self.assertEqual(raw["author"], "저자: Tatsuki Fujimoto ;역자: 김시내")
+        self.assertEqual(saved["creators"], ["저자: Tatsuki Fujimoto ;역자: 김시내"])
+
+    def yes24_migrated(self, raw):
+        metadata = migrate_contributors("yes24", "book", {"raw": raw, "normalized": {"creators": ["후지모토 타츠키 글", "그림"]}})
+        return contributors_payload("yes24", "book", metadata)
+
+    def test_yes24_saved_creators_are_reparsed_with_their_roles(self):
+        people = self.yes24_migrated({})["people"]
+        self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in people["items"]], [("후지모토 타츠키", ["writer", "artist"], "author")])
+        self.assertEqual(people["sources"], {"author": "unknown"})
+
+    def test_yes24_fresh_author_line_wins_even_without_a_creator(self):
+        translator = self.yes24_migrated({"author": "박태준 역"})["people"]["items"]
+        self.assertEqual([(item["person"]["name"], item["roles"]) for item in translator], [("박태준", ["translator"])])
 
     def test_a_provider_without_a_contributor_contract_has_no_contributor_filters(self):
         # Its old name lists come from no provider field the contract could hold, so they are not filters.
