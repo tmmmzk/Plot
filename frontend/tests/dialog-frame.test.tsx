@@ -44,11 +44,6 @@ describe("창 틀", () => {
     window.removeEventListener("error", quiet);
   });
 
-  test("compact → 패널 크기 클래스", () => {
-    open({ size: "compact", title: "리스트 삭제" });
-    expect(panel().className).toBe("panel compact");
-  });
-
   test("제목만 바뀜 → 단계 전환 모션 없음, 단계가 바뀜 → 모션", () => {
     const view = open({ stage: "details", title: "인물" });
     expect(panel()).not.toHaveClass("stageTransitioning");

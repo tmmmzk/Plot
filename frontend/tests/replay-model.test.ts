@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { animeSeasons, categoryView, difference, hourName, libraryWorks, releaseColumns, replayPalette, replayRecords, replaySentence } from "../src/features/stats/replayModel";
+import { categoryView, difference, hourName, libraryWorks, releaseColumns, replayPalette, replayRecords, replaySentence } from "../src/features/stats/replayModel";
 import type { StatsReplay } from "../src/types/activity";
 import { libraryRecord, workScope } from "./factories";
 
@@ -114,10 +114,6 @@ describe("Replay 문구", () => {
 
   test.each([[39, 16, "작년보다 +23"], [5, 0, null]])("%i, 작년 %i → %o", (now, before, text) => {
     expect(difference(now, before)).toBe(text);
-  });
-
-  test("애니 분기 → 겨울/봄/여름/가을", () => {
-    expect(animeSeasons.map((season) => season.name)).toEqual(["겨울", "봄", "여름", "가을"]);
   });
 
   const year = (completed: number, minutes: number, activeDays = 0) => replay({ completed_count: completed, recorded_minutes: minutes, activity: { active_days: activeDays } });

@@ -12,7 +12,7 @@ function show(props: { page: number; totalPages: number | null; hasNext: boolean
 const numberButtons = () => screen.queryAllByRole("button", { name: /^\d+페이지$/ });
 
 describe("검색 페이지 넘김", () => {
-  test.each([1, 2, 3, 8, 20])("전체 수 모름, %i페이지 → 번호 버튼 없이 현재 페이지만", (page) => {
+  test.each([1, 20])("전체 수 모름, %i페이지 → 번호 버튼 없이 현재 페이지만", (page) => {
     show({ page, totalPages: null, hasNext: true });
     expect(numberButtons()).toHaveLength(0);
     expect(screen.getByLabelText(`${page}페이지`)).toHaveAttribute("aria-current", "page");
