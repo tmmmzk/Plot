@@ -87,6 +87,24 @@ describe("내 평점 팝오버", () => {
     await waitFor(() => expect(updateTracking).toHaveBeenCalledExactlyOnceWith(4, { score: null }));
   });
 
+  test("열린 채 바깥 버튼 누름 → 닫기만 하고 그 버튼은 안 눌림, 다음엔 눌림", async () => {
+    const pressedBehind = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PersonalScoreCard record={watched} />
+        <button type="button" onClick={pressedBehind}>기록 편집</button>
+      </QueryClientProvider>
+    );
+    const card = screen.getByRole("button", { name: /내 평점/ });
+    await userEvent.click(card);
+    await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "true"));
+    await userEvent.click(screen.getByRole("button", { name: "기록 편집" }));
+    await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "false"));
+    expect(pressedBehind).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "기록 편집" }));
+    expect(pressedBehind).toHaveBeenCalledOnce();
+  });
+
   test("오른쪽 버튼 → 점수 안 고름", async () => {
     const { stars } = await openCard();
     press(stars, 95, 2);

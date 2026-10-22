@@ -32,7 +32,18 @@ export function useHeroPopover(onClose?: () => void) {
   useEffect(() => {
     if (!open) return;
     const closeOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) close(false);
+      if (rootRef.current?.contains(event.target as Node)) return;
+      close(false);
+      // That press only closes the popover: the click it ends in would also press what lies there, such as the
+      // record button, so that one click is dropped. A press that never ends in a click, as a scroll, lets go.
+      const drop = (click: MouseEvent) => {
+        click.preventDefault();
+        click.stopPropagation();
+      };
+      const release = () => document.removeEventListener("click", drop, { capture: true });
+      document.addEventListener("click", drop, { capture: true, once: true });
+      document.addEventListener("pointercancel", release, { once: true });
+      window.setTimeout(release, 600);
     };
     document.addEventListener("pointerdown", closeOutside);
     return () => document.removeEventListener("pointerdown", closeOutside);
