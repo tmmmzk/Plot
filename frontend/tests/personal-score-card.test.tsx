@@ -129,6 +129,26 @@ describe("내 평점 팝오버", () => {
     expect(pressedBehind).toHaveBeenCalledOnce();
   });
 
+  test("바깥을 터치해 스크롤(터치 취소) → 열린 채 유지", async () => {
+    const { card, outside } = await openBesideButton();
+    fireEvent.pointerDown(outside, { button: 0, pointerId: 2, pointerType: "touch" });
+    fireEvent.pointerCancel(outside, { pointerId: 2, pointerType: "touch" });
+    expect(card).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("바깥을 탭 → 닫기만 하고 그 버튼은 안 눌림, 다음엔 눌림", async () => {
+    const { card, outside, pressedBehind } = await openBesideButton();
+    fireEvent.pointerDown(outside, { button: 0, pointerId: 2, pointerType: "touch" });
+    expect(card).toHaveAttribute("aria-expanded", "true");
+    fireEvent.pointerUp(outside, { button: 0, pointerId: 2, pointerType: "touch" });
+    fireEvent.click(outside);
+    await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "false"));
+    expect(pressedBehind).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await userEvent.click(outside);
+    expect(pressedBehind).toHaveBeenCalledOnce();
+  });
+
   test("닫히는 동안 → 팝오버는 inert", async () => {
     const { card } = await openCard();
     const popover = screen.getByRole("dialog", { name: "내 평점 매기기" });

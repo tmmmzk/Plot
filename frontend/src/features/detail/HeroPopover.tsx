@@ -5,7 +5,7 @@ import heroStyles from "./detail-hero.module.css";
 
 /**
  * A popover under one of the hero's score cards. It mounts first and opens a frame later, then closes
- * before it unmounts, so it can move both ways. A click outside or focus moving elsewhere closes it;
+ * before it unmounts, so it can move both ways. A press outside (for a touch, a tap) or focus moving elsewhere closes it;
  * `onClose` runs on every close, for whatever the card showed only while it was open.
  */
 export function useHeroPopover(onClose?: () => void) {
@@ -33,14 +33,18 @@ export function useHeroPopover(onClose?: () => void) {
     if (!open) return;
     const closeOutside = (event: PointerEvent) => {
       if (rootRef.current?.contains(event.target as Node)) return;
-      close(false);
+      // A touch may be the start of a scroll, which leaves the popover open; it closes once the touch ends in a tap.
+      const touch = event.pointerType === "touch";
+      if (!touch) close(false);
       // That press only closes the popover: the click it ends in would also press what lies there, such as the
       // record button, so that click is dropped. Only a primary press ends in a click, and the block lasts for that
       // press alone: once it is let go and its click has come, or it is cancelled, the next click goes through.
+      // A scroll cancels its touch, so no click comes and the popover stays.
       if (event.button !== 0) return;
       const drop = (click: MouseEvent) => {
         click.preventDefault();
         click.stopPropagation();
+        if (touch) close(false);
       };
       const release = () => {
         document.removeEventListener("click", drop, { capture: true });
