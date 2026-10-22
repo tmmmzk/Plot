@@ -9,7 +9,7 @@
 - **백엔드 `media`**: 끝났다(#205–#210). `tests.py`를 주제별 파일(`tests_catalog_api`, `tests_tv_tracking`, `tests_tracking_api`, `tests_library_api`, `tests_activity_api`, `tests_release_sync` 등)로 나눠 지웠고, API 테스트의 공통 준비는 `test_support.MediaApiTestCase`에 있다. 긴 테스트는 규칙마다 쪼갰다. 앱 코드를 읽지 않는 이미 배포된 마이그레이션 테스트 10개와 되돌리기 확인을 지웠고, 실제 작품·인물·ISBN은 가상 값으로 바꿨다. 구독 주소 토큰 로그 필터와 완결 작품의 다음 회차 테스트를 더했다.
 - **백엔드 `core`**: 끝났다(#211–#212). `tests.py`를 설정(`tests_settings`), 백업(`tests_backup`), 인증(`tests_auth`), 상태 확인(`tests_health`)으로 나눠 지웠고, 공통 준비는 `test_support.SettingsApiTestCase`에 있다. 설정·백업·인증·관리자·로그인 포스터의 긴 테스트는 규칙마다 쪼갰고, 앱 코드를 읽지 않는 배포된 마이그레이션 테스트 2개를 지웠다.
 - **백엔드 `notifications`**: 끝났다(#213). `tests.py`를 채널 API(`tests_channels`), 전송 시점(`tests_delivery`), 서비스별 메시지(`tests_senders`), 설정 검증(`tests_config`)으로 나눠 지웠고, 공통 준비는 `test_support.NotificationTestCase`에 있다. 앱 코드를 읽는 0007 마이그레이션 테스트는 남겼다.
-- **다음**: 브라우저 테스트. 0064 마이그레이션 테스트는 다음 배포 뒤에 지운다.
+- **브라우저**: 내 평점 별점·통계·타임라인 반영과 390px 실행을 더하고 재시도로 통과한 테스트를 실패로 보게 했다. 남은 것은 아래 2번이다. 0064 마이그레이션 테스트는 다음 배포 뒤에 지운다.
 
 ## 진행 방식
 
@@ -42,5 +42,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm -T --use
 
 ## 브라우저
 
-1. **항목 추가**: 별점 팝오버(1440px·390px에서 고르기 → 저장 → 다시 열기) 등 빠진 흐름
-2. **재시도 정책 점검**: 최근 CI에서 재시도로 통과한 테스트를 확인하고 `failOnFlakyTests`를 켤지 정한다([e2e 계획](e2e-playwright-plan.md#후속-검증))
+무엇을 더하고 무엇을 하지 않을지는 [e2e 계획](e2e-playwright-plan.md)에 있다.
+
+1. ~~**기록 쪽**~~: 내 평점 별점, 통계·타임라인 반영, 활동 삭제, 390px 실행, 재시도 정책
+2. **리스트·계정 쪽**: 리스트 추가·제거·이동과 저장 실패 재시도, 공유 리스트, 2단계 인증 로그인
