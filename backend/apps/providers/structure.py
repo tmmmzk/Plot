@@ -15,7 +15,7 @@ from apps.providers.search import fetch_provider_detail
 from apps.providers.types import ProviderSearchError, StructureKind, item_summary
 
 from .detail_types import MAX_RUNTIME_MINUTES
-from .adapters.anilist import anilist_payload
+from .adapters.anilist import ANILIST_TYPES, anilist_payload
 from .cache_policy import structure_cache_ttl
 from .models import ProviderConfig
 from .relation_types import ANILIST_RELATIONS, RelationCode
@@ -244,7 +244,7 @@ def fetch_tmdb_structure(
 
 
 def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:
-    anilist_type = {"anime": "ANIME", "manga": "MANGA"}.get(media_type)
+    anilist_type = ANILIST_TYPES.get(media_type)
     try:
         anilist_id = int(provider_id)
     except (TypeError, ValueError):
