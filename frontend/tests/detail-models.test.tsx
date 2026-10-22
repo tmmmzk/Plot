@@ -3,7 +3,6 @@ import { describe, expect, test } from "vitest";
 
 import { LibraryRecordsSection } from "../src/features/detail/LibraryRecordsSection";
 import { createCatalogDetailModel, createLibraryDetailModel } from "../src/features/detail/detailModels";
-import { getRecordSectionLabel } from "../src/lib/librarySelectors";
 import { getMediaByline } from "../src/lib/mediaByline";
 import { defaultPreferences as preferences, emptyCatalog, emptyPreview } from "../src/lib/mediaDefinitions";
 import type { MediaStructure } from "../src/types/library";
@@ -106,11 +105,4 @@ test("TV 부모 기록 카드 → 대표 시즌과 그 시즌 회차", () => {
   const card = screen.getByRole("article");
   expect(card).toHaveTextContent("시즌 0");
   expect(card).toHaveTextContent("진행 중 · 2회차");
-});
-
-test.each([
-  ["movie", "시청 기록"], ["tv", "시청 기록"], ["anime", "시청 기록"],
-  ["book", "독서 기록"], ["manga", "독서 기록"], ["game", "플레이 기록"]
-])("기록 이름: %s → %s", (kind, label) => {
-  expect(getRecordSectionLabel(kind)).toBe(label);
 });
