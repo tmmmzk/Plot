@@ -4,6 +4,5 @@
     // Tests run in Node and read files such as the backend's contract.
     "types": ["node"]
   },
-  "include": [".", "../src"],
-  "exclude": ["fixtures"]
+  "include": [".", "../src"]
 }
