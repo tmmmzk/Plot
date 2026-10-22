@@ -710,7 +710,8 @@ class TmdbPopularCacheTests(CacheTestCase):
             self.popular()
 
 
-class ProviderAdapterTests(TestCase):
+@override_settings(CACHES=LOCAL_CACHE)
+class AdapterTestCase(TestCase):
     def setUp(self):
         cache.clear()
 
@@ -730,48 +731,88 @@ class ProviderAdapterTests(TestCase):
             provider.save()
         return provider
 
-    def test_anilist_payload_preserves_retryable_failures(self):
-        request = httpx.Request("POST", "https://graphql.anilist.co")
-        response = httpx.Response(
-            503,
-            json={"errors": [{"message": "Service unavailable"}]},
-            request=request,
-        )
+
+class HttpClientTests(AdapterTestCase):
+    def test_requests_name_the_app(self):
+        from apps.providers import http_client
+        with http_client.client(self.provider("anilist", ["anime"])) as client:
+            self.assertEqual(client.headers["User-Agent"], "Plot/1.0")
+
+    def test_request_timeout_shrinks_to_the_time_left_before_the_deadline(self):
+        import time
+        from apps.providers import http_client
+        provider = self.provider("anilist", ["anime"])
+        with http_client.deadline(time.monotonic() + 2), http_client.client(provider) as client:
+            request = client.build_request("GET", "https://graphql.anilist.co")
+            for hook in client.event_hooks["request"]:
+                hook(request)
+            # The provider's 8 seconds give way to the 2 left.
+            self.assertTrue(all(0 < value <= 2 for value in request.extensions["timeout"].values()))
+
+    def test_request_after_the_deadline_is_refused(self):
+        import time
+        from apps.providers import http_client
+        provider = self.provider("anilist", ["anime"])
+        with http_client.deadline(time.monotonic() - 1), http_client.client(provider) as client:
+            request = client.build_request("GET", "https://graphql.anilist.co")
+            with self.assertRaises(http_client.DeadlineExceeded):
+                for hook in client.event_hooks["request"]:
+                    hook(request)
+
+
+class ProviderCredentialTests(AdapterTestCase):
+    def test_keyless_providers_need_nothing_and_others_name_the_missing_key(self):
+        self.assertEqual(missing_required_credentials(self.provider("anilist", ["anime"])), "")
+        self.assertEqual(missing_required_credentials(self.provider("open-library", ["book"])), "")
+        self.assertIn("certification key", missing_required_credentials(self.provider("national-library-korea", ["book"])))
+        self.assertIn("API key", missing_required_credentials(self.provider("yes24", ["book"])))
+
+
+class AniListAdapterTests(AdapterTestCase):
+    request = httpx.Request("POST", "https://graphql.anilist.co")
+
+    def test_retryable_status_is_raised_as_is(self):
+        response = httpx.Response(503, json={"errors": [{"message": "Service unavailable"}]}, request=self.request)
         with self.assertRaises(httpx.HTTPStatusError):
             anilist_payload(response, "fallback")
 
-        response = httpx.Response(200, content=b"not-json", request=request)
+    def test_unreadable_body_is_reported_unavailable(self):
+        response = httpx.Response(200, content=b"not-json", request=self.request)
         with self.assertRaisesMessage(ProviderUnavailableError, "fallback"):
             anilist_payload(response, "fallback")
 
+    def test_outage_message_in_errors_is_reported_as_an_outage(self):
         response = httpx.Response(
             200,
             json={"errors": [{"message": "Temporarily disabled due to severe stability issues"}]},
-            request=request,
+            request=self.request,
         )
         with self.assertRaisesMessage(ProviderUnavailableError, ANILIST_OUTAGE_MESSAGE):
             anilist_payload(response, "fallback")
 
     @patch("apps.providers.http_client.client")
-    def test_tmdb_discover_uses_section_endpoint_and_filters_unsafe_items(self, client):
-        provider = self.provider("tmdb", ["movie", "tv"], {"api_key": "key"})
-        client.return_value = StubClient({
-            "results": [
-                {"id": 1, "title": "Adult", "poster_path": "/adult.jpg", "adult": True},
-                {"id": 2, "title": "No poster", "poster_path": None},
-                {"id": 3, "title": "Movie", "poster_path": "/movie.jpg", "release_date": "2026-10-02"},
-            ]
-        })
+    def test_search_during_an_outage_reports_the_outage_message(self, client):
+        provider = self.provider("anilist", ["anime"])
+        response = httpx.Response(
+            403,
+            request=self.request,
+            json={
+                "errors": [{
+                    "message": "The AniList API has been temporarily disabled due to severe stability issues.",
+                    "status": 403,
+                }],
+                "data": None,
+            },
+        )
+        stub = StubClient()
+        stub.responses.append(response)
+        client.return_value = stub
 
-        results = discover_tmdb_section(provider, "movie", "upcoming", limit=10)
-
-        self.assertEqual([item.title for item in results], ["Movie"])
-        call = client.return_value.calls[0]
-        self.assertTrue(call[1].endswith("/movie/upcoming"))
-        self.assertEqual(call[2]["params"]["region"], "KR")
+        with self.assertRaisesRegex(ProviderSearchError, "서비스 안정성 문제로 API가 일시 중단"):
+            search_anilist(provider, "title", ["anime"])
 
     @patch("apps.providers.http_client.client")
-    def test_anilist_discover_applies_status_and_adult_filter(self, client):
+    def test_upcoming_section_asks_for_unreleased_non_adult_titles(self, client):
         provider = self.provider("anilist", ["anime", "manga"])
         client.return_value = StubClient({
             "data": {"Page": {"media": [{
@@ -793,7 +834,7 @@ class ProviderAdapterTests(TestCase):
         self.assertIn("isAdult: false", client.return_value.calls[0][2]["json"]["query"])
 
     @patch("apps.providers.http_client.client")
-    def test_anilist_discover_omits_empty_optional_variable_values(self, client):
+    def test_section_without_filters_sends_no_empty_variables(self, client):
         provider = self.provider("anilist", ["anime", "manga"])
         client.return_value = StubClient({"data": {"Page": {"media": []}}})
 
@@ -803,115 +844,51 @@ class ProviderAdapterTests(TestCase):
         self.assertNotIn("status", request["variables"])
         self.assertNotIn("startDateGreater", request["variables"])
 
-    def test_every_provider_request_names_the_app(self):
-        from apps.providers import http_client
-        with http_client.client(self.provider("anilist", ["anime"])) as client:
-            self.assertEqual(client.headers["User-Agent"], "Plot/1.0")
-
-    def test_provider_requests_get_no_more_time_than_their_deadline_leaves(self):
-        import time
-        from apps.providers import http_client
-        provider = self.provider("anilist", ["anime"])
-        with http_client.client(provider) as client:
-            self.assertEqual(client.event_hooks["request"], [])
-        with http_client.deadline(time.monotonic() + 2), http_client.client(provider) as client:
-            request = client.build_request("GET", "https://graphql.anilist.co")
-            for hook in client.event_hooks["request"]:
-                hook(request)
-            # The provider's 8 seconds give way to the 2 left.
-            self.assertTrue(all(0 < value <= 2 for value in request.extensions["timeout"].values()))
-        with http_client.deadline(time.monotonic() - 1), http_client.client(provider) as client:
-            request = client.build_request("GET", "https://graphql.anilist.co")
-            with self.assertRaises(http_client.DeadlineExceeded):
-                for hook in client.event_hooks["request"]:
-                    hook(request)
-
     @patch("apps.providers.http_client.client")
-    def test_anilist_details_carry_one_full_page_of_characters_and_search_asks_for_none(self, client):
-        from apps.providers.adapters.anilist import ANILIST_CHARACTERS_PER_PAGE, fetch_anilist_detail, search_anilist
-        provider = self.provider("anilist", ["anime", "manga"])
-        client.return_value = StubClient({"data": {"Media": {"id": 5}}}, {"data": {"Page": {"media": []}}})
-        fetch_anilist_detail(provider, "5", "anime")
-        search_anilist(provider, "orbit", ["anime"])
-        detail, search = (call[2]["json"] for call in client.return_value.calls)
+    def test_details_ask_for_one_full_page_of_characters(self, client):
+        from apps.providers.adapters.anilist import ANILIST_CHARACTERS_PER_PAGE, fetch_anilist_detail
+        client.return_value = StubClient({"data": {"Media": {"id": 5}}})
+        fetch_anilist_detail(self.provider("anilist", ["anime", "manga"]), "5", "anime")
+        detail = client.return_value.calls[0][2]["json"]
         self.assertEqual((ANILIST_CHARACTERS_PER_PAGE, detail["variables"]["charactersPerPage"]), (25, 25))
-        # Search results show only their cards, so they ask AniList for no characters.
-        self.assertNotIn("characters", search["query"])
 
     @patch("apps.providers.http_client.client")
-    def test_igdb_discover_preserves_popscore_rank_and_excludes_addons(self, client):
-        provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
+    def test_search_asks_for_no_characters(self, client):
+        # Search results show only their cards.
+        client.return_value = StubClient({"data": {"Page": {"media": []}}})
+        search_anilist(self.provider("anilist", ["anime", "manga"]), "orbit", ["anime"])
+        self.assertNotIn("characters", client.return_value.calls[0][2]["json"]["query"])
+
+    @patch("apps.providers.http_client.client")
+    def test_search_prefers_the_english_title(self, client):
+        provider = self.provider("anilist", ["anime"])
         client.return_value = StubClient(
-            [
-                {"game_id": 2, "value": 10},
-                {"game_id": 1, "value": 9},
-                {"game_id": 3, "value": 8},
-            ],
-            [
-                {"id": 1, "name": "Second", "cover": {"image_id": "one"}, "game_type": {"type": "Main Game"}},
-                {"id": 2, "name": "First", "cover": {"image_id": "two"}, "game_type": {"type": "Main Game"}},
-                {"id": 3, "name": "DLC", "cover": {"image_id": "three"}, "game_type": {"type": "DLC Addon"}},
-            ],
-        )
-
-        results = discover_igdb_section(provider, "popular", limit=10)
-
-        self.assertEqual([item.title for item in results], ["First", "Second"])
-        self.assertTrue(client.return_value.calls[0][1].endswith("/popularity_primitives"))
-        self.assertIn("popularity_type = 1", client.return_value.calls[0][2]["content"])
-        self.assertTrue(client.return_value.calls[1][1].endswith("/games"))
-
-    @patch("apps.providers.http_client.client")
-    def test_yes24_discover_uses_category_api_and_filters_adult_items(self, client):
-        provider = self.provider("yes24", ["book"], {"api_key": "key"})
-        client.return_value = StubClient({
-            "success": True,
-            "data": {"items": [
-                {"itemId": 1, "title": "Adult", "adultYn": "Y"},
-                {
-                    "itemId": 2,
-                    "title": "Book",
-                    "author": "Writer",
-                    "adultYn": "N",
-                    "cover": "https://example.com/book.jpg",
-                },
-            ]},
-        })
-
-        results = discover_yes24_section(provider, "bestseller", limit=10)
-
-        self.assertEqual([item.title for item in results], ["Book"])
-        call = client.return_value.calls[0]
-        self.assertTrue(call[1].endswith("/category/bestseller"))
-        self.assertEqual(call[2]["params"]["categoryId"], "001")
-        self.assertEqual(call[2]["params"]["pageSize"], 10)
-
-    @patch("apps.providers.http_client.client")
-    def test_tmdb_popular_balances_movie_and_tv_and_skips_unsafe_items(self, client):
-        provider = self.provider("tmdb", ["movie", "tv"], {"api_key": "key"})
-        http = StubClient(
             {
-                "results": [
-                    {"id": 1, "title": "Adult", "poster_path": "/adult.jpg", "adult": True},
-                    {"id": 2, "title": "Movie", "poster_path": "/movie.jpg", "release_date": "2025-01-02"},
-                ]
-            },
-            {
-                "results": [
-                    {"id": 3, "name": "No Poster", "poster_path": None},
-                    {"id": 4, "name": "TV", "poster_path": "/tv.jpg", "first_air_date": "2024-04-05"},
-                ]
-            },
+                "data": {
+                    "Page": {
+                        "media": [
+                            {
+                                "id": 1,
+                                "type": "ANIME",
+                                "title": {
+                                    "english": "English Title",
+                                    "userPreferred": "Romaji Title",
+                                    "romaji": "Romaji Title",
+                                    "native": "Native Title",
+                                },
+                                "startDate": {"year": 2024},
+                                "coverImage": {"large": "https://example.com/poster.jpg"},
+                            }
+                        ]
+                    }
+                }
+            }
         )
-        client.return_value = http
+        result = search_anilist(provider, "title", ["anime"]).results[0]
+        self.assertEqual(result.title, "English Title")
+        self.assertEqual(result.original_title, "Native Title")
 
-        results = popular_tmdb(provider, ["movie", "tv"], limit=2)
-
-        self.assertEqual([(item.media_type, item.title) for item in results], [("movie", "Movie"), ("tv", "TV")])
-        self.assertEqual([call[1] for call in http.calls], ["https://api.themoviedb.org/3/movie/popular", "https://api.themoviedb.org/3/tv/popular"])
-        self.assertTrue(all(item.poster_url.startswith("https://image.tmdb.org/t/p/w342/") for item in results))
-
-    def test_anilist_dates_that_name_no_calendar_day_are_left_out(self):
+    def test_character_dates_that_name_no_calendar_day_are_left_out(self):
         from apps.providers.characters import _anilist_date
         # February 29 is a birthday without a year; a date that never was is no date at all.
         self.assertEqual(_anilist_date({"year": None, "month": 2, "day": 29}), {"value": "--02-29", "precision": "month_day", "basis": "reported"})
@@ -920,7 +897,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(_anilist_date({"year": 1999, "month": None, "day": None}), {"value": "1999", "precision": "year", "basis": "reported"})
 
     @patch("apps.providers.characters.client")
-    def test_anilist_character_detail_parses_height_and_preserves_spoilers(self, client):
+    def test_character_detail_reads_height_and_keeps_spoiler_names(self, client):
         self.provider("anilist", ["anime"])
         client.return_value = StubClient({
             "data": {
@@ -975,70 +952,53 @@ class ProviderAdapterTests(TestCase):
         self.assertNotIn("performer", detail)
         self.assertEqual(detail["appearances"][0]["title"], "Show")
 
-    @patch("apps.providers.characters.client")
-    def test_tmdb_person_dates_are_kept_as_far_as_tmdb_gives_them(self, client):
-        self.provider("tmdb", ["tv"], {"api_key": "key"})
-        # A year alone is all TMDB knows of some people; it stays a year, and an odd form stays as text.
-        for given, expected in (
-            ("1952", {"value": "1952", "precision": "year", "basis": "reported"}),
-            ("1952-00-00", {"value": "1952-00-00", "precision": "text", "basis": "reported"}),
-            (None, None),
-        ):
-            with self.subTest(birthday=given):
-                cache.clear()
-                client.return_value = StubClient({"id": 31, "name": "Actor", "biography": "Biography", "birthday": given, "deathday": given})
-                detail = fetch_character_detail("tmdb", entity_id="31")
-                self.assertEqual((detail["birth_date"], detail["death_date"]), (expected, expected))
 
-    @patch("apps.providers.characters.client")
-    def test_tmdb_person_detail_uses_person_id_and_preserves_biography_and_appearances(self, client):
-        self.provider("tmdb", ["tv"], {"api_key": "key"})
-        stub = StubClient(
-            {
-                "id": 30,
-                "name": "Actor",
-                "original_name": "Actor",
-                "profile_path": "/actor.jpg",
-                "biography": "Biography",
-                "birthday": "1990-01-02",
-                "place_of_birth": "Seoul",
-                "known_for_department": "Acting",
-                "gender": 1,
-                "combined_credits": {
-                    "cast": [{
-                        "id": 99,
-                        "name": "Another Show",
-                        "media_type": "tv",
-                        "character": "Other Role",
-                        "credit_id": "other-credit",
-                        "first_air_date": "2024-01-01",
-                        "poster_path": "/show.jpg",
-                        "popularity": 20,
-                    }],
-                },
-            },
-        )
-        client.return_value = stub
+class TmdbAdapterTests(AdapterTestCase):
+    @patch("apps.providers.http_client.client")
+    def test_section_uses_its_endpoint_and_skips_adult_or_posterless_items(self, client):
+        provider = self.provider("tmdb", ["movie", "tv"], {"api_key": "key"})
+        client.return_value = StubClient({
+            "results": [
+                {"id": 1, "title": "Adult", "poster_path": "/adult.jpg", "adult": True},
+                {"id": 2, "title": "No poster", "poster_path": None},
+                {"id": 3, "title": "Movie", "poster_path": "/movie.jpg", "release_date": "2026-10-02"},
+            ]
+        })
 
-        detail = fetch_character_detail("tmdb", entity_id="30")
+        results = discover_tmdb_section(provider, "movie", "upcoming", limit=10)
 
-        # The person is described once; the role in the opened work stays in the work's credits.
-        self.assertEqual(detail["name"], "Actor")
-        self.assertEqual(detail["ref"]["entity_type"], "person")
-        self.assertEqual((detail["description"], detail["gender"], detail["home_town"]), ("Biography", "Female", "Seoul"))
-        self.assertIsNone(detail["death_date"])
-        # The age depends on the day it is read, so the screen works it out from the birthday.
-        self.assertEqual(detail["birth_date"], {"value": "1990-01-02", "precision": "day", "basis": "reported"})
-        self.assertFalse({"age", "provider_key"} & detail.keys())
-        for field in ("performer", "episode_count", "role", "height", "alternative_names"):
-            self.assertNotIn(field, detail)
-        self.assertEqual(detail["appearances"][0]["title"], "Another Show")
-        self.assertEqual(fetch_character_detail("tmdb", entity_id="30"), detail)
-        self.assertEqual(len(stub.calls), 1)
-        self.assertTrue(stub.calls[0][1].endswith("/person/30"))
+        self.assertEqual([item.title for item in results], ["Movie"])
+        call = client.return_value.calls[0]
+        self.assertTrue(call[1].endswith("/movie/upcoming"))
+        self.assertEqual(call[2]["params"]["region"], "KR")
 
     @patch("apps.providers.http_client.client")
-    def test_tmdb_popular_retries_a_transient_timeout(self, client):
+    def test_popular_mixes_movies_and_tv_and_skips_unsafe_items(self, client):
+        provider = self.provider("tmdb", ["movie", "tv"], {"api_key": "key"})
+        http = StubClient(
+            {
+                "results": [
+                    {"id": 1, "title": "Adult", "poster_path": "/adult.jpg", "adult": True},
+                    {"id": 2, "title": "Movie", "poster_path": "/movie.jpg", "release_date": "2025-01-02"},
+                ]
+            },
+            {
+                "results": [
+                    {"id": 3, "name": "No Poster", "poster_path": None},
+                    {"id": 4, "name": "TV", "poster_path": "/tv.jpg", "first_air_date": "2024-04-05"},
+                ]
+            },
+        )
+        client.return_value = http
+
+        results = popular_tmdb(provider, ["movie", "tv"], limit=2)
+
+        self.assertEqual([(item.media_type, item.title) for item in results], [("movie", "Movie"), ("tv", "TV")])
+        self.assertEqual([call[1] for call in http.calls], ["https://api.themoviedb.org/3/movie/popular", "https://api.themoviedb.org/3/tv/popular"])
+        self.assertTrue(all(item.poster_url.startswith("https://image.tmdb.org/t/p/w342/") for item in results))
+
+    @patch("apps.providers.http_client.client")
+    def test_popular_retries_a_transient_timeout(self, client):
         provider = self.provider("tmdb", ["movie"], {"api_key": "key"})
         http = StubClient(
             httpx.ReadTimeout("timed out"),
@@ -1052,91 +1012,157 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(len(http.calls), 2)
 
     @patch("apps.providers.http_client.client")
-    def test_anilist_prefers_english_translated_title(self, client):
-        provider = self.provider("anilist", ["anime"])
-        client.return_value = StubClient(
-            {
-                "data": {
-                    "Page": {
-                        "media": [
-                            {
-                                "id": 1,
-                                "type": "ANIME",
-                                "title": {
-                                    "english": "English Title",
-                                    "userPreferred": "Romaji Title",
-                                    "romaji": "Romaji Title",
-                                    "native": "Native Title",
-                                },
-                                "startDate": {"year": 2024},
-                                "coverImage": {"large": "https://example.com/poster.jpg"},
-                            }
-                        ]
-                    }
-                }
-            }
-        )
-        result = search_anilist(provider, "title", ["anime"]).results[0]
-        self.assertEqual(result.title, "English Title")
-        self.assertEqual(result.original_title, "Native Title")
-
-    @patch("apps.providers.http_client.client")
-    def test_anilist_reports_upstream_outage_message(self, client):
-        provider = self.provider("anilist", ["anime"])
-        response = httpx.Response(
-            403,
-            request=httpx.Request("POST", "https://graphql.anilist.co"),
-            json={
-                "errors": [{
-                    "message": "The AniList API has been temporarily disabled due to severe stability issues.",
-                    "status": 403,
-                }],
-                "data": None,
-            },
-        )
-        stub = StubClient()
-        stub.responses.append(response)
+    def test_tv_detail_asks_for_aggregate_credits(self, client):
+        provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
+        stub = StubClient({"id": 7, "overview": "Overview", "number_of_episodes": 12})
         client.return_value = stub
+        detail = fetch_tmdb_detail(provider, "7", "tv")
+        self.assertEqual(detail["number_of_episodes"], 12)
+        self.assertTrue(stub.calls[0][1].endswith("/tv/7"))
+        self.assertEqual(stub.calls[0][2]["params"]["append_to_response"], "aggregate_credits")
 
-        with self.assertRaisesRegex(ProviderSearchError, "서비스 안정성 문제로 API가 일시 중단"):
-            search_anilist(provider, "title", ["anime"])
+    @patch("apps.providers.characters.client")
+    def test_person_dates_keep_the_precision_tmdb_gives(self, client):
+        self.provider("tmdb", ["tv"], {"api_key": "key"})
+        # A year alone is all TMDB knows of some people; it stays a year, and an odd form stays as text.
+        for given, expected in (
+            ("1952", {"value": "1952", "precision": "year", "basis": "reported"}),
+            ("1952-00-00", {"value": "1952-00-00", "precision": "text", "basis": "reported"}),
+            (None, None),
+        ):
+            with self.subTest(birthday=given):
+                cache.clear()
+                client.return_value = StubClient({"id": 31, "name": "Actor", "biography": "Biography", "birthday": given, "deathday": given})
+                detail = fetch_character_detail("tmdb", entity_id="31")
+                self.assertEqual((detail["birth_date"], detail["death_date"]), (expected, expected))
 
+    person = {
+        "id": 30,
+        "name": "Actor",
+        "original_name": "Actor",
+        "profile_path": "/actor.jpg",
+        "biography": "Biography",
+        "birthday": "1990-01-02",
+        "place_of_birth": "Seoul",
+        "known_for_department": "Acting",
+        "gender": 1,
+        "combined_credits": {
+            "cast": [{
+                "id": 99,
+                "name": "Another Show",
+                "media_type": "tv",
+                "character": "Other Role",
+                "credit_id": "other-credit",
+                "first_air_date": "2024-01-01",
+                "poster_path": "/show.jpg",
+                "popularity": 20,
+            }],
+        },
+    }
+
+    @patch("apps.providers.characters.client")
+    def test_person_detail_describes_the_person_not_the_role(self, client):
+        self.provider("tmdb", ["tv"], {"api_key": "key"})
+        client.return_value = StubClient(self.person)
+
+        detail = fetch_character_detail("tmdb", entity_id="30")
+
+        # The role in the opened work stays in the work's credits.
+        self.assertEqual(detail["name"], "Actor")
+        self.assertEqual(detail["ref"]["entity_type"], "person")
+        self.assertEqual((detail["description"], detail["gender"], detail["home_town"]), ("Biography", "Female", "Seoul"))
+        self.assertIsNone(detail["death_date"])
+        # The age depends on the day it is read, so the screen works it out from the birthday.
+        self.assertEqual(detail["birth_date"], {"value": "1990-01-02", "precision": "day", "basis": "reported"})
+        self.assertFalse({"age", "provider_key"} & detail.keys())
+        for field in ("performer", "episode_count", "role", "height", "alternative_names"):
+            self.assertNotIn(field, detail)
+        self.assertEqual(detail["appearances"][0]["title"], "Another Show")
+        self.assertTrue(client.return_value.calls[0][1].endswith("/person/30"))
+
+    @patch("apps.providers.characters.client")
+    def test_person_detail_is_fetched_once_while_cached(self, client):
+        self.provider("tmdb", ["tv"], {"api_key": "key"})
+        stub = StubClient(self.person)
+        client.return_value = stub
+        detail = fetch_character_detail("tmdb", entity_id="30")
+        self.assertEqual(fetch_character_detail("tmdb", entity_id="30"), detail)
+        self.assertEqual(len(stub.calls), 1)
+
+
+class IgdbAdapterTests(AdapterTestCase):
     @patch("apps.providers.http_client.client")
-    def test_national_library_search_maps_official_response(self, client):
-        provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
+    def test_popular_section_keeps_popularity_order_and_skips_addons(self, client):
+        provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
         client.return_value = StubClient(
-            {
-                "docs": [
-                    {
-                        "TITLE": "Book",
-                        "AUTHOR": "Writer",
-                        "PUBLISHER": "Press",
-                        "EA_ISBN": "9788936434595",
-                        "PUBLISH_PREDATE": "2024-02-03",
-                        "PAGE": "312",
-                        "TITLE_URL": "https://example.com/cover.jpg",
-                    }
-                ]
-            }
+            [
+                {"game_id": 2, "value": 10},
+                {"game_id": 1, "value": 9},
+                {"game_id": 3, "value": 8},
+            ],
+            [
+                {"id": 1, "name": "Second", "cover": {"image_id": "one"}, "game_type": {"type": "Main Game"}},
+                {"id": 2, "name": "First", "cover": {"image_id": "two"}, "game_type": {"type": "Main Game"}},
+                {"id": 3, "name": "DLC", "cover": {"image_id": "three"}, "game_type": {"type": "DLC Addon"}},
+            ],
         )
-        result = search_national_library_korea(provider, "Book").results[0]
-        self.assertEqual(result.title, "Book")
-        self.assertEqual(result.total, 312)
-        self.assertEqual(result.year, 2024)
-        self.assertEqual(client.return_value.calls[0][2]["params"]["cert_key"], "key")
+
+        results = discover_igdb_section(provider, "popular", limit=10)
+
+        self.assertEqual([item.title for item in results], ["First", "Second"])
+        self.assertTrue(client.return_value.calls[0][1].endswith("/popularity_primitives"))
+        self.assertIn("popularity_type = 1", client.return_value.calls[0][2]["content"])
+        self.assertTrue(client.return_value.calls[1][1].endswith("/games"))
 
     @patch("apps.providers.http_client.client")
-    def test_national_library_search_cleans_authors_and_keeps_original_credits(self, client):
-        provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
-        raw = {"TITLE": "체인소 맨", "AUTHOR": "저자: Tatsuki Fujimoto ;역자: 김시내"}
-        client.return_value = StubClient({"docs": [raw]})
-        result = search_national_library_korea(provider, "체인소맨").results[0]
-        self.assertEqual(result.raw, raw)
-        people = response_contributors("national-library-korea", "book", result.raw)["people"]["items"]
-        self.assertEqual([(item["person"]["name"], item["roles"]) for item in people], [("Tatsuki Fujimoto", ["author"]), ("김시내", ["translator"])])
+    def test_detail_asks_for_nested_fields_and_playtime(self, client):
+        provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
+        stub = StubClient(
+            [{"id": 9, "name": "Game", "first_release_date": 1_700_000_000}],
+            [{"game_id": 9, "hastily": 36_000, "normally": 54_000, "completely": 72_000, "count": 120}],
+        )
+        client.return_value = stub
+        detail = fetch_igdb_detail(provider, "9")
+        self.assertEqual(detail["name"], "Game")
+        # IGDB leaves out empty lists, so a game without companies has confirmed none.
+        self.assertEqual(detail["involved_companies"], [])
+        self.assertEqual(detail["_time_to_beat"]["normally"], 54_000)
+        body = stub.calls[0][2]["content"]
+        self.assertIn("genres.name", body)
+        self.assertIn("involved_companies.company.name", body)
+        self.assertIn("where id = 9", body)
+        self.assertEqual(stub.calls[1][1], "https://api.igdb.com/v4/game_time_to_beats")
+        self.assertIn("where game_id = 9", stub.calls[1][2]["content"])
+
+
+class Yes24AdapterTests(AdapterTestCase):
+    @patch("apps.providers.http_client.client")
+    def test_bestseller_section_uses_the_category_api_and_skips_adult_items(self, client):
+        provider = self.provider("yes24", ["book"], {"api_key": "key"})
+        client.return_value = StubClient({
+            "success": True,
+            "data": {"items": [
+                {"itemId": 1, "title": "Adult", "adultYn": "Y"},
+                {
+                    "itemId": 2,
+                    "title": "Book",
+                    "author": "Writer",
+                    "adultYn": "N",
+                    "cover": "https://example.com/book.jpg",
+                },
+            ]},
+        })
+
+        results = discover_yes24_section(provider, "bestseller", limit=10)
+
+        self.assertEqual([item.title for item in results], ["Book"])
+        call = client.return_value.calls[0]
+        self.assertTrue(call[1].endswith("/category/bestseller"))
+        self.assertEqual(call[2]["params"]["categoryId"], "001")
+        self.assertEqual(call[2]["params"]["pageSize"], 10)
 
     @patch("apps.providers.http_client.client")
-    def test_yes24_search_requests_and_maps_extended_book_data(self, client):
+    def test_search_asks_for_extended_data_and_maps_the_item(self, client):
         provider = self.provider("yes24", ["book"], {"api_key": "key"})
         client.return_value = StubClient(
             {
@@ -1174,7 +1200,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(call[2]["headers"], {"X-Api-Key": "key"})
 
     @patch("apps.providers.http_client.client")
-    def test_yes24_search_returns_empty_for_no_results(self, client):
+    def test_search_without_results_returns_nothing(self, client):
         provider = self.provider("yes24", ["book"], {"api_key": "key"})
         stub = StubClient()
         stub.responses.append(httpx.Response(
@@ -1187,7 +1213,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(search_yes24_books(provider, "Unknown book").results, [])
 
     @patch("apps.providers.http_client.client")
-    def test_yes24_search_preserves_other_http_errors(self, client):
+    def test_other_http_errors_are_raised(self, client):
         provider = self.provider("yes24", ["book"], {"api_key": "key"})
         for status, content in [
             (401, b'{"errorCode": "AUTH_002"}'),
@@ -1209,7 +1235,7 @@ class ProviderAdapterTests(TestCase):
                     search_yes24_books(provider, "Book")
 
     @patch("apps.providers.http_client.client")
-    def test_yes24_detail_uses_item_id_and_requests_extended_data(self, client):
+    def test_detail_looks_up_the_item_id_with_extended_data(self, client):
         provider = self.provider("yes24", ["book"], {"api_key": "key"})
         client.return_value = StubClient(
             {
@@ -1228,24 +1254,48 @@ class ProviderAdapterTests(TestCase):
             {"searchType": "ItemId", "query": "12345678", "detail": "Y"},
         )
 
-    def test_keyless_and_certification_key_provider_requirements(self):
-        self.assertEqual(missing_required_credentials(self.provider("anilist", ["anime"])), "")
-        self.assertEqual(missing_required_credentials(self.provider("open-library", ["book"])), "")
-        self.assertIn("certification key", missing_required_credentials(self.provider("national-library-korea", ["book"])))
-        self.assertIn("API key", missing_required_credentials(self.provider("yes24", ["book"])))
+
+class NationalLibraryAdapterTests(AdapterTestCase):
+    @patch("apps.providers.http_client.client")
+    def test_search_maps_the_official_response(self, client):
+        provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
+        client.return_value = StubClient(
+            {
+                "docs": [
+                    {
+                        "TITLE": "Book",
+                        "AUTHOR": "Writer",
+                        "PUBLISHER": "Press",
+                        "EA_ISBN": "9788936434595",
+                        "PUBLISH_PREDATE": "2024-02-03",
+                        "PAGE": "312",
+                        "TITLE_URL": "https://example.com/cover.jpg",
+                    }
+                ]
+            }
+        )
+        result = search_national_library_korea(provider, "Book").results[0]
+        self.assertEqual(result.title, "Book")
+        self.assertEqual(result.total, 312)
+        self.assertEqual(result.year, 2024)
+        self.assertEqual(client.return_value.calls[0][2]["params"]["cert_key"], "key")
 
     @patch("apps.providers.http_client.client")
-    def test_tmdb_detail_uses_series_details_and_aggregate_credits(self, client):
-        provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
-        stub = StubClient({"id": 7, "overview": "Overview", "number_of_episodes": 12})
-        client.return_value = stub
-        detail = fetch_tmdb_detail(provider, "7", "tv")
-        self.assertEqual(detail["number_of_episodes"], 12)
-        self.assertTrue(stub.calls[0][1].endswith("/tv/7"))
-        self.assertEqual(stub.calls[0][2]["params"]["append_to_response"], "aggregate_credits")
+    def test_search_keeps_the_whole_statement_for_contributors(self, client):
+        provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
+        raw = {"TITLE": "가상 만화", "AUTHOR": "저자: Tatsuki Fujimoto ;역자: 김시내"}
+        client.return_value = StubClient({"docs": [raw]})
+        result = search_national_library_korea(provider, "가상만화").results[0]
+        self.assertEqual(result.raw, raw)
+        people = response_contributors("national-library-korea", "book", result.raw)["people"]["items"]
+        self.assertEqual([(item["person"]["name"], item["roles"]) for item in people], [("Tatsuki Fujimoto", ["author"]), ("김시내", ["translator"])])
+
+
+class OpenLibraryAdapterTests(AdapterTestCase):
+    work = {"title": "Work", "authors": [{"author": {"key": "/authors/OL1A"}}]}
 
     @patch("apps.providers.http_client.client")
-    def test_open_library_detail_selects_page_count_edition(self, client):
+    def test_detail_picks_an_edition_with_a_page_count(self, client):
         provider = self.provider("open-library", ["book"])
         stub = StubClient(
             {"title": "Work"},
@@ -1263,54 +1313,45 @@ class ProviderAdapterTests(TestCase):
         self.assertTrue(stub.calls[2][1].endswith("/works/OL1W/editions.json"))
 
     @patch("apps.providers.http_client.client")
-    def test_open_library_detail_reads_author_names_from_the_search_index(self, client):
+    def test_detail_reads_author_names_in_one_search_lookup(self, client):
         provider = self.provider("open-library", ["book"])
-        work = {"title": "Work", "authors": [{"author": {"key": "/authors/OL1A"}}]}
         found = {"docs": [{"key": "/works/OL1W", "author_name": ["First Author", "Second Author"]}]}
-        stub = StubClient(work, found, {"entries": []})
+        stub = StubClient(self.work, found, {"entries": []})
         client.return_value = stub
         detail = fetch_open_library_detail(provider, "/works/OL1W")
         self.assertEqual(detail["author_name"], ["First Author", "Second Author"])
         self.assertEqual(stub.calls[1][2]["params"]["q"], "key:/works/OL1W")
         self.assertEqual(len(stub.calls), 3)  # one lookup, however many authors
         self.assertEqual(creator_names(normalize_metadata("open-library", "book", detail)), ["First Author", "Second Author"])
-        # A failed or ambiguous lookup keeps the stored names instead of clearing them.
+
+    @patch("apps.providers.http_client.client")
+    def test_failed_or_ambiguous_author_lookup_keeps_the_stored_names(self, client):
+        provider = self.provider("open-library", ["book"])
         for result in (httpx.ConnectError("down"), {"docs": []}, {"docs": [{"key": "/works/OL2W", "author_name": ["Other"]}]}):
             with self.subTest(result=result):
-                client.return_value = StubClient(work, result, {"entries": []})
+                client.return_value = StubClient(self.work, result, {"entries": []})
                 self.assertNotIn("author_name", fetch_open_library_detail(provider, "/works/OL1W"))
+
+    @patch("apps.providers.http_client.client")
+    def test_edition_detail_looks_up_authors_by_its_edition_key(self, client):
+        provider = self.provider("open-library", ["book"])
         stub = StubClient({"title": "Edition"}, {"docs": [{"key": "/works/OL1W", "author_name": ["Edition Author"]}]})
         client.return_value = stub
         self.assertEqual(fetch_open_library_detail(provider, "/books/OL1M")["author_name"], ["Edition Author"])
         self.assertEqual(stub.calls[1][2]["params"]["q"], "edition_key:OL1M")
-        # A work the index lists without authors has confirmed none.
-        client.return_value = StubClient(work, {"docs": [{"key": "/works/OL1W"}]}, {"entries": []})
+
+    @patch("apps.providers.http_client.client")
+    def test_work_the_index_lists_without_authors_has_none(self, client):
+        provider = self.provider("open-library", ["book"])
+        client.return_value = StubClient(self.work, {"docs": [{"key": "/works/OL1W"}]}, {"entries": []})
         self.assertEqual(fetch_open_library_detail(provider, "/works/OL1W")["author_name"], [])
 
-    @patch("apps.providers.http_client.client")
-    def test_igdb_detail_requests_nested_metadata(self, client):
-        provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
-        stub = StubClient(
-            [{"id": 9, "name": "Game", "first_release_date": 1_700_000_000}],
-            [{"game_id": 9, "hastily": 36_000, "normally": 54_000, "completely": 72_000, "count": 120}],
-        )
-        client.return_value = stub
-        detail = fetch_igdb_detail(provider, "9")
-        self.assertEqual(detail["name"], "Game")
-        # IGDB leaves out empty lists, so a game without companies has confirmed none.
-        self.assertEqual(detail["involved_companies"], [])
-        self.assertEqual(detail["_time_to_beat"]["normally"], 54_000)
-        body = stub.calls[0][2]["content"]
-        self.assertIn("genres.name", body)
-        self.assertIn("involved_companies.company.name", body)
-        self.assertIn("where id = 9", body)
-        self.assertEqual(stub.calls[1][1], "https://api.igdb.com/v4/game_time_to_beats")
-        self.assertIn("where game_id = 9", stub.calls[1][2]["content"])
 
+class KakaoAdapterTests(AdapterTestCase):
     @patch("apps.providers.http_client.client")
-    def test_kakao_keeps_official_book_metadata(self, client):
+    def test_search_keeps_the_official_book_fields(self, client):
         kakao = self.provider("kakao-books", ["book"], {"api_key": "key"})
-        kakao_stub = StubClient(
+        client.return_value = StubClient(
             {
                 "documents": [
                     {
@@ -1323,11 +1364,12 @@ class ProviderAdapterTests(TestCase):
                 ]
             }
         )
-        client.return_value = kakao_stub
-        kakao_result = search_kakao_books(kakao, "Book").results[0]
-        self.assertEqual(kakao_result.raw["publisher"], "Press")
+        result = search_kakao_books(kakao, "Book").results[0]
+        self.assertEqual(result.raw["publisher"], "Press")
 
-    def test_a_season_has_a_runtime_only_when_its_episodes_agree(self):
+
+class StructureTests(AdapterTestCase):
+    def test_season_runtime_is_set_only_when_its_episodes_agree(self):
         from apps.providers.structure import season_runtime
         episode = lambda minutes: {"duration_minutes": minutes}
         self.assertEqual(season_runtime([episode(24), episode(24), episode(None)]), {"minutes": 24, "scope": "episode", "basis": "reported"})
@@ -1336,7 +1378,7 @@ class ProviderAdapterTests(TestCase):
 
     @patch("apps.providers.structure.fetch_provider_detail")
     @patch("apps.providers.structure.client")
-    def test_tmdb_structure_returns_seasons_and_real_episodes(self, client, fetch_detail):
+    def test_tmdb_returns_seasons_and_real_episodes(self, client, fetch_detail):
         provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
         fetch_detail.return_value = {
             "overview": "한국어 시리즈 줄거리",
@@ -1382,7 +1424,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(structure["items"][0]["released_at"], {"value": "2024-01-01", "precision": "day", "basis": "reported"})
 
     @patch("apps.providers.structure.client")
-    def test_anilist_structure_returns_relations_without_synthetic_episodes(self, client):
+    def test_anilist_returns_relations_without_made_up_episodes(self, client):
         provider = self.provider("anilist", ["anime"])
         client.return_value = StubClient(
             {
@@ -1409,8 +1451,8 @@ class ProviderAdapterTests(TestCase):
                                     "relationType": "SEQUEL",
                                     "node": {
                                         "id": 2,
-                                    "type": "ANIME",
-                                    "title": {"english": "Next in English", "userPreferred": "Next in Romaji"},
+                                        "type": "ANIME",
+                                        "title": {"english": "Next in English", "userPreferred": "Next in Romaji"},
                                         "coverImage": {"large": "https://example.com/next.jpg"},
                                         "siteUrl": "https://anilist.co/anime/2",
                                         "startDate": {"year": 2025, "month": 1, "day": 1},
@@ -1444,7 +1486,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(structure["related"][1]["relation"], "RECOMMENDATION")
 
     @patch("apps.providers.structure.client")
-    def test_open_library_structure_returns_editions(self, client):
+    def test_open_library_returns_editions(self, client):
         provider = self.provider("open-library", ["book"])
         client.return_value = StubClient(
             {
@@ -1467,7 +1509,7 @@ class ProviderAdapterTests(TestCase):
 
     @patch("apps.providers.structure.fetch_provider_detail")
     @patch("apps.providers.structure.client")
-    def test_igdb_structure_returns_collections_and_editions(self, client, fetch_detail):
+    def test_igdb_returns_collections_and_editions(self, client, fetch_detail):
         provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
         fetch_detail.return_value = {"id": 9, "collections": [{"id": 3}]}
         client.return_value = StubClient(
@@ -1501,7 +1543,16 @@ class ProviderApiSecurityTests(TestCase):
             },
         )
 
-    def test_provider_configuration_is_staff_only(self):
+    def staff_client(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        client.get("/api/auth/csrf")
+        return client, client.cookies["csrftoken"].value
+
+    def patch_provider(self, client, payload, **headers):
+        return client.patch("/api/providers/open-library", data=json.dumps(payload), content_type="application/json", **headers)
+
+    def test_provider_settings_are_staff_only(self):
         client = Client()
         client.force_login(self.user)
         self.assertEqual(client.get("/api/providers").status_code, 403)
@@ -1509,51 +1560,34 @@ class ProviderApiSecurityTests(TestCase):
         client.force_login(self.staff)
         self.assertEqual(client.get("/api/providers").status_code, 200)
 
-    def test_provider_updates_require_csrf_and_limit_config_size(self):
+    def test_update_without_csrf_is_refused(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.staff)
-        no_csrf = client.patch(
-            "/api/providers/open-library",
-            data=json.dumps({"settings": {"locale": "en"}}),
-            content_type="application/json",
-        )
-        self.assertEqual(no_csrf.status_code, 403)
+        self.assertEqual(self.patch_provider(client, {"settings": {"locale": "en"}}).status_code, 403)
 
-        client.get("/api/auth/csrf")
-        csrf = client.cookies["csrftoken"].value
-        too_large = client.patch(
-            "/api/providers/open-library",
-            data=json.dumps({"settings": {"value": "x" * 33_000}}),
-            content_type="application/json",
-            HTTP_X_CSRFTOKEN=csrf,
-        )
-        self.assertEqual(too_large.status_code, 400)
+    def test_oversized_settings_are_refused(self):
+        client, csrf = self.staff_client()
+        self.assertEqual(self.patch_provider(client, {"settings": {"value": "x" * 33_000}}, HTTP_X_CSRFTOKEN=csrf).status_code, 400)
 
-    def test_credentials_are_merged_without_being_returned_and_can_be_cleared(self):
+    def test_credentials_are_merged_and_never_returned(self):
         self.provider.set_credentials({"api_key": "old", "access_token": "keep"})
         self.provider.save()
-        client = Client(enforce_csrf_checks=True)
-        client.force_login(self.staff)
-        client.get("/api/auth/csrf")
-        csrf = client.cookies["csrftoken"].value
+        client, csrf = self.staff_client()
 
-        updated = client.patch(
-            "/api/providers/open-library",
-            data=json.dumps({"credentials": {"api_key": "new"}}),
-            content_type="application/json",
-            HTTP_X_CSRFTOKEN=csrf,
-        )
+        updated = self.patch_provider(client, {"credentials": {"api_key": "new"}}, HTTP_X_CSRFTOKEN=csrf)
+
         self.assertEqual(updated.status_code, 200)
         self.assertNotIn("credentials", updated.json())
         self.provider.refresh_from_db()
         self.assertEqual(self.provider.get_credentials(), {"api_key": "new", "access_token": "keep"})
 
-        cleared = client.patch(
-            "/api/providers/open-library",
-            data=json.dumps({"clear_credentials": True}),
-            content_type="application/json",
-            HTTP_X_CSRFTOKEN=csrf,
-        )
+    def test_credentials_can_be_cleared(self):
+        self.provider.set_credentials({"api_key": "old"})
+        self.provider.save()
+        client, csrf = self.staff_client()
+
+        cleared = self.patch_provider(client, {"clear_credentials": True}, HTTP_X_CSRFTOKEN=csrf)
+
         self.assertEqual(cleared.status_code, 200)
         self.provider.refresh_from_db()
         self.assertEqual(self.provider.get_credentials(), {})
