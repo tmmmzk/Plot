@@ -1,9 +1,9 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { faChevronLeft, faChevronRight, faMagnifyingGlass, faStar } from "@fortawesome/free-solid-svg-icons";
+import { faChevronLeft, faChevronRight, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
-import { getMediaTypeLabel, getProviderName, getRelationLabel } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
@@ -18,6 +18,7 @@ import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 import galleryStyles from "./detail-gallery.module.css";
 import { PersonalScoreCard } from "./PersonalScoreCard";
+import { ProviderScoreCard } from "./ProviderScoreCard";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
 
@@ -292,15 +293,9 @@ export function HeroScoreSummary({
 }) {
   const rating = item.catalog.overview?.rating;
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
-  const source = getProviderName(item.source.provider);
   return (
     <div aria-label="점수 및 기록" className={heroStyles.scores}>
-      {communityScore !== null && (
-        <span className={heroStyles.scoreCard}>
-          <em>{source} 평점</em>
-          <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{communityScore.toFixed(1)}</strong><small>/ 10</small></span>
-        </span>
-      )}
+      {communityScore !== null && <ProviderScoreCard item={item} score={communityScore} />}
       <PersonalScoreCard record={record} />
     </div>
   );
