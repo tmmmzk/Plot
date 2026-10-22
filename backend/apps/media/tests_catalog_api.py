@@ -3,6 +3,8 @@
 import json
 from unittest.mock import patch
 
+import httpx
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -11,7 +13,7 @@ from plot.test_client import CatalogClient as Client, addition_request
 from apps.providers.cache import search_cache_namespace
 from apps.providers.discover import DiscoverSection
 from apps.providers.models import ProviderConfig
-from apps.providers.types import ProviderSearchResult, ProviderSearchResults, SearchCacheError
+from apps.providers.types import ProviderSearchResult, ProviderSearchResults, ProviderUnavailableError, SearchCacheError
 
 
 @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
@@ -311,3 +313,41 @@ class CatalogDetailApiTests(CatalogApiTestCase):
         self.assertTrue(response.json()["image_url"].startswith("/images/proxy/"))
         self.assertIsNone(response.json()["gender"])
         fetch_character_detail.assert_called_once_with("anilist", entity_id="10")
+
+
+class CatalogRatingApiTests(CatalogApiTestCase):
+    query = {"provider_key": "anilist", "provider_id": "154587", "media_type": "anime"}
+
+    def setUp(self):
+        super().setUp()
+        ProviderConfig.objects.create(
+            provider_key="anilist", display_name="AniList", enabled=True, media_types=["anime", "manga"],
+            capabilities=["search", "details"],
+        )
+
+    @patch("apps.providers.ratings.fetch_anilist_rating")
+    def test_rating_answers_the_read_score(self, fetch_rating):
+        fetch_rating.return_value = {"averageScore": 91, "stats": {"scoreDistribution": [{"score": 100, "amount": 5}]}}
+        response = self.client.get("/api/media/catalog/rating", self.query)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], {"value": 91.0, "scale": 100})
+        self.assertEqual(response.json()["distribution"], [{"score": 100, "count": 5}])
+
+    @patch("apps.providers.ratings.fetch_anilist_rating")
+    def test_a_work_the_provider_does_not_know_is_not_found(self, fetch_rating):
+        request = httpx.Request("POST", "https://graphql.anilist.co")
+        fetch_rating.side_effect = httpx.HTTPStatusError("Not Found.", request=request, response=httpx.Response(404, request=request))
+        self.assertEqual(self.client.get("/api/media/catalog/rating", self.query).status_code, 404)
+
+    @patch("apps.providers.ratings.fetch_anilist_rating")
+    def test_an_outage_says_so(self, fetch_rating):
+        fetch_rating.side_effect = ProviderUnavailableError("서비스 안정성 문제로 API가 일시 중단되었습니다.")
+        response = self.client.get("/api/media/catalog/rating", self.query)
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("일시 중단", response.json()["detail"])
+
+    @patch("apps.providers.ratings.fetch_anilist_rating")
+    def test_a_provider_without_ratings_has_none(self, fetch_rating):
+        response = self.client.get("/api/media/catalog/rating", {"provider_key": "open-library", "provider_id": "/works/OL2W", "media_type": "book"})
+        self.assertEqual(response.status_code, 404)
+        fetch_rating.assert_not_called()

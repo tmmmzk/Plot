@@ -5,6 +5,7 @@ from ninja.security import django_auth
 
 import apps.media.image_storage as media_images
 import apps.providers.characters as providers_characters
+import apps.providers.ratings as provider_ratings
 import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
 from apps.media.contract import catalog_auth
@@ -35,9 +36,11 @@ from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
 from apps.providers.parsing import normalize_search_query
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
+from apps.providers.ratings import ProviderRatingOut
 from apps.providers.titles import original_title
 from apps.providers.types import (
     ProviderSearchError,
+    ProviderUnavailableError,
     SearchCacheError,
     SearchCacheRateLimitError,
 )
@@ -181,6 +184,21 @@ def catalog_characters(request, provider_key: str, provider_id: str, media_type:
 @router.get("/catalog/credits/performers", response=PerformerCreditPageOut, auth=catalog_auth)
 def catalog_performers(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = ""):
     return catalog_credit_page(provider_key, provider_id, media_type, "performers", cursor, query)
+
+@router.get("/catalog/rating", response=ProviderRatingOut, auth=catalog_auth)
+def catalog_rating(request, provider_key: str, provider_id: str, media_type: str):
+    """The provider's score of a work in detail, for a library work and a catalog one alike."""
+    provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
+    try:
+        rating = provider_ratings.provider_rating(provider_key, provider_id, media_type)
+    except ProviderUnavailableError as exc:
+        raise HttpError(502, str(exc)) from exc
+    except (ProviderSearchError, httpx.HTTPError, ValidationError, ValueError, TypeError) as exc:
+        raise HttpError(502, "평점을 불러오지 못했습니다") from exc
+    if rating is None:
+        raise HttpError(404, "제공처에 이 작품의 평점이 없습니다")
+    return rating
+
 
 @router.get("/catalog/structure", response=MediaStructureOut, auth=catalog_auth)
 def catalog_structure(request, provider_key: str, provider_id: str, media_type: str, group: str = ""):

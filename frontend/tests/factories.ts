@@ -57,7 +57,7 @@ export function mediaItem(overrides: Partial<MediaItem> = {}): MediaItem {
     id: 1, slug: "work", title: "작품", original_title: null, media_type: kind, release_year: null, next_release: null, refreshed: true,
     progress_unit: unloadedCatalogFacts(kind).progress_unit, catalog: emptyCatalog,
     classification: { automatic: kind, effective: kind, override: null },
-    source: { provider: "tmdb", id: "1", url: "", supports_refresh: true },
+    source: { provider: "tmdb", id: "1", url: "", supports_refresh: true, supports_rating: false },
     images: {
       poster: { url: "", default_url: "", custom: false },
       backdrop: { url: "", default_url: "", custom: false, focus: { x: 0.5, y: 0.5 } }, point_color: ""

@@ -1466,6 +1466,10 @@
             "title": "Provider",
             "type": "string"
           },
+          "supports_rating": {
+            "title": "Supports Rating",
+            "type": "boolean"
+          },
           "supports_refresh": {
             "title": "Supports Refresh",
             "type": "boolean"
@@ -1479,7 +1483,8 @@
           "provider",
           "id",
           "url",
-          "supports_refresh"
+          "supports_refresh",
+          "supports_rating"
         ],
         "title": "ItemSourceOut",
         "type": "object"
@@ -2672,6 +2677,212 @@
           "url"
         ],
         "title": "PosterOut",
+        "type": "object"
+      },
+      "ProviderRanking": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "kind": {
+            "enum": [
+              "rated",
+              "popular"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "rank": {
+            "minimum": 1,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "enum": [
+                  "WINTER",
+                  "SPRING",
+                  "SUMMER",
+                  "FALL"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100,
+                "minimum": 1900,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "rank",
+          "kind",
+          "format",
+          "year",
+          "season"
+        ],
+        "title": "ProviderRanking",
+        "type": "object"
+      },
+      "ProviderRatingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "distribution": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderScoreCount"
+            },
+            "title": "Distribution",
+            "type": "array"
+          },
+          "favourites": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favourites"
+          },
+          "mean_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderRatingScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "popularity": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Popularity"
+          },
+          "provider": {
+            "const": "anilist",
+            "title": "Provider",
+            "type": "string"
+          },
+          "rankings": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderRanking"
+            },
+            "title": "Rankings",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderRatingScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "provider",
+          "score",
+          "mean_score",
+          "distribution",
+          "rankings",
+          "popularity",
+          "favourites",
+          "url"
+        ],
+        "title": "ProviderRatingOut",
+        "type": "object"
+      },
+      "ProviderRatingScore": {
+        "additionalProperties": false,
+        "properties": {
+          "scale": {
+            "const": 100,
+            "title": "Scale",
+            "type": "integer"
+          },
+          "value": {
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "scale"
+        ],
+        "title": "ProviderRatingScore",
+        "type": "object"
+      },
+      "ProviderScoreCount": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "score": {
+            "maximum": 100,
+            "minimum": 10,
+            "multipleOf": 10,
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "count"
+        ],
+        "title": "ProviderScoreCount",
         "type": "object"
       },
       "Publication": {
