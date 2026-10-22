@@ -1,5 +1,6 @@
 """Exercise provider refreshes together with the tracking records they can change."""
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -7,15 +8,19 @@ from threading import Event
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import close_old_connections, connection
-from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
+from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
+from plot.test_client import CatalogClient as Client, addition_request
 
+from apps.providers.contributors import is_creative
 from apps.providers.models import ProviderConfig
 
 from . import metadata
 from .api_routes.items import refresh_item
-from .models import MediaItem, TrackingEntry
+from .models import MediaItem, MediaStructureSnapshot, TrackingEntry
+from .publication import ingest_publication
 from .tracking import adjust_library_progress
 from .tracking_schemas import ProgressAdjustmentIn
 from .tracking_totals import sync_entry_total
@@ -253,6 +258,249 @@ class DueDetailRefreshTests(TestCase):
                 media.refresh_from_db()
                 self.assertEqual(media.metadata["raw"]["status"], "HIATUS")
                 self.assertNotIn("detail_refresh_failed_at", media.metadata)
+
+
+def creator_names(payload):
+    """Creative people in a response, as the creator filter reads them."""
+    return [person["person"]["name"] for person in payload["catalog"]["contributors"]["people"]["items"] if is_creative(person)]
+
+
+@override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
+class ItemRefreshApiTests(TestCase):
+    """Refreshes a user starts by opening a saved work or asking for one."""
+
+    def setUp(self):
+        cache.clear()
+        self.user = get_user_model().objects.create_user(username="item-refresh", password="Strong-pass-123")
+        self.provider, _ = ProviderConfig.objects.update_or_create(
+            provider_key="open-library",
+            defaults={
+                "display_name": "Open Library",
+                "enabled": True,
+                "media_types": ["book"],
+                "capabilities": ["search", "details"],
+                "settings": {"locale": "en"},
+            },
+        )
+        self.media = MediaItem.objects.create(
+            media_type="book",
+            title="A Book",
+            primary_provider="open-library",
+            primary_provider_id="/works/OL1W",
+            metadata={"raw": {"author_name": ["Writer"], "number_of_pages_median": 300}},
+        )
+        self.entry = TrackingEntry.objects.create(user=self.user, media=self.media, status="in_progress", progress=12)
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(self.user)
+        self.client.get("/api/auth/csrf")
+        self.csrf = self.client.cookies["csrftoken"].value
+
+    def post_json(self, path: str, payload: dict):
+        return self.client.post(path, data=json.dumps(payload), content_type="application/json", HTTP_X_CSRFTOKEN=self.csrf)
+
+    def refresh_request(self, media=None):
+        return self.post_json(f"/api/media/items/{(media or self.media).id}/refresh", {})
+
+    def summary(self, response) -> dict:
+        """The test's own record among the library summaries in a change response."""
+        return next(summary for summary in response.json()["library"] if summary["id"] == self.entry.id)
+
+    def make_yes24_book(self):
+        self.media.primary_provider = "yes24"
+        self.media.primary_provider_id = "12345678"
+        raw = {"isbn13": "9780000000002", "pages": 300}
+        self.media.release_year, self.media.metadata = ingest_publication({"raw": raw}, "yes24", "book", raw, release_year=None)
+        self.media.save()
+        # A total that followed the provider moves with the refresh in the same response.
+        self.entry.total = 300
+        self.entry.save(update_fields=["total"])
+        return {
+            "itemId": 12345678,
+            "title": "Updated Book",
+            "author": "Writer",
+            "cover": "https://example.com/cover.jpg",
+            "link": "https://www.yes24.com/product/goods/12345678",
+            "publishDate": "2024-02-03",
+            "pages": 321,
+            "contentDetail": {"bookSummary": "Updated synopsis"},
+        }
+
+    @patch("apps.providers.search.fetch_provider_detail")
+    def test_reading_a_book_enriches_its_edition_and_page_total(self, fetch_detail):
+        fetch_detail.return_value = {
+            "_work": {"title": "A Book", "description": {"value": "Description"}, "subjects": ["Fiction"]},
+            "_edition": {
+                "title": "A Book",
+                "number_of_pages": 321,
+                "publishers": ["Publisher"],
+                "publish_date": "2022",
+                "isbn_13": ["9780000000001"],
+            },
+        }
+        response = self.client.get(f"/api/media/items/{self.media.id}")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["refreshed"])
+        self.assertEqual(payload["catalog"]["publication"]["edition"]["pages"]["value"], 321)
+        self.assertEqual(payload["progress_unit"], "page")
+        records = self.client.get(f"/api/media/items/{self.media.id}/trackings").json()
+        self.assertEqual(records[0]["progress"], {"value": 12, "total": 321, "unit": "page"})
+        self.assertEqual(creator_names(payload), ["Writer"])
+        self.assertEqual(payload["catalog"]["publication"]["edition"]["publishers"], ["Publisher"])
+
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.total, 321)
+        self.assertIn("detail_refreshed_at", self.entry.media.metadata)
+
+    @override_settings(PLOT_METADATA_RETRY_SECONDS=300)
+    @patch("apps.providers.search.fetch_provider_detail", return_value={})
+    def test_a_failed_read_refresh_waits_for_the_retry_cooldown(self, fetch_detail):
+        first = self.client.get(f"/api/media/items/{self.media.id}")
+        second = self.client.get(f"/api/media/items/{self.media.id}")
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(fetch_detail.call_count, 1)
+        self.media.refresh_from_db()
+        self.assertIn("detail_refresh_failed_at", self.media.metadata)
+
+    @patch("apps.media.structures.fetch_provider_structure")
+    @patch("apps.providers.search.fetch_provider_detail")
+    def test_reading_a_saved_book_fills_its_details_once(self, fetch_detail, fetch_structure):
+        fetch_detail.return_value = self.make_yes24_book()
+
+        response = self.client.get(f"/api/media/items/{self.media.id}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["refreshed"])
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.total, 321)
+        self.assertEqual(response.json()["catalog"]["overview"]["description"], "Updated synopsis")
+        fetch_detail.assert_called_once_with("yes24", "12345678", "book", force=False)
+        self.media.refresh_from_db()
+        self.assertEqual(self.media.title, "Updated Book")
+        self.assertEqual(self.media.original_title, "")
+        self.assertIsNone(response.json()["original_title"])
+        self.assertEqual(self.media.poster_url, "https://example.com/cover.jpg")
+        self.assertEqual(self.media.release_year, 2024)
+        self.assertEqual(self.media.metadata["external_url"], fetch_detail.return_value["link"])
+
+        fetch_detail.reset_mock()
+        self.assertFalse(self.client.get(f"/api/media/items/{self.media.id}").json()["refreshed"])
+        fetch_detail.assert_not_called()
+
+    @patch("apps.media.structures.fetch_provider_structure")
+    @patch("apps.providers.search.fetch_provider_detail")
+    def test_manual_refresh_updates_a_saved_book_and_keeps_its_isbn(self, fetch_detail, fetch_structure):
+        fetch_detail.return_value = {
+            **self.make_yes24_book(),
+            "title": "Refreshed Book",
+            "cover": "https://example.com/new-cover.jpg",
+            "pages": 360,
+            "contentDetail": {"bookSummary": "Refreshed synopsis"},
+        }
+        fetch_structure.return_value = {
+            "kind": "none", "provider": "yes24", "selected_group": "",
+            "groups": [], "items": [], "related": [],
+        }
+
+        response = self.refresh_request()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["item"]["title"], "Refreshed Book")
+        self.assertEqual(response.json()["item"]["catalog"]["overview"]["description"], "Refreshed synopsis")
+        self.assertEqual((self.summary(response)["progress"]["total"], self.summary(response)["progress"]["value"]), (360, 12))
+        fetch_detail.assert_called_once_with("yes24", "12345678", "book", force=True)
+        self.media.refresh_from_db()
+        self.assertEqual(self.media.poster_url, "https://example.com/new-cover.jpg")
+        self.assertEqual(self.media.metadata["raw"]["isbn13"], "9780000000002")
+
+    @patch("apps.media.structures.fetch_provider_structure")
+    @patch("apps.providers.search.fetch_provider_detail")
+    def test_manual_refresh_asks_the_provider_outside_the_database_transaction(self, fetch_detail, fetch_structure):
+        transaction_depth = len(connection.atomic_blocks)
+        provider_call_depths = []
+
+        def detail_response(*args, **kwargs):
+            provider_call_depths.append(len(connection.atomic_blocks))
+            return {"_work": {"title": "Refreshed Book"}, "_edition": {"number_of_pages": 360}}
+
+        def structure_response(*args, **kwargs):
+            provider_call_depths.append(len(connection.atomic_blocks))
+            return {"kind": "editions", "provider": "open-library", "selected_group": "", "groups": [], "items": [], "related": []}
+
+        fetch_detail.side_effect = detail_response
+        fetch_structure.side_effect = structure_response
+
+        response = self.refresh_request()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["item"]["title"], "Refreshed Book")
+        self.assertEqual(self.summary(response)["progress"]["total"], 360)
+        fetch_detail.assert_called_once_with("open-library", "/works/OL1W", "book", force=True)
+        fetch_structure.assert_called_once()
+        self.assertEqual(provider_call_depths, [transaction_depth, transaction_depth])
+
+    @patch("apps.media.structures.fetch_provider_structure")
+    @patch("apps.providers.search.fetch_provider_detail")
+    def test_manual_refresh_replaces_stored_structure_snapshots(self, fetch_detail, fetch_structure):
+        fetch_detail.return_value = {"_work": {"title": "Refreshed Book"}}
+        fetch_structure.return_value = {
+            "kind": "editions", "provider": "open-library", "selected_group": "", "groups": [], "items": [], "related": [],
+        }
+        MediaStructureSnapshot.objects.create(media=self.media, group_key="legacy", payload={"kind": "editions"})
+
+        self.assertEqual(self.refresh_request().status_code, 200)
+
+        self.assertTrue(MediaStructureSnapshot.objects.filter(media=self.media, group_key="").exists())
+        self.assertFalse(MediaStructureSnapshot.objects.filter(media=self.media, group_key="legacy").exists())
+
+    @patch("apps.media.api_routes.items.fetch_structure", return_value={})
+    @patch("apps.providers.search.fetch_provider_detail")
+    def test_manual_refresh_rejects_a_concurrent_media_change(self, fetch_detail, _fetch_structure):
+        def concurrent_update(*args, **kwargs):
+            MediaItem.objects.filter(id=self.media.id).update(title="다른 요청의 제목", updated_at=timezone.now())
+            return {"_work": {"title": "늦게 도착한 제목"}, "_edition": {"number_of_pages": 360}}
+
+        fetch_detail.side_effect = concurrent_update
+
+        self.assertEqual(self.refresh_request().status_code, 409)
+        self.media.refresh_from_db()
+        self.assertEqual(self.media.title, "다른 요청의 제목")
+
+    def test_manual_refresh_says_when_the_provider_is_switched_off(self):
+        self.provider.enabled = False
+        self.provider.save(update_fields=["enabled"])
+        response = self.refresh_request()
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("제공처가 꺼져", response.json()["detail"])
+
+    @patch("apps.providers.search.fetch_provider_detail")
+    @patch("apps.media.library_service.fetch_provider_detail")
+    def test_book_without_isbn_is_added_but_never_fetched_or_refreshed(self, add_fetch, fetch_detail):
+        ProviderConfig.objects.update_or_create(
+            provider_key="kakao-books",
+            defaults={"display_name": "Kakao Books", "enabled": True, "media_types": ["book"], "capabilities": ["search", "metadata", "details"]},
+        )
+        page = "https://search.daum.net/search?w=bookpage&bookId=1000001"
+        response = self.post_json("/api/media/library", addition_request({
+            "provider_key": "kakao-books", "provider_id": page, "media_type": "book", "title": "절판된 책",
+        }))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["item"]["source"]["supports_refresh"])
+        add_fetch.assert_not_called()
+        media = MediaItem.objects.get(primary_provider="kakao-books", primary_provider_id=page)
+        # No lookup gives it facts, now or later.
+        self.assertIsNone(media.metadata["catalog"]["publication"])
+        self.assertNotIn("publication_pending", media.metadata)
+        self.assertIsNone(media.detail_refresh_due_at)
+
+        self.assertEqual(self.client.get(f"/api/media/items/{media.id}").status_code, 200)
+        self.assertEqual(self.refresh_request(media).status_code, 400)
+        fetch_detail.assert_not_called()
+
+        fetch_detail.return_value = {}
+        self.assertTrue(self.client.get(f"/api/media/items/{self.media.id}").json()["source"]["supports_refresh"])
 
 
 @skipUnlessDBFeature("has_select_for_update")
