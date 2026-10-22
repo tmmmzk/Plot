@@ -19,6 +19,7 @@ import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { LibraryStructureSection } from "./LibraryStructureSection";
 import { MediaArtworkDialog } from "./MediaArtworkDialog";
+import { PersonalScoreCard } from "./PersonalScoreCard";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createLibraryDetailModel } from "./detailModels";
 import { useLibraryDetailData } from "./useDetailData";
@@ -198,10 +199,9 @@ export function DetailScreen({
         originalTitle={item.original_title}
         posterUrl={seasonMetadata.images.poster.url}
         scoreSummary={
-          <HeroScoreSummary
-            item={seasonMetadata}
-            record={latest}
-          />
+          <HeroScoreSummary item={seasonMetadata}>
+            <PersonalScoreCard record={latest} />
+          </HeroScoreSummary>
         }
         title={seasonMetadata.title}
         onReadMore={() => setSynopsisOpen(true)}

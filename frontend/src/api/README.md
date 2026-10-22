@@ -40,7 +40,8 @@ reads more, as with an AniList work, which keeps its first page and links its wh
 
 A provider's score in detail (`GET /catalog/rating?provider_key=&provider_id=&media_type=`: averages, how many
 gave each score, rankings and counts) is not stored with the work. The detail screen asks for it only when the
-score card opens, and only for a work whose `source.supports_rating` is true; the server keeps each answer for a
+score card opens, and only for a work whose `source.supports_rating` is true (a catalog work gets it from its
+details, which return only that field under `source`); the server keeps each answer for a
 day, so a work costs the provider at most one request a day.
 
 `GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series

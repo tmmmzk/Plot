@@ -366,8 +366,14 @@ class CatalogDetailImagesOut(Schema):
     point_color: str
 
 
+class CatalogDetailSourceOut(Schema):
+    # Joins the search result's source, so a catalog work reads it where a library work does.
+    supports_rating: bool
+
+
 class CatalogDetailOut(Schema):
     """What a provider's details add to the search result the screen opened."""
+    source: CatalogDetailSourceOut
     # Omitted means no year evidence; null explicitly replaces/clears a fallback.
     release_year: int | None = None
     original_title: str | None

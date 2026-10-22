@@ -150,6 +150,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
         year = publication_year_patch(publication, publication)
     return {
         **({"release_year": year} if year is not MISSING else {}),
+        "source": {"supports_rating": provider_ratings.supports_rating(provider_key)},
         "original_title": original_title(provider_key, media_type, raw),
         "classification": classification_out(metadata),
         **catalog_facts(provider_key, metadata["catalog"], media_type),

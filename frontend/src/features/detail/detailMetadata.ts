@@ -47,7 +47,7 @@ function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] 
 }
 
 export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
-  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences);
+  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
 }
 
 function releaseDate(date: PartialDate | null | undefined, year: number | null, preferences: UserPreferences) {

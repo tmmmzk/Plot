@@ -124,7 +124,7 @@ describe("점수 줄", () => {
   ])("평균 없음 + 평점 상세 지원 %s → 제공처 카드 %i개", (supports, cards) => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <HeroScoreSummary item={mediaItem({ media_type: "anime", source: { ...anime.source, supports_rating: supports } })} record={null} />
+        <HeroScoreSummary item={mediaItem({ media_type: "anime", source: { ...anime.source, supports_rating: supports } })} />
       </QueryClientProvider>
     );
     expect(screen.queryAllByText("AniList 평점")).toHaveLength(cards);

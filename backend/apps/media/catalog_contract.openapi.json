@@ -435,9 +435,13 @@
               }
             ],
             "title": "Release Year"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CatalogDetailSourceOut"
           }
         },
         "required": [
+          "source",
           "original_title",
           "classification",
           "catalog",
@@ -446,6 +450,19 @@
           "progress_unit"
         ],
         "title": "CatalogDetailOut",
+        "type": "object"
+      },
+      "CatalogDetailSourceOut": {
+        "properties": {
+          "supports_rating": {
+            "title": "Supports Rating",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "supports_rating"
+        ],
+        "title": "CatalogDetailSourceOut",
         "type": "object"
       },
       "CatalogImagesOut": {
@@ -6200,7 +6217,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1"
+    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-1"
   },
   "openapi": "3.1.0",
   "paths": {}

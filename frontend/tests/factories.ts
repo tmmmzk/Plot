@@ -45,7 +45,7 @@ export function searchResult(overrides: Partial<SearchResult> & { media_type?: M
 // A provider's details for a work.
 export function catalogDetail(overrides: Partial<CatalogDetail> = {}): CatalogDetail {
   return {
-    catalog: emptyCatalog, classification: { automatic: "movie", basis: "provider" }, images: { backdrop: { url: "" }, point_color: "" },
+    source: { supports_rating: false }, catalog: emptyCatalog, classification: { automatic: "movie", basis: "provider" }, images: { backdrop: { url: "" }, point_color: "" },
     original_title: null, preview: unloadedCatalogFacts("movie").preview, progress_unit: "item", ...overrides
   };
 }
