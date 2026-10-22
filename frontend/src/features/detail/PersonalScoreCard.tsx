@@ -44,20 +44,24 @@ function ScoreValue({ score }: { score: number | null }) {
       <em>내 평점</em>
       <span className={heroStyles.scoreValue}>
         <FontAwesomeIcon icon={faStar} />
-        {score === null ? <><strong>-</strong><small>/ 10</small></> : (
-          <strong>
-            {/* "/ 10" rides inside the number so it slides with the digits instead of jumping. */}
-            <NumberFlow
-              className={heroStyles.scoreFlow}
-              format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
-              opacityTiming={numberFlowOpacityTiming}
-              spinTiming={numberFlowTransformTiming}
-              suffix={"\u00a0/ 10"}
-              transformTiming={numberFlowTransformTiming}
-              value={score}
-            />
-          </strong>
-        )}
+        <strong>
+          {/* "/ 10" rides inside the number so it slides with the digits instead of jumping. NumberFlow shows
+              numbers only, so no score is NaN, whose "NaN" is hidden, after a "-" prefix: the digits and the
+              dash then move in and out of each other as the digits do. It reads its own text aloud, which
+              would be "-NaN", so the score is told once more in words. */}
+          <NumberFlow
+            aria-hidden="true"
+            className={heroStyles.scoreFlow}
+            format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+            opacityTiming={numberFlowOpacityTiming}
+            prefix={score === null ? "-" : undefined}
+            spinTiming={numberFlowTransformTiming}
+            suffix={"\u00a0/ 10"}
+            transformTiming={numberFlowTransformTiming}
+            value={score ?? Number.NaN}
+          />
+          <span className="srOnly">{score === null ? "점수 없음" : `${score.toFixed(1)} / 10`}</span>
+        </strong>
       </span>
     </>
   );

@@ -263,6 +263,11 @@ button.scoreCard[aria-expanded="true"] {
   margin-block: -4px;
 }
 
+/* No score is NaN after a "-" prefix; only the dash shows. */
+.scoreFlow::part(nan) {
+  display: none;
+}
+
 .scoreFlow::part(suffix) {
   color: var(--muted);
   font-size: var(--font-size-micro);
