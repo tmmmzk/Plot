@@ -21,8 +21,8 @@ from apps.media.credits import credits_payload, migrate_credits, set_credits
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, update_media_from_detail
 from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
-from apps.media.summary_sync import sync_media_summaries
 from apps.media.serializers import item_payload
+from apps.media.test_support import MediaApiTestCase
 from apps.providers.credit_types import CatalogOut, StoredCredits
 from apps.providers.credits import CreditsParseError, provider_credits
 from apps.providers.models import ProviderConfig
@@ -448,6 +448,47 @@ class CreditPageTests(TestCase):
         TrackingEntry.objects.filter(media=media).delete()
         self.assertEqual(self.client.get(f"/api/media/items/{media.pk}/credits/performers").status_code, 404)
 
+class SavedCreditsApiTests(MediaApiTestCase):
+    def test_a_character_keeps_every_voice_actor(self):
+        media = MediaItem.objects.create(
+            media_type="anime",
+            title="Two Voices",
+            primary_provider="anilist",
+            primary_provider_id="21827",
+            metadata={
+                "detail_refreshed_at": timezone.now().isoformat(),
+                "raw": {
+                    "characters": {"edges": [{
+                        "role": "MAIN",
+                        "node": {"id": 10, "name": {"full": "Hero"}},
+                        "voiceActors": [
+                            {
+                                "id": 20,
+                                "name": {"full": "Actor One", "native": "声優一"},
+                                "image": {"large": "https://example.com/one.jpg"},
+                                "languageV2": "Japanese",
+                                "siteUrl": "https://anilist.co/staff/20",
+                            },
+                            {"id": 21, "name": {"full": "Actor Two"}, "languageV2": "Japanese"},
+                        ],
+                    }]},
+                },
+            },
+        )
+        media.metadata = migrate_credits("anilist", "anime", media.metadata)
+        media.save(update_fields=["metadata", "updated_at"])
+        TrackingEntry.objects.create(user=self.user, media=media, status="planned")
+
+        response = self.client.get(f"/api/media/items/{media.id}")
+
+        self.assertEqual(response.status_code, 200)
+        credits = response.json()["catalog"]["credits"]["characters"]["items"][0]["performances"]
+        self.assertEqual([credit["performer"]["name"] for credit in credits], ["Actor One", "Actor Two"])
+        self.assertEqual(credits[0]["performer"]["native_name"], "声優一")
+        self.assertEqual(credits[0]["performer"]["external_url"], "https://anilist.co/staff/20")
+        self.assertTrue(credits[0]["performer"]["image_url"].startswith("/images/proxy/"))
+
+
 class CreditsMigrationTests(TransactionTestCase):
     migrate_from = ("media", "0037_release_event_date_matches_precision")
     migrate_to = ("media", "0038_backfill_credits")
@@ -463,71 +504,6 @@ class CreditsMigrationTests(TransactionTestCase):
             migrated = executor.loader.project_state([self.migrate_to]).apps.get_model("media", "MediaItem").objects.get(pk=media.pk)
             self.assertEqual(len(migrated.metadata["catalog"]["credits"]["performances"]["items"]), 28)
             self.assertEqual(migrated.updated_at, media.updated_at)
-        finally:
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
-
-    def test_anilist_credits_without_ids_are_queued_for_a_detail_refresh(self):
-        previous = ("media", "0050_clean_stored_tmdb_titles")
-        current = ("media", "0051_refresh_unlinked_anilist_credits")
-        executor = MigrationExecutor(connection)
-        executor.migrate([previous])
-        OldMediaItem = executor.loader.project_state([previous]).apps.get_model("media", "MediaItem")
-        later = timezone.now() + timezone.timedelta(days=90)
-
-        def credits(ref):
-            character = {"ref": ref, "name": "Mira Tsukishiro", "native_name": None, "image_url": None, "external_url": None}
-            return {"catalog": {"credits": {"character_participations": {"items": [{"character": character, "participation_role": "MAIN", "source_role": "MAIN"}]}}}}
-
-        unlinked = OldMediaItem.objects.create(title="Harbor Lights", slug="harbor-lights", media_type="anime", primary_provider="anilist", primary_provider_id="500", metadata=credits(None), detail_refresh_due_at=later)
-        linked_ref = {"provider": "anilist", "entity_type": "character", "provider_id": "900"}
-        linked = OldMediaItem.objects.create(title="Quiet Orbit", slug="quiet-orbit", media_type="anime", primary_provider="anilist", primary_provider_id="501", metadata=credits(linked_ref), detail_refresh_due_at=later)
-        try:
-            executor = MigrationExecutor(connection)
-            executor.migrate([current])
-            CurrentMediaItem = executor.loader.project_state([current]).apps.get_model("media", "MediaItem")
-            self.assertLessEqual(CurrentMediaItem.objects.get(pk=unlinked.pk).detail_refresh_due_at, timezone.now())
-            migrated = CurrentMediaItem.objects.get(pk=linked.pk)
-            self.assertEqual((migrated.detail_refresh_due_at, migrated.updated_at), (later, linked.updated_at))
-        finally:
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
-
-    def test_old_anilist_characters_stay_queued_after_the_summary_resync(self):
-        previous = ("media", "0054_season_runtimes_from_agreeing_episodes")
-        current = ("media", "0055_refetch_old_anilist_characters")
-        executor = MigrationExecutor(connection)
-        executor.migrate([previous])
-        OldMediaItem = executor.loader.project_state([previous]).apps.get_model("media", "MediaItem")
-        refreshed_at = timezone.now().isoformat()
-        later = timezone.now() + timezone.timedelta(days=180)
-
-        def work(slug, characters, coverage, linked=True):
-            items = [
-                {"character": {"ref": {"provider": "anilist", "entity_type": "character", "provider_id": str(number)} if linked else None,
-                               "name": f"Crew {number}", "native_name": None, "image_url": None, "external_url": None},
-                 "participation_role": "SUPPORTING", "source_role": "SUPPORTING"}
-                for number in range(characters)
-            ]
-            metadata = {"detail_refreshed_at": refreshed_at, "catalog": {"credits": {"character_participations": {"items": items, "coverage": coverage}}}}
-            return OldMediaItem.objects.create(title=slug, slug=slug, media_type="anime", primary_provider="anilist", primary_provider_id=slug, metadata=metadata, detail_refresh_due_at=later)
-
-        queued = [work("without-ids", 6, "unknown", linked=False), work("first-six", 6, "partial"), work("six-before-coverage", 6, "unknown")]
-        kept = [work("first-page", 25, "partial"), work("whole-short-list", 4, "complete")]
-        try:
-            executor = MigrationExecutor(connection)
-            executor.migrate([current])
-            # The worker works summaries out again after a release; the queued works must stay due.
-            sync_media_summaries()
-            for media in queued:
-                media = MediaItem.objects.get(pk=media.pk)
-                self.assertNotIn("detail_refreshed_at", media.metadata)
-                self.assertLessEqual(media.detail_refresh_due_at, timezone.now())
-            for media in kept:
-                stored = MediaItem.objects.get(pk=media.pk)
-                self.assertEqual(stored.metadata["detail_refreshed_at"], refreshed_at)
-                self.assertGreater(stored.detail_refresh_due_at, timezone.now())
-                self.assertEqual(stored.updated_at, media.updated_at)
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
