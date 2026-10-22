@@ -23,6 +23,7 @@ from apps.media.metadata import MediaDetailConflict, update_media_from_detail
 from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
 from apps.media.summary_sync import sync_media_summaries
 from apps.media.serializers import item_payload
+from apps.media.test_support import MediaApiTestCase
 from apps.providers.credit_types import CatalogOut, StoredCredits
 from apps.providers.credits import CreditsParseError, provider_credits
 from apps.providers.models import ProviderConfig
@@ -447,6 +448,47 @@ class CreditPageTests(TestCase):
         media = self.library_work("tmdb", "701", "tv", harbor_cast(3))
         TrackingEntry.objects.filter(media=media).delete()
         self.assertEqual(self.client.get(f"/api/media/items/{media.pk}/credits/performers").status_code, 404)
+
+class SavedCreditsApiTests(MediaApiTestCase):
+    def test_a_character_keeps_every_voice_actor(self):
+        media = MediaItem.objects.create(
+            media_type="anime",
+            title="Two Voices",
+            primary_provider="anilist",
+            primary_provider_id="21827",
+            metadata={
+                "detail_refreshed_at": timezone.now().isoformat(),
+                "raw": {
+                    "characters": {"edges": [{
+                        "role": "MAIN",
+                        "node": {"id": 10, "name": {"full": "Hero"}},
+                        "voiceActors": [
+                            {
+                                "id": 20,
+                                "name": {"full": "Actor One", "native": "声優一"},
+                                "image": {"large": "https://example.com/one.jpg"},
+                                "languageV2": "Japanese",
+                                "siteUrl": "https://anilist.co/staff/20",
+                            },
+                            {"id": 21, "name": {"full": "Actor Two"}, "languageV2": "Japanese"},
+                        ],
+                    }]},
+                },
+            },
+        )
+        media.metadata = migrate_credits("anilist", "anime", media.metadata)
+        media.save(update_fields=["metadata", "updated_at"])
+        TrackingEntry.objects.create(user=self.user, media=media, status="planned")
+
+        response = self.client.get(f"/api/media/items/{media.id}")
+
+        self.assertEqual(response.status_code, 200)
+        credits = response.json()["catalog"]["credits"]["characters"]["items"][0]["performances"]
+        self.assertEqual([credit["performer"]["name"] for credit in credits], ["Actor One", "Actor Two"])
+        self.assertEqual(credits[0]["performer"]["native_name"], "声優一")
+        self.assertEqual(credits[0]["performer"]["external_url"], "https://anilist.co/staff/20")
+        self.assertTrue(credits[0]["performer"]["image_url"].startswith("/images/proxy/"))
+
 
 class CreditsMigrationTests(TransactionTestCase):
     migrate_from = ("media", "0037_release_event_date_matches_precision")
