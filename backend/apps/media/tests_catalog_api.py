@@ -320,9 +320,12 @@ class CatalogRatingApiTests(CatalogApiTestCase):
 
     def setUp(self):
         super().setUp()
-        ProviderConfig.objects.create(
-            provider_key="anilist", display_name="AniList", enabled=True, media_types=["anime", "manga"],
-            capabilities=["search", "details"],
+        ProviderConfig.objects.update_or_create(
+            provider_key="anilist",
+            defaults={
+                "display_name": "AniList", "enabled": True, "media_types": ["anime", "manga"],
+                "capabilities": ["search", "details"],
+            },
         )
 
     @patch("apps.providers.ratings.fetch_anilist_rating")

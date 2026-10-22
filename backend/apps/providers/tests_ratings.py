@@ -54,9 +54,12 @@ class AniListRatingTests(SimpleTestCase):
 class ProviderRatingTests(TestCase):
     def setUp(self):
         cache.clear()
-        self.anilist = ProviderConfig.objects.create(
-            provider_key="anilist", display_name="AniList", enabled=True, media_types=["anime", "manga"],
-            capabilities=["search", "details"],
+        self.anilist, _ = ProviderConfig.objects.update_or_create(
+            provider_key="anilist",
+            defaults={
+                "display_name": "AniList", "enabled": True, "media_types": ["anime", "manga"],
+                "capabilities": ["search", "details"],
+            },
         )
 
     @patch("apps.providers.http_client.client")
@@ -86,7 +89,10 @@ class ProviderRatingTests(TestCase):
 
     @patch("apps.providers.http_client.client")
     def test_providers_without_ratings_are_not_asked(self, client):
-        ProviderConfig.objects.create(provider_key="tmdb", display_name="TMDB", enabled=True, media_types=["movie"])
+        ProviderConfig.objects.update_or_create(
+            provider_key="tmdb",
+            defaults={"display_name": "TMDB", "enabled": True, "media_types": ["movie"]},
+        )
         self.assertIsNone(provider_rating("tmdb", "603", "movie"))
         self.anilist.enabled = False
         self.anilist.save()
