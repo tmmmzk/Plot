@@ -233,7 +233,7 @@ class SmartListMatchingTests(TestCase):
         completed_low = rules({"field": "status", "values": ["completed"]}, {"field": "score", "max": 5})
         self.assertEqual(self.matched_titles(completed_low), ["Split"])
 
-    def test_result_limit_counts_media_not_playthroughs(self):
+    def test_the_item_cap_counts_works_not_playthroughs(self):
         repeated = self.entry("A", status="completed")
         for _ in range(3):
             self.entry("A", media=repeated.media, status="completed")
@@ -307,7 +307,7 @@ class SmartListMatchingTests(TestCase):
         newest = validate_rules(rules(sort="title", limit={"count": 1, "by": "release"}))
         self.assertEqual(self.matched_titles(newest), ["Z September"])
 
-    def test_limit_counts_media_not_playthroughs(self):
+    def test_a_set_limit_counts_works_not_playthroughs(self):
         rewatched = self.entry("Rewatched", score=9)
         self.entry("Rewatched", media=rewatched.media, score=8)
         self.entry("Other", score=7)
@@ -442,7 +442,7 @@ class SmartListMediaConditionTests(TestCase):
             "season": "SPRING",
             "duration": 24,
             "averageScore": 86,
-            "studios": {"nodes": [{"name": "MAPPA"}]},
+            "studios": {"nodes": [{"name": "Studio Lumen"}]},
             "episodes": 12,
         })
         self.show = self.add("tmdb", "2", "tv", {
@@ -486,7 +486,7 @@ class SmartListMediaConditionTests(TestCase):
             ("TV", "finished", "MANGA", "SPRING", 8.6),
         )
         facets = lambda media: set(media.facets.values_list("kind", "key"))
-        self.assertEqual(facets(self.anime), {("genre", "드라마"), ("genre", "SF"), ("studio", "MAPPA")})
+        self.assertEqual(facets(self.anime), {("genre", "드라마"), ("genre", "SF"), ("studio", "Studio Lumen")})
         self.assertEqual(facets(self.show), {("genre", "SF"), ("genre", "판타지"), ("genre", "드라마"), ("language", "en")})
         self.assertEqual(facets(self.game), {
             ("genre", "슈팅"),
@@ -508,7 +508,7 @@ class SmartListMediaConditionTests(TestCase):
         self.assertEqual(self.titles({"field": "duration", "min": 30}), ["tmdb"])
         self.assertEqual(self.titles({"field": "platform", "values": ["PlayStation 5"]}), ["igdb"])
         self.assertEqual(self.titles({"field": "publisher", "values": ["Sony Interactive Entertainment"]}), ["igdb"])
-        self.assertEqual(self.titles({"field": "studio", "values": ["MAPPA"]}, {"field": "source", "values": ["MANGA"]}), ["anilist"])
+        self.assertEqual(self.titles({"field": "studio", "values": ["Studio Lumen"]}, {"field": "source", "values": ["MANGA"]}), ["anilist"])
 
     def test_language_and_episode_and_page_counts(self):
         self.add("yes24", "4", "book", {"pages": "320", "publisher": "민음사"})
