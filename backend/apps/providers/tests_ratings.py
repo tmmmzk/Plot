@@ -5,12 +5,13 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 
 from apps.providers.models import ProviderConfig
 from apps.providers.ratings import anilist_rating, provider_rating
-from apps.providers.tests import StubClient
+from apps.providers.tests import StubClient, StubResponse
 
 # AniList's answers to the rating query, trimmed to its fields (2026-10-23): a finished TV anime and an unaired one.
 SAMPLES = json.loads(Path(__file__).with_name("anilist_rating.fixture.json").read_text())
@@ -66,6 +67,22 @@ class ProviderRatingTests(TestCase):
         self.assertEqual(first, second)
         self.assertEqual(len(client.return_value.calls), 1)
         self.assertEqual(client.return_value.calls[0][2]["json"]["variables"], {"id": 154587, "type": "ANIME"})
+
+    @patch("apps.providers.http_client.client")
+    def test_a_work_the_provider_does_not_know_is_asked_once_a_day(self, client):
+        request = httpx.Request("POST", "https://graphql.anilist.co")
+        answers = {
+            "no work": StubResponse({"data": {"Media": None}}),
+            "404": httpx.Response(404, json={"errors": [{"message": "Not Found.", "status": 404}], "data": {"Media": None}}, request=request),
+        }
+        for name, answer in answers.items():
+            with self.subTest(name):
+                cache.clear()
+                client.return_value = StubClient()
+                client.return_value.responses.append(answer)
+                self.assertIsNone(provider_rating("anilist", "999999999", "anime"))
+                self.assertIsNone(provider_rating("anilist", "999999999", "anime"))
+                self.assertEqual(len(client.return_value.calls), 1)
 
     @patch("apps.providers.http_client.client")
     def test_providers_without_ratings_are_not_asked(self, client):

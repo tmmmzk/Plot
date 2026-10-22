@@ -191,10 +191,6 @@ def catalog_rating(request, provider_key: str, provider_id: str, media_type: str
     provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
     try:
         rating = provider_ratings.provider_rating(provider_key, provider_id, media_type)
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code == 404:
-            raise HttpError(404, "제공처에 이 작품의 평점이 없습니다") from exc
-        raise HttpError(502, "평점을 불러오지 못했습니다") from exc
     except ProviderUnavailableError as exc:
         raise HttpError(502, str(exc)) from exc
     except (ProviderSearchError, httpx.HTTPError, ValidationError, ValueError, TypeError) as exc:

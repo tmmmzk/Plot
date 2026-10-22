@@ -7,6 +7,7 @@ needs them and the answer is kept for a day, so each work costs the provider at 
 from typing import Any, Literal, get_args
 from urllib.parse import urlsplit
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from apps.providers.adapters.anilist import fetch_anilist_rating
@@ -14,6 +15,8 @@ from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.models import ProviderConfig
 
 RATING_CACHE_SECONDS = 86_400
+# Kept in place of a rating for a work the provider does not know.
+NO_RATING = "none"
 RATING_PROVIDERS = {"anilist"}
 Season = Literal["WINTER", "SPRING", "SUMMER", "FALL"]
 SEASONS = set(get_args(Season))
@@ -128,11 +131,18 @@ def provider_rating(provider_key: str, provider_id: str, media_type: str) -> dic
         return None
     key = cache_key("provider-rating", "v1", provider.provider_key, provider.updated_at.isoformat(), provider_id, media_type)
     cached = cache_get(key)
+    if cached == NO_RATING:
+        return None
     if isinstance(cached, dict):
         return cached
-    raw = fetch_anilist_rating(provider, provider_id, media_type)
-    if not raw:
-        return None
-    rating = anilist_rating(raw)
-    cache_set(key, rating, RATING_CACHE_SECONDS)
+    try:
+        raw = fetch_anilist_rating(provider, provider_id, media_type)
+    except httpx.HTTPStatusError as exc:
+        # AniList answers a work it does not know with a 404, and sometimes with no work at all.
+        if exc.response.status_code != 404:
+            raise
+        raw = {}
+    # A work the provider does not know is kept for the day too, so asking again costs it nothing either.
+    rating = anilist_rating(raw) if raw else None
+    cache_set(key, NO_RATING if rating is None else rating, RATING_CACHE_SECONDS)
     return rating
