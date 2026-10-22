@@ -1,0 +1,86 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+import { getAuthPosterManifest } from "../src/api/admin";
+import { completeTwoFactorLogin, login, loginWithPasskey, logout, register } from "../src/api/auth";
+import { SidebarProfile } from "../src/components/layout/AppChrome";
+import { AuthScreen } from "../src/features/auth/AuthScreen";
+import { completeAuthTransition } from "../src/lib/authSession";
+import type { User } from "../src/types/auth";
+
+vi.mock("../src/api/auth");
+vi.mock("../src/api/admin", () => ({ getAuthPosterManifest: vi.fn() }));
+// Starting a new document is the session module's own test; here it is only where each screen goes.
+vi.mock("../src/lib/authSession", () => ({ completeAuthTransition: vi.fn() }));
+
+const user: User = { id: 2, username: "새 사용자", email: "new@example.test", is_staff: false, is_superuser: false };
+
+function show(screenElement: ReactNode) {
+  render(<QueryClientProvider client={new QueryClient()}>{screenElement}</QueryClientProvider>);
+}
+async function signIn() {
+  await userEvent.type(screen.getByLabelText("이메일"), "new@example.test");
+  await userEvent.type(screen.getByLabelText("비밀번호"), "test-password");
+  await userEvent.click(screen.getByRole("button", { name: "로그인" }));
+}
+
+beforeEach(() => {
+  vi.mocked(completeAuthTransition).mockReset();
+  vi.mocked(getAuthPosterManifest).mockResolvedValue({ posters: [], registration_open: true });
+});
+
+describe("로그인 화면", () => {
+  test("로그인 → 홈으로 새 문서", async () => {
+    vi.mocked(login).mockResolvedValue(user);
+    show(<AuthScreen />);
+    await signIn();
+    await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
+  });
+
+  test("2단계 인증 필요 → 이동하지 않고 인증 코드 요청", async () => {
+    vi.mocked(login).mockResolvedValue({ requires_two_factor: true });
+    show(<AuthScreen />);
+    await signIn();
+    expect(await screen.findByLabelText("인증 코드")).toBeInTheDocument();
+    expect(completeAuthTransition).not.toHaveBeenCalled();
+  });
+
+  test("인증 코드 확인 → 홈으로 새 문서", async () => {
+    vi.mocked(login).mockResolvedValue({ requires_two_factor: true });
+    vi.mocked(completeTwoFactorLogin).mockResolvedValue({ ...user, used_recovery_code: false });
+    show(<AuthScreen />);
+    await signIn();
+    await userEvent.type(await screen.findByLabelText("인증 코드"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "확인" }));
+    await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
+  });
+
+  test("패스키 로그인 → 홈으로 새 문서", async () => {
+    vi.mocked(loginWithPasskey).mockResolvedValue(user);
+    show(<AuthScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "패스키로 로그인" }));
+    await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
+  });
+
+  test("계정 만들기 → 홈으로 새 문서", async () => {
+    vi.mocked(register).mockResolvedValue(user);
+    show(<AuthScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: "계정 만들기" }));
+    await userEvent.type(screen.getByLabelText("사용자 이름"), "새 사용자");
+    await userEvent.type(screen.getByLabelText("이메일"), "new@example.test");
+    await userEvent.type(screen.getByLabelText("비밀번호"), "test-password");
+    await userEvent.click(screen.getByRole("button", { name: "계정 만들기" }));
+    await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
+  });
+});
+
+test("로그아웃 → 로그인 화면으로 새 문서", async () => {
+  vi.mocked(logout).mockResolvedValue({ ok: true });
+  show(<SidebarProfile avatar="" username="사용자" />);
+  await userEvent.click(screen.getByRole("button", { name: "사용자 계정 메뉴" }));
+  await userEvent.click(await screen.findByRole("button", { name: "로그아웃" }));
+  await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/login"));
+});
