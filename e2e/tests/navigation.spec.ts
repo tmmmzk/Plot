@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import { detailPath } from "./api";
 import { works } from "./data";
 
-test("typing an address opens that screen, including ones only the app knows", async ({ page, api }) => {
+test("typing an address opens that screen, including ones only the app knows", { tag: "@mobile" }, async ({ page, api }) => {
   const entry = await api.entry(works.editable);
   const screens: Array<[string, string]> = [
     [detailPath(entry), entry.item.title],

@@ -35,6 +35,13 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
-    { name: "chromium", dependencies: ["setup"], use: { storageState: authFile("reader") } }
+    { name: "chromium", dependencies: ["setup"], use: { storageState: authFile("reader") } },
+    // Tests tagged @mobile run again at phone width with touch, where dialogs and popovers lay out differently.
+    {
+      name: "mobile",
+      dependencies: ["setup"],
+      grep: /@mobile/,
+      use: { storageState: authFile("reader"), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+    }
   ]
 });
