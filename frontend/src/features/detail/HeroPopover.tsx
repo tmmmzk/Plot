@@ -110,6 +110,8 @@ export function HeroPopover({ busy, children, className, closeDisabled = false, 
       aria-busy={busy || undefined}
       aria-hidden={!panel.open}
       aria-label={label}
+      // While it opens and closes it stays on the page; inert, none of it takes focus or clicks then.
+      {...(!panel.open ? { inert: "" } : {})}
       className={cx(heroStyles.scorePopover, className, panel.open && heroStyles.open)}
       id={panel.id}
       ref={panelRef}

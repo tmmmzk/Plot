@@ -149,7 +149,7 @@ function ScorePopover({ onPreview, panel, record }: {
           ref={starsRef}
           role="slider"
           style={{ "--score-fill": `${((shown ?? 0) / STAR_COUNT) * 100}%` } as StarsStyle}
-          tabIndex={open ? 0 : -1}
+          tabIndex={0}
           onKeyDown={keyDown}
           onPointerDown={(event) => {
             // The primary button only; a touch or a pen counts as it too.
@@ -180,7 +180,6 @@ function ScorePopover({ onPreview, panel, record }: {
               className={heroStyles.scoreConfirm}
               disabled={mutation.isPending}
               label="점수 저장"
-              tabIndex={open ? undefined : -1}
               title="점수 저장"
               onClick={() => save(choice)}
             >
@@ -191,7 +190,6 @@ function ScorePopover({ onPreview, panel, record }: {
               className={heroStyles.scoreClear}
               disabled={mutation.isPending}
               label="점수 지우기"
-              tabIndex={open ? undefined : -1}
               title="점수 지우기"
               onClick={() => save(null)}
             >

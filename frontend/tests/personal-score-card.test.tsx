@@ -129,6 +129,16 @@ describe("내 평점 팝오버", () => {
     expect(pressedBehind).toHaveBeenCalledOnce();
   });
 
+  test("닫히는 동안 → 팝오버는 inert", async () => {
+    const { card } = await openCard();
+    const popover = screen.getByRole("dialog", { name: "내 평점 매기기" });
+    expect(popover).not.toHaveAttribute("inert");
+    await userEvent.keyboard("{Escape}");
+    expect(card).toHaveAttribute("aria-expanded", "false");
+    // jsdom runs no transition, so the popover stays as it is mid-close.
+    expect(popover).toHaveAttribute("inert");
+  });
+
   test("오른쪽 버튼 → 점수 안 고름", async () => {
     const { stars } = await openCard();
     press(stars, 95, 2);
