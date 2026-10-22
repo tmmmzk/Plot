@@ -6,8 +6,8 @@
 
 - **프론트**: 끝났다(#193–#200). 새 규칙(상수 베끼기, 같은 경로 표 입력)에 맞춰 한 번 더 걸렀다. 테스트 52개 파일 715개가 모두 Vitest + jsdom + Testing Library로 돌고, 옛 vm 로더와 react-test-renderer는 지웠다. 실행 방법은 [프론트엔드 안내](../../frontend/README.md)에 있다.
 - **백엔드 `providers`**: 끝났다(#202–#204). 테스트를 제공처·주제별 클래스로 나누고 규칙마다 쪼갰으며, 캐시는 mock 대신 locmem에 실제로 저장해 확인한다. 백업 이행 테스트 2개는 media로 옮겼고, IGDB 토큰·검색 캐시 비우기 제한·인기작 요청 오류 테스트를 더했다.
-- **백엔드 `media`**: 진행 중. `tests.py`에서 검색·discover·카탈로그 API 테스트를 `tests_catalog_api`로, 작품 새로고침 API 테스트를 `tests_metadata_refresh`로, TV·회차 테스트를 `tests_tv_tracking`으로, 기록 수정 테스트를 `tests_tracking_api`로, 작품 추가·조회 테스트를 `tests_library_api`로, 활동·타임라인 테스트를 `tests_activity_api`로 옮기고 `tests.py`는 지웠다. API 테스트의 공통 준비는 `test_support.MediaApiTestCase`에 있다. 앱 코드를 읽지 않는 이미 배포된 마이그레이션 테스트 10개와 `tests_identity`의 되돌리기 확인도 지웠다.
-- **다음**: media 작품 정보 계약 파일 → 일정 → 이미지·통계·리스트 순서다. `national_library_creators`는 media의 `test_creator_filter_names_match_the_previous_book_parsers`만 기대값으로 쓰므로, 이 테스트를 고칠 때 함수도 지운다. 0064 마이그레이션 테스트는 다음 배포 뒤에 지운다.
+- **백엔드 `media`**: 진행 중. `tests.py`에서 검색·discover·카탈로그 API 테스트를 `tests_catalog_api`로, 작품 새로고침 API 테스트를 `tests_metadata_refresh`로, TV·회차 테스트를 `tests_tv_tracking`으로, 기록 수정 테스트를 `tests_tracking_api`로, 작품 추가·조회 테스트를 `tests_library_api`로, 활동·타임라인 테스트를 `tests_activity_api`로 옮기고 `tests.py`는 지웠다. API 테스트의 공통 준비는 `test_support.MediaApiTestCase`에 있다. 앱 코드를 읽지 않는 이미 배포된 마이그레이션 테스트 10개와 `tests_identity`의 되돌리기 확인도 지웠다. 작품 정보 계약 테스트와 그 픽스처의 실제 작품·인물·ISBN은 가상 값으로 바꿨고, `national_library_creators`는 지웠다.
+- **다음**: media 일정 → 이미지·통계·리스트 순서다. 0064 마이그레이션 테스트는 다음 배포 뒤에 지운다. `core/tests.py`에 남은 실제 ISBN은 core 차례에 바꾼다.
 
 ## 진행 방식
 
