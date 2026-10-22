@@ -17,7 +17,7 @@
 2. **상세·작품 정보**: `detail-models`, `media-metadata`, `character-presentation`, `publication`, `season-overview`, `media-artwork-dialog`, `poster-summary`. 작품 정보 칸 행(`detail-rows`), 검색 요약(`search-result-summary`), 출연진 화면(`character-section`), 부분 날짜(`format`)를 따로 나눔. 백엔드 실제 샘플(`catalog_*.fixture.json`)을 읽지 않음
 3. **기록**: `tracking-edit-dialog`, `tracking-cache`, `timeline`, `leaving-items`, `ordered-save`. 활동 문구(`activity-text`)와 히트맵 주 수(`activity-heatmap`)를 `timeline`에서 나눔
 4. **리스트·검색·홈**: `smart-list-rules`, `list-save-retry`, `shared-list`, `search-pagination`, `home-sections`, `catalog-addition`, `query-cache`. 페이지 넘김(`pagination`)과 검색 화면(`search-screen`), 리스트 화면(`lists-screen`)과 리스트 작품 열기(`open-list-item`)로 나눔
-5. **설정·계정**: `admin-users`, `setup`, `auth-session`, `auth-poster-selection`, `notification-settings`, `preferences`, `image-processing`, `api-client`
+5. **설정·계정**: `admin-users`, `setup`, `auth-session`, `auth-poster-selection`, `notification-settings`, `preferences`, `image-processing`, `api-client`. 로그인 세션은 세션 함수(`auth-session`), 로그인/로그아웃 화면(`auth-screen`), 앱 시작 오류(`app-bootstrap`)로, 처음 설정은 `setup-screen`으로 나눔
 6. **앱 뼈대·공용 부품·통계**: `dialog-presence`, `tooltip`, `overlay`, `navigation-menu`, `app-navigation`, `routing`, `not-found`, `stats`, `module-boundaries`, `ci-shared-files`
 7. **마무리**: `load-source.cjs`와 react-test-renderer 제거, [프론트엔드 안내](../../frontend/README.md)의 테스트 설명 갱신
 
