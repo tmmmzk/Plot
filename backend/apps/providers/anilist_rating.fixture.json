@@ -1,0 +1,164 @@
+{
+  "released": {
+    "averageScore": 91,
+    "meanScore": 91,
+    "popularity": 492119,
+    "favourites": 56458,
+    "siteUrl": "https://anilist.co/anime/154587",
+    "rankings": [
+      {
+        "rank": 1,
+        "type": "RATED",
+        "format": "TV",
+        "year": null,
+        "season": null,
+        "allTime": true
+      },
+      {
+        "rank": 50,
+        "type": "POPULAR",
+        "format": "TV",
+        "year": null,
+        "season": null,
+        "allTime": true
+      },
+      {
+        "rank": 1,
+        "type": "RATED",
+        "format": "TV",
+        "year": 2023,
+        "season": null,
+        "allTime": false
+      },
+      {
+        "rank": 2,
+        "type": "POPULAR",
+        "format": "TV",
+        "year": 2023,
+        "season": null,
+        "allTime": false
+      },
+      {
+        "rank": 1,
+        "type": "RATED",
+        "format": "TV",
+        "year": 2023,
+        "season": "FALL",
+        "allTime": false
+      },
+      {
+        "rank": 1,
+        "type": "POPULAR",
+        "format": "TV",
+        "year": 2023,
+        "season": "FALL",
+        "allTime": false
+      }
+    ],
+    "stats": {
+      "scoreDistribution": [
+        {
+          "score": 10,
+          "amount": 1159
+        },
+        {
+          "score": 20,
+          "amount": 224
+        },
+        {
+          "score": 30,
+          "amount": 406
+        },
+        {
+          "score": 40,
+          "amount": 665
+        },
+        {
+          "score": 50,
+          "amount": 1626
+        },
+        {
+          "score": 60,
+          "amount": 2446
+        },
+        {
+          "score": 70,
+          "amount": 8184
+        },
+        {
+          "score": 80,
+          "amount": 21874
+        },
+        {
+          "score": 90,
+          "amount": 70658
+        },
+        {
+          "score": 100,
+          "amount": 106581
+        }
+      ]
+    }
+  },
+  "unreleased": {
+    "averageScore": null,
+    "meanScore": null,
+    "popularity": 54092,
+    "favourites": 638,
+    "siteUrl": "https://anilist.co/anime/198966",
+    "rankings": [
+      {
+        "rank": 1,
+        "type": "POPULAR",
+        "format": "TV",
+        "year": 2027,
+        "season": null,
+        "allTime": false
+      }
+    ],
+    "stats": {
+      "scoreDistribution": [
+        {
+          "score": 10,
+          "amount": 9
+        },
+        {
+          "score": 20,
+          "amount": 6
+        },
+        {
+          "score": 30,
+          "amount": 6
+        },
+        {
+          "score": 40,
+          "amount": 4
+        },
+        {
+          "score": 50,
+          "amount": 17
+        },
+        {
+          "score": 60,
+          "amount": 26
+        },
+        {
+          "score": 70,
+          "amount": 63
+        },
+        {
+          "score": 80,
+          "amount": 100
+        },
+        {
+          "score": 90,
+          "amount": 201
+        },
+        {
+          "score": 100,
+          "amount": 183
+        }
+      ]
+    }
+  }
+}

@@ -798,6 +798,59 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** ProviderRanking */
+        ProviderRanking: {
+            /** Format */
+            format: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rated" | "popular";
+            /** Rank */
+            rank: number;
+            /** Season */
+            season: ("WINTER" | "SPRING" | "SUMMER" | "FALL") | null;
+            /** Year */
+            year: number | null;
+        };
+        /** ProviderRatingOut */
+        ProviderRatingOut: {
+            /** Distribution */
+            distribution: components["schemas"]["ProviderScoreCount"][];
+            /** Favourites */
+            favourites: number | null;
+            mean_score: components["schemas"]["ProviderRatingScore"] | null;
+            /** Popularity */
+            popularity: number | null;
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "anilist";
+            /** Rankings */
+            rankings: components["schemas"]["ProviderRanking"][];
+            score: components["schemas"]["ProviderRatingScore"] | null;
+            /** Url */
+            url: string | null;
+        };
+        /** ProviderRatingScore */
+        ProviderRatingScore: {
+            /**
+             * Scale
+             * @constant
+             */
+            scale: 100;
+            /** Value */
+            value: number;
+        };
+        /** ProviderScoreCount */
+        ProviderScoreCount: {
+            /** Count */
+            count: number;
+            /** Score */
+            score: number;
+        };
         /** Publication */
         Publication: {
             chapters?: components["schemas"]["PublicationQuantity"] | null;

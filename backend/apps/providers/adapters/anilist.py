@@ -303,3 +303,34 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
         payload = anilist_payload(response, "AniList 상세 정보를 불러오지 못했습니다")
     return payload.get("data", {}).get("Media") or {}
 
+
+def fetch_anilist_rating(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:
+    """The work's score as AniList's users gave it: averages, how the scores spread, and its rankings."""
+    anilist_type = ANILIST_TYPES.get(media_type)
+    if not anilist_type:
+        return {}
+    try:
+        anilist_id = int(provider_id)
+    except (TypeError, ValueError):
+        return {}
+
+    graph_query = """
+    query ($id: Int, $type: MediaType) {
+      Media(id: $id, type: $type) {
+        averageScore
+        meanScore
+        popularity
+        favourites
+        siteUrl
+        rankings { rank type format year season allTime }
+        stats { scoreDistribution { score amount } }
+      }
+    }
+    """
+    with http_client.client(provider) as http:
+        response = http.post(
+            "https://graphql.anilist.co",
+            json={"query": graph_query, "variables": {"id": anilist_id, "type": anilist_type}},
+        )
+        payload = anilist_payload(response, "AniList 평점을 불러오지 못했습니다")
+    return payload.get("data", {}).get("Media") or {}
