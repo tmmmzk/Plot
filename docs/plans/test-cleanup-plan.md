@@ -7,7 +7,8 @@
 - **프론트**: 끝났다(#193–#200). 새 규칙(상수 베끼기, 같은 경로 표 입력)에 맞춰 한 번 더 걸렀다. 테스트 52개 파일 715개가 모두 Vitest + jsdom + Testing Library로 돌고, 옛 vm 로더와 react-test-renderer는 지웠다. 실행 방법은 [프론트엔드 안내](../../frontend/README.md)에 있다.
 - **백엔드 `providers`**: 끝났다(#202–#204). 테스트를 제공처·주제별 클래스로 나누고 규칙마다 쪼갰으며, 캐시는 mock 대신 locmem에 실제로 저장해 확인한다. 백업 이행 테스트 2개는 media로 옮겼고, IGDB 토큰·검색 캐시 비우기 제한·인기작 요청 오류 테스트를 더했다.
 - **백엔드 `media`**: 끝났다(#205–#210). `tests.py`를 주제별 파일(`tests_catalog_api`, `tests_tv_tracking`, `tests_tracking_api`, `tests_library_api`, `tests_activity_api`, `tests_release_sync` 등)로 나눠 지웠고, API 테스트의 공통 준비는 `test_support.MediaApiTestCase`에 있다. 긴 테스트는 규칙마다 쪼갰다. 앱 코드를 읽지 않는 이미 배포된 마이그레이션 테스트 10개와 되돌리기 확인을 지웠고, 실제 작품·인물·ISBN은 가상 값으로 바꿨다. 구독 주소 토큰 로그 필터와 완결 작품의 다음 회차 테스트를 더했다.
-- **다음**: 백엔드 3번 `core`. 0064 마이그레이션 테스트는 다음 배포 뒤에 지운다. `core/tests.py`에 남은 실제 ISBN도 이때 바꾼다.
+- **백엔드 `core`**: 진행 중. `tests.py`를 설정(`tests_settings`), 백업(`tests_backup`), 인증(`tests_auth`), 상태 확인(`tests_health`)으로 나눠 지웠고, 공통 준비는 `test_support.SettingsApiTestCase`에 있다. 설정·백업의 긴 테스트는 규칙마다 쪼갰고, 앱 코드를 읽지 않는 배포된 마이그레이션 테스트 2개를 지웠다.
+- **다음**: core 인증·보안의 긴 테스트, `tests_admin`, `tests_auth_posters`. 0064 마이그레이션 테스트는 다음 배포 뒤에 지운다.
 
 ## 진행 방식
 
