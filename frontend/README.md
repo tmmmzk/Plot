@@ -5,7 +5,7 @@
 - `npm test`: 동작 회귀와 모듈 경계 검사. `tests/*.test.ts(x)`는 Vitest(jsdom, Testing Library)로, 아직 옮기지 않은 `tests/*.test.cjs`는 기존 로더로 돈다([테스트 정리 계획](../docs/plans/test-cleanup-plan.md))
 - `npx vitest`: 바꾼 파일의 테스트만 다시 도는 감시 모드
 - `npm run lint`: React Hook, 사용하지 않는 코드, 중복 import 검사
-- `npx tsc --noEmit`: 타입 검사
+- `npx tsc --noEmit`, `npx tsc --noEmit -p tests`: 앱과 테스트의 타입 검사. 앱(`src`)에는 Node 타입이 없고, 테스트 설정(`tests/tsconfig.json`)만 Node 타입을 쓴다
 - `npm run build`: 라이선스 파일 생성과 프로덕션 빌드
 
 ## 서버 상태와 모듈 경계

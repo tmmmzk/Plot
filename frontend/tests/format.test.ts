@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { formatPartialDate } from "../src/lib/format";
+import { formatLanguage, formatPartialDate } from "../src/lib/format";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import type { PartialDate } from "../src/types/media";
 
@@ -29,4 +29,8 @@ describe("부분 날짜", () => {
   ] as const)("연도 없는 생일 + %s → %s", (date_format, shown) => {
     expect(formatPartialDate(date("--05-03", "month_day"), { ...defaultPreferences, date_format })).toBe(shown);
   });
+});
+
+test.each([["en", "영어"], ["ja", "일본어"], ["yue", "광둥어"], ["qqq", "qqq"], ["", ""]])("언어 코드 %o → %o", (code, name) => {
+  expect(formatLanguage(code)).toBe(name);
 });

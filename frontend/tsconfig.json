@@ -14,9 +14,10 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    // Browser code gets no Node globals; the tests' own config adds them.
+    "types": []
   },
-  "include": ["src", "tests"],
-  "exclude": ["tests/fixtures"],
+  "include": ["src"],
   "references": []
 }
