@@ -295,7 +295,8 @@ export function HeroScoreSummary({
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
   return (
     <div aria-label="점수 및 기록" className={heroStyles.scores}>
-      {communityScore !== null && <ProviderScoreCard item={item} score={communityScore} />}
+      {/* A provider that tells more keeps its card without an average, as before a work airs, for its spread and rankings. */}
+      {(communityScore !== null || item.source.supports_rating) && <ProviderScoreCard item={item} score={communityScore} />}
       <PersonalScoreCard record={record} />
     </div>
   );

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { getProviderRating } from "../src/api/catalog";
+import { HeroScoreSummary } from "../src/features/detail/MediaOverview";
 import { ProviderScoreCard, rankingLabel } from "../src/features/detail/ProviderScoreCard";
 import type { ProviderRating } from "../src/types/media";
 import { mediaItem } from "./factories";
@@ -41,10 +42,10 @@ async function openCard() {
   return card;
 }
 
-function renderCard(item = anime) {
+function renderCard(item = anime, score: number | null = 8.4) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ProviderScoreCard item={item} score={8.4} />
+      <ProviderScoreCard item={item} score={score} />
     </QueryClientProvider>
   );
 }
@@ -99,10 +100,34 @@ describe("제공처 평점 카드", () => {
     expect(screen.queryByRole("list", { name: "점수 분포" })).toBeNull();
   });
 
+  test("평균 없음 → 카드는 \"-\"로, 눌러서 분포와 순위 보기", async () => {
+    vi.mocked(getProviderRating).mockResolvedValue({ ...rated, score: null, mean_score: null });
+    renderCard(anime, null);
+    expect(screen.getByRole("button", { name: /AniList 평점/ })).toHaveTextContent("AniList 평점-/ 10");
+    await openCard();
+    expect(await screen.findByText("100명")).toBeInTheDocument();
+    expect(screen.getByText("역대 TV 시리즈 인기 12위")).toBeInTheDocument();
+  });
+
   test("상세를 주지 않는 제공처 → 누를 수 없는 카드", () => {
     renderCard(mediaItem({ media_type: "movie" }));
     expect(screen.getByText("TMDB 평점")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("점수 줄", () => {
+  // No average yet, as before a work airs.
+  test.each([
+    [true, 1],
+    [false, 0]
+  ])("평균 없음 + 평점 상세 지원 %s → 제공처 카드 %i개", (supports, cards) => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <HeroScoreSummary item={mediaItem({ media_type: "anime", source: { ...anime.source, supports_rating: supports } })} record={null} />
+      </QueryClientProvider>
+    );
+    expect(screen.queryAllByText("AniList 평점")).toHaveLength(cards);
   });
 });
 

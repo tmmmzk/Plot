@@ -21,12 +21,12 @@ const DISTRIBUTION_HEIGHT = 110;
 const compactCount = new Intl.NumberFormat("ko-KR", { notation: "compact", maximumFractionDigits: 1 });
 
 /** The provider's score card in the hero; for a provider that tells more, it opens how its users scored the work. */
-export function ProviderScoreCard({ item, score }: { item: MediaItem; score: number }) {
+export function ProviderScoreCard({ item, score }: { item: MediaItem; score: number | null }) {
   const source = getProviderName(item.source.provider);
   const popover = useHeroPopover();
   const value = <>
     <em>{source} 평점</em>
-    <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{score.toFixed(1)}</strong><small>/ 10</small></span>
+    <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{score === null ? "-" : score.toFixed(1)}</strong><small>/ 10</small></span>
   </>;
 
   if (!item.source.supports_rating) return <span className={heroStyles.scoreCard}>{value}</span>;
