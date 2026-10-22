@@ -1,5 +1,5 @@
-import { QueryClient, type QueryKey } from "@tanstack/react-query";
-import { afterEach, describe, expect, test } from "vitest";
+import { QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { queryKeys } from "../src/lib/queryKeys";
 import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidateTrackingQueries, refetchLibraryRows } from "../src/lib/trackingCache";
@@ -118,6 +118,23 @@ describe("기록 없는 변경", () => {
     cache().setQueryData(key, []);
     await invalidateTrackingQueries(client, 10);
     expect(invalidated(key)).toBe(true);
+  });
+
+  // An import or a reset says nothing of what changed, so whatever a screen shows comes again from the server.
+  test.each([
+    ["라이브러리", queryKeys.library.all], ["기록", queryKeys.library.trackings(10)], ["활동 통계", queryKeys.stats.activity],
+    ["요약 통계", queryKeys.stats.summary], ["타임라인", queryKeys.timeline], ["리스트", queryKeys.lists.detail(5)]
+  ])("화면에 보이는 %s → 바로 서버 값으로 한 번 다시 받기", async (_, key) => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    let server = "저장 전";
+    const read = vi.fn(async () => server);
+    client.setQueryData(key, server);
+    const stop = new QueryObserver(client, { queryKey: key, queryFn: read }).subscribe(() => {});
+    server = "저장 후";
+    await invalidateTrackingQueries(client, 10);
+    stop();
+    expect(read).toHaveBeenCalledOnce();
+    expect(client.getQueryData(key)).toBe("저장 후");
   });
 
   test.each([
