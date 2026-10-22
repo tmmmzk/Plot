@@ -9,7 +9,7 @@ from django.test import Client, SimpleTestCase, TestCase, override_settings
 from plot.test_client import CatalogClient as Client
 
 from apps.providers.adapters.anilist import search_anilist
-from apps.providers.adapters.igdb import fetch_igdb_detail
+from apps.providers.adapters.igdb import fetch_igdb_detail, fetch_igdb_token
 from apps.providers.adapters.kakao_books import search_kakao_books
 from apps.providers.adapters.national_library import search_national_library_korea
 from apps.providers.adapters.open_library import fetch_open_library_detail
@@ -1133,6 +1133,34 @@ class IgdbAdapterTests(AdapterTestCase):
         self.assertIn("where id = 9", body)
         self.assertEqual(stub.calls[1][1], "https://api.igdb.com/v4/game_time_to_beats")
         self.assertIn("where game_id = 9", stub.calls[1][2]["content"])
+
+    def with_secret(self):
+        return self.provider("igdb", ["game"], {"client_id": "client", "client_secret": "secret"})
+
+    @patch("apps.providers.http_client.client")
+    def test_secret_without_a_token_fetches_one_and_sends_it(self, client):
+        stub = StubClient({"access_token": "fetched", "expires_in": 3600}, [{"id": 9, "name": "Game"}], [])
+        client.return_value = stub
+        fetch_igdb_detail(self.with_secret(), "9")
+        token_call, detail_call = stub.calls[0], stub.calls[1]
+        self.assertEqual(token_call[1], "https://id.twitch.tv/oauth2/token")
+        self.assertEqual(token_call[2]["params"], {"client_id": "client", "client_secret": "secret", "grant_type": "client_credentials"})
+        self.assertEqual(detail_call[2]["headers"]["Authorization"], "Bearer fetched")
+
+    @patch("apps.providers.http_client.client")
+    def test_fetched_token_is_reused_while_cached(self, client):
+        stub = StubClient({"access_token": "fetched", "expires_in": 3600})
+        client.return_value = stub
+        provider = self.with_secret()
+        self.assertEqual(fetch_igdb_token(provider, "client", "secret"), "fetched")
+        self.assertEqual(fetch_igdb_token(provider, "client", "secret"), "fetched")
+        self.assertEqual(len(stub.calls), 1)
+
+    @patch("apps.providers.http_client.client")
+    def test_token_response_without_a_token_is_an_error(self, client):
+        client.return_value = StubClient({"expires_in": 3600})
+        with self.assertRaisesMessage(ProviderSearchError, "access_token"):
+            fetch_igdb_token(self.with_secret(), "client", "secret")
 
 
 class Yes24AdapterTests(AdapterTestCase):
