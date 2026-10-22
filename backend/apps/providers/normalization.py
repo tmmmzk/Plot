@@ -254,15 +254,6 @@ def national_library_credits(value: Any) -> list[tuple[str, str | None, bool]]:
     return credits
 
 
-def national_library_creators(value: Any) -> list[str]:
-    """Extract creators from NL responsibility statements; keep other credits in raw."""
-    names: list[str] = []
-    for name, _role, is_creator in national_library_credits(value):
-        if is_creator and name not in names:
-            names.append(name)
-    return names
-
-
 # YES24 credits read "이름[,이름] 역할[,역할]", joined by "/" (sometimes "|" or ","), e.g.
 # "후지모토 타츠키 글,그림", "헤르만 헤세 저/전영애 역" or "다나카 요시키 원작,미츠하라 카츠미 글,그림".
 # Some put the role first ("글 김민성 / 그림 김현정"). Like the NL statements, translators,
