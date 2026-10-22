@@ -190,7 +190,7 @@
       "studios": {
         "nodes": [
           {
-            "name": "MAPPA"
+            "name": "Studio Lumen"
           }
         ]
       }
@@ -204,7 +204,7 @@
       "companies": {
         "items": [
           {
-            "name": "MAPPA",
+            "name": "Studio Lumen",
             "provider_id": null,
             "roles": [
               "animation_studio"
@@ -295,7 +295,7 @@
     "provider": "yes24",
     "media_type": "book",
     "raw": {
-      "author": "미우라 켄타로 원저/스튜디오 가가 그림/모리 코우지 감수"
+      "author": "아오바 신지 원저/스튜디오 달무리 그림/키타 료헤이 감수"
     },
     "expected": {
       "people": {
@@ -303,7 +303,7 @@
           {
             "person": {
               "ref": null,
-              "name": "미우라 켄타로",
+              "name": "아오바 신지",
               "native_name": null,
               "image_url": null,
               "external_url": null
@@ -319,7 +319,7 @@
           {
             "person": {
               "ref": null,
-              "name": "스튜디오 가가",
+              "name": "스튜디오 달무리",
               "native_name": null,
               "image_url": null,
               "external_url": null
@@ -335,7 +335,7 @@
           {
             "person": {
               "ref": null,
-              "name": "모리 코우지",
+              "name": "키타 료헤이",
               "native_name": null,
               "image_url": null,
               "external_url": null
@@ -365,7 +365,7 @@
     "provider": "national-library-korea",
     "media_type": "book",
     "raw": {
-      "AUTHOR": "지은이: J.K. 롤링 ;그린이: 미나리마 ;옮긴이: 강동혁; 박넷"
+      "AUTHOR": "지은이: A.B. 로웰 ;그린이: 루미나 ;옮긴이: 정해솔; 한가람"
     },
     "expected": {
       "people": {
@@ -373,7 +373,7 @@
           {
             "person": {
               "ref": null,
-              "name": "J.K. 롤링",
+              "name": "A.B. 로웰",
               "native_name": null,
               "image_url": null,
               "external_url": null
@@ -389,7 +389,7 @@
           {
             "person": {
               "ref": null,
-              "name": "미나리마",
+              "name": "루미나",
               "native_name": null,
               "image_url": null,
               "external_url": null
@@ -405,7 +405,7 @@
           {
             "person": {
               "ref": null,
-              "name": "강동혁",
+              "name": "정해솔",
               "native_name": null,
               "image_url": null,
               "external_url": null
@@ -421,7 +421,7 @@
           {
             "person": {
               "ref": null,
-              "name": "박넷",
+              "name": "한가람",
               "native_name": null,
               "image_url": null,
               "external_url": null
@@ -452,10 +452,10 @@
     "media_type": "book",
     "raw": {
       "authors": [
-        "한강"
+        "서하늘"
       ],
       "translators": [
-        "Deborah Smith"
+        "Clara Wells"
       ]
     },
     "expected": {
@@ -464,7 +464,7 @@
           {
             "person": {
               "ref": null,
-              "name": "한강",
+              "name": "서하늘",
               "native_name": null,
               "image_url": null,
               "external_url": null
@@ -478,7 +478,7 @@
           {
             "person": {
               "ref": null,
-              "name": "Deborah Smith",
+              "name": "Clara Wells",
               "native_name": null,
               "image_url": null,
               "external_url": null

@@ -43,11 +43,11 @@ SUMMARY_SAMPLES = [
     (
         "anilist", "anime",
         {"status": "RELEASING", "format": "TV", "source": "MANGA", "season": "SPRING", "averageScore": 82, "duration": 24,
-         "startDate": {"year": 2024, "month": 4, "day": 5}, "genres": ["Drama", "Sci-Fi"], "studios": {"nodes": [{"name": "MAPPA"}]}, "episodes": 12},
+         "startDate": {"year": 2024, "month": 4, "day": 5}, "genres": ["Drama", "Sci-Fi"], "studios": {"nodes": [{"name": "Studio Lumen"}]}, "episodes": 12},
         {"library_category": "anime", "media_status": "RELEASING", "release_date": "2024-04-05", "duration_minutes": 24,
          "media_format": "TV", "release_status": "ongoing", "source": "MANGA", "season": "SPRING", "average_score": 8.2,
          "language": "", "episode_count": 12, "page_count": None},
-        {("genre", "SF"), ("genre", "드라마"), ("studio", "MAPPA")},
+        {("genre", "SF"), ("genre", "드라마"), ("studio", "Studio Lumen")},
     ),
     (
         "tmdb", "tv",
@@ -82,20 +82,20 @@ SUMMARY_SAMPLES = [
     ),
     (
         "yes24", "book",
-        {"author": "후지모토 타츠키 글,그림/김시내 역", "publisher": "학산문화사", "publishDate": "2023-05-10", "starScore": 9.6,
+        {"author": "하루노 미즈키 글,그림/윤바다 역", "publisher": "새봄출판", "publishDate": "2023-05-10", "starScore": 9.6,
          "itemFormat": "128*188mm", "itemStatus": "판매중", "pages": "192쪽"},
         {"library_category": "book", "media_status": "", "release_date": "2023-05-10", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": 9.6,
          "language": "", "episode_count": None, "page_count": 192},
-        {("creator", "후지모토 타츠키"), ("publisher", "학산문화사")},
+        {("creator", "하루노 미즈키"), ("publisher", "새봄출판")},
     ),
     (
         "national-library-korea", "book",
-        {"AUTHOR": "저자: 한강 ;역자: Deborah Smith", "REAL_PUBLISH_DATE": "20140519"},
+        {"AUTHOR": "저자: 서하늘 ;역자: Clara Wells", "REAL_PUBLISH_DATE": "20140519"},
         {"library_category": "book", "media_status": "", "release_date": "2014-05-19", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
          "language": "", "episode_count": None, "page_count": None},
-        {("creator", "한강")},
+        {("creator", "서하늘")},
     ),
     (
         "open-library", "book",
@@ -119,19 +119,19 @@ SUMMARY_SAMPLES = [
     ),
     (
         "kakao-books", "book",
-        {"authors": ["한강"], "publisher": "창비", "datetime": "2014-05-19T00:00:00.000+09:00", "status": "정상판매"},
+        {"authors": ["서하늘"], "publisher": "달빛서가", "datetime": "2014-05-19T00:00:00.000+09:00", "status": "정상판매"},
         {"library_category": "book", "media_status": "", "release_date": "2014-05-19", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
          "language": "", "episode_count": None, "page_count": None},
-        {("creator", "한강"), ("publisher", "창비")},
+        {("creator", "서하늘"), ("publisher", "달빛서가")},
     ),
     (
         "naver-books", "book",
-        {"author": "한강", "publisher": "창비", "pubdate": "20140519"},
+        {"author": "서하늘", "publisher": "달빛서가", "pubdate": "20140519"},
         {"library_category": "book", "media_status": "", "release_date": "2014-05-19", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
          "language": "", "episode_count": None, "page_count": None},
-        {("creator", "한강"), ("publisher", "창비")},
+        {("creator", "서하늘"), ("publisher", "달빛서가")},
     ),
 ]
 
@@ -146,7 +146,7 @@ class MediaSummarySampleTests(SimpleTestCase):
                 _, metadata = ingest_publication({"raw": raw}, provider, media_type, raw, release_year=None)
                 metadata = ingest_contributors(metadata, provider, media_type, raw)
                 metadata = ingest_details(metadata, provider, media_type, raw)
-                self.assertEqual(derived_values(provider, "9788936434120", media_type, metadata), (expected, facets))
+                self.assertEqual(derived_values(provider, "9788900000023", media_type, metadata), (expected, facets))
 
     def test_detail_refresh_due_time_follows_the_work_state(self):
         refreshed = timezone.now().replace(microsecond=0)
@@ -176,12 +176,12 @@ class MediaSummarySampleTests(SimpleTestCase):
             ("kakao-books", "절판된 책의 제목"),
             ("national-library-korea", "CNTS-00099999999"),
             # Two different books' ISBNs cannot pick one result either.
-            ("national-library-korea", "9788936434120 9788932917245"),
+            ("national-library-korea", "9788900000023 9788900000030"),
         ]:
             with self.subTest(provider=provider, provider_id=provider_id):
                 self.assertIsNone(detail_refresh_due_at(provider, provider_id, "book", {"raw": {}}))
         # The ISBN10 and ISBN13 of the same book are one lookup.
-        self.assertEqual(detail_refresh_due_at("kakao-books", "8936434128 9788936434120", "book", {"raw": {}}), NEVER_REFRESHED)
+        self.assertEqual(detail_refresh_due_at("kakao-books", "8900000020 9788900000023", "book", {"raw": {}}), NEVER_REFRESHED)
 
 
 class MediaSummaryFieldTests(TestCase):

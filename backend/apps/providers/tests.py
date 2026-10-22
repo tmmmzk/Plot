@@ -107,7 +107,7 @@ class StubClient:
 
 class TmdbNormalizationTests(SimpleTestCase):
     def test_localized_title_drops_a_repeated_original_title(self):
-        self.assertEqual(clean_localized_title("'세브란스: 단절' - Severance", "Severance"), "세브란스: 단절")
+        self.assertEqual(clean_localized_title("'조용한 층: 단절' - Quiet Floor", "Quiet Floor"), "조용한 층: 단절")
         self.assertEqual(clean_localized_title("Spider-Man: Homecoming", "Spider-Man: Homecoming"), "Spider-Man: Homecoming")
 
     def test_tv_response_maps_episodes_runtime_creators_and_cast(self):
@@ -290,7 +290,7 @@ class OpenLibraryNormalizationTests(SimpleTestCase):
                     "number_of_pages": 321,
                     "publishers": ["Publisher"],
                     "publish_date": "2022-05-01",
-                    "isbn_13": ["9788936434595"],
+                    "isbn_13": ["9788900000016"],
                     "languages": [{"key": "/languages/eng"}],
                 },
             },
@@ -298,7 +298,7 @@ class OpenLibraryNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["page_count"], 321)
         self.assertEqual(normalized["progress_unit"], "page")
         self.assertEqual(normalized["publishers"], ["Publisher"])
-        self.assertEqual(normalized["isbn"], "9788936434595")
+        self.assertEqual(normalized["isbn"], "9788900000016")
         self.assertEqual(canonical_total("book", normalized), 321)
 
 
@@ -329,34 +329,34 @@ class KoreanBookNormalizationTests(SimpleTestCase):
             {
                 "AUTHOR": "Writer",
                 "PUBLISHER": "Press",
-                "EA_ISBN": "9788936434595",
+                "EA_ISBN": "9788900000016",
                 "PUBLISH_PREDATE": "2024-02-03",
                 "PAGE": "312",
             },
         )
         self.assertEqual(creator_names(normalized), ["Writer"])
         self.assertEqual(normalized["publishers"], ["Press"])
-        self.assertEqual(normalized["isbn"], "9788936434595")
+        self.assertEqual(normalized["isbn"], "9788900000016")
         self.assertEqual(normalized["release_date"], "2024-02-03")
         self.assertEqual(normalized["page_count"], 312)
 
     def test_national_library_statement_keeps_only_creators(self):
         cases = [
             ("저자 : FUJIMOTO Tatsuki", ["FUJIMOTO Tatsuki"]),
-            ("저자: Tatsuki Fujimoto ;역자: 김시내", ["Tatsuki Fujimoto"]),
-            ("저자: [후지모토 타츠키] ;역자: 김시내", ["후지모토 타츠키"]),
-            ("지은이: J.K. 롤링 ;그린이: 미나리마 ;옮긴이: 강동혁", ["J.K. 롤링", "미나리마"]),
-            ("J.K. 롤링 지음 ;강동혁 옮김", ["J.K. 롤링"]),
+            ("저자: Mizuki Haruno ;역자: 윤바다", ["Mizuki Haruno"]),
+            ("저자: [하루노 미즈키] ;역자: 윤바다", ["하루노 미즈키"]),
+            ("지은이: A.B. 로웰 ;그린이: 루미나 ;옮긴이: 정해솔", ["A.B. 로웰", "루미나"]),
+            ("A.B. 로웰 지음 ;정해솔 옮김", ["A.B. 로웰"]),
             ("저자 : 투어라이브;저자 : 심연지;", ["투어라이브", "심연지"]),
             ("지은이：양관수；감수：김철수", ["양관수"]),
-            ("저자: 김하나|이둘^김하나\n역자: 김셋;박넷", ["김하나", "이둘"]),
-            ("옮긴이: 강동혁;지은이: J.K. 롤링", ["J.K. 롤링"]),
-            ("저자: Fujimoto, Tatsuki", ["Fujimoto, Tatsuki"]),
+            ("저자: 김하나|이둘^김하나\n역자: 김셋;한가람", ["김하나", "이둘"]),
+            ("옮긴이: 정해솔;지은이: A.B. 로웰", ["A.B. 로웰"]),
+            ("저자: Haruno, Mizuki", ["Haruno, Mizuki"]),
             ("<b>저자:</b> 윤선경<br>역자: 김철수", ["윤선경"]),
-            ("배창환", ["배창환"]),
-            ("역자: 김시내", []),
-            ("김시내 옮김", []),
-            ("저자: ;역자: 김시내", []),
+            ("류도윤", ["류도윤"]),
+            ("역자: 윤바다", []),
+            ("윤바다 옮김", []),
+            ("저자: ;역자: 윤바다", []),
             ("", []), (None, []), (123, []),
         ]
         for raw, expected in cases:
@@ -365,11 +365,11 @@ class KoreanBookNormalizationTests(SimpleTestCase):
                 self.assertEqual(creator_names(metadata), expected)
 
     def test_national_library_fresh_statement_wins_over_saved_names(self):
-        saved = {"creators": ["저자: Tatsuki Fujimoto ;역자: 김시내"]}
-        self.assertEqual(creator_names(normalize_metadata("national-library-korea", "book", {"AUTHOR": "역자: 김시내"}, saved)), [])
+        saved = {"creators": ["저자: Mizuki Haruno ;역자: 윤바다"]}
+        self.assertEqual(creator_names(normalize_metadata("national-library-korea", "book", {"AUTHOR": "역자: 윤바다"}, saved)), [])
 
     def test_national_library_statement_rules_leave_other_providers_alone(self):
-        raw = {"authors": ["저자: Pen Name", "Fujimoto, Tatsuki"]}
+        raw = {"authors": ["저자: Pen Name", "Haruno, Mizuki"]}
         self.assertEqual(creator_names(normalize_metadata("kakao-books", "book", raw)), raw["authors"])
 
     def test_yes24_response_maps_extended_book_fields(self):
@@ -379,7 +379,7 @@ class KoreanBookNormalizationTests(SimpleTestCase):
             {
                 "author": "Writer, Translator",
                 "publisher": "Press",
-                "isbn13": "9788936434595",
+                "isbn13": "9788900000016",
                 "publishDate": "2024-02-03",
                 "itemStatus": "판매중",
                 "itemFormat": "152*225mm",
@@ -394,7 +394,7 @@ class KoreanBookNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["description"], "Synopsis")
         self.assertEqual(creator_names(normalized), ["Writer", "Translator"])
         self.assertEqual(normalized["publishers"], ["Press"])
-        self.assertEqual(normalized["isbn"], "9788936434595")
+        self.assertEqual(normalized["isbn"], "9788900000016")
         self.assertEqual(normalized["release_date"], "2024-02-03")
         self.assertEqual(normalized["page_count"], 584)
         self.assertEqual(normalized["average_score"], 9.4)
@@ -403,12 +403,12 @@ class KoreanBookNormalizationTests(SimpleTestCase):
     def test_yes24_author_line_keeps_only_creators(self):
         # Author lines collected from the YES24 search API.
         cases = [
-            ("후지모토 타츠키 글,그림", ["후지모토 타츠키"]),
+            ("하루노 미즈키 글,그림", ["하루노 미즈키"]),
             ("고토게 코요하루 글그림 ", ["고토게 코요하루"]),
-            ("헤르만 헤세 저/전영애 역", ["헤르만 헤세"]),
-            ("J.K. 롤링 저/짐 케이,닐 패커 그림/강동혁 역", ["J.K. 롤링", "짐 케이", "닐 패커"]),
+            ("오토 베른 저/문서연 역", ["오토 베른"]),
+            ("A.B. 로웰 저/톰 레인,벤 하버 그림/정해솔 역", ["A.B. 로웰", "톰 레인", "벤 하버"]),
             ("J.D. 샐린저 저/김욱동,염경숙 공역", ["J.D. 샐린저"]),
-            ("장성락(REDICE STUDIO) 글그림/추공 원저/기소형 글", ["장성락", "추공", "기소형"]),
+            ("이도현(STUDIO NOVA) 글그림/여름비 원저/남궁별 글", ["이도현", "여름비", "남궁별"]),
             ("슬리피-C 글그림/UMI 각색/싱숑 원저", ["슬리피-C", "UMI", "싱숑"]),
             ("다나카 요시키 원작,미츠하라 카츠미 글,그림", ["다나카 요시키", "미츠하라 카츠미"]),
             ("스티븐 기즈 저/구세희 역, 제임스 클리어 저/이한이 역", ["스티븐 기즈", "제임스 클리어"]),
@@ -416,7 +416,7 @@ class KoreanBookNormalizationTests(SimpleTestCase):
             ("김민희 글/최우빈 그림/강대진 감수", ["김민희", "최우빈"]),
             ("전지은 글/유영근 그림/노규식 감수 외", ["전지은", "유영근"]),
             ("이광웅 외 글/그림수레 외 그림/조경철 외 감수", ["이광웅", "그림수레"]),
-            ("한국철학사상연구회 기획/김교빈 글", ["김교빈"]),
+            ("새벽사상연구회 기획/박지후 글", ["박지후"]),
             ("세이노,데이비드 브룩스저", ["세이노", "데이비드 브룩스"]),
             ("조태정편저", ["조태정"]),
             ("제롬 데이비드 샐린저 저", ["제롬 데이비드 샐린저"]),
@@ -426,9 +426,9 @@ class KoreanBookNormalizationTests(SimpleTestCase):
             ("글 만화 김태원 / 컬러 이찬원", ["김태원"]),
             ("전재운  지음 | 이두원 그림 | 조욱 감수", ["전재운", "이두원"]),
             ("Gege Akutami 원저/Ballad Kitaguni 글/Hiroshi Seko 각본/유유리 역", ["Gege Akutami", "Ballad Kitaguni", "Hiroshi Seko"]),
-            ("정상민,이홍석 글/뭉선생 그림/이우일 캐릭터", ["정상민", "이홍석", "뭉선생", "이우일"]),
+            ("오세준,임태호 글/콩선생 그림/권도담 캐릭터", ["오세준", "임태호", "콩선생", "권도담"]),
             ("신카이 마코토 저/민경욱 등역", ["신카이 마코토"]),
-            ("노희경 원저/이성숙,노을 공편", ["노희경", "이성숙", "노을"]),
+            ("최은결 원저/강다인,하윤 공편", ["최은결", "강다인", "하윤"]),
             ("홍길동 글,그림,채색", ["홍길동"]),
             ("스토리 a. 글/홍종현 그림", ["스토리 a.", "홍종현"]),
             ("박태준 역", []),
@@ -1294,7 +1294,7 @@ class NationalLibraryAdapterTests(AdapterTestCase):
                         "TITLE": "Book",
                         "AUTHOR": "Writer",
                         "PUBLISHER": "Press",
-                        "EA_ISBN": "9788936434595",
+                        "EA_ISBN": "9788900000016",
                         "PUBLISH_PREDATE": "2024-02-03",
                         "PAGE": "312",
                         "TITLE_URL": "https://example.com/cover.jpg",
@@ -1311,12 +1311,12 @@ class NationalLibraryAdapterTests(AdapterTestCase):
     @patch("apps.providers.http_client.client")
     def test_search_keeps_the_whole_statement_for_contributors(self, client):
         provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
-        raw = {"TITLE": "가상 만화", "AUTHOR": "저자: Tatsuki Fujimoto ;역자: 김시내"}
+        raw = {"TITLE": "가상 만화", "AUTHOR": "저자: Mizuki Haruno ;역자: 윤바다"}
         client.return_value = StubClient({"docs": [raw]})
         result = search_national_library_korea(provider, "가상만화").results[0]
         self.assertEqual(result.raw, raw)
         people = response_contributors("national-library-korea", "book", result.raw)["people"]["items"]
-        self.assertEqual([(item["person"]["name"], item["roles"]) for item in people], [("Tatsuki Fujimoto", ["author"]), ("김시내", ["translator"])])
+        self.assertEqual([(item["person"]["name"], item["roles"]) for item in people], [("Mizuki Haruno", ["author"]), ("윤바다", ["translator"])])
 
 
 class OpenLibraryAdapterTests(AdapterTestCase):

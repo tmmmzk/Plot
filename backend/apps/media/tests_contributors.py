@@ -23,7 +23,7 @@ from apps.providers.contributors import (
     response_contributors,
 )
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import YES24_CREATOR_ROLES, YES24_OTHER_ROLES, national_library_creators
+from apps.providers.normalization import YES24_CREATOR_ROLES, YES24_OTHER_ROLES
 
 FIXTURE = json.loads(Path(__file__).with_name("catalog_contributors.fixture.json").read_text())
 
@@ -57,21 +57,25 @@ class ContributorsContractTests(SimpleTestCase):
     def test_creator_filter_names_match_the_previous_book_parsers(self):
         # Expected names are what the creator filter held before roles were kept.
         lines = {
-            "후지모토 타츠키 글,그림": ["후지모토 타츠키"], "헤르만 헤세 저/전영애 역": ["헤르만 헤세"],
-            "J.K. 롤링 저/짐 케이,닐 패커 그림/강동혁 역": ["J.K. 롤링", "닐 패커", "짐 케이"],
-            "장성락(REDICE STUDIO) 글그림/추공 원저/기소형 글": ["기소형", "장성락", "추공"],
-            "한국철학사상연구회 기획/김교빈 글": ["김교빈"], "홍길동 글,그림,채색": ["홍길동"], "Writer, Translator": ["Translator", "Writer"],
-            "김시내 옮김": [], "노희경 원저/이성숙,노을 공편": ["노을", "노희경", "이성숙"],
-            "정상민,이홍석 글/뭉선생 그림/이우일 캐릭터": ["뭉선생", "이우일", "이홍석", "정상민"],
+            "하루노 미즈키 글,그림": ["하루노 미즈키"], "오토 베른 저/문서연 역": ["오토 베른"],
+            "A.B. 로웰 저/톰 레인,벤 하버 그림/정해솔 역": ["A.B. 로웰", "벤 하버", "톰 레인"],
+            "이도현(STUDIO NOVA) 글그림/여름비 원저/남궁별 글": ["남궁별", "이도현", "여름비"],
+            "새벽사상연구회 기획/박지후 글": ["박지후"], "홍길동 글,그림,채색": ["홍길동"], "Writer, Translator": ["Translator", "Writer"],
+            "윤바다 옮김": [], "최은결 원저/강다인,하윤 공편": ["하윤", "최은결", "강다인"],
+            "오세준,임태호 글/콩선생 그림/권도담 캐릭터": ["콩선생", "권도담", "임태호", "오세준"],
         }
         for line, expected in lines.items():
             with self.subTest(line=line):
                 _, facets = derived_values("yes24", "sample-id", "book", ingest_contributors({}, "yes24", "book", {"author": line}))
                 self.assertEqual(sorted(key for kind, key in facets if kind == "creator"), sorted(expected))
-        for statement in ["지은이: J.K. 롤링 ;그린이: 미나리마 ;옮긴이: 강동혁; 박넷", "옮긴이: 강동혁;지은이: J.K. 롤링", "배창환", "김시내 옮김"]:
+        statements = {
+            "지은이: A.B. 로웰 ;그린이: 루미나 ;옮긴이: 정해솔; 한가람": ["A.B. 로웰", "루미나"],
+            "옮긴이: 정해솔;지은이: A.B. 로웰": ["A.B. 로웰"], "류도윤": ["류도윤"], "윤바다 옮김": [],
+        }
+        for statement, expected in statements.items():
             with self.subTest(statement=statement):
                 _, facets = derived_values("national-library-korea", "sample-id", "book", ingest_contributors({}, "national-library-korea", "book", {"AUTHOR": statement}))
-                self.assertEqual(sorted(key for kind, key in facets if kind == "creator"), sorted(national_library_creators(statement)))
+                self.assertEqual(sorted(key for kind, key in facets if kind == "creator"), sorted(expected))
 
     def test_screen_and_game_filters_follow_roles(self):
         movie, tv, game = (FIXTURE[0], FIXTURE[1], FIXTURE[3])
@@ -98,7 +102,7 @@ class ContributorsContractTests(SimpleTestCase):
                 self.assertEqual(merge_contributors("tmdb", "tv", stored, contributors_patch("tmdb", "tv", invalid)), stored)
         kakao = merge_contributors("kakao-books", "book", None, contributors_patch("kakao-books", "book", FIXTURE[6]["raw"]))
         authors_only = merge_contributors("kakao-books", "book", kakao, contributors_patch("kakao-books", "book", {"authors": ["New Author"]}))
-        self.assertEqual([(item["person"]["name"], item["roles"]) for item in authors_only["people"]["items"]], [("New Author", ["author"]), ("Deborah Smith", ["translator"])])
+        self.assertEqual([(item["person"]["name"], item["roles"]) for item in authors_only["people"]["items"]], [("New Author", ["author"]), ("Clara Wells", ["translator"])])
 
     def test_names_are_gathered_only_within_one_field_of_one_response(self):
         value = response_contributors("kakao-books", "book", {"authors": ["Same Name"], "translators": ["Same Name"]})
@@ -155,22 +159,22 @@ class ContributorsMigrationRulesTests(SimpleTestCase):
         self.assertEqual(names(contributors_payload("tmdb", "tv", migrated)["people"]), ["Show Creator"])
 
     def test_national_library_saved_names_are_reparsed_without_changing_raw(self):
-        raw = {"author": "저자: Tatsuki Fujimoto ;역자: 김시내"}
-        saved = {"creators": ["저자: Tatsuki Fujimoto ;역자: 김시내"]}
+        raw = {"author": "저자: Mizuki Haruno ;역자: 윤바다"}
+        saved = {"creators": ["저자: Mizuki Haruno ;역자: 윤바다"]}
         for source in [raw, {}]:
             with self.subTest(raw=source):
                 metadata = migrate_contributors("national-library-korea", "book", {"raw": source, "normalized": dict(saved)})
-                self.assertEqual(creators(contributors_payload("national-library-korea", "book", metadata)), ["Tatsuki Fujimoto"])
-        self.assertEqual(raw["author"], "저자: Tatsuki Fujimoto ;역자: 김시내")
-        self.assertEqual(saved["creators"], ["저자: Tatsuki Fujimoto ;역자: 김시내"])
+                self.assertEqual(creators(contributors_payload("national-library-korea", "book", metadata)), ["Mizuki Haruno"])
+        self.assertEqual(raw["author"], "저자: Mizuki Haruno ;역자: 윤바다")
+        self.assertEqual(saved["creators"], ["저자: Mizuki Haruno ;역자: 윤바다"])
 
     def yes24_migrated(self, raw):
-        metadata = migrate_contributors("yes24", "book", {"raw": raw, "normalized": {"creators": ["후지모토 타츠키 글", "그림"]}})
+        metadata = migrate_contributors("yes24", "book", {"raw": raw, "normalized": {"creators": ["하루노 미즈키 글", "그림"]}})
         return contributors_payload("yes24", "book", metadata)
 
     def test_yes24_saved_creators_are_reparsed_with_their_roles(self):
         people = self.yes24_migrated({})["people"]
-        self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in people["items"]], [("후지모토 타츠키", ["writer", "artist"], "author")])
+        self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in people["items"]], [("하루노 미즈키", ["writer", "artist"], "author")])
         self.assertEqual(people["sources"], {"author": "unknown"})
 
     def test_yes24_fresh_author_line_wins_even_without_a_creator(self):
