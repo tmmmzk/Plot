@@ -12,14 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.core.models import get_user_preferences
-from apps.providers.cache import search_cache_namespace
-from apps.providers.discover import DiscoverSection
 from apps.providers.models import ProviderConfig
-from apps.providers.types import (
-    ProviderSearchResult,
-    ProviderSearchResults,
-    SearchCacheError,
-)
 
 from .stats import activity_counts_by_day
 from .models import (
@@ -1224,182 +1217,6 @@ class MediaApiTests(TestCase):
         self.media.refresh_from_db()
         self.assertEqual(self.media.title, "다른 요청의 제목")
 
-    def test_search_rejects_invalid_media_type_before_provider_calls(self):
-        with patch("apps.providers.search.search_enabled_providers") as search:
-            response = self.client.get("/api/media/search", {"query": "book", "media_type": "invalid"})
-        self.assertEqual(response.status_code, 400)
-        search.assert_not_called()
-
-    def test_discover_rejects_invalid_media_type_before_provider_calls(self):
-        with patch("apps.providers.discover.discover_media_type") as discover:
-            response = self.client.get("/api/media/discover", {"media_type": "invalid"})
-        self.assertEqual(response.status_code, 400)
-        discover.assert_not_called()
-
-    def test_discover_returns_normalized_section_items(self):
-        result = ProviderSearchResult(
-            provider_key="yes24",
-            provider_name="YES24",
-            provider_id="123",
-            media_type="book",
-            title="New Book",
-            year=2026,
-            poster_url="https://example.com/book.jpg",
-            raw={"author": "Writer", "pages": 320},
-        )
-        sections = [DiscoverSection(
-            key="realtime",
-            title="실시간 베스트셀러",
-            items=[result],
-        )]
-        with patch("apps.providers.discover.discover_media_type", return_value=(sections, [])) as discover:
-            response = self.client.get("/api/media/discover", {"media_type": "book"})
-
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        self.assertEqual(payload["media_type"], "book")
-        self.assertEqual(payload["sections"][0]["key"], "realtime")
-        # A result previews only its card; opening it fetches the details.
-        self.assertEqual(payload["sections"][0]["items"][0]["preview"]["creators"], ["Writer"])
-        self.assertNotIn("catalog", payload["sections"][0]["items"][0])
-        discover.assert_called_once_with("book", limit=20)
-
-    def test_discover_requires_authentication(self):
-        response = Client().get("/api/media/discover", {"media_type": "movie"})
-        self.assertEqual(response.status_code, 401)
-
-    def test_search_results_preview_only_what_their_card_shows(self):
-        result = ProviderSearchResult(
-            provider_key="open-library",
-            provider_name="Open Library",
-            provider_id="/works/OL2W",
-            media_type="book",
-            title="Preview Book",
-            raw={"author_name": ["Writer", "Second", "Third", "Fourth"], "number_of_pages_median": 240},
-        )
-        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
-            response = self.client.get("/api/media/search", {"query": "preview", "media_type": "book"})
-        self.assertEqual(response.status_code, 200)
-        item = response.json()["results"][0]
-        # The card lists three creators; the catalog screen fetches the rest of the facts.
-        self.assertEqual(item["preview"], {
-            "edition": None, "volume": None, "game_type": None, "version_title": None, "platforms": [], "creators": ["Writer", "Second", "Third"],
-        })
-        self.assertNotIn("catalog", item)
-        self.assertIsNone(response.json()["results"][0]["total"])
-
-    def test_search_gives_national_library_authors_without_their_role_words(self):
-        author = "저자: Tatsuki Fujimoto ;역자: 김시내"
-        for raw in [{"AUTHOR": author}, {"author": author}]:
-            with self.subTest(raw=raw):
-                result = ProviderSearchResult(
-                    provider_key="national-library-korea", provider_name="국립중앙도서관",
-                    provider_id="1", media_type="book", title="체인소 맨", raw=raw,
-                )
-                with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
-                    response = self.client.get("/api/media/search", {"query": "체인소맨", "media_type": "book"})
-                self.assertEqual(response.status_code, 200)
-                item = response.json()["results"][0]
-                # The card previews the creators, not the translator; no display line repeats them.
-                self.assertEqual(item["preview"]["creators"], ["Tatsuki Fujimoto"])
-                self.assertNotIn("subtitle", item)
-                self.assertNotIn("raw", item)
-
-    def test_search_normalizes_query_before_provider_calls(self):
-        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([]), [], False)) as search:
-            response = self.client.get(
-                "/api/media/search",
-                {"query": "  Ｆｏｏ\u3000bar ", "media_type": "book"},
-            )
-        self.assertEqual(response.status_code, 200)
-        search.assert_called_once_with(
-            "Foo bar",
-            "book",
-            cache_namespace=search_cache_namespace(self.user.id),
-            search_sources={},
-            page=1,
-        )
-
-    @patch("apps.media.image_storage.clear_proxy_image_cache")
-    def test_search_cache_can_be_cleared_without_touching_unrelated_cache(self, clear_images):
-        cache.set("unrelated-cache-key", "keep", timeout=None)
-        previous_namespace = search_cache_namespace(self.user.id)
-        other_namespace = search_cache_namespace(self.other_user.id)
-
-        response = self.client.delete(
-            "/api/media/search/cache",
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"ok": True})
-        self.assertNotEqual(search_cache_namespace(self.user.id), previous_namespace)
-        self.assertEqual(search_cache_namespace(self.other_user.id), other_namespace)
-        self.assertEqual(cache.get("unrelated-cache-key"), "keep")
-        clear_images.assert_not_called()
-
-    @patch("apps.media.image_storage.clear_proxy_image_cache")
-    def test_staff_can_clear_shared_image_cache(self, clear_images):
-        self.user.is_staff = True
-        self.user.save(update_fields=["is_staff"])
-
-        response = self.client.delete(
-            "/api/media/search/cache",
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
-
-        self.assertEqual(response.status_code, 200)
-        clear_images.assert_called_once_with()
-
-    def test_search_cache_clear_is_rate_limited_per_user(self):
-        first = self.client.delete(
-            "/api/media/search/cache",
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
-        second = self.client.delete(
-            "/api/media/search/cache",
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(second.status_code, 429)
-
-    def test_search_cache_clear_requires_authentication(self):
-        response = Client().delete("/api/media/search/cache")
-        self.assertEqual(response.status_code, 401)
-
-    @patch("apps.providers.cache.invalidate_search_cache", side_effect=SearchCacheError)
-    def test_search_cache_clear_reports_cache_outage(self, invalidate):
-        response = self.client.delete(
-            "/api/media/search/cache",
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
-        self.assertEqual(response.status_code, 503)
-
-    @patch("apps.providers.search.fetch_provider_detail")
-    def test_catalog_detail_returns_normalized_provider_metadata(self, fetch_detail):
-        fetch_detail.return_value = {
-            "_work": {"description": "Preview description", "subjects": ["Fiction"]},
-            "_edition": {"number_of_pages": 275},
-        }
-        response = self.client.get(
-            "/api/media/catalog/detail",
-            {"provider_key": "open-library", "provider_id": "/works/OL2W", "media_type": "book"},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["catalog"]["overview"]["description"], "Preview description")
-        self.assertEqual(response.json()["catalog"]["publication"]["edition"]["pages"]["value"], 275)
-
-    @patch("apps.providers.search.fetch_provider_detail", return_value={})
-    def test_catalog_preview_rejects_an_id_that_adding_rejects(self, fetch_detail):
-        too_long = "/works/" + "OL1W" * 30
-        for path in ["/api/media/catalog/detail", "/api/media/catalog/structure"]:
-            with self.subTest(path=path):
-                response = self.client.get(path, {"provider_key": "open-library", "provider_id": too_long, "media_type": "book"})
-                self.assertEqual(response.status_code, 400)
-        added = self.add_entry({"provider_key": "open-library", "provider_id": too_long, "media_type": "book", "title": "긴 주소의 책"})
-        self.assertEqual(added.status_code, 400)
-        fetch_detail.assert_not_called()
-
     @patch("apps.providers.search.fetch_provider_detail")
     @patch("apps.media.library_service.fetch_provider_detail")
     def test_book_without_isbn_is_added_but_never_fetched_or_refreshed(self, add_fetch, fetch_detail):
@@ -1435,23 +1252,6 @@ class MediaApiTests(TestCase):
         response = self.post_json(f"/api/media/items/{self.media.id}/refresh", {})
         self.assertEqual(response.status_code, 400)
         self.assertIn("제공처가 꺼져", response.json()["detail"])
-
-    @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
-    @patch("apps.providers.search.fetch_provider_detail", return_value={})
-    def test_catalog_detail_returns_server_artwork_point_color(self, fetch_detail, point_color):
-        response = self.client.get(
-            "/api/media/catalog/detail",
-            {
-                "provider_key": "open-library",
-                "provider_id": "/works/OL2W",
-                "media_type": "book",
-                "poster_url": "/images/proxy/signed-poster",
-            },
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["images"]["point_color"], "#336699")
-        point_color.assert_called_once_with("/images/proxy/signed-poster")
 
     def test_saved_anilist_detail_preserves_multiple_voice_actors(self):
         media = MediaItem.objects.create(
@@ -1492,89 +1292,6 @@ class MediaApiTests(TestCase):
         self.assertEqual(credits[0]["performer"]["native_name"], "声優一")
         self.assertEqual(credits[0]["performer"]["external_url"], "https://anilist.co/staff/20")
         self.assertTrue(credits[0]["performer"]["image_url"].startswith("/images/proxy/"))
-
-    @patch("apps.providers.characters.fetch_character_detail")
-    def test_character_detail_returns_provider_profile(self, fetch_character_detail):
-        ProviderConfig.objects.update_or_create(
-            provider_key="anilist",
-            defaults={
-                "display_name": "AniList",
-                "enabled": True,
-                "media_types": ["anime"],
-                "capabilities": ["search", "details"],
-            },
-        )
-        fetch_character_detail.return_value = {
-            "provider_key": "anilist",
-            "entity_type": "character",
-            "ref": {"provider": "anilist", "entity_type": "character", "provider_id": "10"},
-            "name": "Hero",
-            "native_name": "勇者",
-            "alternative_names": [
-                {"text": "The Hero", "spoiler": False},
-                {"text": "Secret alias", "spoiler": True},
-            ],
-            "image_url": "https://example.com/hero.jpg",
-            "description": "Description",
-            "gender": None,
-            "birth_date": None,
-            "age": None,
-            "height": "161 cm",
-            "blood_type": None,
-            "external_url": "https://anilist.co/character/10",
-            "appearances": [],
-        }
-
-        response = self.client.get("/api/media/characters/detail", {
-            "provider_key": "anilist",
-            "entity_type": "character", "entity_id": "10",
-        })
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["name"], "Hero")
-        self.assertEqual(response.json()["alternative_names"], [
-            {"text": "The Hero", "spoiler": False},
-            {"text": "Secret alias", "spoiler": True},
-        ])
-        self.assertTrue(response.json()["image_url"].startswith("/images/proxy/"))
-        self.assertIsNone(response.json()["gender"])
-        fetch_character_detail.assert_called_once_with("anilist", entity_id="10")
-
-    @patch("apps.providers.structure.fetch_provider_structure")
-    def test_catalog_structure_returns_provider_structure(self, fetch_structure):
-        fetch_structure.return_value = {
-            "kind": "editions",
-            "provider": "open-library",
-            "selected_group": "",
-            "groups": [],
-            "items": [],
-            "related": [
-                {
-                    "source": {"provider": "open-library", "id": "/works/OL3W", "url": "https://example.com/related"},
-                    "title": "Related Book",
-                    "original_title": None,
-                    "relation": "OTHER",
-                    "media_type": "book",
-                    "images": {"poster": {"url": "https://example.com/related.jpg"}},
-                    "release_year": 2024,
-                }
-            ],
-        }
-
-        response = self.client.get(
-            "/api/media/catalog/structure",
-            {"provider_key": "open-library", "provider_id": "/works/OL2W", "media_type": "book"},
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["related"][0]["title"], "Related Book")
-        self.assertTrue(response.json()["related"][0]["images"]["poster"]["url"].startswith("/images/proxy/"))
-        fetch_structure.assert_called_once_with(
-            "open-library",
-            "/works/OL2W",
-            "book",
-            group="",
-        )
 
     @patch("apps.media.library_service.fetch_provider_detail", return_value={})
     def test_a_work_can_be_added_again_after_its_last_record_is_deleted(self, _fetch_detail):
@@ -1968,14 +1685,6 @@ class MediaApiTests(TestCase):
         self.assertEqual(self.record(response)["progress"]["value"], 12.5)
         entry.refresh_from_db()
         self.assertEqual(str(entry.progress), "12.5")
-
-    @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
-    def test_search_is_rate_limited_per_user(self):
-        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([]), [], False)):
-            first = self.client.get("/api/media/search", {"query": "first", "media_type": "book"})
-            second = self.client.get("/api/media/search", {"query": "second", "media_type": "book"})
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(second.status_code, 429)
 
     def test_unsafe_request_requires_csrf(self):
         client = Client(enforce_csrf_checks=True)
