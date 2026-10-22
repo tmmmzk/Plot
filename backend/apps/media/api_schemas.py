@@ -113,6 +113,8 @@ class LibraryClassificationOut(Schema):
 class ItemSourceOut(SourceOut):
     # Whether the provider's detail lookup takes this ID; book IDs without an ISBN cannot be refreshed.
     supports_refresh: bool
+    # Whether the provider's score can be read in detail (`GET /catalog/rating`).
+    supports_rating: bool
 
 
 class CatalogImagesOut(SummaryImagesOut):

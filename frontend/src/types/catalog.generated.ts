@@ -427,6 +427,8 @@ export interface components {
             id: string;
             /** Provider */
             provider: string;
+            /** Supports Rating */
+            supports_rating: boolean;
             /** Supports Refresh */
             supports_refresh: boolean;
             /** Url */
