@@ -1,7 +1,7 @@
 import { faCheck, faStar, faXmark } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { updateTracking } from "../../api/library";
 import { IconButton, Notice } from "../../components/ui";
@@ -11,6 +11,7 @@ import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/nu
 import { applyTrackingChange } from "../../lib/trackingCache";
 import type { TrackingRecord } from "../../types/library";
 import heroStyles from "./detail-hero.module.css";
+import { HeroPopover, type HeroPopoverPanel, useHeroPopover } from "./HeroPopover";
 
 const STAR_COUNT = 10;
 const STEP = 0.5;
@@ -19,74 +20,19 @@ type StarsStyle = CSSProperties & { "--score-fill": string };
 
 /** The personal score card in the hero; with a record it opens the stars that change the latest record's score. */
 export function PersonalScoreCard({ record }: { record: TrackingRecord | null }) {
-  // Mounted first and opened a frame later, then closed before it unmounts, so it can move both ways.
-  const [popoverMounted, setPopoverMounted] = useState(false);
-  const [popoverOpen, setPopoverOpen] = useState(false);
   // The score the stars point at or hold, shown on the card until it is saved or dropped.
   const [preview, setPreview] = useState<number | null>(null);
-  const popoverId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popover = useHeroPopover(() => setPreview(null));
   const value = <ScoreValue score={preview ?? record?.score ?? null} />;
-
-  useEffect(() => {
-    if (!popoverMounted) return;
-    const frame = window.requestAnimationFrame(() => setPopoverOpen(true));
-    return () => window.cancelAnimationFrame(frame);
-  }, [popoverMounted]);
-
-  useEffect(() => {
-    if (!popoverOpen) return;
-    const closeOutside = (event: globalThis.PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) close(false);
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
-  }, [popoverOpen]);
-
-  function close(restoreFocus: boolean) {
-    setPopoverOpen(false);
-    setPreview(null);
-    if (restoreFocus) buttonRef.current?.focus();
-  }
-  const toggle = () => {
-    if (popoverOpen) close(false);
-    else if (popoverMounted) setPopoverOpen(true);
-    else setPopoverMounted(true);
-  };
 
   if (!record) return <span className={cx(heroStyles.scoreCard, heroStyles.personal)}>{value}</span>;
   return (
-    <div
-      className={heroStyles.personalScore}
-      ref={rootRef}
-      onBlur={(event) => {
-        // Only focus that lands elsewhere closes it. A click on a button that takes no focus, as in Safari,
-        // leaves no target, and the pointer handler already closes it for clicks outside.
-        const next = event.relatedTarget;
-        if (popoverOpen && next && !event.currentTarget.contains(next)) close(false);
-      }}
-    >
-      <button
-        aria-controls={popoverMounted ? popoverId : undefined}
-        aria-expanded={popoverOpen}
-        aria-haspopup="dialog"
-        className={cx(heroStyles.scoreCard, heroStyles.personal)}
-        ref={buttonRef}
-        type="button"
-        onClick={toggle}
-      >
+    <div className={heroStyles.scoreAnchor} {...popover.root}>
+      <button className={cx(heroStyles.scoreCard, heroStyles.personal)} {...popover.button}>
         {value}
       </button>
-      {popoverMounted && (
-        <ScorePopover
-          id={popoverId}
-          open={popoverOpen}
-          record={record}
-          onClose={close}
-          onClosed={() => setPopoverMounted(false)}
-          onPreview={setPreview}
-        />
+      {popover.mounted && (
+        <ScorePopover panel={popover.panel} record={record} onPreview={setPreview} />
       )}
     </div>
   );
@@ -122,23 +68,12 @@ function ScoreValue({ score }: { score: number | null }) {
  * or the arrow keys only choose a score; the check button or Enter saves it, so trying a few scores leaves one
  * score change in the activity rather than one per try.
  */
-function ScorePopover({
-  id,
-  onClose,
-  onClosed,
-  onPreview,
-  open,
-  record
-}: {
-  id: string;
-  // `restoreFocus` is false when the person clicked somewhere else, which keeps the focus they moved.
-  onClose: (restoreFocus: boolean) => void;
-  // The closing motion ended, so the popover can leave the page.
-  onClosed: () => void;
+function ScorePopover({ onPreview, panel, record }: {
   onPreview: (score: number | null) => void;
-  open: boolean;
+  panel: HeroPopoverPanel;
   record: TrackingRecord;
 }) {
+  const { onClose, open } = panel;
   const queryClient = useQueryClient();
   const starsRef = useRef<HTMLDivElement>(null);
   // `hover` follows the mouse and goes when it leaves; `choice` stays until it is saved or the popover reopens.
@@ -200,23 +135,7 @@ function ScorePopover({
   };
 
   return (
-    <div
-      aria-busy={mutation.isPending || undefined}
-      aria-hidden={!open}
-      aria-label="내 평점 매기기"
-      className={cx(heroStyles.scorePopover, open && heroStyles.open)}
-      id={id}
-      role="dialog"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !mutation.isPending) {
-          event.preventDefault();
-          onClose(true);
-        }
-      }}
-      onTransitionEnd={(event) => {
-        if (!open && event.currentTarget === event.target && event.propertyName === "transform") onClosed();
-      }}
-    >
+    <HeroPopover busy={mutation.isPending} closeDisabled={mutation.isPending} label="내 평점 매기기" panel={panel}>
       <div className={heroStyles.scorePopoverRow}>
         <div
           aria-disabled={mutation.isPending || undefined}
@@ -282,6 +201,6 @@ function ScorePopover({
         </span>
       </div>
       {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
-    </div>
+    </HeroPopover>
   );
 }

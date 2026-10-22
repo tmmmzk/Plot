@@ -221,12 +221,12 @@
   white-space: nowrap;
 }
 
-button.scoreCard.personal:hover,
-button.scoreCard.personal[aria-expanded="true"] {
+button.scoreCard:hover,
+button.scoreCard[aria-expanded="true"] {
   background: rgb(var(--panel-rgb) / 0.82);
 }
 
-button.scoreCard.personal[aria-expanded="true"] {
+button.scoreCard[aria-expanded="true"] {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
@@ -269,7 +269,7 @@ button.scoreCard.personal[aria-expanded="true"] {
   font-weight: 500;
 }
 
-.personalScore {
+.scoreAnchor {
   position: relative;
   display: grid;
 }
@@ -574,8 +574,8 @@ button.scoreCard.personal[aria-expanded="true"] {
     margin-top: 2px;
   }
 
-  /* The cards share the line, so the stars span the whole line under them, wherever the personal card sits. */
-  .personalScore {
+  /* The cards share the line, so a card's popover spans the whole line under them, wherever its card sits. */
+  .scoreAnchor {
     position: static;
   }
 
