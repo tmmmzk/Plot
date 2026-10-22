@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { afterEach, describe, expect, test, vi } from "vitest";
+
+import { ApiError, apiFetch } from "../src/api/client";
+
+// The server's contract snapshot; the client's marker is generated from it.
+const snapshot: { info: { version: string } } = JSON.parse(readFileSync(join(import.meta.dirname, "../../backend/apps/media/catalog_contract.openapi.json"), "utf8"));
+
+function server(answer: (path: string, init: RequestInit) => Promise<Response> | Response) {
+  const fetch = vi.fn(async (path: string, init: RequestInit = {}) => answer(path, init));
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+// A fetch that only ends when its request is aborted, as a slow server's would.
+const untilAborted = (signal?: AbortSignal | null) => new Promise<never>((_, reject) => {
+  if (signal?.aborted) reject(signal.reason);
+  else signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+});
+const rejection = (pending: Promise<unknown>) => pending.then(() => { throw new Error("거절되지 않음"); }, (error: unknown) => error);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.cookie = "csrftoken=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+});
+
+describe("API 오류", () => {
+  test("필드 검증 오류 → 메시지와 필드별 메시지", async () => {
+    server(() => json({ detail: [{ loc: ["body", "email"], msg: "올바른 이메일을 입력해 주세요" }] }, 422));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ message: "올바른 이메일을 입력해 주세요", fields: { email: ["올바른 이메일을 입력해 주세요"] } });
+  });
+
+  test.each([
+    ["빈 400", new Response("", { status: 400 }), /요청 내용을 확인해 주세요/],
+    ["호스트 거부", new Response("<html>DisallowedHost: Invalid HTTP_HOST header</html>", { status: 400 }), /호스트 설정/]
+  ])("%s → 그에 맞는 안내", async (_, response, message) => {
+    server(() => response);
+    await expect(apiFetch("/api/test")).rejects.toThrow(message);
+  });
+
+  test("빈 성공 응답 → undefined", async () => {
+    server(() => new Response("", { status: 200 }));
+    await expect(apiFetch("/api/test")).resolves.toBeUndefined();
+  });
+
+  test("JSON이 아닌 성공 응답 → 응답 형식 오류", async () => {
+    server(() => new Response("not-json", { status: 200 }));
+    await expect(apiFetch("/api/test")).rejects.toThrow(/응답 형식/);
+  });
+});
+
+describe("계약 표식", () => {
+  const message = "새 버전이 배포되었습니다. 페이지를 새로고침해 주세요.";
+
+  test.each(["GET", "PATCH"])("%s → 서버 스냅숏의 계약 버전을 보냄", async (method) => {
+    document.cookie = "csrftoken=test-csrf";
+    const fetch = server(() => json({ detail: message, code: "contract_mismatch" }, 409));
+    await rejection(apiFetch("/api/media/library/1", { method }));
+    expect(new Headers(fetch.mock.calls[0][1]?.headers).get("X-Plot-Catalog-Contract")).toBe(snapshot.info.version);
+  });
+
+  test("계약 불일치 409 → 계약 오류", async () => {
+    server(() => json({ detail: message, code: "contract_mismatch" }, 409));
+    await expect(apiFetch("/api/media/library/1")).rejects.toMatchObject({ status: 409, code: "contract_mismatch", message });
+  });
+
+  test("다른 409 → 계약 오류 아님", async () => {
+    server(() => json({ detail: "작품이 변경되었습니다" }, 409));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 409, code: undefined });
+  });
+});
+
+describe("취소와 시간 제한", () => {
+  test("호출자 취소 → AbortError 그대로", async () => {
+    server((_, init) => untilAborted(init.signal));
+    const controller = new AbortController();
+    const cancelled = apiFetch("/api/test", { signal: controller.signal }, 100);
+    controller.abort();
+    await expect(cancelled).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  test("시간 제한 → 408 API 오류", async () => {
+    server((_, init) => untilAborted(init.signal));
+    await expect(apiFetch("/api/test", {}, 1)).rejects.toMatchObject({ status: 408 });
+  });
+
+  test("CSRF 준비 중 시간 제한 → 408 API 오류", async () => {
+    server((_, init) => untilAborted(init.signal));
+    await expect(apiFetch("/api/test", { method: "POST" }, 1)).rejects.toMatchObject({ status: 408 });
+  });
+
+  const phases = ["보내기 전", "CSRF 준비", "응답 대기", "본문 읽기"] as const;
+  test.each(phases.flatMap((phase) => [[phase, "Error"], [phase, "문자열"]] as const))("%s 중 사용자 사유(%s)로 취소 → AbortError", async (phase, reasonKind) => {
+    const reason = reasonKind === "Error" ? new Error("화면 이동") : "화면 이동";
+    const controller = new AbortController();
+    let reached!: () => void;
+    const started = new Promise<void>((resolve) => { reached = resolve; });
+    const fetch = server((_, init) => {
+      reached();
+      if (phase === "본문 읽기") return { ok: true, status: 200, text: () => untilAborted(init.signal) } as unknown as Response;
+      return untilAborted(init.signal);
+    });
+    if (phase === "보내기 전") controller.abort(reason);
+    const pending = rejection(apiFetch("/api/test", { method: phase === "CSRF 준비" ? "POST" : "GET", signal: controller.signal }));
+    if (phase !== "보내기 전") {
+      await started;
+      controller.abort(reason);
+    }
+    const error = await pending;
+    expect(error).toMatchObject({ name: "AbortError" });
+    expect(error).not.toBeInstanceOf(ApiError);
+    // An already aborted request still reaches fetch, which rejects at once.
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual([phase === "CSRF 준비" ? "/api/auth/csrf" : "/api/test"]);
+  });
+});
