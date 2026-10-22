@@ -14,6 +14,11 @@ import type { ProviderRating } from "../../types/media";
 import heroStyles from "./detail-hero.module.css";
 import { HeroPopover, type HeroPopoverPanel, useHeroPopover } from "./HeroPopover";
 
+// Both catalog and library works identify their provider's rating the same way.
+export type ProviderScoreWork = Pick<MediaItem, "media_type"> & {
+  source: Pick<MediaItem["source"], "provider" | "id" | "supports_rating">;
+};
+
 // The chart library loads only when a popover first shows the spread.
 const HoverBars = lazy(() => import("../../components/charts/HoverBars"));
 const DISTRIBUTION_HEIGHT = 110;
@@ -21,7 +26,7 @@ const DISTRIBUTION_HEIGHT = 110;
 const compactCount = new Intl.NumberFormat("ko-KR", { notation: "compact", maximumFractionDigits: 1 });
 
 /** The provider's score card in the hero; for a provider that tells more, it opens how its users scored the work. */
-export function ProviderScoreCard({ item, score }: { item: MediaItem; score: number | null }) {
+export function ProviderScoreCard({ item, score }: { item: ProviderScoreWork; score: number | null }) {
   const source = getProviderName(item.source.provider);
   const popover = useHeroPopover();
   const value = <>
@@ -40,7 +45,7 @@ export function ProviderScoreCard({ item, score }: { item: MediaItem; score: num
   );
 }
 
-function RatingPopover({ item, panel, source }: { item: MediaItem; panel: HeroPopoverPanel; source: string }) {
+function RatingPopover({ item, panel, source }: { item: ProviderScoreWork; panel: HeroPopoverPanel; source: string }) {
   const panelRef = useRef<HTMLDivElement>(null);
   // Asked only once the card opens, so a detail screen alone costs the provider nothing.
   const query = useQuery({

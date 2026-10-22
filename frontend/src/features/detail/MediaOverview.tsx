@@ -7,7 +7,7 @@ import { getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions"
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import type { MediaItem, TrackingRecord } from "../../types/library";
+import type { MediaItem } from "../../types/library";
 import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { DetailSection, IconButton, OverflowText, Tooltip } from "../../components/ui";
@@ -17,8 +17,7 @@ import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 import galleryStyles from "./detail-gallery.module.css";
-import { PersonalScoreCard } from "./PersonalScoreCard";
-import { ProviderScoreCard } from "./ProviderScoreCard";
+import { ProviderScoreCard, type ProviderScoreWork } from "./ProviderScoreCard";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
 
@@ -284,12 +283,12 @@ export function RelatedMediaRail({
 }
 
 export function HeroScoreSummary({
-  item,
-  record
+  children,
+  item
 }: {
-  item: MediaItem;
-  // The latest record, whose score the personal card shows and edits.
-  record: TrackingRecord | null;
+  // A library work's personal card, after the provider's.
+  children?: ReactNode;
+  item: ProviderScoreWork & Pick<MediaItem, "catalog">;
 }) {
   const rating = item.catalog.overview?.rating;
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
@@ -297,7 +296,7 @@ export function HeroScoreSummary({
     <div aria-label="점수 및 기록" className={heroStyles.scores}>
       {/* A provider that tells more keeps its card without an average, as before a work airs, for its spread and rankings. */}
       {(communityScore !== null || item.source.supports_rating) && <ProviderScoreCard item={item} score={communityScore} />}
-      <PersonalScoreCard record={record} />
+      {children}
     </div>
   );
 }

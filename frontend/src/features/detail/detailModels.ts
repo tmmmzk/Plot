@@ -91,8 +91,10 @@ export function createCatalogDetailModel({ detail, initialSeason, library, prefe
   const existing = findCatalogEntry(result, library);
   // The result only previews its card, so the screen shows the work's details once they arrive.
   const catalog = detail?.catalog ?? emptyCatalog;
-  const enrichedResult: SearchResult & { catalog: Catalog } = {
+  const enrichedResult: SearchResult & { catalog: Catalog; source: CatalogDetail["source"] } = {
     ...result,
+    // Without details the screen cannot tell whether the provider scores the work in detail.
+    source: { ...result.source, supports_rating: detail?.source.supports_rating ?? false },
     release_year: detail?.release_year !== undefined ? detail.release_year : result.release_year,
     original_title: detail?.original_title ?? result.original_title,
     // The details see more of the work than a search result, so their category is the one adding gets.
