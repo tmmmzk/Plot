@@ -14,7 +14,7 @@
 
 | 문서 | 상태 |
 | --- | --- |
-| [테스트 정리](plans/test-cleanup-plan.md) | 프론트 러너를 Vitest로 바꾸며 단위·통합 테스트 정리 → 백엔드 테스트 정리 → 브라우저 테스트 보강 |
+| [테스트 정리](plans/test-cleanup-plan.md) | 프론트는 Vitest로 옮기며 끝남(#193–#200). 백엔드 테스트 정리 → 브라우저 테스트 보강 |
 | [통계와 Replay](plans/stats-plan.md) | 통계 일원화와 연간 화면은 v0.21.0에서 끝남. 카드 보기 → 공유 이미지 |
 | [스마트 리스트](plans/smart-lists-plan.md) | 공유 공개 범위·추천 템플릿 연결과 선택 정리만 남음 |
 | [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 구현한 검증 범위. 리스트 추가·제거·이동 검증 남음 |
