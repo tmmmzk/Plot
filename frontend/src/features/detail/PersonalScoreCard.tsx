@@ -1,4 +1,4 @@
-import { faCheck, faStar, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faStar, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
@@ -172,20 +172,21 @@ function ScorePopover({ onPreview, panel, record }: {
             </span>
           ))}
         </div>
-        {/* One fixed slot, so the stars stay put when the check takes the clear button's place. */}
+        {/* One fixed slot, so the stars stay put when the check takes the clear button's place. Without a score
+            to clear, the check waits there unlit until a score is chosen. */}
         <span className={heroStyles.scoreAction}>
-          {choice !== null ? (
+          {choice !== null || record.score === null ? (
             // No spinner: a save takes a moment, and a spinner would only flicker before the popover closes.
             <IconButton
               className={heroStyles.scoreConfirm}
-              disabled={mutation.isPending}
+              disabled={choice === null || mutation.isPending}
               label="점수 저장"
               title="점수 저장"
-              onClick={() => save(choice)}
+              onClick={() => choice !== null && save(choice)}
             >
               <FontAwesomeIcon icon={faCheck} />
             </IconButton>
-          ) : record.score !== null && (
+          ) : (
             <IconButton
               className={heroStyles.scoreClear}
               disabled={mutation.isPending}
@@ -193,7 +194,7 @@ function ScorePopover({ onPreview, panel, record }: {
               title="점수 지우기"
               onClick={() => save(null)}
             >
-              <FontAwesomeIcon icon={faXmark} />
+              <FontAwesomeIcon icon={faTrashCan} />
             </IconButton>
           )}
         </span>

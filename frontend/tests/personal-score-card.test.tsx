@@ -95,6 +95,15 @@ describe("내 평점 팝오버", () => {
     expect(updateTracking).not.toHaveBeenCalled();
   });
 
+  test("점수 없음 → 저장 버튼은 고르기 전까지 꺼져 있고 지우기 없음", async () => {
+    const { stars } = await openCard({ ...watched, score: null });
+    const save = screen.getByRole("button", { name: "점수 저장" });
+    expect(save).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "점수 지우기" })).not.toBeInTheDocument();
+    press(stars, 95);
+    expect(save).toBeEnabled();
+  });
+
   test("고른 점수 없이 지우기 → 점수 비움", async () => {
     await openCard();
     expect(screen.queryByRole("button", { name: "점수 저장" })).not.toBeInTheDocument();
