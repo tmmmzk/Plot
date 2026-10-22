@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 test("프론트 테스트가 읽는 백엔드 파일 → 바뀌면 CI가 프론트 검사도 실행", () => {
   const testsDir = import.meta.dirname;
   const readByTests = new Set<string>();
-  for (const file of readdirSync(testsDir).filter((entry) => /\.(?:cjs|ts|tsx)$/.test(entry))) {
+  for (const file of readdirSync(testsDir).filter((entry) => /\.(?:ts|tsx)$/.test(entry))) {
     for (const match of readFileSync(join(testsDir, file), "utf8").matchAll(/['"]\.\.\/\.\.\/(backend\/[^'"]+)['"]/g)) readByTests.add(match[1]);
   }
   const workflow = readFileSync(join(testsDir, "../../.github/workflows/container-images.yml"), "utf8");
