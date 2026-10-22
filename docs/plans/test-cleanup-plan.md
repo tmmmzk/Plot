@@ -15,7 +15,7 @@
 
 1. **기반**: Vitest·jsdom·Testing Library 설치, `npm test`·lint·타입 검사에 새 테스트 포함. 옮기는 동안 기존 로더 테스트도 함께 돈다. `korean`, `replay-sun`, `personal-score-card`를 먼저 옮겨 방식을 정함
 2. **상세·작품 정보**: `detail-models`, `media-metadata`, `character-presentation`, `publication`, `season-overview`, `media-artwork-dialog`, `poster-summary`. 작품 정보 칸 행(`detail-rows`), 검색 요약(`search-result-summary`), 출연진 화면(`character-section`), 부분 날짜(`format`)를 따로 나눔. 백엔드 실제 샘플(`catalog_*.fixture.json`)을 읽지 않음
-3. **기록**: `tracking-edit-dialog`, `tracking-cache`, `timeline`, `leaving-items`, `ordered-save`
+3. **기록**: `tracking-edit-dialog`, `tracking-cache`, `timeline`, `leaving-items`, `ordered-save`. 활동 문구(`activity-text`)와 히트맵 주 수(`activity-heatmap`)를 `timeline`에서 나눔
 4. **리스트·검색·홈**: `smart-list-rules`, `list-save-retry`, `shared-list`, `search-pagination`, `home-sections`, `catalog-addition`, `query-cache`
 5. **설정·계정**: `admin-users`, `setup`, `auth-session`, `auth-poster-selection`, `notification-settings`, `preferences`, `image-processing`, `api-client`
 6. **앱 뼈대·공용 부품·통계**: `dialog-presence`, `tooltip`, `overlay`, `navigation-menu`, `app-navigation`, `routing`, `not-found`, `stats`, `module-boundaries`, `ci-shared-files`
