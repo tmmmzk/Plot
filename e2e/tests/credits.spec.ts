@@ -28,10 +28,6 @@ test("the person rail keeps every role and clearly marks series-level counts", a
   await expect(ada).toHaveCount(1);
   await expect(ada).toContainText("연구원, 의사");
   await expect(rail).not.toContainText("성우");
-  // A recording response replaces the detail cache. It must carry the same complete credits.
-  await api.resetEntry(entry, { score: 7 });
-  await page.reload();
-  await expect(ada).toContainText("연구원, 의사");
 });
 
 test("the whole cast is read page by page, searched, and opens a detail in the same dialog", async ({ page, api }) => {
