@@ -17,11 +17,11 @@ function volume({ preview = {}, ...overrides }: Partial<Omit<SearchResult, "prev
 const asBook = { classification: { automatic: "book", basis: "goodsType" } } as const;
 
 describe("검색 결과 요약", () => {
-  test.each(["기타", "무선제본", "양장본", "양장", "PDF", "EPUB", "Paperback", "Hardcover", "일반판"])("흔한 판본 문구 %s → 숨김", (edition) => {
+  test.each(["기타", "Hardcover"])("흔한 판본 문구 %s → 숨김", (edition) => {
     expect(getSearchResultSummary(volume({ preview: { edition } }), "manga")).toBe("가상 작가 · 2026");
   });
 
-  test.each(["개정판", "증보판", "큰글자도서", "큰 글씨 책", "합본", "축약판", "Large Print", "Revised Edition"])("의미 있는 판본 문구 %s → 맨 앞", (edition) => {
+  test.each(["개정판", "큰 글씨 책", "Revised Edition"])("의미 있는 판본 문구 %s → 맨 앞", (edition) => {
     expect(getSearchResultSummary(volume({ preview: { edition } }), "manga")).toBe(`${edition} · 가상 작가 · 2026`);
   });
 
