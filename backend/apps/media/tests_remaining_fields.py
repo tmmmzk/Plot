@@ -321,7 +321,7 @@ class RemainingFieldMigrationTests(TransactionTestCase):
     def test_display_lines_go_only_for_version_one_titles(self):
         MediaItem = self.migrate("0046_structure_values").get_model("media", "MediaItem")
         moved = MediaItem.objects.create(title="책", slug="title-v1", media_type="book", primary_provider="yes24", primary_provider_id="1",
-                                         metadata={"contract_versions": {"titles": 1}, "display_subtitle": "한강 저"})
+                                         metadata={"contract_versions": {"titles": 1}, "display_subtitle": "서하늘 저"})
         untouched = MediaItem.objects.create(title="애니", slug="title-none", media_type="anime", primary_provider="anilist", primary_provider_id="2",
                                              metadata={"display_subtitle": "原題", "raw": {"title": {"native": "原題"}}})
         MediaItem = self.migrate("0047_drop_subtitles").get_model("media", "MediaItem")
