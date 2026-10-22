@@ -10,7 +10,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from apps.core.models import get_user_preferences
+from apps.core.models import UserSecurity, get_user_preferences
+from apps.core.security import encrypt_secret
 from apps.media.credits import set_credits
 from apps.media.models import MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import date_only_fields
@@ -24,7 +25,11 @@ from apps.media.tracking_totals import sync_entry_total
 from apps.providers.models import ProviderConfig
 
 # Accounts the tests sign in as. The password comes from the e2e environment, never from here.
-ACCOUNTS = ("reader@e2e.test", "other@e2e.test", "empty@e2e.test")
+ACCOUNTS = ("reader@e2e.test", "other@e2e.test", "empty@e2e.test", "guarded@e2e.test")
+
+# The guarded account signs in with an authenticator code. Its secret is a test value e2e/tests/data.ts
+# shares, so the tests can make the codes.
+TWO_FACTOR_SECRETS = {"guarded@e2e.test": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"}
 
 # The works each account tracks, with one record per playthrough in order. Provider fields stay
 # blank: the stack is offline, and a provider ID would make every detail view try (and fail) a
@@ -82,6 +87,7 @@ WORKS = {
     ],
     # Tracks nothing, for screens that must still work with an empty library.
     "empty@e2e.test": [],
+    "guarded@e2e.test": [],
 }
 
 # Manual lists by account, each with the (media type, title) of the works it holds, in order. The works
@@ -212,6 +218,13 @@ class Command(BaseCommand):
                 preferences = get_user_preferences(user)
                 preferences.setup_completed = True
                 preferences.save(update_fields=["setup_completed"])
+                if email in TWO_FACTOR_SECRETS:
+                    # As a confirmed setup leaves it; no code has been used yet.
+                    UserSecurity.objects.update_or_create(user=user, defaults={
+                        "totp_secret_encrypted": encrypt_secret(TWO_FACTOR_SECRETS[email]),
+                        "totp_confirmed_at": timezone.now(),
+                        "totp_last_used_timecode": -1,
+                    })
                 for work in WORKS[email]:
                     seed_work(user, work)
             for email, lists in LISTS.items():
