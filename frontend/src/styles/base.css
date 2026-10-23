@@ -196,6 +196,10 @@
   transform: translateY(-0.1em);
 }
 
+.plotIcon[data-icon="rotate-right"] {
+  transform: translateY(-0.07em);
+}
+
 .plotIconSpin {
   animation: plotIconSpin 1s linear infinite;
 }
