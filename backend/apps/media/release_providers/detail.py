@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from ..models import MediaItem, ReleaseEvent, ReleaseScheduleSync
 from ..release_dates import date_only_fields
+from ..release_store import schedule_refresh_cutoff
 from ..release_types import ANILIST_SOURCE, TMDB_SOURCE, ReleaseDefinition
 from .anilist import _positive_int
 from .tmdb import _date_from_iso_value
@@ -21,9 +22,12 @@ def names_next_episode(provider_key: str, media_type: str) -> bool:
 
 
 def awaits_schedule(media: MediaItem) -> bool:
-    """A stored work whose details could show its next episode before its schedule was ever synced."""
-    return names_next_episode(media.primary_provider, media.media_type) and not ReleaseScheduleSync.objects.filter(
-        media=media, source=media.primary_provider, refreshed_at__isnull=False,
+    """A stored work whose details could show its next episode before the worker syncs its schedule: never
+    synced, or synced longer ago than the worker's refresh interval, as for a work nobody tracked for a while."""
+    if not names_next_episode(media.primary_provider, media.media_type):
+        return False
+    return not ReleaseScheduleSync.objects.filter(
+        media=media, source=media.primary_provider, refreshed_at__gte=schedule_refresh_cutoff(),
     ).exists()
 
 
@@ -85,8 +89,8 @@ def next_release_from_definition(definition: ReleaseDefinition) -> dict[str, Any
 def store_detail_next_episode(media: MediaItem, detail: dict[str, Any]) -> None:
     """Store the next episode from the details a new work was added with, until the worker syncs its schedule.
 
-    A work whose schedule was synced keeps what the sync stored, which is newer than cached details. The
-    work stays unsynced, so the worker still fetches its whole schedule first.
+    A work whose schedule was synced recently keeps what the sync stored, which is newer than cached details.
+    The work stays due, so the worker still fetches its whole schedule first.
     """
     definition = next_episode_definition(media.primary_provider, media.media_type, detail)
     if definition is None or not awaits_schedule(media):

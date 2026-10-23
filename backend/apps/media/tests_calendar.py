@@ -347,6 +347,16 @@ class DetailNextReleaseTests(TestCase):
 
         self.assertEqual(item["next_release"]["episode_number"], 4)
 
+    def test_work_tracked_again_after_its_schedule_went_stale_shows_its_next_episode(self):
+        media = MediaItem.objects.create(
+            title="Lantern Harbor", media_type="anime", primary_provider="anilist", primary_provider_id="880",
+        )
+        ReleaseScheduleSync.objects.create(media=media, source="anilist", refreshed_at=timezone.now() - timedelta(days=40))
+
+        item = self.add_anime(self.anilist_detail(self.airs_at))
+
+        self.assertEqual(item["next_release"]["episode_number"], 4)
+
     def test_synced_schedule_is_kept_over_cached_details(self):
         media = MediaItem.objects.create(
             title="Lantern Harbor", media_type="anime", primary_provider="anilist", primary_provider_id="880",

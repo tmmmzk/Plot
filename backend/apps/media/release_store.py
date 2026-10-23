@@ -2,13 +2,21 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 
 from .media_summary import MAX_RETRY_DELAY
 from .models import MediaItem, ReleaseEvent, ReleaseScheduleSync
 from .release_types import ReleaseDefinition
 
 SCHEDULE_RETRY_DELAY = timedelta(minutes=5)
+
+
+def schedule_refresh_cutoff() -> datetime:
+    """Schedules refreshed before this are due for the worker again."""
+    refresh_seconds = max(int(getattr(settings, "PLOT_RELEASE_SCHEDULE_REFRESH_SECONDS", 86_400)), 60)
+    return timezone.now() - timedelta(seconds=refresh_seconds)
 
 
 @transaction.atomic
