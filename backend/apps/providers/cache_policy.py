@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
 from django.conf import settings
+from django.utils import timezone as django_timezone
 
 CacheState = Literal["upcoming", "active", "stable", "static"]
 
@@ -31,6 +32,9 @@ STATIC_MEDIA_TYPES = {"book", "manga"}
 BOOK_PROVIDERS = {"kakao-books", "national-library-korea", "open-library", "yes24"}
 # Details of a work that just ended or came out still change (final counts, corrections).
 RECENT_END = timedelta(days=30)
+# How long details that still name an episode already out are kept, so a provider slow to move on to the
+# next one is not asked again on every visit.
+AIRED_EPISODE_CACHE_SECONDS = 300
 
 
 def _status(value: Any) -> str:
@@ -126,8 +130,33 @@ def cache_ttl(state: CacheState, *, structure: bool = False) -> int:
     return int(getattr(settings, setting, defaults[state]))
 
 
+def _next_episode_ends_at(provider_key: str, media_type: str, payload: dict[str, Any]) -> datetime | None:
+    """When the next episode details name is out: a timed one when it airs, a dated one when its day ends
+    in the server's time zone, as the schedule counts them."""
+    if provider_key == "anilist":
+        node = payload.get("nextAiringEpisode")
+        try:
+            return datetime.fromtimestamp(int(node["airingAt"]), tz=timezone.utc)
+        except (TypeError, KeyError, ValueError, OSError, OverflowError):
+            return None
+    if provider_key == "tmdb" and media_type == "tv":
+        node = payload.get("next_episode_to_air")
+        day = _date(node.get("air_date")) if isinstance(node, dict) else None
+        if day is None:
+            return None
+        return datetime.combine(day + timedelta(days=1), datetime.min.time(), django_timezone.get_default_timezone())
+    return None
+
+
 def detail_cache_ttl(provider_key: str, media_type: str, payload: dict[str, Any]) -> int:
-    return cache_ttl(classify_media_state(provider_key, media_type, payload))
+    """The state's cache time, cut short when the next episode the details name comes out, so the next
+    fetch names the one after it."""
+    ttl = cache_ttl(classify_media_state(provider_key, media_type, payload))
+    ends_at = _next_episode_ends_at(provider_key, media_type, payload or {})
+    if ends_at is None:
+        return ttl
+    remaining = int((ends_at - django_timezone.now()).total_seconds())
+    return min(ttl, max(remaining, AIRED_EPISODE_CACHE_SECONDS))
 
 
 def structure_cache_ttl(
