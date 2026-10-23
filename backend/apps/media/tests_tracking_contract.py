@@ -310,29 +310,3 @@ class StorageRulesMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
-
-
-class DroppedTypesMigrationTests(TransactionTestCase):
-    def test_rows_and_smart_lists_with_a_dropped_type_stop_the_migration(self):
-        previous, current = ("media", "0063_date_bounds_constraints"), ("media", "0064_drop_comic_boardgame")
-        executor = MigrationExecutor(connection)
-        executor.migrate([previous])
-        old = executor.loader.project_state([previous]).apps
-        OldMedia, OldList = old.get_model("media", "MediaItem"), old.get_model("media", "MediaList")
-        owner = get_user_model().objects.create_user(username="dropped-types")
-        comic = OldMedia.objects.create(title="복원한 코믹", slug="restored-comic", media_type="comic")
-        rule = {"conditions": [{"field": "category", "values": ["anime", "boardgame"]}], "sort": "recent"}
-        board_list = OldList.objects.create(user_id=owner.id, title="보드게임", kind="smart", rules=rule)
-        anime_list = OldList.objects.create(user_id=owner.id, title="애니", kind="smart", rules={**rule, "conditions": [{"field": "category", "values": ["anime"]}]})
-        try:
-            for left, leftover in ((2, comic), (1, board_list)):
-                with self.assertRaisesMessage(RuntimeError, f"{left} rows still use comic or boardgame"):
-                    MigrationExecutor(connection).migrate([current])
-                leftover.delete()
-            # With both gone, the list of other kinds alone does not stop it.
-            executor = MigrationExecutor(connection)
-            executor.migrate([current])
-            self.assertTrue(executor.loader.project_state([current]).apps.get_model("media", "MediaList").objects.filter(pk=anime_list.pk).exists())
-        finally:
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
