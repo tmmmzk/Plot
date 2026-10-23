@@ -130,7 +130,7 @@ for (const browser of browsers) {
   });
 }
 
-test("pausing a work from its record takes its episodes off the calendar already loaded", async ({ page, api }) => {
+test("dropping a work from its record takes its episodes off the calendar already loaded", async ({ page, api }) => {
   const day = await nextEpisodeDay(api);
   await page.goto(`/calendar?month=${day.slice(0, 7)}&view=list`);
   const episode = page.getByRole("button", { name: new RegExp(`^${works.airing} 에피소드 12`) });
@@ -142,7 +142,7 @@ test("pausing a work from its record takes its episodes off the calendar already
   await expect(page.getByRole("heading", { name: works.airing, level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
-  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "중단" });
+  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "그만둠" });
   const saved = page.waitForResponse((response) =>
     response.request().method() === "PATCH" && /\/api\/media\/trackings\/\d+$/.test(response.url()));
   await dialog.getByRole("button", { name: "저장" }).click();
