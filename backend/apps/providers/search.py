@@ -305,10 +305,10 @@ def fetch_provider_detail(
         return {}
     # Bump when an adapter changes what its details carry, so cached copies are fetched again
     # (v5: Open Library author names, IGDB empty company lists; v6: IGDB empty platforms, version and times;
-    # v7: IGDB release date precision and the rest of its empty fields).
+    # v7: IGDB release date precision and the rest of its empty fields; v8: AniList next airing episode).
     key = cache_key(
         "provider-detail",
-        "v7",
+        "v8",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,

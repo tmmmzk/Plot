@@ -138,6 +138,7 @@ export interface components {
             catalog: components["schemas"]["CatalogOut"];
             classification: components["schemas"]["CatalogClassificationOut"];
             images: components["schemas"]["CatalogDetailImagesOut"];
+            next_release?: components["schemas"]["NextReleaseOut"] | null;
             /** Original Title */
             original_title: string | null;
             preview: components["schemas"]["CatalogPreviewOut"];

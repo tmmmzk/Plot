@@ -4,10 +4,9 @@ import logging
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Callable
 
-from django.conf import settings
 from django.utils import timezone
 
 from apps.providers.models import ProviderConfig
@@ -17,7 +16,7 @@ from .release_providers.anilist import fetch_anilist_airing_schedules, sync_anil
 from .release_providers.igdb import sync_igdb_release_events
 from .release_providers.metadata import SCHEDULE_MEDIA_TYPES, sync_metadata_release_events
 from .release_providers.tmdb import sync_tmdb_release_events
-from .release_store import mark_schedule_failed
+from .release_store import mark_schedule_failed, schedule_refresh_cutoff
 from .release_types import (
     ANILIST_SOURCE, IGDB_SOURCE, METADATA_SOURCE, TMDB_SOURCE,
     ReleaseScheduleError, ReleaseSyncResult,
@@ -97,8 +96,7 @@ def latest_schedule_entries(user=None) -> dict[int, TrackingEntry]:
 def _schedule_freshness(entries: dict[int, TrackingEntry]) -> tuple[list[MediaItem], datetime | None]:
     if not entries:
         return [], None
-    refresh_seconds = max(int(getattr(settings, "PLOT_RELEASE_SCHEDULE_REFRESH_SECONDS", 86_400)), 60)
-    cutoff = timezone.now() - timedelta(seconds=refresh_seconds)
+    cutoff = schedule_refresh_cutoff()
     expected = {
         (media_id, schedule_source_for_media(entry.media))
         for media_id, entry in entries.items()

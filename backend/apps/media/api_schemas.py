@@ -383,6 +383,8 @@ class CatalogDetailOut(Schema):
     preview: CatalogPreviewOut
     images: CatalogDetailImagesOut
     progress_unit: ProgressUnit
+    # The next episode the provider's details name; a library work's comes from its stored schedule.
+    next_release: NextReleaseOut | None = None
 
 
 class StructureGroupOut(Schema):

@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone as dt_timezone
 from threading import Barrier
 from unittest.mock import patch
 
@@ -472,6 +473,19 @@ class ProviderCachePolicyTests(SimpleTestCase):
     def test_detail_cache_lasts_by_media_state(self):
         self.assertEqual(detail_cache_ttl("tmdb", "tv", {"status": "Returning Series"}), 21_600)
         self.assertEqual(detail_cache_ttl("tmdb", "tv", {"status": "Ended"}), 15_552_000)
+
+    @override_settings(PLOT_CACHE_ACTIVE_SECONDS=21_600, TIME_ZONE="Asia/Seoul")
+    def test_detail_cache_ends_when_its_next_episode_is_out(self):
+        now = datetime(2027, 1, 3, 13, 0, tzinfo=dt_timezone.utc)
+        airing = {"status": "RELEASING", "nextAiringEpisode": {"airingAt": int(now.timestamp()) + 3_600}}
+        # 22:00 in Seoul, so the dated episode is out when the day ends two hours later.
+        dated = {"status": "Returning Series", "next_episode_to_air": {"air_date": "2027-01-03"}}
+        aired = {"status": "RELEASING", "nextAiringEpisode": {"airingAt": int(now.timestamp()) - 60}}
+        with patch("apps.providers.cache_policy.django_timezone.now", return_value=now):
+            self.assertEqual(detail_cache_ttl("anilist", "anime", airing), 3_600)
+            self.assertEqual(detail_cache_ttl("tmdb", "tv", dated), 7_200)
+            self.assertEqual(detail_cache_ttl("anilist", "anime", aired), 300)
+            self.assertEqual(detail_cache_ttl("anilist", "anime", {"status": "RELEASING"}), 21_600)
 
     @override_settings(PLOT_METADATA_STABLE_REFRESH_SECONDS=15_552_000)
     def test_stable_work_refreshes_on_the_stable_interval(self):

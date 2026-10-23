@@ -20,7 +20,7 @@ from apps.media.catalog_contract import CONTRACT_PATH, serialized_contract
 from apps.media.credits import credits_payload, migrate_credits, set_credits
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, update_media_from_detail
-from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
+from apps.media.models import MediaItem, ReleaseScheduleSync, TrackingEntry, TrackingEvent
 from apps.media.serializers import item_payload
 from apps.media.test_support import MediaApiTestCase
 from apps.providers.credit_types import CatalogOut, StoredCredits
@@ -258,6 +258,8 @@ class CreditsPersistenceTests(TestCase):
     def test_add_fetches_again_when_only_the_failed_fetch_placeholder_is_stored(self):
         MediaItem.objects.create(title="Placeholder", media_type="anime", primary_provider="anilist", primary_provider_id="302", metadata=set_credits({}, None))
         self.refresh({"original_name": "Credits series"})
+        # Its schedule is synced too, so nothing else asks for its details.
+        ReleaseScheduleSync.objects.create(media=self.media, source="tmdb", refreshed_at=timezone.now())
         with patch("apps.media.library_service.fetch_provider_detail", return_value=FIXTURE["raw"]) as fetch:
             detail, _ = fetch_add_detail(media_seed(provider_key="anilist", provider_id="302", media_type="anime", title="Placeholder"))
             fetch_add_detail(media_seed(provider_key="tmdb", provider_id="100", media_type="tv", title="Stored"))
