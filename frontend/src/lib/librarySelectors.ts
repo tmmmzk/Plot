@@ -2,6 +2,7 @@ import type { EpisodeWatch, LibraryRecord, TrackingRecord } from "../types/libra
 import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
 import { getStatusLabel, mediaTypes, progressUnits } from "./mediaDefinitions";
+import { isNextReleaseAhead } from "./nextRelease";
 import type { ItemSummary, MediaType, ProgressUnit } from "../types/media";
 
 // The library row of a work another screen points at, matched by its provider identity.
@@ -13,8 +14,10 @@ export function findCatalogEntry(work: Pick<ItemSummary, "source" | "media_type"
   );
 }
 // The work's next episode, for a series record that waits for it: planned or in progress, and not a season record.
+// A cached row can still name one that is already out.
 export function getNextRelease(row: LibraryRecord) {
-  return (row.status === "in_progress" || row.status === "planned") && row.scope.season_number === null ? row.item.next_release : null;
+  const nextRelease = (row.status === "in_progress" || row.status === "planned") && row.scope.season_number === null ? row.item.next_release : null;
+  return nextRelease && isNextReleaseAhead(nextRelease) ? nextRelease : null;
 }
 export function getMediaCounts(library: LibraryRecord[]) {
   return mediaTypes.reduce<Record<string, number>>((counts, type) => {

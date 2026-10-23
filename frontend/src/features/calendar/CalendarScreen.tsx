@@ -18,7 +18,7 @@ import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip } from "../../components/ui";
+import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, useClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
@@ -130,8 +130,26 @@ function CalendarEventButton({
     );
   }
 
+  return <CalendarGridEvent details={details} event={event} onOpenWork={onOpenWork} time={time} />;
+}
+
+// A month cell's event, whose tooltip spells out the title and details only once either line is cut off.
+function CalendarGridEvent({
+  details,
+  event,
+  onOpenWork,
+  time
+}: {
+  details: string;
+  event: ReleaseEvent;
+  onOpenWork: (item: ReleaseEvent["item"]) => void;
+  time: string | null;
+}) {
+  const descriptor = eventDescriptor(event, true);
+  const [titleRef, titleClipped] = useClipped(event.item.title);
+  const [metaRef, metaClipped] = useClipped(`${descriptor} ${time ?? ""}`);
   return (
-    <Tooltip announce={false} content={`${event.item.title} · ${details}`}>
+    <Tooltip announce={false} content={`${event.item.title} · ${details}`} disabled={!titleClipped && !metaClipped}>
       {(triggerProps) => (
         <button
           {...triggerProps}
@@ -141,8 +159,8 @@ function CalendarEventButton({
           type="button"
         >
           <span className={styles.gridEventCopy}>
-            <strong>{event.item.title}</strong>
-            <span className={styles.gridEventMeta}><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
+            <strong ref={titleRef}>{event.item.title}</strong>
+            <span className={styles.gridEventMeta} ref={metaRef}><b>{descriptor}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
           </span>
         </button>
       )}

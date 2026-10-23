@@ -47,7 +47,12 @@ export function CopyableLinkField({
     <FormField label={label}>{(id) => <div className={styles.control}>
       <TextInput
         id={id}
-        onFocus={(event) => event.currentTarget.select()}
+        onFocus={(event) => {
+          // Selecting scrolls to the link's end, which sits under the copy button; keep its start in view.
+          const input = event.currentTarget;
+          input.select();
+          requestAnimationFrame(() => { input.scrollLeft = 0; });
+        }}
         readOnly
         spellCheck={false}
         value={value}

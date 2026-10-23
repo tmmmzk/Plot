@@ -1,7 +1,7 @@
 import { forwardRef, type ReactNode } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { faStar } from "@fortawesome/free-solid-svg-icons";
+import { faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -12,7 +12,8 @@ import {
   getPosterDate,
   getPosterSummaryText,
   getProgressPercent,
-  getRowProgressUnit
+  getRowProgressUnit,
+  getTrackingNumber
 } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
@@ -38,6 +39,8 @@ export const PosterShelf = forwardRef<HTMLElement, {
   showStatusIcon?: boolean;
   showStatusSummary?: boolean;
   trackingNumbers?: Map<number, number>;
+  /** Shows each card's playthrough number in its summary line from the second on, for cards standing for their works. */
+  showPlaythrough?: boolean;
 }>(function PosterShelf({
   className,
   title,
@@ -52,7 +55,8 @@ export const PosterShelf = forwardRef<HTMLElement, {
   showDateMetadata = false,
   showStatusIcon = false,
   showStatusSummary = true,
-  trackingNumbers
+  trackingNumbers,
+  showPlaythrough = false
 }, ref) {
   if (loading) {
     return (
@@ -74,11 +78,11 @@ export const PosterShelf = forwardRef<HTMLElement, {
       {!items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!!items.length && (
         layout === "grid"
-          ? <PosterGrid items={items} preferences={preferences} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
+          ? <PosterGrid items={items} preferences={preferences} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showPlaythrough={showPlaythrough} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
           : (
               <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || "작품 목록"}>
                 {items.map((item) => (
-                  <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
+                  <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showPlaythrough={showPlaythrough} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
                 ))}
               </DragScrollRail>
             )
@@ -94,7 +98,8 @@ export function PosterGrid({
   showDateMetadata = true,
   showStatusIcon = true,
   showStatusSummary = true,
-  trackingNumbers
+  trackingNumbers,
+  showPlaythrough = false
 }: {
   items: LibraryRecord[];
   onOpenDetail: (entryId: number) => void;
@@ -103,6 +108,7 @@ export function PosterGrid({
   showStatusIcon?: boolean;
   showStatusSummary?: boolean;
   trackingNumbers?: Map<number, number>;
+  showPlaythrough?: boolean;
 }) {
   return (
     <div className={posterStyles.grid} role="list">
@@ -113,6 +119,7 @@ export function PosterGrid({
           preferences={preferences}
           quickProgress={false}
           showDateMetadata={showDateMetadata}
+          showPlaythrough={showPlaythrough}
           showStatusIcon={showStatusIcon}
           showStatusSummary={showStatusSummary}
           trackingNumber={trackingNumbers?.get(item.id)}
@@ -154,6 +161,7 @@ export function PosterCard({
   quickProgress,
   showDateMetadata,
   showNextRelease = false,
+  showPlaythrough = false,
   showStatusIcon,
   showStatusSummary,
   trackingNumber
@@ -166,6 +174,7 @@ export function PosterCard({
   quickProgress: boolean;
   showDateMetadata: boolean;
   showNextRelease?: boolean;
+  showPlaythrough?: boolean;
   showStatusIcon: boolean;
   showStatusSummary: boolean;
   trackingNumber?: number;
@@ -178,7 +187,12 @@ export function PosterCard({
     onSuccess: (change) => void applyTrackingChange(queryClient, change)
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
-  const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress, includeStatus: showStatusSummary });
+  const trackingPlaythrough = getTrackingNumber(item);
+  const playthrough = showPlaythrough && trackingPlaythrough > 1 ? trackingPlaythrough : null;
+  const summaryText = [
+    playthrough && `${playthrough}회차`,
+    getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress, includeStatus: showStatusSummary })
+  ].filter(Boolean).join(" · ");
   const nextRelease = getNextRelease(item);
   const nextReleaseSchedule = showNextRelease && nextRelease
     ? formatNextRelease(nextRelease, preferences)
@@ -239,7 +253,7 @@ export function PosterCard({
             <span className={posterStyles.summary}><PosterProgressValue item={item} /></span>
           ) : (
             <OverflowText className={posterStyles.summary} tooltip={summaryText}>
-              <PosterTrackingSummary item={item} showStatus={showStatusSummary} trackingNumber={trackingNumber} />
+              <PosterTrackingSummary item={item} playthrough={playthrough} showStatus={showStatusSummary} trackingNumber={trackingNumber} />
             </OverflowText>
           )}
           {showQuickProgress && (
@@ -270,10 +284,17 @@ export function PosterCardTitle({ badge, title }: { badge?: string; title: strin
   );
 }
 
-export function PosterTrackingSummary({ item, showStatus = true, trackingNumber }: { item: LibraryRecord; showStatus?: boolean; trackingNumber?: number }) {
+export function PosterTrackingSummary({ item, playthrough, showStatus = true, trackingNumber }: {
+  item: LibraryRecord;
+  /** The work's playthrough number, for a card standing for its work; shown from the second on. */
+  playthrough?: number | null;
+  showStatus?: boolean;
+  trackingNumber?: number;
+}) {
   const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: false, includeStatus: showStatus });
   return (
     <>
+      {playthrough && <><FontAwesomeIcon icon={faRotateRight} /> {playthrough}{(summaryText || item.score !== null) && " · "}</>}
       {summaryText}
       {item.score !== null && <>{summaryText && " · "}<FontAwesomeIcon icon={faStar} /> {item.score}</>}
     </>

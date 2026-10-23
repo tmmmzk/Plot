@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, date, datetime, timedelta
 from unittest.mock import patch
 
@@ -6,6 +7,7 @@ import httpx
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from plot.test_client import CatalogClient, addition_request
 
 from apps.providers.models import ProviderConfig
 
@@ -43,16 +45,25 @@ class CalendarTestCase(TestCase):
 
 class ScheduleEligibilityTests(CalendarTestCase):
     def test_the_latest_playthrough_decides_whether_a_work_is_followed(self):
+        dropped = TrackingEntry.objects.create(
+            user=self.user,
+            media=self.media,
+            status=TrackingEntry.Status.DROPPED,
+            playthrough=2,
+        )
+        self.assertEqual(latest_schedule_entries(self.user), {})
+
+        dropped.status = TrackingEntry.Status.PLANNED
+        dropped.save(update_fields=["status", "updated_at"])
+        self.assertEqual(latest_schedule_entries(self.user)[self.media.id].id, dropped.id)
+
+    def test_paused_work_stays_followed(self):
         paused = TrackingEntry.objects.create(
             user=self.user,
             media=self.media,
             status=TrackingEntry.Status.PAUSED,
             playthrough=2,
         )
-        self.assertEqual(latest_schedule_entries(self.user), {})
-
-        paused.status = TrackingEntry.Status.PLANNED
-        paused.save(update_fields=["status", "updated_at"])
         self.assertEqual(latest_schedule_entries(self.user)[self.media.id].id, paused.id)
 
     def test_followed_works_are_read_in_one_query_without_notes(self):
@@ -79,13 +90,11 @@ class ScheduleEligibilityTests(CalendarTestCase):
         self.assertIn("notes", entries[self.media.id].get_deferred_fields())
 
     def test_latest_tracking_and_active_user_determine_eligibility(self):
-        for status in (TrackingEntry.Status.PAUSED, TrackingEntry.Status.DROPPED):
-            with self.subTest(status=status):
-                latest = TrackingEntry.objects.create(
-                    user=self.user, media=self.media, status=status, playthrough=2,
-                )
-                self.assertEqual(latest_schedule_entries(), {})
-                latest.delete()
+        latest = TrackingEntry.objects.create(
+            user=self.user, media=self.media, status=TrackingEntry.Status.DROPPED, playthrough=2,
+        )
+        self.assertEqual(latest_schedule_entries(), {})
+        latest.delete()
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
         self.assertEqual(latest_schedule_entries(), {})
@@ -260,6 +269,108 @@ class NextReleaseApiTests(CalendarTestCase):
         summary = next(item for item in library if item["id"] == self.entry.id)["item"]["next_release"]
         for next_release in (detail, summary):
             self.assertEqual((next_release["episode_number"], next_release["release_date"]), (8, "2028-02-28"))
+
+
+class DetailNextReleaseTests(TestCase):
+    """A work's next episode from the provider's details, before its schedule is stored."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="detail-next-user")
+        self.client = CatalogClient()
+        self.client.force_login(self.user)
+        self.airs_at = timezone.now().replace(microsecond=0) + timedelta(days=2)
+
+    def anilist_detail(self, airs_at):
+        return {"status": "RELEASING", "episodes": 12, "nextAiringEpisode": {
+            "id": 880001, "episode": 4, "airingAt": int(airs_at.timestamp()),
+        }}
+
+    def catalog_detail(self, provider_key, media_type, detail):
+        with patch("apps.providers.search.fetch_provider_detail", return_value=detail):
+            response = self.client.get("/api/media/catalog/detail", {
+                "provider_key": provider_key, "provider_id": "880", "media_type": media_type,
+            })
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["next_release"]
+
+    def add_anime(self, detail):
+        payload = {"provider_key": "anilist", "provider_id": "880", "media_type": "anime", "title": "Lantern Harbor"}
+        with patch("apps.media.library_service.fetch_provider_detail", return_value=detail):
+            response = self.client.post(
+                "/api/media/library", json.dumps(addition_request(payload)), content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["item"]
+
+    def test_catalog_detail_shows_the_next_airing_episode(self):
+        next_release = self.catalog_detail("anilist", "anime", self.anilist_detail(self.airs_at))
+        self.assertEqual(
+            (next_release["episode_number"], next_release["precision"], next_release["airs_at"]),
+            (4, "datetime", self.airs_at.isoformat().replace("+00:00", "Z")),
+        )
+
+    def test_catalog_detail_shows_a_tmdb_episode_by_its_day(self):
+        day = timezone.localdate() + timedelta(days=3)
+        detail = {"next_episode_to_air": {
+            "id": 990001, "season_number": 2, "episode_number": 5, "air_date": day.isoformat(), "name": "Low Tide",
+        }}
+        next_release = self.catalog_detail("tmdb", "tv", detail)
+        self.assertEqual(
+            (next_release["season_number"], next_release["episode_number"], next_release["precision"],
+             next_release["release_date"]),
+            (2, 5, "date", day.isoformat()),
+        )
+
+    def test_catalog_detail_leaves_out_an_episode_cached_details_name_after_it_aired(self):
+        aired = self.anilist_detail(timezone.now() - timedelta(minutes=5))
+        self.assertIsNone(self.catalog_detail("anilist", "anime", aired))
+
+    def test_added_work_shows_its_next_episode_and_still_waits_for_its_schedule(self):
+        item = self.add_anime(self.anilist_detail(self.airs_at))
+
+        self.assertEqual(item["next_release"]["episode_number"], 4)
+        event = ReleaseEvent.objects.get(media_id=item["id"])
+        self.assertEqual((event.source, event.source_event_id), ("anilist", "880001"))
+        self.assertFalse(ReleaseScheduleSync.objects.filter(media_id=item["id"], refreshed_at__isnull=False).exists())
+
+    def test_work_stored_with_its_facts_still_shows_its_next_episode_when_added(self):
+        # Only on a list so far: its facts are collected, so adding would otherwise skip the details.
+        MediaItem.objects.create(
+            title="Lantern Harbor", media_type="anime", primary_provider="anilist", primary_provider_id="880",
+        )
+        with (
+            patch("apps.media.library_service.titles_resolved", return_value=True),
+            patch("apps.media.library_service.credits_collected", return_value=True),
+            patch("apps.media.library_service.contributors_collected", return_value=True),
+        ):
+            item = self.add_anime(self.anilist_detail(self.airs_at))
+
+        self.assertEqual(item["next_release"]["episode_number"], 4)
+
+    def test_work_tracked_again_after_its_schedule_went_stale_shows_its_next_episode(self):
+        media = MediaItem.objects.create(
+            title="Lantern Harbor", media_type="anime", primary_provider="anilist", primary_provider_id="880",
+        )
+        ReleaseScheduleSync.objects.create(media=media, source="anilist", refreshed_at=timezone.now() - timedelta(days=40))
+
+        item = self.add_anime(self.anilist_detail(self.airs_at))
+
+        self.assertEqual(item["next_release"]["episode_number"], 4)
+
+    def test_synced_schedule_is_kept_over_cached_details(self):
+        media = MediaItem.objects.create(
+            title="Lantern Harbor", media_type="anime", primary_provider="anilist", primary_provider_id="880",
+        )
+        synced = ReleaseEvent.objects.create(
+            media=media, source="anilist", source_event_id="880001", episode_number=4,
+            airs_at=self.airs_at + timedelta(hours=1),
+        )
+        ReleaseScheduleSync.objects.create(media=media, source="anilist", refreshed_at=timezone.now())
+
+        self.add_anime(self.anilist_detail(self.airs_at))
+
+        synced.refresh_from_db()
+        self.assertEqual(synced.airs_at, self.airs_at + timedelta(hours=1))
 
 
 class ReleaseEventsApiTests(CalendarTestCase):

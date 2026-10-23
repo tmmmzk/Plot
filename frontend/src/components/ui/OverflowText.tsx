@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { Tooltip, type TooltipTriggerProps } from "./Tooltip";
+import { useClipped } from "./useClipped";
 import { cx } from "../../lib/cx";
 import styles from "./ui.module.css";
 
@@ -77,28 +78,15 @@ function OverflowTextElement({
   const elementRef = useRef<HTMLElement | null>(null);
   const { ref: triggerRef, onFocus, onBlur, onPointerDown } = triggerProps;
   const Component = as as ElementType;
-  const measure = useCallback(() => {
-    const element = elementRef.current;
-    if (!element) return;
-    const horizontallyClipped = element.scrollWidth > element.clientWidth + 1;
-    const verticallyClipped = element.scrollHeight > element.clientHeight + 1;
-    onOverflowChange(lines > 1 ? verticallyClipped : horizontallyClipped);
-  }, [lines, onOverflowChange]);
+  const [clipRef, clipped] = useClipped(children, lines);
+
+  useLayoutEffect(() => onOverflowChange(clipped), [clipped, onOverflowChange]);
 
   const setRef = useCallback((element: HTMLElement | null) => {
     elementRef.current = element;
+    clipRef(element);
     triggerRef(element);
-  }, [triggerRef]);
-
-  useLayoutEffect(measure, [children, measure]);
-
-  useEffect(() => {
-    const element = elementRef.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [measure]);
+  }, [clipRef, triggerRef]);
 
   useEffect(() => {
     const element = elementRef.current;

@@ -81,6 +81,7 @@ export function CategoryScreen({
           showStatusSummary={false}
           title={getStatusLabel(group.status)}
           trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
+          showPlaythrough={duplicateDisplay === "latest"}
           onOpenDetail={onOpenDetail}
         />
       ))}
@@ -89,6 +90,7 @@ export function CategoryScreen({
           items={visible}
           preferences={preferences}
           trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
+          showPlaythrough={duplicateDisplay === "latest"}
           onOpenDetail={onOpenDetail}
         />
       )}

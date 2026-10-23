@@ -19,6 +19,7 @@ from apps.media.models import MediaExternalId, MediaItem
 from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles, titles_resolved
 from apps.media.publication import PUBLICATION_VERSION, ingest_publication, should_keep_selected_edition, stored_publication
 from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES
+from apps.media.release_providers.detail import awaits_schedule
 from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.media.tracking_schemas import MediaSeed
@@ -90,7 +91,9 @@ def fetch_add_detail(payload: MediaSeed) -> tuple[dict, datetime | None]:
     needs_publication = payload.media_type in PUBLICATION_TYPES and payload.provider_key in PUBLICATION_PROVIDERS
     # Client search results never supply contributor facts, so a new game needs its server details too.
     needs_contributors = payload.provider_key in {"anilist", "tmdb", "igdb"} and not contributors_collected(metadata)
-    if not needs_screen and not needs_publication and not needs_contributors:
+    # A work stored before, such as one only on a list, still shows its next episode as soon as it is added.
+    needs_next_episode = media is not None and awaits_schedule(media)
+    if not needs_screen and not needs_publication and not needs_contributors and not needs_next_episode:
         return {}, observed
     try:
         return fetch_provider_detail(payload.provider_key, payload.provider_id.strip(), payload.media_type), observed

@@ -10,6 +10,27 @@ export function nextReleaseWhen(nextRelease: NextRelease) {
   return nextRelease.precision === "date" && nextRelease.release_date ? nextRelease.release_date : nextRelease.airs_at;
 }
 
+/**
+ * When a next release stops being next: a timed one when it airs, a date-only one when its day ends.
+ * Responses are cached for hours, so one can name a release that is already out.
+ */
+export function nextReleaseEndsAt(nextRelease: NextRelease) {
+  if (nextRelease.precision !== "date") return new Date(nextRelease.airs_at).getTime();
+  const day = calendarDate(nextReleaseWhen(nextRelease));
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+}
+
+export function isNextReleaseAhead(nextRelease: NextRelease, now = Date.now()) {
+  return nextReleaseEndsAt(nextRelease) > now;
+}
+
+/** A response's cache time, cut short so it is fetched again once its next release is out. */
+export function untilNextReleaseEnds(ttl: number, nextRelease?: NextRelease | null, now = Date.now()) {
+  if (!nextRelease) return ttl;
+  const remaining = nextReleaseEndsAt(nextRelease) - now;
+  return Number.isNaN(remaining) ? ttl : Math.min(ttl, Math.max(remaining, 0));
+}
+
 export function formatNextRelease(nextRelease: NextRelease, preferences: UserPreferences) {
   const when = nextReleaseWhen(nextRelease);
   const date = calendarDate(when);
