@@ -4,15 +4,38 @@
 
 @layer components {
   .control {
-    --control-padding-end: 50px;
+    --control-padding-end: 16px;
 
     position: relative;
+  }
+
+  /* A long link runs under the copy button and fades out beneath it, as rails fade at their edges. The fade stays
+     inside the focus ring and follows the field's corners. */
+  .control::after {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    bottom: 2px;
+    width: 66px;
+    border-radius: 0 calc(var(--control-radius, var(--radius-control)) - 2px) calc(var(--control-radius, var(--radius-control)) - 2px) 0;
+    background: linear-gradient(to right, transparent, var(--control-background, var(--control)) 26px);
+    content: "";
+    pointer-events: none;
+  }
+
+  .control:has(input:focus)::after {
+    background: linear-gradient(
+      to right,
+      transparent,
+      var(--control-focus-background, var(--control-background, var(--control))) 26px
+    );
   }
 
   .copy {
     position: absolute;
     top: 4px;
     right: 4px;
+    z-index: 1;
     width: 36px;
     height: 36px;
     min-height: 36px;
