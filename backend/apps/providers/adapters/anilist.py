@@ -269,6 +269,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
         season
         seasonYear
         source
+        nextAiringEpisode { id episode airingAt }
         studios(isMain: true) { nodes { name } }
         relations {
           edges {

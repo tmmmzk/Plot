@@ -23,6 +23,7 @@ import { ActionButton, DetailSection, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createCatalogDetailModel } from "./detailModels";
+import { NextReleaseSection } from "./NextReleaseSection";
 import { useCatalogDetailData } from "./useDetailData";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -129,6 +130,9 @@ export function CatalogDetailScreen({
           </div>
         )}
         <div className={detailStyles.aside}>
+          {!isSeasonDetail && detailQuery.data?.next_release && (
+            <NextReleaseSection nextRelease={detailQuery.data.next_release} preferences={preferences} />
+          )}
           <DetailSection className={detailStyles.factsSection}>
             <h2>작품 정보</h2>
             <dl className={detailStyles.factList}>

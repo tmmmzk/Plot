@@ -25,6 +25,7 @@ from apps.media.image_sources import ImageCacheError, public_image_payload, publ
 from apps.media.image_storage import remote_artwork_point_color
 from apps.media.models import MediaItem
 from apps.media.publication import ingest_publication
+from apps.media.release_providers.detail import next_episode_definition, next_release_from_definition
 from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers import cache as provider_cache
 from apps.providers.cache import search_cache_namespace
@@ -148,6 +149,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     elif media_type in PUBLICATION_TYPES:
         publication = metadata["catalog"].get("publication")
         year = publication_year_patch(publication, publication)
+    next_episode = next_episode_definition(provider_key, media_type, raw)
     return {
         **({"release_year": year} if year is not MISSING else {}),
         "source": {"supports_rating": provider_ratings.supports_rating(provider_key)},
@@ -159,6 +161,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
             "backdrop": {"url": catalog_backdrop_url(metadata["catalog"])},
             "point_color": remote_artwork_point_color(poster_url) if poster_url else "",
         },
+        "next_release": next_release_from_definition(next_episode) if next_episode else None,
     }
 
 

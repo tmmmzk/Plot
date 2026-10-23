@@ -400,6 +400,16 @@
           "images": {
             "$ref": "#/components/schemas/CatalogDetailImagesOut"
           },
+          "next_release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextReleaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "original_title": {
             "anyOf": [
               {
