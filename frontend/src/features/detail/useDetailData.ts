@@ -5,6 +5,7 @@ import { getCatalogDetail, getCatalogStructure } from "../../api/catalog";
 import { getMediaItem, listLibraryRows, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
+import { untilNextReleaseEnds } from "../../lib/nextRelease";
 import { queryKeys } from "../../lib/queryKeys";
 import { applyItemChange, refetchLibraryRows } from "../../lib/trackingCache";
 import type { MediaItem } from "../../types/library";
@@ -20,7 +21,7 @@ export function useLibraryDetailData(mediaId: number, initialSeason: string | un
   const itemQuery = useQuery({
     queryKey: queryKeys.library.item(mediaId),
     queryFn: ({ signal }) => getMediaItem(mediaId, signal),
-    staleTime: (query) => catalogCacheTtl(query.state.data?.catalog),
+    staleTime: (query) => untilNextReleaseEnds(catalogCacheTtl(query.state.data?.catalog), query.state.data?.next_release),
     gcTime: MEDIA_GC_TIME_MS
   });
   const trackingsQuery = useQuery({
@@ -64,7 +65,7 @@ export function useCatalogDetailData(result: SearchResult, season?: string) {
   const detailQuery = useQuery({
     queryKey: queryKeys.providers.catalogDetail(result.source.provider, result.source.id, result.media_type, result.images.poster.url),
     queryFn: ({ signal }) => getCatalogDetail(result, signal),
-    staleTime: (query) => catalogCacheTtl(query.state.data?.catalog),
+    staleTime: (query) => untilNextReleaseEnds(catalogCacheTtl(query.state.data?.catalog), query.state.data?.next_release),
     gcTime: MEDIA_GC_TIME_MS
   });
   const structureQuery = useQuery({

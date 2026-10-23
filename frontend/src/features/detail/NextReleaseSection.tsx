@@ -1,10 +1,11 @@
 import { DetailSection, Tooltip } from "../../components/ui";
-import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
+import { formatNextRelease, isNextReleaseAhead, nextReleaseWhen } from "../../lib/nextRelease";
 import type { NextRelease } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
 import detailStyles from "./detail.module.css";
 
 export function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRelease; preferences: UserPreferences }) {
+  if (!isNextReleaseAhead(nextRelease)) return null;
   const episode =
     nextRelease.season_number === null
       ? `에피소드 ${nextRelease.episode_number}`
