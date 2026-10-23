@@ -25,7 +25,8 @@ from .release_types import (
 
 logger = logging.getLogger(__name__)
 
-INACTIVE_SCHEDULE_STATUSES = {TrackingEntry.Status.PAUSED, TrackingEntry.Status.DROPPED}
+# Paused works stay on the calendar so their releases are there when the user comes back; dropped ones leave it.
+INACTIVE_SCHEDULE_STATUSES = {TrackingEntry.Status.DROPPED}
 # Works sent to the providers together; the worker's time budget is checked between these groups.
 SCHEDULE_REFRESH_GROUP = 5
 NEVER_REFRESHED = datetime.min.replace(tzinfo=UTC)

@@ -43,16 +43,25 @@ class CalendarTestCase(TestCase):
 
 class ScheduleEligibilityTests(CalendarTestCase):
     def test_the_latest_playthrough_decides_whether_a_work_is_followed(self):
+        dropped = TrackingEntry.objects.create(
+            user=self.user,
+            media=self.media,
+            status=TrackingEntry.Status.DROPPED,
+            playthrough=2,
+        )
+        self.assertEqual(latest_schedule_entries(self.user), {})
+
+        dropped.status = TrackingEntry.Status.PLANNED
+        dropped.save(update_fields=["status", "updated_at"])
+        self.assertEqual(latest_schedule_entries(self.user)[self.media.id].id, dropped.id)
+
+    def test_paused_work_stays_followed(self):
         paused = TrackingEntry.objects.create(
             user=self.user,
             media=self.media,
             status=TrackingEntry.Status.PAUSED,
             playthrough=2,
         )
-        self.assertEqual(latest_schedule_entries(self.user), {})
-
-        paused.status = TrackingEntry.Status.PLANNED
-        paused.save(update_fields=["status", "updated_at"])
         self.assertEqual(latest_schedule_entries(self.user)[self.media.id].id, paused.id)
 
     def test_followed_works_are_read_in_one_query_without_notes(self):
@@ -79,13 +88,11 @@ class ScheduleEligibilityTests(CalendarTestCase):
         self.assertIn("notes", entries[self.media.id].get_deferred_fields())
 
     def test_latest_tracking_and_active_user_determine_eligibility(self):
-        for status in (TrackingEntry.Status.PAUSED, TrackingEntry.Status.DROPPED):
-            with self.subTest(status=status):
-                latest = TrackingEntry.objects.create(
-                    user=self.user, media=self.media, status=status, playthrough=2,
-                )
-                self.assertEqual(latest_schedule_entries(), {})
-                latest.delete()
+        latest = TrackingEntry.objects.create(
+            user=self.user, media=self.media, status=TrackingEntry.Status.DROPPED, playthrough=2,
+        )
+        self.assertEqual(latest_schedule_entries(), {})
+        latest.delete()
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
         self.assertEqual(latest_schedule_entries(), {})

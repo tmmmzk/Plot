@@ -132,13 +132,13 @@ class ICalendarTests(TestCase):
         self.assertEqual(self.client.get(new_path).status_code, 404)
         self.assertFalse(CalendarSubscription.objects.filter(user=self.user).exists())
 
-    def test_feed_snapshot_changes_when_tracking_is_paused(self):
+    def test_feed_snapshot_changes_when_tracking_is_dropped(self):
         subscription = CalendarSubscription.objects.create(user=self.user)
         path = f"/api/calendar/feeds/{subscription.token}.ics"
         with patch("apps.media.calendar_views.timezone.now", return_value=datetime(2028, 2, 10, tzinfo=UTC)):
             original = self.client.get(path)
             self.assertEqual(len(Calendar.from_ical(original.content).walk("VEVENT")), 1)
-            TrackingEntry.objects.filter(user=self.user, media=self.media).update(status="paused")
+            TrackingEntry.objects.filter(user=self.user, media=self.media).update(status="dropped")
             changed = self.client.get(path, HTTP_IF_NONE_MATCH=original["ETag"])
         self.assertEqual(changed.status_code, 200)
         self.assertEqual(len(Calendar.from_ical(changed.content).walk("VEVENT")), 0)
