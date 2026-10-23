@@ -333,6 +333,20 @@ class DetailNextReleaseTests(TestCase):
         self.assertEqual((event.source, event.source_event_id), ("anilist", "880001"))
         self.assertFalse(ReleaseScheduleSync.objects.filter(media_id=item["id"], refreshed_at__isnull=False).exists())
 
+    def test_work_stored_with_its_facts_still_shows_its_next_episode_when_added(self):
+        # Only on a list so far: its facts are collected, so adding would otherwise skip the details.
+        MediaItem.objects.create(
+            title="Lantern Harbor", media_type="anime", primary_provider="anilist", primary_provider_id="880",
+        )
+        with (
+            patch("apps.media.library_service.titles_resolved", return_value=True),
+            patch("apps.media.library_service.credits_collected", return_value=True),
+            patch("apps.media.library_service.contributors_collected", return_value=True),
+        ):
+            item = self.add_anime(self.anilist_detail(self.airs_at))
+
+        self.assertEqual(item["next_release"]["episode_number"], 4)
+
     def test_synced_schedule_is_kept_over_cached_details(self):
         media = MediaItem.objects.create(
             title="Lantern Harbor", media_type="anime", primary_provider="anilist", primary_provider_id="880",

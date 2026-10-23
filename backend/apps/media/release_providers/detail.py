@@ -13,6 +13,20 @@ from .anilist import _positive_int
 from .tmdb import _date_from_iso_value
 
 
+def names_next_episode(provider_key: str, media_type: str) -> bool:
+    """Whether this provider's details name a work's next episode."""
+    return (provider_key, media_type) in {
+        (ANILIST_SOURCE, MediaItem.MediaType.ANIME), (TMDB_SOURCE, MediaItem.MediaType.TV),
+    }
+
+
+def awaits_schedule(media: MediaItem) -> bool:
+    """A stored work whose details could show its next episode before its schedule was ever synced."""
+    return names_next_episode(media.primary_provider, media.media_type) and not ReleaseScheduleSync.objects.filter(
+        media=media, source=media.primary_provider, refreshed_at__isnull=False,
+    ).exists()
+
+
 def next_episode_definition(provider_key: str, media_type: str, detail: dict[str, Any]) -> ReleaseDefinition | None:
     """The next episode a provider's details name, keyed as the schedule sync keys it, or None once it has aired.
 
@@ -75,11 +89,9 @@ def store_detail_next_episode(media: MediaItem, detail: dict[str, Any]) -> None:
     work stays unsynced, so the worker still fetches its whole schedule first.
     """
     definition = next_episode_definition(media.primary_provider, media.media_type, detail)
-    if definition is None:
+    if definition is None or not awaits_schedule(media):
         return
     source = media.primary_provider
-    if ReleaseScheduleSync.objects.filter(media=media, source=source, refreshed_at__isnull=False).exists():
-        return
     source_event_id = definition["source_event_id"]
     values = {key: value for key, value in definition.items() if key != "source_event_id"}
     ReleaseEvent.objects.update_or_create(
