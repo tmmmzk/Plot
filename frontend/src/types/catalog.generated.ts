@@ -153,8 +153,8 @@ export interface components {
         };
         /** CatalogDetailSourceOut */
         CatalogDetailSourceOut: {
-            /** Supports Rating */
-            supports_rating: boolean;
+            /** Rating Sources */
+            rating_sources: "anilist"[];
         };
         /** CatalogImagesOut */
         CatalogImagesOut: {
@@ -434,8 +434,8 @@ export interface components {
             id: string;
             /** Provider */
             provider: string;
-            /** Supports Rating */
-            supports_rating: boolean;
+            /** Rating Sources */
+            rating_sources: "anilist"[];
             /** Supports Refresh */
             supports_refresh: boolean;
             /** Url */
@@ -807,59 +807,6 @@ export interface components {
             /** Url */
             url: string;
         };
-        /** ProviderRanking */
-        ProviderRanking: {
-            /** Format */
-            format: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "rated" | "popular";
-            /** Rank */
-            rank: number;
-            /** Season */
-            season: ("WINTER" | "SPRING" | "SUMMER" | "FALL") | null;
-            /** Year */
-            year: number | null;
-        };
-        /** ProviderRatingOut */
-        ProviderRatingOut: {
-            /** Distribution */
-            distribution: components["schemas"]["ProviderScoreCount"][];
-            /** Favourites */
-            favourites: number | null;
-            mean_score: components["schemas"]["ProviderRatingScore"] | null;
-            /** Popularity */
-            popularity: number | null;
-            /**
-             * Provider
-             * @constant
-             */
-            provider: "anilist";
-            /** Rankings */
-            rankings: components["schemas"]["ProviderRanking"][];
-            score: components["schemas"]["ProviderRatingScore"] | null;
-            /** Url */
-            url: string | null;
-        };
-        /** ProviderRatingScore */
-        ProviderRatingScore: {
-            /**
-             * Scale
-             * @constant
-             */
-            scale: 100;
-            /** Value */
-            value: number;
-        };
-        /** ProviderScoreCount */
-        ProviderScoreCount: {
-            /** Count */
-            count: number;
-            /** Score */
-            score: number;
-        };
         /** Publication */
         Publication: {
             chapters?: components["schemas"]["PublicationQuantity"] | null;
@@ -931,6 +878,89 @@ export interface components {
             scale: 10 | 100;
             /** Value */
             value: number;
+        };
+        /** RatingCount */
+        RatingCount: {
+            /** Count */
+            count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "listed" | "favourites";
+        };
+        /** RatingOut */
+        RatingOut: {
+            /** Sites */
+            sites: components["schemas"]["RatingSiteOut"][];
+            /**
+             * Source
+             * @constant
+             */
+            source: "anilist";
+        };
+        /** RatingRanking */
+        RatingRanking: {
+            /** Format */
+            format: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rated" | "popular";
+            /** Rank */
+            rank: number;
+            /** Season */
+            season: ("WINTER" | "SPRING" | "SUMMER" | "FALL") | null;
+            /** Year */
+            year: number | null;
+        };
+        /** RatingScore */
+        RatingScore: {
+            /** Count */
+            count: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "average" | "mean";
+            /**
+             * Scale
+             * @constant
+             */
+            scale: 100;
+            /** Value */
+            value: number;
+        };
+        /** RatingScoreCount */
+        RatingScoreCount: {
+            /** Count */
+            count: number;
+            /** Score */
+            score: number;
+        };
+        /** RatingSiteOut */
+        RatingSiteOut: {
+            /** Counts */
+            counts: components["schemas"]["RatingCount"][];
+            /** Distribution */
+            distribution: components["schemas"]["RatingScoreCount"][];
+            /** Rankings */
+            rankings: components["schemas"]["RatingRanking"][];
+            /**
+             * Scope
+             * @constant
+             */
+            scope: "work";
+            /** Scores */
+            scores: components["schemas"]["RatingScore"][];
+            /**
+             * Site
+             * @constant
+             */
+            site: "anilist";
+            /** Url */
+            url: string | null;
         };
         /** RecordDateIn */
         RecordDateIn: {
@@ -1884,4 +1914,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-1";
+export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-2";

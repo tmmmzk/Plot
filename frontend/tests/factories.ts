@@ -45,7 +45,7 @@ export function searchResult(overrides: Partial<SearchResult> & { media_type?: M
 // A provider's details for a work.
 export function catalogDetail(overrides: Partial<CatalogDetail> = {}): CatalogDetail {
   return {
-    source: { supports_rating: false }, catalog: emptyCatalog, classification: { automatic: "movie", basis: "provider" }, images: { backdrop: { url: "" }, point_color: "" },
+    source: { rating_sources: [] }, catalog: emptyCatalog, classification: { automatic: "movie", basis: "provider" }, images: { backdrop: { url: "" }, point_color: "" },
     original_title: null, preview: unloadedCatalogFacts("movie").preview, progress_unit: "item", ...overrides
   };
 }
@@ -57,7 +57,7 @@ export function mediaItem(overrides: Partial<MediaItem> = {}): MediaItem {
     id: 1, slug: "work", title: "작품", original_title: null, media_type: kind, release_year: null, next_release: null, refreshed: true,
     progress_unit: unloadedCatalogFacts(kind).progress_unit, catalog: emptyCatalog,
     classification: { automatic: kind, effective: kind, override: null },
-    source: { provider: "tmdb", id: "1", url: "", supports_refresh: true, supports_rating: false },
+    source: { provider: "tmdb", id: "1", url: "", supports_refresh: true, rating_sources: [] },
     images: {
       poster: { url: "", default_url: "", custom: false },
       backdrop: { url: "", default_url: "", custom: false, focus: { x: 0.5, y: 0.5 } }, point_color: ""

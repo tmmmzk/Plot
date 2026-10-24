@@ -292,8 +292,8 @@ export function HeroScoreSummary({
 }) {
   const rating = item.catalog.overview?.rating;
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
-  // A provider that tells more keeps its card without an average, as before a work airs, for its spread and rankings.
-  const hasProviderCard = communityScore !== null || item.source.supports_rating;
+  // A work with rating sources keeps its card without an average, as before a work airs, for its spread and rankings.
+  const hasProviderCard = communityScore !== null || item.source.rating_sources.length > 0;
   // With no card the row would still take the footer's gap on a phone.
   if (!hasProviderCard && !children) return null;
   return (

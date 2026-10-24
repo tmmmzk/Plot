@@ -93,8 +93,8 @@ export function createCatalogDetailModel({ detail, initialSeason, library, prefe
   const catalog = detail?.catalog ?? emptyCatalog;
   const enrichedResult: SearchResult & { catalog: Catalog; source: CatalogDetail["source"] } = {
     ...result,
-    // Without details the screen cannot tell whether the provider scores the work in detail.
-    source: { ...result.source, supports_rating: detail?.source.supports_rating ?? false },
+    // Without details the screen cannot tell which rating sources to ask about the work.
+    source: { ...result.source, rating_sources: detail?.source.rating_sources ?? [] },
     release_year: detail?.release_year !== undefined ? detail.release_year : result.release_year,
     original_title: detail?.original_title ?? result.original_title,
     // The details see more of the work than a search result, so their category is the one adding gets.

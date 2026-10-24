@@ -1,5 +1,5 @@
 import type { MediaStructure } from "../types/library";
-import type { CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverResponse, MediaType, ProviderRating, SearchResponse, SearchResult } from "../types/media";
+import type { CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverResponse, MediaType, Rating, SearchResponse, SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
 export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal, page = 1): Promise<SearchResponse> {
@@ -34,7 +34,7 @@ export function getCatalogCredits(result: Pick<SearchResult, "source" | "media_t
   if (cursor) params.set("cursor", cursor); if (query) params.set("query", query);
   return apiFetch(`/api/media/catalog/credits/${collection}?${params.toString()}`, { signal });
 }
-export function getProviderRating(work: { source: { provider: string; id: string }; media_type: string }, signal?: AbortSignal): Promise<ProviderRating> {
-  const params = new URLSearchParams({ provider_key: work.source.provider, provider_id: work.source.id, media_type: work.media_type });
+export function getRating(source: Rating["source"], work: { source: { provider: string; id: string }; media_type: string }, signal?: AbortSignal): Promise<Rating> {
+  const params = new URLSearchParams({ source, provider_key: work.source.provider, provider_id: work.source.id, media_type: work.media_type });
   return apiFetch(`/api/media/catalog/rating?${params.toString()}`, { signal });
 }

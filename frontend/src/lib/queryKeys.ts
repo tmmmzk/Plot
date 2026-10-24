@@ -58,8 +58,8 @@ export const queryKeys = {
       ["catalog", providerKey, providerId, mediaType, posterUrl] as const,
     catalogCredits: (providerKey: string, providerId: string, mediaType: string, collection: string, query: string) =>
       ["catalog-credits", providerKey, providerId, mediaType, collection, query] as const,
-    catalogRating: (providerKey: string, providerId: string, mediaType: string) =>
-      ["catalog-rating", providerKey, providerId, mediaType] as const,
+    catalogRating: (source: string, providerKey: string, providerId: string, mediaType: string) =>
+      ["catalog-rating", source, providerKey, providerId, mediaType] as const,
     catalogStructure: ["catalog-structure"] as const,
     catalogStructureDetail: (providerKey: string, providerId: string, mediaType: string, group: string) =>
       ["catalog-structure", providerKey, providerId, mediaType, group] as const,

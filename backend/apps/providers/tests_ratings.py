@@ -1,4 +1,4 @@
-"""A provider's score in detail: reading AniList's answer, and asking it at most once a day per work."""
+"""A work's scores at rating sources: reading AniList's answer, and asking a source at most once a day per work."""
 
 import json
 from copy import deepcopy
@@ -10,20 +10,29 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 
 from apps.providers.models import ProviderConfig
-from apps.providers.ratings import anilist_rating, provider_rating
+from apps.providers.ratings import source_rating
+from apps.providers.ratings.sources.anilist import anilist_sites
 from apps.providers.tests import StubClient, StubResponse
 
 # AniList's answers to the rating query, trimmed to its fields (2026-10-23): a finished TV anime and an unaired one.
 SAMPLES = json.loads(Path(__file__).with_name("anilist_rating.fixture.json").read_text())
 
 
+def anilist_rating(raw: dict) -> dict:
+    [site] = anilist_sites(raw)
+    return site
+
+
 class AniListRatingTests(SimpleTestCase):
     def test_finished_work_reads_averages_spread_and_counts(self):
         rating = anilist_rating(SAMPLES["released"])
-        self.assertEqual((rating["score"], rating["mean_score"]), ({"value": 91.0, "scale": 100}, {"value": 91.0, "scale": 100}))
+        self.assertEqual(rating["scores"], [
+            {"kind": "average", "value": 91.0, "scale": 100, "count": None},
+            {"kind": "mean", "value": 91.0, "scale": 100, "count": None},
+        ])
         self.assertEqual([item["score"] for item in rating["distribution"]], list(range(10, 101, 10)))
         self.assertEqual(rating["distribution"][-1], {"score": 100, "count": 106581})
-        self.assertEqual((rating["popularity"], rating["favourites"]), (492119, 56458))
+        self.assertEqual(rating["counts"], [{"kind": "listed", "count": 492119}, {"kind": "favourites", "count": 56458}])
         self.assertEqual(rating["url"], "https://anilist.co/anime/154587")
 
     def test_rankings_name_their_period(self):
@@ -34,7 +43,7 @@ class AniListRatingTests(SimpleTestCase):
 
     def test_unaired_work_has_no_average_but_keeps_its_spread(self):
         rating = anilist_rating(SAMPLES["unreleased"])
-        self.assertEqual((rating["score"], rating["mean_score"]), (None, None))
+        self.assertEqual(rating["scores"], [])
         self.assertEqual(len(rating["distribution"]), 10)
         self.assertEqual(rating["rankings"], [{"rank": 1, "kind": "popular", "format": "TV", "year": 2027, "season": None}])
 
@@ -48,10 +57,11 @@ class AniListRatingTests(SimpleTestCase):
         rating = anilist_rating(raw)
         self.assertEqual(rating["distribution"], anilist_rating(SAMPLES["released"])["distribution"])
         self.assertEqual(len(rating["rankings"]), 6)
-        self.assertEqual((rating["url"], rating["score"]), (None, None))
+        self.assertEqual(rating["url"], None)
+        self.assertEqual([score["kind"] for score in rating["scores"]], ["mean"])
 
 
-class ProviderRatingTests(TestCase):
+class SourceRatingTests(TestCase):
     def setUp(self):
         cache.clear()
         self.anilist, _ = ProviderConfig.objects.update_or_create(
@@ -65,9 +75,10 @@ class ProviderRatingTests(TestCase):
     @patch("apps.providers.http_client.client")
     def test_a_work_is_asked_once_a_day(self, client):
         client.return_value = StubClient({"data": {"Media": SAMPLES["released"]}})
-        first = provider_rating("anilist", "154587", "anime")
-        second = provider_rating("anilist", "154587", "anime")
+        first = source_rating("anilist", "anilist", "154587", "anime")
+        second = source_rating("anilist", "anilist", "154587", "anime")
         self.assertEqual(first, second)
+        self.assertEqual((first["source"], [site["site"] for site in first["sites"]]), ("anilist", ["anilist"]))
         self.assertEqual(len(client.return_value.calls), 1)
         self.assertEqual(client.return_value.calls[0][2]["json"]["variables"], {"id": 154587, "type": "ANIME"})
 
@@ -83,18 +94,19 @@ class ProviderRatingTests(TestCase):
                 cache.clear()
                 client.return_value = StubClient()
                 client.return_value.responses.append(answer)
-                self.assertIsNone(provider_rating("anilist", "999999999", "anime"))
-                self.assertIsNone(provider_rating("anilist", "999999999", "anime"))
+                self.assertIsNone(source_rating("anilist", "anilist", "999999999", "anime"))
+                self.assertIsNone(source_rating("anilist", "anilist", "999999999", "anime"))
                 self.assertEqual(len(client.return_value.calls), 1)
 
     @patch("apps.providers.http_client.client")
-    def test_providers_without_ratings_are_not_asked(self, client):
+    def test_works_a_source_cannot_be_asked_about_are_not_asked(self, client):
         ProviderConfig.objects.update_or_create(
             provider_key="tmdb",
             defaults={"display_name": "TMDB", "enabled": True, "media_types": ["movie"]},
         )
-        self.assertIsNone(provider_rating("tmdb", "603", "movie"))
+        self.assertIsNone(source_rating("anilist", "tmdb", "603", "movie"))
+        self.assertIsNone(source_rating("unknown", "anilist", "154587", "anime"))
         self.anilist.enabled = False
         self.anilist.save()
-        self.assertIsNone(provider_rating("anilist", "154587", "anime"))
+        self.assertIsNone(source_rating("anilist", "anilist", "154587", "anime"))
         client.assert_not_called()

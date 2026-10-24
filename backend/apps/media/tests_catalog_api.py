@@ -199,18 +199,18 @@ class CatalogDetailApiTests(CatalogApiTestCase):
         self.assertEqual(response.json()["catalog"]["publication"]["edition"]["pages"]["value"], 275)
 
     @patch("apps.providers.search.fetch_provider_detail", return_value={})
-    def test_detail_exposes_rating_support_without_fetching_rating(self, fetch_detail):
-        with patch("apps.providers.ratings.fetch_anilist_rating") as fetch_rating:
-            for provider, provider_id, media_type, supported in [
-                ("anilist", "1", "anime", True),
-                ("open-library", "/works/OL2W", "book", False),
+    def test_detail_exposes_rating_sources_without_fetching_rating(self, fetch_detail):
+        with patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating") as fetch_rating:
+            for provider, provider_id, media_type, sources in [
+                ("anilist", "1", "anime", ["anilist"]),
+                ("open-library", "/works/OL2W", "book", []),
             ]:
                 with self.subTest(provider=provider):
                     response = self.client.get("/api/media/catalog/detail", {
                         "provider_key": provider, "provider_id": provider_id, "media_type": media_type,
                     })
                     self.assertEqual(response.status_code, 200)
-                    self.assertEqual(response.json()["source"], {"supports_rating": supported})
+                    self.assertEqual(response.json()["source"], {"rating_sources": sources})
             fetch_rating.assert_not_called()
 
     @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
@@ -331,7 +331,7 @@ class CatalogDetailApiTests(CatalogApiTestCase):
 
 
 class CatalogRatingApiTests(CatalogApiTestCase):
-    query = {"provider_key": "anilist", "provider_id": "154587", "media_type": "anime"}
+    query = {"source": "anilist", "provider_key": "anilist", "provider_id": "154587", "media_type": "anime"}
 
     def setUp(self):
         super().setUp()
@@ -343,29 +343,30 @@ class CatalogRatingApiTests(CatalogApiTestCase):
             },
         )
 
-    @patch("apps.providers.ratings.fetch_anilist_rating")
+    @patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating")
     def test_rating_answers_the_read_score(self, fetch_rating):
         fetch_rating.return_value = {"averageScore": 91, "stats": {"scoreDistribution": [{"score": 100, "amount": 5}]}}
         response = self.client.get("/api/media/catalog/rating", self.query)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["score"], {"value": 91.0, "scale": 100})
-        self.assertEqual(response.json()["distribution"], [{"score": 100, "count": 5}])
+        [site] = response.json()["sites"]
+        self.assertEqual(site["scores"], [{"kind": "average", "value": 91.0, "scale": 100, "count": None}])
+        self.assertEqual(site["distribution"], [{"score": 100, "count": 5}])
 
-    @patch("apps.providers.ratings.fetch_anilist_rating")
+    @patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating")
     def test_a_work_the_provider_does_not_know_is_not_found(self, fetch_rating):
         request = httpx.Request("POST", "https://graphql.anilist.co")
         fetch_rating.side_effect = httpx.HTTPStatusError("Not Found.", request=request, response=httpx.Response(404, request=request))
         self.assertEqual(self.client.get("/api/media/catalog/rating", self.query).status_code, 404)
 
-    @patch("apps.providers.ratings.fetch_anilist_rating")
+    @patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating")
     def test_an_outage_says_so(self, fetch_rating):
         fetch_rating.side_effect = ProviderUnavailableError("서비스 안정성 문제로 API가 일시 중단되었습니다.")
         response = self.client.get("/api/media/catalog/rating", self.query)
         self.assertEqual(response.status_code, 502)
         self.assertIn("일시 중단", response.json()["detail"])
 
-    @patch("apps.providers.ratings.fetch_anilist_rating")
+    @patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating")
     def test_a_provider_without_ratings_has_none(self, fetch_rating):
-        response = self.client.get("/api/media/catalog/rating", {"provider_key": "open-library", "provider_id": "/works/OL2W", "media_type": "book"})
+        response = self.client.get("/api/media/catalog/rating", {**self.query, "provider_key": "open-library", "provider_id": "/works/OL2W", "media_type": "book"})
         self.assertEqual(response.status_code, 404)
         fetch_rating.assert_not_called()

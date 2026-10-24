@@ -464,13 +464,17 @@
       },
       "CatalogDetailSourceOut": {
         "properties": {
-          "supports_rating": {
-            "title": "Supports Rating",
-            "type": "boolean"
+          "rating_sources": {
+            "items": {
+              "const": "anilist",
+              "type": "string"
+            },
+            "title": "Rating Sources",
+            "type": "array"
           }
         },
         "required": [
-          "supports_rating"
+          "rating_sources"
         ],
         "title": "CatalogDetailSourceOut",
         "type": "object"
@@ -1493,9 +1497,13 @@
             "title": "Provider",
             "type": "string"
           },
-          "supports_rating": {
-            "title": "Supports Rating",
-            "type": "boolean"
+          "rating_sources": {
+            "items": {
+              "const": "anilist",
+              "type": "string"
+            },
+            "title": "Rating Sources",
+            "type": "array"
           },
           "supports_refresh": {
             "title": "Supports Refresh",
@@ -1511,7 +1519,7 @@
           "id",
           "url",
           "supports_refresh",
-          "supports_rating"
+          "rating_sources"
         ],
         "title": "ItemSourceOut",
         "type": "object"
@@ -2706,212 +2714,6 @@
         "title": "PosterOut",
         "type": "object"
       },
-      "ProviderRanking": {
-        "additionalProperties": false,
-        "properties": {
-          "format": {
-            "anyOf": [
-              {
-                "maxLength": 20,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Format"
-          },
-          "kind": {
-            "enum": [
-              "rated",
-              "popular"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "rank": {
-            "minimum": 1,
-            "title": "Rank",
-            "type": "integer"
-          },
-          "season": {
-            "anyOf": [
-              {
-                "enum": [
-                  "WINTER",
-                  "SPRING",
-                  "SUMMER",
-                  "FALL"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Season"
-          },
-          "year": {
-            "anyOf": [
-              {
-                "maximum": 2100,
-                "minimum": 1900,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Year"
-          }
-        },
-        "required": [
-          "rank",
-          "kind",
-          "format",
-          "year",
-          "season"
-        ],
-        "title": "ProviderRanking",
-        "type": "object"
-      },
-      "ProviderRatingOut": {
-        "additionalProperties": false,
-        "properties": {
-          "distribution": {
-            "items": {
-              "$ref": "#/components/schemas/ProviderScoreCount"
-            },
-            "title": "Distribution",
-            "type": "array"
-          },
-          "favourites": {
-            "anyOf": [
-              {
-                "minimum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Favourites"
-          },
-          "mean_score": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProviderRatingScore"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "popularity": {
-            "anyOf": [
-              {
-                "minimum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Popularity"
-          },
-          "provider": {
-            "const": "anilist",
-            "title": "Provider",
-            "type": "string"
-          },
-          "rankings": {
-            "items": {
-              "$ref": "#/components/schemas/ProviderRanking"
-            },
-            "title": "Rankings",
-            "type": "array"
-          },
-          "score": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProviderRatingScore"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Url"
-          }
-        },
-        "required": [
-          "provider",
-          "score",
-          "mean_score",
-          "distribution",
-          "rankings",
-          "popularity",
-          "favourites",
-          "url"
-        ],
-        "title": "ProviderRatingOut",
-        "type": "object"
-      },
-      "ProviderRatingScore": {
-        "additionalProperties": false,
-        "properties": {
-          "scale": {
-            "const": 100,
-            "title": "Scale",
-            "type": "integer"
-          },
-          "value": {
-            "exclusiveMinimum": 0,
-            "maximum": 100,
-            "title": "Value",
-            "type": "number"
-          }
-        },
-        "required": [
-          "value",
-          "scale"
-        ],
-        "title": "ProviderRatingScore",
-        "type": "object"
-      },
-      "ProviderScoreCount": {
-        "additionalProperties": false,
-        "properties": {
-          "count": {
-            "minimum": 0,
-            "title": "Count",
-            "type": "integer"
-          },
-          "score": {
-            "maximum": 100,
-            "minimum": 10,
-            "multipleOf": 10,
-            "title": "Score",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "score",
-          "count"
-        ],
-        "title": "ProviderScoreCount",
-        "type": "object"
-      },
       "Publication": {
         "additionalProperties": false,
         "properties": {
@@ -3236,6 +3038,255 @@
           "scale"
         ],
         "title": "Rating",
+        "type": "object"
+      },
+      "RatingCount": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "listed",
+              "favourites"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "RatingCount",
+        "type": "object"
+      },
+      "RatingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/RatingSiteOut"
+            },
+            "minItems": 1,
+            "title": "Sites",
+            "type": "array"
+          },
+          "source": {
+            "const": "anilist",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "sites"
+        ],
+        "title": "RatingOut",
+        "type": "object"
+      },
+      "RatingRanking": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "kind": {
+            "enum": [
+              "rated",
+              "popular"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "rank": {
+            "minimum": 1,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "enum": [
+                  "WINTER",
+                  "SPRING",
+                  "SUMMER",
+                  "FALL"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100,
+                "minimum": 1900,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "rank",
+          "kind",
+          "format",
+          "year",
+          "season"
+        ],
+        "title": "RatingRanking",
+        "type": "object"
+      },
+      "RatingScore": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "kind": {
+            "enum": [
+              "average",
+              "mean"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "scale": {
+            "const": 100,
+            "title": "Scale",
+            "type": "integer"
+          },
+          "value": {
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "scale",
+          "count"
+        ],
+        "title": "RatingScore",
+        "type": "object"
+      },
+      "RatingScoreCount": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "score": {
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "count"
+        ],
+        "title": "RatingScoreCount",
+        "type": "object"
+      },
+      "RatingSiteOut": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/RatingCount"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "distribution": {
+            "items": {
+              "$ref": "#/components/schemas/RatingScoreCount"
+            },
+            "title": "Distribution",
+            "type": "array"
+          },
+          "rankings": {
+            "items": {
+              "$ref": "#/components/schemas/RatingRanking"
+            },
+            "title": "Rankings",
+            "type": "array"
+          },
+          "scope": {
+            "const": "work",
+            "title": "Scope",
+            "type": "string"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/RatingScore"
+            },
+            "title": "Scores",
+            "type": "array"
+          },
+          "site": {
+            "const": "anilist",
+            "title": "Site",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "site",
+          "scope",
+          "scores",
+          "distribution",
+          "rankings",
+          "counts",
+          "url"
+        ],
+        "title": "RatingSiteOut",
         "type": "object"
       },
       "RecordDateIn": {
@@ -6227,7 +6278,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-1"
+    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-2"
   },
   "openapi": "3.1.0",
   "paths": {}

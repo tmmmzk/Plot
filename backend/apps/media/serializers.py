@@ -26,7 +26,7 @@ from apps.providers.classification import classification_out, classify
 from apps.providers.contributors import is_creative
 from apps.providers.identity import supports_details
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
-from apps.providers.ratings import supports_rating
+from apps.providers.ratings import rating_sources
 from apps.providers.titles import original_title
 from apps.providers.types import ProviderSearchResult, item_summary
 
@@ -199,7 +199,7 @@ def item_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, refreshed: boo
             "id": media.primary_provider_id,
             "url": media.external_url,
             "supports_refresh": supports_details(media.primary_provider, media.primary_provider_id),
-            "supports_rating": supports_rating(media.primary_provider),
+            "rating_sources": rating_sources(media.primary_provider, media.media_type),
         },
         "classification": classification_payload(media, entry.library_category),
         "images": {
