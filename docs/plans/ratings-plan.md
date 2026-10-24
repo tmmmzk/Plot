@@ -14,7 +14,7 @@
 | 게임 | IGDB | IGDB 평론가 점수, Steam 유저 리뷰 |
 | 책 | 각 책 제공처 | 6단계에서 다시 조사 |
 
-넣지 않는 것: Kitsu(애니에서 빼기로 함), Jikan(비공식이고 2026-10-25 조사 때 접속 거부), Trakt·Simkl(API가 VIP 전용), OpenCritic(유료 라이선스), 왓챠피디아·Letterboxd 직접 조회(공개 API 없음. Letterboxd는 MDBList로만), OMDb(MDBList가 같은 점수를 더 많이 준다).
+넣지 않는 것: Kitsu(애니에서 빼기로 함), Jikan(공개 API가 2026-10-01에 종료, jikan-rest#613), Tenrai(Jikan 형식의 비공식 베타라 불안정. MAL 점수 분포·리뷰 추천 수를 주지만 공식 API만 쓰기로 함), Trakt·Simkl(API가 VIP 전용), OpenCritic(유료 라이선스), 왓챠피디아·Letterboxd 직접 조회(공개 API 없음. Letterboxd는 MDBList로만), OMDb(MDBList가 같은 점수를 더 많이 준다).
 
 ## 구조
 
