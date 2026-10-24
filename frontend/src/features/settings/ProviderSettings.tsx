@@ -137,6 +137,8 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
         queryClient.invalidateQueries({ queryKey: queryKeys.library.structureRoot }),
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalogStructure }),
         queryClient.invalidateQueries({ queryKey: queryKeys.library.structures() }),
+        // A library work names the rating sources its providers allow, which this change may switch on or off.
+        queryClient.invalidateQueries({ queryKey: queryKeys.library.item() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.searchSourceOptions })
       ]);
     }
