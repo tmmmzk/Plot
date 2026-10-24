@@ -1,0 +1,18 @@
+{
+  "released": {
+    "id": 33352,
+    "title": "Violet Evergarden",
+    "mean": 8.69,
+    "rank": 75,
+    "popularity": 47,
+    "num_list_users": 2039017,
+    "num_scoring_users": 1112719
+  },
+  "unreleased": {
+    "id": 59068,
+    "title": "Dungeon Meshi Season 2",
+    "popularity": 2100,
+    "num_list_users": 124950,
+    "num_scoring_users": 0
+  }
+}

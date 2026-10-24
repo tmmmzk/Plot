@@ -60,6 +60,14 @@ BUILTIN_PROVIDERS = (
         capabilities=("search", "metadata", "details"),
         default_settings={"locale": "ko-KR"},
     ),
+    # Only rates works for now; its search and details come later.
+    ProviderDefinition(
+        key="myanimelist",
+        display_name="MyAnimeList",
+        media_types=("anime", "manga"),
+        capabilities=("rating",),
+        default_settings={},
+    ),
 )
 
 

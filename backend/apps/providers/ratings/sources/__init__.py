@@ -1,4 +1,4 @@
-from apps.providers.ratings.sources import anilist
+from apps.providers.ratings.sources import anilist, myanimelist
 
 # In the order a screen shows them.
-RATING_SOURCES = (anilist.SOURCE,)
+RATING_SOURCES = (anilist.SOURCE, myanimelist.SOURCE)

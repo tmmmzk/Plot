@@ -12,10 +12,13 @@ from django.test import SimpleTestCase, TestCase
 from apps.providers.models import ProviderConfig
 from apps.providers.ratings import source_rating
 from apps.providers.ratings.sources.anilist import anilist_sites
+from apps.providers.ratings.sources.myanimelist import myanimelist_sites
 from apps.providers.tests import StubClient, StubResponse
 
 # AniList's answers to the rating query, trimmed to its fields (2026-10-23): a finished TV anime and an unaired one.
 SAMPLES = json.loads(Path(__file__).with_name("anilist_rating.fixture.json").read_text())
+# MAL's answers to the rating fields, without their pictures (2026-10-25): a finished TV anime and an unaired one.
+MAL_SAMPLES = json.loads(Path(__file__).with_name("myanimelist_rating.fixture.json").read_text())
 
 
 def anilist_rating(raw: dict) -> dict:
@@ -110,3 +113,18 @@ class SourceRatingTests(TestCase):
         self.anilist.save()
         self.assertIsNone(source_rating("anilist", "anilist", "154587", "anime"))
         client.assert_not_called()
+
+
+class MyAnimeListRatingTests(SimpleTestCase):
+    def test_finished_work_reads_mean_rankings_and_list_count(self):
+        [site] = myanimelist_sites({**MAL_SAMPLES["released"], "url": "https://myanimelist.net/anime/33352"})
+        self.assertEqual(site["scores"], [{"kind": "average", "value": 8.69, "scale": 10, "count": 1112719}])
+        self.assertEqual([(ranking["kind"], ranking["rank"]) for ranking in site["rankings"]], [("rated", 75), ("popular", 47)])
+        self.assertEqual(site["counts"], [{"kind": "listed", "count": 2039017}])
+        self.assertEqual(site["url"], "https://myanimelist.net/anime/33352")
+
+    def test_unaired_work_has_no_average_or_score_rank(self):
+        # MAL leaves out the mean and the rank of a work it has not ranked yet.
+        [site] = myanimelist_sites(MAL_SAMPLES["unreleased"])
+        self.assertEqual((site["scores"], [ranking["kind"] for ranking in site["rankings"]]), ([], ["popular"]))
+
