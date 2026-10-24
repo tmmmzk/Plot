@@ -29,4 +29,8 @@ def missing_required_credentials(provider: ProviderConfig) -> str:
         if credentials.get("client_id") and (credentials.get("client_secret") or credentials.get("access_token")):
             return ""
         return "IGDB client ID and client secret are required"
+    if provider_key == "myanimelist":
+        if credentials.get("client_id"):
+            return ""
+        return "MyAnimeList client ID is required"
     return ""

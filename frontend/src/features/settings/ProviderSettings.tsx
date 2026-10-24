@@ -75,6 +75,14 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
       label: "인증키 신청 및 관리"
     }
   },
+  myanimelist: {
+    credentialDescription: "지금은 애니메이션과 만화 평점에만 씁니다. Client Secret은 필요 없습니다.",
+    credentialFields: [{ key: "client_id", label: "Client ID" }],
+    helpLink: {
+      href: "https://myanimelist.net/apiconfig",
+      label: "API 클라이언트 발급 및 관리"
+    }
+  },
   "open-library": {
     locale: {
       options: [
@@ -129,6 +137,8 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
         queryClient.invalidateQueries({ queryKey: queryKeys.library.structureRoot }),
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalogStructure }),
         queryClient.invalidateQueries({ queryKey: queryKeys.library.structures() }),
+        // A library work names the rating sources its providers allow, which this change may switch on or off.
+        queryClient.invalidateQueries({ queryKey: queryKeys.library.item() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.searchSourceOptions })
       ]);
     }

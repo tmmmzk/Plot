@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { getRating } from "../src/api/catalog";
+import { ApiError } from "../src/api/client";
 import { HeroScoreSummary } from "../src/features/detail/MediaOverview";
 import { ProviderScoreCard, rankingLabel } from "../src/features/detail/ProviderScoreCard";
 import type { Rating } from "../src/types/media";
@@ -113,6 +114,45 @@ describe("제공처 평점 카드", () => {
     renderCard(mediaItem({ media_type: "movie" }));
     expect(screen.getByText("TMDB 평점")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("여러 평점 출처", () => {
+  const both = mediaItem({ media_type: "anime", source: { ...anime.source, rating_sources: ["anilist", "myanimelist"] } });
+  const mal: Rating = {
+    source: "myanimelist",
+    sites: [{
+      site: "myanimelist", scope: "work", scores: [{ kind: "average", value: 8.1, scale: 10, count: 2400 }], distribution: [],
+      rankings: [{ rank: 41, kind: "rated", format: null, year: null, season: null }], counts: [], url: "https://myanimelist.net/anime/9"
+    }]
+  };
+  const notFound = new ApiError("이 평점 사이트에 작품의 평점이 없습니다", 404);
+
+  test("출처 둘 → 각각 요청하고, 분포 없는 사이트는 점수 매긴 수를 평균 옆에 표시", async () => {
+    vi.mocked(getRating).mockImplementation(async (source) => source === "myanimelist" ? mal : rated());
+    renderCard(both);
+    await openCard();
+    const link = await screen.findByRole("link", { name: /MyAnimeList에서 보기/ });
+    expect(link).toHaveAttribute("href", "https://myanimelist.net/anime/9");
+    expect(screen.getByText("2,400명")).toBeInTheDocument();
+    expect(screen.getByText("역대 평점 41위")).toBeInTheDocument();
+    expect(vi.mocked(getRating).mock.calls.map(([source]) => source)).toEqual(["anilist", "myanimelist"]);
+  });
+
+  test("한 출처에 작품 없음 → 오류 없이 다른 출처만 표시", async () => {
+    vi.mocked(getRating).mockImplementation(async (source) => { if (source === "myanimelist") throw notFound; return rated(); });
+    renderCard(both);
+    await openCard();
+    expect(await screen.findByText("100명")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("모든 출처에 작품 없음 → 평점이 없다는 안내", async () => {
+    vi.mocked(getRating).mockRejectedValue(notFound);
+    renderCard(both);
+    await openCard();
+    expect(await screen.findByText("평점 사이트에 이 작품의 평점이 없어요")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

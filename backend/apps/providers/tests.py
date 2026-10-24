@@ -103,7 +103,10 @@ class StubClient:
 
     def post(self, url, **kwargs):
         self.calls.append(("POST", url, kwargs))
-        return self.responses.pop(0)
+        response = self.responses.pop(0)
+        if isinstance(response, BaseException):
+            raise response
+        return response
 
 
 class TmdbNormalizationTests(SimpleTestCase):

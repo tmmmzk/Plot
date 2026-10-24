@@ -10,12 +10,17 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 
 from apps.providers.models import ProviderConfig
-from apps.providers.ratings import source_rating
+from apps.providers.ratings import rating_sources, source_rating
+from apps.providers.ratings.links import arm_ids
+from apps.providers.ratings.outages import RatingSourceDown
 from apps.providers.ratings.sources.anilist import anilist_sites
+from apps.providers.ratings.sources.myanimelist import myanimelist_sites
 from apps.providers.tests import StubClient, StubResponse
 
 # AniList's answers to the rating query, trimmed to its fields (2026-10-23): a finished TV anime and an unaired one.
 SAMPLES = json.loads(Path(__file__).with_name("anilist_rating.fixture.json").read_text())
+# MAL's answers to the rating fields, without their pictures (2026-10-25): a finished TV anime and an unaired one.
+MAL_SAMPLES = json.loads(Path(__file__).with_name("myanimelist_rating.fixture.json").read_text())
 
 
 def anilist_rating(raw: dict) -> dict:
@@ -110,3 +115,134 @@ class SourceRatingTests(TestCase):
         self.anilist.save()
         self.assertIsNone(source_rating("anilist", "anilist", "154587", "anime"))
         client.assert_not_called()
+
+
+class MyAnimeListRatingTests(SimpleTestCase):
+    def test_finished_work_reads_mean_rankings_and_list_count(self):
+        [site] = myanimelist_sites({**MAL_SAMPLES["released"], "url": "https://myanimelist.net/anime/33352"})
+        self.assertEqual(site["scores"], [{"kind": "average", "value": 8.69, "scale": 10, "count": 1112719}])
+        self.assertEqual([(ranking["kind"], ranking["rank"]) for ranking in site["rankings"]], [("rated", 75), ("popular", 47)])
+        self.assertEqual(site["counts"], [{"kind": "listed", "count": 2039017}])
+        self.assertEqual(site["url"], "https://myanimelist.net/anime/33352")
+
+    def test_unaired_work_has_no_average_or_score_rank(self):
+        # MAL leaves out the mean and the rank of a work it has not ranked yet.
+        [site] = myanimelist_sites(MAL_SAMPLES["unreleased"])
+        self.assertEqual((site["scores"], [ranking["kind"] for ranking in site["rankings"]]), ([], ["popular"]))
+
+class RatingSourceLinkTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        for key, enabled in (("anilist", True), ("myanimelist", True)):
+            provider, _ = ProviderConfig.objects.update_or_create(
+                provider_key=key,
+                defaults={"display_name": key, "enabled": enabled, "media_types": ["anime", "manga"]},
+            )
+            if key == "myanimelist":
+                provider.set_credentials({"client_id": "client"})
+                provider.save()
+
+    def test_manga_is_not_linked_to_another_site(self):
+        self.assertEqual(rating_sources("anilist", "manga"), ["anilist"])
+
+    @patch("apps.providers.http_client.client")
+    @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={"anilist": 1, "myanimelist": 2})
+    def test_an_anilist_anime_is_read_at_mal_by_its_linked_id(self, fetch_ids, client):
+        client.return_value = StubClient(MAL_SAMPLES["released"])
+        rating = source_rating("myanimelist", "anilist", "1", "anime")
+        self.assertEqual(rating["sites"][0]["site"], "myanimelist")
+        method, url, kwargs = client.return_value.calls[0]
+        self.assertEqual((method, url), ("GET", "https://api.myanimelist.net/v2/anime/2"))
+        self.assertEqual(kwargs["headers"], {"X-MAL-CLIENT-ID": "client"})
+
+    @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={"anilist": 1, "myanimelist": 2})
+    def test_arm_is_asked_about_a_work_once_a_month(self, fetch_ids):
+        self.assertEqual(arm_ids("anilist", "1"), arm_ids("anilist", "1"))
+        fetch_ids.assert_called_once_with("anilist", "1")
+
+    @patch("apps.providers.http_client.client")
+    @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={})
+    def test_an_anime_arm_does_not_know_is_not_asked_at_mal(self, fetch_ids, client):
+        self.assertIsNone(source_rating("myanimelist", "anilist", "1", "anime"))
+        self.assertIsNone(source_rating("myanimelist", "anilist", "1", "anime"))
+        fetch_ids.assert_called_once()
+        client.assert_not_called()
+
+
+class BrokenAnswerTests(TestCase):
+    """An answer that cannot be read fails, so it is not kept as a work the site does not know."""
+
+    def setUp(self):
+        cache.clear()
+        mal, _ = ProviderConfig.objects.update_or_create(
+            provider_key="myanimelist",
+            defaults={"display_name": "MyAnimeList", "enabled": True, "media_types": ["anime", "manga"]},
+        )
+        mal.set_credentials({"client_id": "client"})
+        mal.save()
+
+    @staticmethod
+    def broken(url: str) -> httpx.Response:
+        return httpx.Response(200, text="<html>점검 중</html>", request=httpx.Request("GET", url))
+
+    @patch("apps.providers.adapters.arm.httpx.Client")
+    def test_a_broken_arm_answer_is_not_kept_as_no_link(self, client):
+        client.return_value = StubClient({"anilist": 1, "myanimelist": 2})
+        client.return_value.responses.insert(0, self.broken("https://arm.haglund.dev/api/v2/ids"))
+        with self.assertRaises(ValueError):
+            arm_ids("anilist", "1")
+        self.assertEqual(arm_ids("anilist", "1"), {"anilist": 1, "myanimelist": 2})
+
+    @patch("apps.providers.http_client.client")
+    def test_a_broken_mal_answer_is_not_kept_as_no_rating(self, client):
+        client.return_value = StubClient(MAL_SAMPLES["released"])
+        client.return_value.responses.insert(0, self.broken("https://api.myanimelist.net/v2/anime/1"))
+        with self.assertRaises(ValueError):
+            source_rating("myanimelist", "myanimelist", "1", "anime")
+        self.assertIsNotNone(source_rating("myanimelist", "myanimelist", "1", "anime"))
+
+class RatingSourceListTests(TestCase):
+    def setUp(self):
+        self.mal, _ = ProviderConfig.objects.update_or_create(
+            provider_key="myanimelist",
+            defaults={"display_name": "MyAnimeList", "enabled": True, "media_types": ["anime", "manga"]},
+        )
+        self.mal.set_credentials({"client_id": "client"})
+        self.mal.save()
+
+    def test_sources_need_a_switched_on_provider_with_its_key(self):
+        self.assertEqual(rating_sources("myanimelist", "manga"), ["myanimelist"])
+        self.mal.set_credentials({})
+        self.mal.save()
+        self.assertEqual(rating_sources("myanimelist", "manga"), [])
+        self.mal.set_credentials({"client_id": "client"})
+        self.mal.enabled = False
+        self.mal.save()
+        self.assertEqual(rating_sources("myanimelist", "manga"), [])
+
+class RatingOutageTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        ProviderConfig.objects.update_or_create(
+            provider_key="anilist",
+            defaults={"display_name": "AniList", "enabled": True, "media_types": ["anime", "manga"]},
+        )
+
+    @patch("apps.providers.http_client.client")
+    def test_a_source_that_fails_is_left_alone_for_a_while(self, client):
+        request = httpx.Request("POST", "https://graphql.anilist.co")
+        answers = {
+            "server error": httpx.Response(503, request=request),
+            "refusal": httpx.Response(429, request=request),
+            "timeout": httpx.ReadTimeout("slow", request=request),
+        }
+        for name, answer in answers.items():
+            with self.subTest(name):
+                cache.clear()
+                client.return_value = StubClient()
+                client.return_value.responses.append(answer)
+                with self.assertRaises(httpx.HTTPError):
+                    source_rating("anilist", "anilist", "1", "anime")
+                with self.assertRaises(RatingSourceDown):
+                    source_rating("anilist", "anilist", "1", "anime")
+                self.assertEqual(len(client.return_value.calls), 1)

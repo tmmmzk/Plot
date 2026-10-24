@@ -3,6 +3,7 @@ import { useQueries } from "@tanstack/react-query";
 import { Fragment, lazy, Suspense, useEffect, useRef } from "react";
 
 import { getRating } from "../../api/catalog";
+import { ApiError } from "../../api/client";
 import { LoadingSpinner, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
@@ -65,22 +66,28 @@ function RatingPopover({ item, panel, source }: { item: ProviderScoreWork; panel
     <HeroPopover busy={queries.some((query) => query.isPending)} className={heroStyles.ratingPopover} label={`${source} 평점 상세`} panel={panel} panelRef={panelRef} tabIndex={-1}>
       {queries.map((query, index) => <Fragment key={item.source.rating_sources[index]}>
         {query.isPending && <div className={heroStyles.ratingLoading}><LoadingSpinner label="평점을 불러오는 중입니다" /></div>}
-        {query.error && <Notice state="error">{query.error.message}</Notice>}
+        {query.error && !notFound(query.error) && <Notice state="error">{query.error.message}</Notice>}
         {query.data?.sites.map((site) => <RatingDetails key={site.site} site={site} />)}
       </Fragment>)}
+      {queries.every((query) => query.error && notFound(query.error)) && <span className={heroStyles.ratingNote}>평점 사이트에 이 작품의 평점이 없어요</span>}
     </HeroPopover>
   );
 }
 
+// A source that does not know the work just has nothing to show.
+function notFound(error: Error) {
+  return error instanceof ApiError && error.status === 404;
+}
+
 function RatingDetails({ site }: { site: RatingSite }) {
   const name = getProviderName(site.site);
-  const total = site.distribution.reduce((sum, item) => sum + item.count, 0);
-  const score = (kind: RatingSite["scores"][number]["kind"]) => {
-    const found = site.scores.find((item) => item.kind === kind);
-    return found ? normalizeCommunityScore(found.value, found.scale) : null;
-  };
-  const average = score("average");
-  const mean = score("mean");
+  const averageScore = site.scores.find((item) => item.kind === "average");
+  const meanScore = site.scores.find((item) => item.kind === "mean");
+  const average = averageScore ? normalizeCommunityScore(averageScore.value, averageScore.scale) : null;
+  const mean = meanScore ? normalizeCommunityScore(meanScore.value, meanScore.scale) : null;
+  const spread = site.distribution.reduce((sum, item) => sum + item.count, 0);
+  // A site without a spread says how many scored beside its average.
+  const total = spread || (averageScore?.count ?? 0);
   const counts = Object.fromEntries(site.counts.map((item) => [item.kind, item.count]));
   const rankings = [...site.rankings].sort((left, right) => Number(left.kind === "popular") - Number(right.kind === "popular"));
   return <>
@@ -91,11 +98,11 @@ function RatingDetails({ site }: { site: RatingSite }) {
     {!total && <span className={heroStyles.ratingNote}>아직 점수를 매긴 사람이 없어요</span>}
     {/* The plain mean shows only when the weighting moved it, or when it is all there is. */}
     {mean != null && mean.toFixed(1) !== average?.toFixed(1) && <span className={heroStyles.ratingNote}>단순 평균 {mean.toFixed(1)}</span>}
-    {total > 0 && <div>
+    {spread > 0 && <div>
       <Suspense fallback={<div style={{ height: DISTRIBUTION_HEIGHT }} />}>
         <HoverBars
           data={site.distribution.map(({ count, score }) => ({ label: String(score / 10), value: count, highlight: true }))}
-          format={(count) => `${count.toLocaleString("ko-KR")}명 · ${Math.round(count / total * 100)}%`}
+          format={(count) => `${count.toLocaleString("ko-KR")}명 · ${Math.round(count / spread * 100)}%`}
           formatLabel={(label) => `${label}점`}
           height={DISTRIBUTION_HEIGHT}
         />

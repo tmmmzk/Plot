@@ -13,7 +13,8 @@ from plot.test_client import CatalogClient as Client, addition_request
 from apps.providers.cache import search_cache_namespace
 from apps.providers.discover import DiscoverSection
 from apps.providers.models import ProviderConfig
-from apps.providers.types import ProviderSearchResult, ProviderSearchResults, ProviderUnavailableError, SearchCacheError
+from apps.providers.tests import StubClient
+from apps.providers.types import ProviderSearchResult, ProviderSearchResults, SearchCacheError
 
 
 @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
@@ -200,7 +201,7 @@ class CatalogDetailApiTests(CatalogApiTestCase):
 
     @patch("apps.providers.search.fetch_provider_detail", return_value={})
     def test_detail_exposes_rating_sources_without_fetching_rating(self, fetch_detail):
-        with patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating") as fetch_rating:
+        with patch("apps.providers.http_client.client") as fetch_rating:
             for provider, provider_id, media_type, sources in [
                 ("anilist", "1", "anime", ["anilist"]),
                 ("open-library", "/works/OL2W", "book", []),
@@ -343,29 +344,30 @@ class CatalogRatingApiTests(CatalogApiTestCase):
             },
         )
 
-    @patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating")
-    def test_rating_answers_the_read_score(self, fetch_rating):
-        fetch_rating.return_value = {"averageScore": 91, "stats": {"scoreDistribution": [{"score": 100, "amount": 5}]}}
+    @patch("apps.providers.http_client.client")
+    def test_rating_answers_the_read_score(self, client):
+        client.return_value = StubClient({"data": {"Media": {"averageScore": 91, "stats": {"scoreDistribution": [{"score": 100, "amount": 5}]}}}})
         response = self.client.get("/api/media/catalog/rating", self.query)
         self.assertEqual(response.status_code, 200)
         [site] = response.json()["sites"]
         self.assertEqual(site["scores"], [{"kind": "average", "value": 91.0, "scale": 100, "count": None}])
         self.assertEqual(site["distribution"], [{"score": 100, "count": 5}])
 
-    @patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating")
-    def test_a_work_the_provider_does_not_know_is_not_found(self, fetch_rating):
+    @patch("apps.providers.http_client.client")
+    def test_a_work_the_provider_does_not_know_is_not_found(self, client):
         request = httpx.Request("POST", "https://graphql.anilist.co")
-        fetch_rating.side_effect = httpx.HTTPStatusError("Not Found.", request=request, response=httpx.Response(404, request=request))
+        client.return_value = StubClient()
+        client.return_value.responses.append(httpx.Response(404, json={"errors": [{"message": "Not Found.", "status": 404}]}, request=request))
         self.assertEqual(self.client.get("/api/media/catalog/rating", self.query).status_code, 404)
 
-    @patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating")
-    def test_an_outage_says_so(self, fetch_rating):
-        fetch_rating.side_effect = ProviderUnavailableError("서비스 안정성 문제로 API가 일시 중단되었습니다.")
+    @patch("apps.providers.http_client.client")
+    def test_an_outage_says_so(self, client):
+        client.return_value = StubClient({"errors": [{"message": "This API has been temporarily disabled due to severe stability issues."}]})
         response = self.client.get("/api/media/catalog/rating", self.query)
         self.assertEqual(response.status_code, 502)
         self.assertIn("일시 중단", response.json()["detail"])
 
-    @patch("apps.providers.ratings.sources.anilist.fetch_anilist_rating")
+    @patch("apps.providers.http_client.client")
     def test_a_provider_without_ratings_has_none(self, fetch_rating):
         response = self.client.get("/api/media/catalog/rating", {**self.query, "provider_key": "open-library", "provider_id": "/works/OL2W", "media_type": "book"})
         self.assertEqual(response.status_code, 404)
