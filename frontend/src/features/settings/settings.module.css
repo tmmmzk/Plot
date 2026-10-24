@@ -243,28 +243,6 @@
   font-weight: 600;
 }
 
-.reveal {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    grid-template-rows var(--motion-control) var(--ease-ui),
-    opacity var(--motion-hover) var(--ease-ui),
-    visibility var(--motion-control);
-}
-
-.reveal.isExpanded {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  visibility: visible;
-}
-
-.revealContent {
-  min-height: 0;
-  overflow: hidden;
-}
-
 .passwordChangeForm {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -839,6 +817,10 @@
 .aboutCreditLogo .aboutCreditLogoAnilist {
   width: 26px;
   height: 26px;
+}
+.aboutCreditLogo .aboutCreditLogoMyanimelist {
+  width: 32px;
+  height: 32px;
 }
 .aboutCreditLogo .aboutCreditLogoOpenLibrary {
   width: 96px;

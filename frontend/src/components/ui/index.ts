@@ -11,6 +11,7 @@ export { useClipped } from "./useClipped";
 export { PageHeading, PageHeadingAction, PageScreen } from "./PageHeading";
 export { PasswordField } from "./PasswordField";
 export { RangeInput, type RangeInputValue } from "./RangeInput";
+export { Reveal } from "./Reveal";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow } from "./SettingsSection";
 export { PosterShelfSkeleton } from "../poster/PosterSkeleton";

@@ -47,6 +47,14 @@ export function InfoSettings() {
               This product uses the AniList API but is not affiliated with, endorsed by, or sponsored by AniList.
             </span>
           </a>
+          <a href="https://myanimelist.net" rel="noreferrer" target="_blank">
+            <span className={settingsStyles.aboutCreditLogo}>
+              <img className={settingsStyles.aboutCreditLogoMyanimelist} alt="MyAnimeList" src="/assets/logo-myanimelist.svg" />
+            </span>
+            <span className={settingsStyles.aboutCreditCopy}>
+              This product uses the MyAnimeList API but is not affiliated with, endorsed by, or sponsored by MyAnimeList.
+            </span>
+          </a>
           <a href="https://openlibrary.org" rel="noreferrer" target="_blank">
             <span className={settingsStyles.aboutCreditLogo}>
               <img className={settingsStyles.aboutCreditLogoOpenLibrary} alt="Open Library" src="/assets/logo-open-library.svg" />

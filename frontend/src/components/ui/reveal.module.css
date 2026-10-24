@@ -1,0 +1,27 @@
+/* A region that opens and closes in place by growing from no height. */
+
+@layer base, components;
+
+@layer components {
+  .reveal {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows var(--motion-control) var(--ease-ui),
+      opacity var(--motion-hover) var(--ease-ui),
+      visibility var(--motion-control);
+  }
+
+  .reveal.isExpanded {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .content {
+    min-height: 0;
+    overflow: hidden;
+  }
+}
