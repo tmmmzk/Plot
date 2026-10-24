@@ -37,7 +37,7 @@ from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
 from apps.providers.parsing import normalize_search_query
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
-from apps.providers.ratings import ProviderRatingOut
+from apps.providers.ratings.types import RatingOut
 from apps.providers.titles import original_title
 from apps.providers.types import (
     ProviderSearchError,
@@ -152,7 +152,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     next_episode = next_episode_definition(provider_key, media_type, raw)
     return {
         **({"release_year": year} if year is not MISSING else {}),
-        "source": {"supports_rating": provider_ratings.supports_rating(provider_key)},
+        "source": {"rating_sources": provider_ratings.rating_sources(provider_key, media_type)},
         "original_title": original_title(provider_key, media_type, raw),
         "classification": classification_out(metadata),
         **catalog_facts(provider_key, metadata["catalog"], media_type),
@@ -189,18 +189,18 @@ def catalog_characters(request, provider_key: str, provider_id: str, media_type:
 def catalog_performers(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = ""):
     return catalog_credit_page(provider_key, provider_id, media_type, "performers", cursor, query)
 
-@router.get("/catalog/rating", response=ProviderRatingOut, auth=catalog_auth)
-def catalog_rating(request, provider_key: str, provider_id: str, media_type: str):
-    """The provider's score of a work in detail, for a library work and a catalog one alike."""
+@router.get("/catalog/rating", response=RatingOut, auth=catalog_auth)
+def catalog_rating(request, source: str, provider_key: str, provider_id: str, media_type: str):
+    """What one rating source tells of a work, for a library work and a catalog one alike."""
     provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
     try:
-        rating = provider_ratings.provider_rating(provider_key, provider_id, media_type)
+        rating = provider_ratings.source_rating(source, provider_key, provider_id, media_type)
     except ProviderUnavailableError as exc:
         raise HttpError(502, str(exc)) from exc
     except (ProviderSearchError, httpx.HTTPError, ValidationError, ValueError, TypeError) as exc:
         raise HttpError(502, "평점을 불러오지 못했습니다") from exc
     if rating is None:
-        raise HttpError(404, "제공처에 이 작품의 평점이 없습니다")
+        raise HttpError(404, "이 평점 사이트에 작품의 평점이 없습니다")
     return rating
 
 

@@ -1,0 +1,43 @@
+"""A work's scores at rating sites, read when a screen opens them.
+
+Scores and rankings keep moving, so they are not stored with the work's details: a screen asks each source
+when it needs it and the answer is kept for a day, so each work costs a source at most one request a day.
+"""
+
+from apps.providers.cache import cache_get, cache_key, cache_set
+from apps.providers.models import ProviderConfig
+from apps.providers.ratings.links import can_link, source_id
+from apps.providers.ratings.sources import RATING_SOURCES
+from apps.providers.ratings.types import RatingOut, RatingSourceKey
+
+RATING_CACHE_SECONDS = 86_400
+# Kept in place of a rating for a work the source does not know.
+NO_RATING = "none"
+
+
+def rating_sources(provider_key: str, media_type: str) -> list[RatingSourceKey]:
+    """The sources a screen may ask about a work, in the order it shows them."""
+    return [source.key for source in RATING_SOURCES if can_link(source, provider_key, media_type)]
+
+
+def source_rating(source_key: str, provider_key: str, provider_id: str, media_type: str) -> dict | None:
+    """What the source tells of the work, or None when it tells nothing."""
+    source = next((item for item in RATING_SOURCES if item.key == source_key), None)
+    linked_id = source and source_id(source, provider_key, provider_id, media_type)
+    if not linked_id:
+        return None
+    provider = ProviderConfig.objects.filter(provider_key=source.provider_key, enabled=True).first()
+    if provider is None or media_type not in provider.media_types:
+        return None
+    key = cache_key("rating", "v2", source.key, provider.updated_at.isoformat(), linked_id, media_type)
+    cached = cache_get(key)
+    if cached == NO_RATING:
+        return None
+    if isinstance(cached, dict):
+        return cached
+    raw = source.fetch(provider, linked_id, media_type)
+    sites = source.read(raw) if raw else []
+    rating = RatingOut.model_validate({"source": source.key, "sites": sites}).model_dump() if sites else None
+    # A work the source does not know is kept for the day too, so asking again costs it nothing either.
+    cache_set(key, NO_RATING if rating is None else rating, RATING_CACHE_SECONDS)
+    return rating

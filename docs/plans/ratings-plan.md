@@ -22,7 +22,7 @@
 
 - **출처(source)**: 서버가 부르는 외부 API 하나. `anilist`, `myanimelist`, `mdblist`, `igdb`, `steam`.
 - **줄(site)**: 팝오버에 보이는 사이트 하나. 출처 하나가 줄 여러 개를 준다. MDBList 한 번에 IMDb·로튼토마토·메타크리틱·Letterboxd·TMDB 줄이 나온다.
-- 상세 응답의 `source.supports_rating`을 `source.rating_sources`(출처 키 목록, 보여 줄 순서)로 바꾼다. 설정만 보고 정하는 값이라 상세를 열 때 외부 호출이 없다. 키가 없거나 꺼진 출처는 목록에서 빠지고, 목록이 비면 카드는 지금처럼 숫자만 보인다.
+- 상세 응답의 `source.supports_rating`을 `source.rating_sources`(출처 키 목록, 보여 줄 순서)로 바꾼다. 설정만 보고 정하는 값이라 상세를 열 때 외부 호출이 없다. 키가 없거나 꺼진 출처는 목록에서 빠지고, 목록이 비면 카드는 지금처럼 숫자만 보인다. 라이브러리 목록의 작품 줄마다 이 값을 만들므로, 제공처 설정은 요청마다 한 번만 읽는다.
 
 ### 요청
 
@@ -63,8 +63,8 @@ sites: [
     site: "rotten_tomatoes",
     scope: "series",
     scores: [
-      { kind: "critics",  value: 90, unit: "percent", count: 26 },
-      { kind: "audience", value: 62, unit: "percent", count: 250 }
+      { kind: "critics",  value: 90, scale: 100, unit: "percent", count: 26 },
+      { kind: "audience", value: 62, scale: 100, unit: "percent", count: 250 }
     ],
     rankings: [],
     counts: [],
@@ -75,7 +75,7 @@ sites: [
 ```
 
 - `scores`는 목록이다. 로튼토마토는 평론가·관객, IGDB는 유저·평론가처럼 사이트 하나에 점수가 여럿이다. `kind`는 `average`·`critics`·`audience`·`positive`로 뜻을 나눈다.
-- `unit`은 사이트가 보여 주는 형태다(`10`·`100`·`5`·`percent`). 화면은 `unit`으로 표기를 정하고 사이트 이름으로 분기하지 않는다. AniList는 지금처럼 10점으로 보이고, 나머지는 원래 형태로 보인다(IMDb 8.6/10, Letterboxd 4.2/5, 로튼토마토 90%, 메타크리틱 85/100).
+- `scale`은 만점(`5`·`10`·`100`), `unit`은 점수의 뜻이다. `points`는 점수의 평균, `percent`는 긍정 비율(로튼토마토·Steam)이다. 화면은 이 둘로 표기를 정하고 사이트 이름으로 분기하지 않는다. 1단계는 AniList만 있어 `scale`(100)만 두고, `unit`은 퍼센트 점수가 들어오는 4단계에서 더한다. AniList는 지금처럼 10점으로 보이고, 나머지는 원래 형태로 보인다(IMDb 8.6/10, Letterboxd 4.2/5, 로튼토마토 90%, 메타크리틱 85/100).
 - `distribution`·`rankings`·`counts`(목록에 담은 사람, 즐겨찾기 등)는 있는 사이트만 채운다. 지금 AniList 응답의 값은 모두 이 안으로 옮긴다.
 - 사이트 이름은 표시용 제공처 이름처럼 한 곳(`getProviderName` 옆)에 둔다.
 
@@ -111,8 +111,8 @@ sites: [
 
 PR은 앞의 것이 합쳐진 뒤 하나씩 연다. 각 PR은 500줄 안팎이다.
 
-1. **평점 구조 일반화**: `providers/ratings.py`를 `providers/ratings/` 패키지(진입점, `links.py`, `sources/`)로 나누고, 응답을 출처·줄 모양으로 바꾸고, `supports_rating`을 `rating_sources`로 바꾼다. 출처는 AniList 하나이고 화면에 보이는 것은 그대로다.
-2. **MAL 제공처와 ARM 링크**: 제공처 등록·자격 증명·설정 화면, `adapters/myanimelist.py` 평점 조회, `links.py`의 ARM 연결과 30일 캐시, 5분 응답 없음 규칙. API만이고 화면은 3단계다.
+1. **평점 구조 일반화**: `providers/ratings.py`를 `providers/ratings/` 패키지(진입점, `links.py`, `sources/`)로 나누고, 응답을 출처·줄 모양으로 바꾸고, `supports_rating`을 `rating_sources`로 바꾼다. 출처는 AniList 하나이고 화면에 보이는 것은 그대로다. `rating_sources`는 아직 출처 정의만 보고 정한다(지금 `supports_rating`과 같다).
+2. **MAL 제공처와 ARM 링크**: 제공처 등록·자격 증명·설정 화면, `adapters/myanimelist.py` 평점 조회, `links.py`의 ARM 연결과 30일 캐시, 5분 응답 없음 규칙, 키가 없거나 꺼진 출처를 `rating_sources`에서 빼기. API만이고 화면은 3단계다.
 3. **팝오버 사이트 목록**: 줄 공용 컴포넌트(사이트 이름·점수·참여 수·범위 표시·링크), 출처별 동시 요청, 줄마다의 상태. 애니 상세에서 AniList 아래에 MAL 줄이 보인다.
 4. **MDBList**: 제공처 등록과 출처, 영화·드라마(TMDB) 팝오버를 켜고, 애니는 ARM의 TMDB 링크로 IMDb·로튼토마토·TMDB 줄을 붙인다. 시즌 범위 표시가 여기서 들어간다.
 5. **게임**: IGDB 평점 출처(유저 `rating`·`rating_count`, 평론가 `aggregated_rating`·`aggregated_rating_count`), `external_games`로 Steam 앱 ID를 얻어 Steam 유저 리뷰 줄.
