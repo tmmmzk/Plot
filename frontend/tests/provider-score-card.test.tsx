@@ -51,6 +51,14 @@ function renderCard(item = anime, score: number | null = 8.4) {
   );
 }
 
+/** Opens a site's line in the open popover. */
+async function openSite(name: RegExp) {
+  const line = await within(screen.getByRole("list", { name: "평점 사이트" })).findByRole("button", { name });
+  await userEvent.click(line);
+  expect(line).toHaveAttribute("aria-expanded", "true");
+  return line;
+}
+
 describe("제공처 평점 카드", () => {
   test("카드만 보임 → 평점 상세 요청 안 함", () => {
     renderCard();
@@ -58,17 +66,28 @@ describe("제공처 평점 카드", () => {
     expect(getRating).not.toHaveBeenCalled();
   });
 
-  test("누름 → 한 번 요청하고 평균/분포/순위/수/링크 표시", async () => {
+  test("누름 → 한 번 요청하고 사이트 줄에 점수/수만 접힌 채로 표시", async () => {
     renderCard();
-    await userEvent.click(screen.getByRole("button", { name: /AniList 평점/ }));
-    const panel = await screen.findByRole("dialog", { name: "AniList 평점 상세" });
-    await within(panel).findByText("100명");
-    expect(within(panel).getByText("단순 평균 8.2")).toBeInTheDocument();
+    await openCard();
+    const sites = screen.getByRole("list", { name: "평점 사이트" });
+    const line = await within(sites).findByRole("button", { name: /AniList/ });
+    expect(line).toHaveTextContent("AniList8.4/ 10100명");
+    expect(line).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("list", { name: "점수 분포" })).toBeNull();
     expect(getRating).toHaveBeenCalledOnce();
+  });
+
+  test("사이트 줄 누름 → 분포/순위/수/링크 펼침", async () => {
+    renderCard();
+    await openCard();
+    await openSite(/AniList/);
+    const panel = screen.getByRole("dialog", { name: "AniList 평점 상세" });
+    expect(within(panel).getByText("100명이 점수를 매겼어요")).toBeInTheDocument();
+    expect(within(panel).getByText("단순 평균 8.2")).toBeInTheDocument();
     expect(within(panel).getByRole("list", { name: "점수 분포" }).children).toHaveLength(3);
     expect(within(panel).getByText("9점 50명")).toBeInTheDocument();
     // Rated rankings come before popular ones.
-    expect(within(panel).getAllByRole("listitem").filter((item) => item.textContent?.includes("위")).map((item) => item.textContent))
+    expect(within(within(panel).getByRole("list", { name: "순위" })).getAllByRole("listitem").map((item) => item.textContent))
       .toEqual(["2024년 봄 TV 시리즈 평점 3위", "역대 TV 시리즈 인기 12위"]);
     // Only a top ten stands out.
     expect(within(panel).getByText("2024년 봄 TV 시리즈 평점 3위")).toHaveClass("ratingTop");
@@ -86,27 +105,28 @@ describe("제공처 평점 카드", () => {
     expect(card).toHaveFocus();
   });
 
-  test("요청 실패 → 오류 문구", async () => {
+  test("요청 실패 → 그 사이트 줄에 실패 표시", async () => {
     vi.mocked(getRating).mockRejectedValue(new Error("평점을 불러오지 못했습니다"));
     renderCard();
-    await userEvent.click(screen.getByRole("button", { name: /AniList 평점/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("평점을 불러오지 못했습니다");
+    await openCard();
+    expect(await within(screen.getByRole("list", { name: "평점 사이트" })).findByText("불러오지 못했어요")).toBeInTheDocument();
   });
 
-  test("점수 매긴 사람 없음 → 분포 없이 안내", async () => {
+  test("점수 매긴 사람 없음 → 펼치면 분포 없이 안내", async () => {
     vi.mocked(getRating).mockResolvedValue(rated({ scores: [], distribution: [] }));
     renderCard();
-    await userEvent.click(screen.getByRole("button", { name: /AniList 평점/ }));
-    expect(await screen.findByText("아직 점수를 매긴 사람이 없어요")).toBeInTheDocument();
+    await openCard();
+    await openSite(/AniList/);
+    expect(screen.getByText("아직 점수를 매긴 사람이 없어요")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "점수 분포" })).toBeNull();
   });
 
-  test("평균 없음 → 카드는 \"-\"로, 눌러서 분포와 순위 보기", async () => {
+  test("평균 없음 → 카드와 줄은 \"-\"로, 펼쳐서 분포와 순위 보기", async () => {
     vi.mocked(getRating).mockResolvedValue(rated({ scores: [] }));
     renderCard(anime, null);
     expect(screen.getByRole("button", { name: /AniList 평점/ })).toHaveTextContent("AniList 평점-/ 10");
     await openCard();
-    expect(await screen.findByText("100명")).toBeInTheDocument();
+    expect(await openSite(/AniList/)).toHaveTextContent("AniList-/ 10100명");
     expect(screen.getByText("역대 TV 시리즈 인기 12위")).toBeInTheDocument();
   });
 
@@ -128,23 +148,35 @@ describe("여러 평점 출처", () => {
   };
   const notFound = new ApiError("이 평점 사이트에 작품의 평점이 없습니다", 404);
 
-  test("출처 둘 → 각각 요청하고, 분포 없는 사이트는 점수 매긴 수를 평균 옆에 표시", async () => {
+  test("출처 둘 → 각각 요청하고 줄 둘, 분포 없는 사이트는 평균이 준 수를 표시", async () => {
     vi.mocked(getRating).mockImplementation(async (source) => source === "myanimelist" ? mal : rated());
     renderCard(both);
     await openCard();
-    const link = await screen.findByRole("link", { name: /MyAnimeList에서 보기/ });
-    expect(link).toHaveAttribute("href", "https://myanimelist.net/anime/9");
-    expect(screen.getByText("2,400명")).toBeInTheDocument();
+    const line = await openSite(/MyAnimeList/);
+    expect(line).toHaveTextContent("MyAnimeList8.1/ 102.4천명");
+    expect(screen.getByRole("link", { name: /MyAnimeList에서 보기/ })).toHaveAttribute("href", "https://myanimelist.net/anime/9");
+    expect(screen.getByText("2,400명이 점수를 매겼어요")).toBeInTheDocument();
     expect(screen.getByText("역대 평점 41위")).toBeInTheDocument();
     expect(vi.mocked(getRating).mock.calls.map(([source]) => source)).toEqual(["anilist", "myanimelist"]);
   });
 
-  test("한 출처에 작품 없음 → 오류 없이 다른 출처만 표시", async () => {
+  test("다른 줄 펼침 → 앞 줄은 접힘", async () => {
+    vi.mocked(getRating).mockImplementation(async (source) => source === "myanimelist" ? mal : rated());
+    renderCard(both);
+    await openCard();
+    const anilist = await openSite(/AniList/);
+    await openSite(/MyAnimeList/);
+    expect(anilist).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("한 출처에 작품 없음 → 오류 없이 다른 출처 줄만 표시", async () => {
     vi.mocked(getRating).mockImplementation(async (source) => { if (source === "myanimelist") throw notFound; return rated(); });
     renderCard(both);
     await openCard();
-    expect(await screen.findByText("100명")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
+    const sites = screen.getByRole("list", { name: "평점 사이트" });
+    await within(sites).findByRole("button", { name: /AniList/ });
+    await waitFor(() => expect(within(sites).getAllByRole("listitem")).toHaveLength(1));
+    expect(screen.queryByText("불러오지 못했어요")).toBeNull();
   });
 
   test("모든 출처에 작품 없음 → 평점이 없다는 안내", async () => {
@@ -152,7 +184,7 @@ describe("여러 평점 출처", () => {
     renderCard(both);
     await openCard();
     expect(await screen.findByText("평점 사이트에 이 작품의 평점이 없어요")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("불러오지 못했어요")).toBeNull();
   });
 });
 
