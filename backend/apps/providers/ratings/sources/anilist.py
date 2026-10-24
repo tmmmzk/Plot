@@ -3,25 +3,8 @@
 from typing import Any
 from urllib.parse import urlsplit
 
-import httpx
-
 from apps.providers.adapters.anilist import fetch_anilist_rating
-from apps.providers.models import ProviderConfig
-from apps.providers.ratings.types import SEASONS, RatingSource
-
-
-def _fetch(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:
-    try:
-        return fetch_anilist_rating(provider, provider_id, media_type)
-    except httpx.HTTPStatusError as exc:
-        # AniList answers a work it does not know with a 404, and sometimes with no work at all.
-        if exc.response.status_code != 404:
-            raise
-        return {}
-
-
-def _count(value: Any) -> int | None:
-    return value if type(value) is int and value >= 0 else None
+from apps.providers.ratings.types import SEASONS, RatingSource, count_value
 
 
 def _score(kind: str, value: Any) -> dict | None:
@@ -66,13 +49,13 @@ def anilist_sites(raw: dict) -> list[dict]:
         if not isinstance(item, dict):
             continue
         # AniList groups every user's score into tens, whatever scale they score in.
-        score, count = item.get("score"), _count(item.get("amount"))
+        score, count = item.get("score"), count_value(item.get("amount"))
         if type(score) is int and 10 <= score <= 100 and score % 10 == 0 and count is not None:
             distribution[score] = count
     counts = [
         {"kind": kind, "count": count}
         for kind, field in (("listed", "popularity"), ("favourites", "favourites"))
-        if (count := _count(raw.get(field))) is not None
+        if (count := count_value(raw.get(field))) is not None
     ]
     return [{
         "site": "anilist",
@@ -90,6 +73,6 @@ SOURCE = RatingSource(
     key="anilist",
     provider_key="anilist",
     media_types=("anime", "manga"),
-    fetch=_fetch,
+    fetch=fetch_anilist_rating,
     read=anilist_sites,
 )

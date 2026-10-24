@@ -4,6 +4,8 @@ Scores and rankings keep moving, so they are not stored with the work's details:
 when it needs it and the answer is kept for a day, so each work costs a source at most one request a day.
 """
 
+import httpx
+
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.models import ProviderConfig
 from apps.providers.ratings.links import can_link, source_id
@@ -35,7 +37,13 @@ def source_rating(source_key: str, provider_key: str, provider_id: str, media_ty
         return None
     if isinstance(cached, dict):
         return cached
-    raw = source.fetch(provider, linked_id, media_type)
+    try:
+        raw = source.fetch(provider, linked_id, media_type)
+    except httpx.HTTPStatusError as exc:
+        # Sources answer a work they do not know with a 404; AniList sometimes with no work at all.
+        if exc.response.status_code != 404:
+            raise
+        raw = {}
     sites = source.read(raw) if raw else []
     rating = RatingOut.model_validate({"source": source.key, "sites": sites}).model_dump() if sites else None
     # A work the source does not know is kept for the day too, so asking again costs it nothing either.

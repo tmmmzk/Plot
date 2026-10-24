@@ -67,13 +67,18 @@ class RatingOut(RatingValue):
     sites: list[RatingSiteOut] = Field(min_length=1)
 
 
+def count_value(value: Any) -> int | None:
+    """A count in a source's answer, or None when it is not one."""
+    return value if type(value) is int and value >= 0 else None
+
+
 @dataclass(frozen=True)
 class RatingSource:
     key: RatingSourceKey
     # The provider whose configuration holds the source's switch and credentials.
     provider_key: str
     media_types: tuple[str, ...]
-    # The source's answer for its own ID of the work, or {} when it does not know the work.
+    # The source's answer for its own ID of the work: {} or a 404 when it does not know the work.
     fetch: Callable[[ProviderConfig, str, str], dict[str, Any]]
     # The rows its answer shows; a malformed part is left out rather than failing the rest.
     read: Callable[[dict[str, Any]], list[dict]]
