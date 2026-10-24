@@ -169,6 +169,38 @@ class RatingSourceLinkTests(TestCase):
         client.assert_not_called()
 
 
+class BrokenAnswerTests(TestCase):
+    """An answer that cannot be read fails, so it is not kept as a work the site does not know."""
+
+    def setUp(self):
+        cache.clear()
+        mal, _ = ProviderConfig.objects.update_or_create(
+            provider_key="myanimelist",
+            defaults={"display_name": "MyAnimeList", "enabled": True, "media_types": ["anime", "manga"]},
+        )
+        mal.set_credentials({"client_id": "client"})
+        mal.save()
+
+    @staticmethod
+    def broken(url: str) -> httpx.Response:
+        return httpx.Response(200, text="<html>점검 중</html>", request=httpx.Request("GET", url))
+
+    @patch("apps.providers.adapters.arm.httpx.Client")
+    def test_a_broken_arm_answer_is_not_kept_as_no_link(self, client):
+        client.return_value = StubClient({"anilist": 1, "myanimelist": 2})
+        client.return_value.responses.insert(0, self.broken("https://arm.haglund.dev/api/v2/ids"))
+        with self.assertRaises(ValueError):
+            arm_ids("anilist", "1")
+        self.assertEqual(arm_ids("anilist", "1"), {"anilist": 1, "myanimelist": 2})
+
+    @patch("apps.providers.http_client.client")
+    def test_a_broken_mal_answer_is_not_kept_as_no_rating(self, client):
+        client.return_value = StubClient(MAL_SAMPLES["released"])
+        client.return_value.responses.insert(0, self.broken("https://api.myanimelist.net/v2/anime/1"))
+        with self.assertRaises(ValueError):
+            source_rating("myanimelist", "myanimelist", "1", "anime")
+        self.assertIsNotNone(source_rating("myanimelist", "myanimelist", "1", "anime"))
+
 class RatingSourceListTests(TestCase):
     def setUp(self):
         self.mal, _ = ProviderConfig.objects.update_or_create(

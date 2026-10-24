@@ -25,11 +25,11 @@ def _client_id(provider: ProviderConfig) -> str:
 def mal_payload(response: Any) -> dict[str, Any]:
     # MAL answers errors with a status and {"error": ..., "message": ...}; the status says enough.
     response.raise_for_status()
-    try:
-        payload = response.json()
-    except (TypeError, ValueError):
-        return {}
-    return payload if isinstance(payload, dict) else {}
+    # A broken answer fails rather than reading as a work MAL does not know.
+    payload = response.json()
+    if not isinstance(payload, dict):
+        raise ValueError("MyAnimeList answered something other than an object")
+    return payload
 
 
 def fetch_myanimelist_rating(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:
