@@ -11,6 +11,7 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.providers.models import ProviderConfig
 from apps.providers.ratings import rating_sources, source_rating
+from apps.providers.ratings.links import arm_ids
 from apps.providers.ratings.outages import RatingSourceDown
 from apps.providers.ratings.sources.anilist import anilist_sites
 from apps.providers.ratings.sources.myanimelist import myanimelist_sites
@@ -128,6 +129,45 @@ class MyAnimeListRatingTests(SimpleTestCase):
         # MAL leaves out the mean and the rank of a work it has not ranked yet.
         [site] = myanimelist_sites(MAL_SAMPLES["unreleased"])
         self.assertEqual((site["scores"], [ranking["kind"] for ranking in site["rankings"]]), ([], ["popular"]))
+
+class RatingSourceLinkTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        for key, enabled in (("anilist", True), ("myanimelist", True)):
+            provider, _ = ProviderConfig.objects.update_or_create(
+                provider_key=key,
+                defaults={"display_name": key, "enabled": enabled, "media_types": ["anime", "manga"]},
+            )
+            if key == "myanimelist":
+                provider.set_credentials({"client_id": "client"})
+                provider.save()
+
+    def test_manga_is_not_linked_to_another_site(self):
+        self.assertEqual(rating_sources("anilist", "manga"), ["anilist"])
+
+    @patch("apps.providers.http_client.client")
+    @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={"anilist": 1, "myanimelist": 2})
+    def test_an_anilist_anime_is_read_at_mal_by_its_linked_id(self, fetch_ids, client):
+        client.return_value = StubClient(MAL_SAMPLES["released"])
+        rating = source_rating("myanimelist", "anilist", "1", "anime")
+        self.assertEqual(rating["sites"][0]["site"], "myanimelist")
+        method, url, kwargs = client.return_value.calls[0]
+        self.assertEqual((method, url), ("GET", "https://api.myanimelist.net/v2/anime/2"))
+        self.assertEqual(kwargs["headers"], {"X-MAL-CLIENT-ID": "client"})
+
+    @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={"anilist": 1, "myanimelist": 2})
+    def test_arm_is_asked_about_a_work_once_a_month(self, fetch_ids):
+        self.assertEqual(arm_ids("anilist", "1"), arm_ids("anilist", "1"))
+        fetch_ids.assert_called_once_with("anilist", "1")
+
+    @patch("apps.providers.http_client.client")
+    @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={})
+    def test_an_anime_arm_does_not_know_is_not_asked_at_mal(self, fetch_ids, client):
+        self.assertIsNone(source_rating("myanimelist", "anilist", "1", "anime"))
+        self.assertIsNone(source_rating("myanimelist", "anilist", "1", "anime"))
+        fetch_ids.assert_called_once()
+        client.assert_not_called()
+
 
 class RatingSourceListTests(TestCase):
     def setUp(self):
