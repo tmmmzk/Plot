@@ -4,11 +4,8 @@ Scores and rankings keep moving, so they are not stored with the work's details:
 when it needs it and the answer is kept for a day, so each work costs a source at most one request a day.
 """
 
-import time
-
 import httpx
 
-from apps.providers import http_client
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.credentials import missing_required_credentials
 from apps.providers.models import ProviderConfig
@@ -18,8 +15,6 @@ from apps.providers.ratings.sources import RATING_SOURCES
 from apps.providers.ratings.types import RatingOut, RatingSource, RatingSourceKey
 
 RATING_CACHE_SECONDS = 86_400
-# A score is extra on a screen, so a slow source is not waited on for long.
-RATING_TIMEOUT_SECONDS = 4
 # Kept in place of a rating for a work the source does not know.
 NO_RATING = "none"
 
@@ -71,8 +66,8 @@ def source_rating(source_key: str, provider_key: str, provider_id: str, media_ty
     if isinstance(cached, dict):
         return cached
     try:
-        with http_client.deadline(time.monotonic() + RATING_TIMEOUT_SECONDS):
-            raw = guarded(source.key, lambda: source.fetch(provider, linked_id, media_type))
+        # Each request waits as long as its provider's settings allow, as every provider request does.
+        raw = guarded(source.key, lambda: source.fetch(provider, linked_id, media_type))
     except httpx.HTTPStatusError as exc:
         # Sources answer a work they do not know with a 404; AniList sometimes with no work at all.
         if exc.response.status_code != 404:
