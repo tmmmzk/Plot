@@ -160,6 +160,13 @@ class RatingSourceLinkTests(TestCase):
         self.assertEqual(arm_ids("anilist", "1"), arm_ids("anilist", "1"))
         fetch_ids.assert_called_once_with("anilist", "1")
 
+    @patch("apps.providers.ratings.links.fetch_arm_ids")
+    def test_a_work_whose_provider_is_off_offers_no_linked_source(self, fetch_ids):
+        ProviderConfig.objects.filter(provider_key="anilist").update(enabled=False)
+        self.assertEqual(rating_sources("anilist", "anime"), [])
+        self.assertIsNone(source_rating("myanimelist", "anilist", "1", "anime"))
+        fetch_ids.assert_not_called()
+
     @patch("apps.providers.http_client.client")
     @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={})
     def test_an_anime_arm_does_not_know_is_not_asked_at_mal(self, fetch_ids, client):
