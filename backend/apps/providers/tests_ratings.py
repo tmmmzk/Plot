@@ -11,6 +11,7 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.providers.models import ProviderConfig
 from apps.providers.ratings import source_rating
+from apps.providers.ratings.outages import RatingSourceDown
 from apps.providers.ratings.sources.anilist import anilist_sites
 from apps.providers.ratings.sources.myanimelist import myanimelist_sites
 from apps.providers.tests import StubClient, StubResponse
@@ -128,3 +129,29 @@ class MyAnimeListRatingTests(SimpleTestCase):
         [site] = myanimelist_sites(MAL_SAMPLES["unreleased"])
         self.assertEqual((site["scores"], [ranking["kind"] for ranking in site["rankings"]]), ([], ["popular"]))
 
+class RatingOutageTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        ProviderConfig.objects.update_or_create(
+            provider_key="anilist",
+            defaults={"display_name": "AniList", "enabled": True, "media_types": ["anime", "manga"]},
+        )
+
+    @patch("apps.providers.http_client.client")
+    def test_a_source_that_fails_is_left_alone_for_a_while(self, client):
+        request = httpx.Request("POST", "https://graphql.anilist.co")
+        answers = {
+            "server error": httpx.Response(503, request=request),
+            "refusal": httpx.Response(429, request=request),
+            "timeout": httpx.ReadTimeout("slow", request=request),
+        }
+        for name, answer in answers.items():
+            with self.subTest(name):
+                cache.clear()
+                client.return_value = StubClient()
+                client.return_value.responses.append(answer)
+                with self.assertRaises(httpx.HTTPError):
+                    source_rating("anilist", "anilist", "1", "anime")
+                with self.assertRaises(RatingSourceDown):
+                    source_rating("anilist", "anilist", "1", "anime")
+                self.assertEqual(len(client.return_value.calls), 1)
