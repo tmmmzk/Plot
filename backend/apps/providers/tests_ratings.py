@@ -10,7 +10,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 
 from apps.providers.models import ProviderConfig
-from apps.providers.ratings import source_rating
+from apps.providers.ratings import rating_sources, source_rating
 from apps.providers.ratings.outages import RatingSourceDown
 from apps.providers.ratings.sources.anilist import anilist_sites
 from apps.providers.ratings.sources.myanimelist import myanimelist_sites
@@ -128,6 +128,25 @@ class MyAnimeListRatingTests(SimpleTestCase):
         # MAL leaves out the mean and the rank of a work it has not ranked yet.
         [site] = myanimelist_sites(MAL_SAMPLES["unreleased"])
         self.assertEqual((site["scores"], [ranking["kind"] for ranking in site["rankings"]]), ([], ["popular"]))
+
+class RatingSourceListTests(TestCase):
+    def setUp(self):
+        self.mal, _ = ProviderConfig.objects.update_or_create(
+            provider_key="myanimelist",
+            defaults={"display_name": "MyAnimeList", "enabled": True, "media_types": ["anime", "manga"]},
+        )
+        self.mal.set_credentials({"client_id": "client"})
+        self.mal.save()
+
+    def test_sources_need_a_switched_on_provider_with_its_key(self):
+        self.assertEqual(rating_sources("myanimelist", "manga"), ["myanimelist"])
+        self.mal.set_credentials({})
+        self.mal.save()
+        self.assertEqual(rating_sources("myanimelist", "manga"), [])
+        self.mal.set_credentials({"client_id": "client"})
+        self.mal.enabled = False
+        self.mal.save()
+        self.assertEqual(rating_sources("myanimelist", "manga"), [])
 
 class RatingOutageTests(TestCase):
     def setUp(self):
