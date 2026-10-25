@@ -145,6 +145,19 @@ class PlaythroughApiTests(MediaApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([item["scope"]["playthrough"] for item in response.json()], [1, 2, 3])
 
+    def test_a_work_shows_its_last_given_score_while_a_rewatch_has_none(self):
+        TrackingEntry.objects.filter(pk=self.entry.pk).update(score=8)
+        second = self.post_json(f"/api/media/trackings/{self.entry.id}/playthroughs", {"status": "in_progress"})
+        self.assertEqual(second.status_code, 200)
+        records = second.json()["trackings"]
+        self.assertEqual([(record["score"], record["last_score"]) for record in records], [(8.0, 8.0), (None, 8.0)])
+        library = self.client.get(f"/api/media/library?media_id={self.media.id}").json()
+        self.assertEqual([row["last_score"] for row in library], [8.0, 8.0])
+
+        # Scoring the rewatch makes its score the work's; the first keeps its own.
+        rescored = self.patch_entry({"score": 6}, entry=TrackingEntry.objects.get(pk=second.json()["entry_id"]))
+        self.assertEqual([(record["score"], record["last_score"]) for record in rescored.json()["trackings"]], [(8.0, 6.0), (6.0, 6.0)])
+
     def test_two_records_of_a_work_cannot_share_a_playthrough(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             TrackingEntry.objects.create(user=self.user, media=self.media, playthrough=1)

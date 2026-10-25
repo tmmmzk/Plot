@@ -18,12 +18,15 @@ const STEP = 0.5;
 
 type StarsStyle = CSSProperties & { "--score-fill": string };
 
-/** The personal score card in the hero; with a record it opens the stars that change the latest record's score. */
+/**
+ * The personal score card in the hero: the work's last given score, which a later playthrough without one yet leaves as
+ * it was. With a record it opens the stars, which start from that score and save a new one to the latest record.
+ */
 export function PersonalScoreCard({ record }: { record: TrackingRecord | null }) {
   // The score the stars point at or hold, shown on the card until it is saved or dropped.
   const [preview, setPreview] = useState<number | null>(null);
   const popover = useHeroPopover(() => setPreview(null));
-  const value = <ScoreValue score={preview ?? record?.score ?? null} />;
+  const value = <ScoreValue score={preview ?? record?.last_score ?? null} />;
 
   if (!record) return <span className={cx(heroStyles.scoreCard, heroStyles.personal)}>{value}</span>;
   return (
@@ -92,7 +95,7 @@ function ScorePopover({ onPreview, panel, record }: {
   });
   const { reset: resetMutation } = mutation;
   const preview = hover ?? choice;
-  const shown = preview ?? record.score;
+  const shown = preview ?? record.last_score;
 
   useEffect(() => {
     onPreview(preview);
