@@ -15,7 +15,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import settingsStyles from "./settings.module.css";
 
-export function AdvancedSettings() {
+export function DataSettings() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [cacheDeleteConfirmOpen, setCacheDeleteConfirmOpen] = useState(false);

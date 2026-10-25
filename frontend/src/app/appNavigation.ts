@@ -1,6 +1,7 @@
 import { detailScreenForItem, detailScreenForRecord, isAuthPath, screenPath, type Screen } from "./routing";
 import type { AppLibraryModel } from "./libraryModel";
 import type { LibraryRecord } from "../types/library";
+import { isStaffSettingsTab } from "./settingsTabs";
 
 export function findDetailEntry(screen: Screen, model: AppLibraryModel) {
   if (screen.kind !== "detail") return undefined;
@@ -42,9 +43,11 @@ export function appRedirect({
 }: RedirectContext): Screen | null {
   if (!setupCompleted && screen.kind !== "setup") return { kind: "setup" };
   if (isAuthPath(pathname)) return { kind: "home" };
-  if (screen.kind === "settings" && (screen.tab === "providers" || screen.tab === "users") && !isStaff) {
+  if (screen.kind === "settings" && isStaffSettingsTab(screen.tab) && !isStaff) {
     return { kind: "settings", tab: "account" };
   }
+  // A renamed tab's old address.
+  if (screen.kind === "settings" && pathname.startsWith("/settings/") && pathname !== screenPath(screen)) return screen;
   if (screen.kind === "detail" && detailEntry && libraryLoaded) {
     const isCanonicalDetailPath = Boolean(screen.slug) && !pathname.startsWith("/library/");
     if (!isCanonicalDetailPath) return detailTarget(detailEntry.id, detailEntry, entriesById);
