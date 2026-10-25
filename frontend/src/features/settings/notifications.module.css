@@ -274,3 +274,19 @@
     justify-self: start;
   }
 }
+
+.channelSkeletonName {
+  width: min(220px, 60%);
+  height: 14px;
+}
+
+.channelSkeletonMeta {
+  width: min(160px, 44%);
+  height: 11px;
+}
+
+.channelSkeletonAction {
+  width: 66px;
+  height: var(--button-height-compact);
+  border-radius: var(--button-radius-compact);
+}

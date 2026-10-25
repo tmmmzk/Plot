@@ -6,7 +6,7 @@ import { changePassword, deleteAvatar, updateProfile, uploadAvatar } from "../..
 import { ApiError, isFieldError } from "../../api/client";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
-import { ActionButton, FormError, FormField, LoadingState, PasswordField, SettingsSection, TextInput, UserAvatar } from "../../components/ui";
+import { ActionButton, FormError, FormField, PasswordField, SettingsSection, TextInput, UserAvatar } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
@@ -241,11 +241,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             </ActionButton>
           </form>
         </SettingsSection>
-        <Suspense
-          fallback={
-            <LoadingState label="보안 설정 화면을 불러오는 중입니다" />
-          }
-        >
+        <Suspense fallback={null}>
           <SecuritySettingsPanel preferences={preferences} username={user.email || user.username} />
         </Suspense>
       </div>

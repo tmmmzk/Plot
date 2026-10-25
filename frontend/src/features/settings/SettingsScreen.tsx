@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import { settingsTabs, type SettingsTab } from "../../app/settingsTabs";
-import { LoadingState, PageHeading, PageScreen } from "../../components/ui";
+import { PageHeading, PageScreen } from "../../components/ui";
 import type { User } from "../../types/auth";
 import type { UserPreferences } from "../../types/preferences";
 import { AccountSettings } from "./AccountSettings";
@@ -12,6 +12,8 @@ import { ProviderSettings } from "./ProviderSettings";
 import { SearchSourceSettings } from "./SearchSourceSettings";
 import settingsStyles from "./settings.module.css";
 
+// These panels load their code only when opened. They show their own skeletons while their data loads, so
+// the brief code load shows nothing rather than a placeholder that would swap and shift.
 const AdminUsersPanel = lazy(() => import("./admin/AdminUsers"));
 const AuthPosterSettingsPanel = lazy(() => import("./admin/AuthPosterSettings"));
 const NotificationSettingsPanel = lazy(() => import("./NotificationSettings"));
@@ -64,20 +66,20 @@ export function SettingsScreen({
             </div>
           )}
           {activeTab === "notifications" && (
-            <Suspense fallback={<LoadingState label="알림 설정을 불러오는 중입니다" />}>
+            <Suspense fallback={null}>
               <NotificationSettingsPanel />
             </Suspense>
           )}
           {activeTab === "data" && <DataSettings isStaff={user.is_staff} />}
           {activeTab === "users" && user.is_staff && (
-            <Suspense fallback={<LoadingState label="사용자 관리 화면을 불러오는 중입니다" />}>
+            <Suspense fallback={null}>
               <AdminUsersPanel currentUser={user} />
             </Suspense>
           )}
           {activeTab === "providers" && user.is_staff && <ProviderSettings />}
           {activeTab === "login-screen" && user.is_staff && (
             <div className={settingsStyles.tabPanel}>
-              <Suspense fallback={<LoadingState label="로그인 화면 설정을 불러오는 중입니다" />}>
+              <Suspense fallback={null}>
                 <AuthPosterSettingsPanel />
               </Suspense>
             </div>
