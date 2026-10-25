@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { changePassword, deleteAvatar, updateProfile, uploadAvatar } from "../../api/auth";
-import { ApiError } from "../../api/client";
+import { ApiError, isFieldError } from "../../api/client";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { ActionButton, FormError, FormField, LoadingState, PasswordField, SettingsSection, TextInput, UserAvatar } from "../../components/ui";
@@ -94,6 +94,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
     event.preventDefault();
     if (!currentPassword || !newPassword || !confirmPassword) return;
     if (newPassword !== confirmPassword) {
+      passwordMutation.reset();
       setPasswordMismatch(true);
       return;
     }
@@ -165,6 +166,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             <FormField label="사용자 이름">
               {(controlId) => (
                 <TextInput
+                  aria-invalid={isFieldError(profileMutation.error, "username") || undefined}
                   autoComplete="username"
                   id={controlId}
                   name="username"
@@ -177,6 +179,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             <FormField label="이메일">
               {(controlId) => (
                 <TextInput
+                  aria-invalid={isFieldError(profileMutation.error, "email") || undefined}
                   autoComplete="email"
                   id={controlId}
                   name="email"
@@ -214,6 +217,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             />
             <PasswordField
               autoComplete="current-password"
+              invalid={isFieldError(passwordMutation.error, "current_password")}
               label="현재 비밀번호"
               name="current-password"
               onChange={setCurrentPassword}
@@ -221,6 +225,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             />
             <PasswordField
               autoComplete="new-password"
+              invalid={isFieldError(passwordMutation.error, "new_password")}
               label="새 비밀번호"
               name="new-password"
               onChange={(value) => {

@@ -16,6 +16,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether a failed request was about this request field, to mark the input that holds it. */
+export function isFieldError(error: unknown, field: string) {
+  return error instanceof ApiError && Boolean(error.fields?.[field]);
+}
+
 function getCookie(name: string): string {
   const value = document.cookie.split("; ").find((item) => item.startsWith(`${name}=`));
   return value ? decodeURIComponent(value.split("=")[1]) : "";
