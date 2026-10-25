@@ -2,7 +2,7 @@
 
 작성일: 2026-10-25
 
-상태: 진행 중. 1~3단계(#223~#226)로 애니·만화 상세의 AniList 카드를 누르면 AniList와 MyAnimeList(MAL) 줄이 보인다. 4단계(MDBList)는 취소했다. 남은 일은 응답 정리, 시청 상태 분포, 게임, 책이다.
+상태: 진행 중. 1~4단계(#223~#227)와 5단계(시청 상태 분포)로 애니·만화 상세의 AniList 카드를 누르면 AniList와 MyAnimeList(MAL) 줄이 점수 분포·기록 상태·순위와 함께 보인다. MDBList는 취소했다. 남은 일은 게임과 책이다.
 
 ## 기준
 
@@ -28,6 +28,7 @@ scored: 100                        // 점수를 매긴 사람 (AniList는 분포
 listed: 15300
 favourites: 420
 distribution: [{ score: 70, count: 10 }, …]
+statuses: { planned: 300, in_progress: 120, completed: 480, paused: 50, dropped: 50 }  // 없으면 null (MAL 만화)
 rankings: [{ rank: 3, kind: "rated", format: "TV", year: 2024, season: "SPRING" }, …]
 url: "https://anilist.co/anime/7"
 ```
@@ -57,8 +58,6 @@ url: "https://anilist.co/anime/7"
 
 PR은 앞의 것이 합쳐진 뒤 하나씩 연다. 각 PR은 500줄 안팎이다.
 
-4. **응답 정리와 idMal 연결**: 출처·사이트 구분과 `scope`를 걷어내고 응답을 사이트 한 줄로 바꾼다. 점수·인원을 이름 있는 칸으로 두고 인원은 서버가 계산한다. ARM을 빼고 AniList `idMal`로 MAL을 잇는다(만화 포함). 화면은 그대로다.
-5. **시청 상태 분포**: AniList `stats.statusDistribution`(보는 중·계획·완료·하차·보류)과 MAL `statistics`(같은 다섯 상태)를 응답에 더하고, 펼친 줄에 상태 막대를 보인다.
 6. **게임**: IGDB 평점 출처(유저 `rating`·`rating_count`, 평론가 `aggregated_rating`·`aggregated_rating_count`), `external_games`로 Steam 앱 ID를 얻어 Steam 유저 리뷰 줄.
 7. **책**: 출처를 다시 조사한 뒤 정한다. 후보는 Open Library(키 없음, 1–5점 분포까지 줌, 2026-10-25 확인), 알라딘(TTBKey 필요). 연결은 ISBN인데, 판본과 작품이 갈리는 문제를 먼저 본다.
 
