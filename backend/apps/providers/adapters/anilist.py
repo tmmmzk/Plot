@@ -250,6 +250,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
     query ($id: Int, $type: MediaType, $charactersPerPage: Int) {
       Media(id: $id, type: $type) {
         id
+        idMal
         type
         title { userPreferred romaji english native }
         startDate { year month day }
