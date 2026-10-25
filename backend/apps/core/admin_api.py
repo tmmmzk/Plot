@@ -30,7 +30,8 @@ from apps.providers.parsing import normalize_search_query
 from apps.providers.search import popular_tmdb_cached, search_provider_cached
 from apps.providers.types import ProviderSearchError
 
-from .api_common import email_is_taken, normalize_email, require_csrf
+from .api_common import email_is_taken, normalize_email
+from .csrf import require_csrf
 from .login_service import (
     clear_failed_logins,
     login_is_limited,

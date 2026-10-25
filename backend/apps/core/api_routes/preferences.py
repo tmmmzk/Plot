@@ -3,7 +3,8 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.providers.search_sources import validate_search_sources
-from ..api_common import preferences_payload, require_csrf
+from ..api_common import preferences_payload
+from ..csrf import require_csrf
 from ..home_sections import validate_home_sections
 from ..api_schemas import PreferencesOut, PreferencesPatchIn
 from ..models import UserPreferences, get_user_preferences

@@ -8,6 +8,7 @@ from ninja import File, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.core.csrf import require_csrf
 from apps.core.home_sections import remove_list_section
 from apps.media.contract import catalog_auth
 from apps.media.artwork_service import resolved_artwork, user_artwork_map
@@ -19,6 +20,7 @@ from apps.media.tracking_contract import classification_payload, stored_item_sum
 from apps.providers.normalization import PROGRESS_UNITS, canonical_total
 
 from ..api_schemas import (
+    ArtworkFocusIn,
     DeleteResponseOut,
     MediaListItemsIn,
     MediaListKindIn,
@@ -34,6 +36,7 @@ from ..image_sources import (
     list_cover_image_url,
     media_image_url,
 )
+from ..image_focus import validate_focus_coordinate
 from ..image_storage import prune_list_cover, store_list_cover
 from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from ..smart_lists import (
@@ -45,7 +48,6 @@ from ..smart_lists import (
     validate_rules,
 )
 from . import router
-from .artwork import ArtworkFocusIn, require_csrf, validate_focus_coordinate
 
 MAX_LIST_ITEMS = 500
 MAX_COVER_BYTES = 15_728_640

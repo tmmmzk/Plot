@@ -5,7 +5,8 @@ from django.db import IntegrityError, transaction
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
-from ..api_common import email_is_taken, normalize_email, require_csrf, user_payload
+from ..api_common import email_is_taken, normalize_email, user_payload
+from ..csrf import require_csrf
 from ..api_schemas import PasswordChangeIn, ProfileUpdateIn, UserOut
 from ..security import clear_security_sudo, security_sudo_expires_at
 from .router import router

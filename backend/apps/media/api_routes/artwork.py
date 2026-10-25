@@ -1,15 +1,14 @@
-import math
-
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from ninja import File, Schema, UploadedFile
+from ninja import File, UploadedFile
 from ninja.errors import HttpError
-from ninja.utils import check_csrf
 
+from apps.core.csrf import require_csrf
 from apps.media.contract import catalog_auth
-from apps.media.api_schemas import ItemChangeOut
+from apps.media.api_schemas import ArtworkFocusIn, ItemChangeOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_sources import CUSTOM_ARTWORK_KINDS, ImageSourceError
+from apps.media.image_focus import validate_focus_coordinate
 from apps.media.image_storage import prune_custom_artwork, store_custom_artwork
 from apps.media.models import UserMediaArtwork
 from apps.media.serializers import item_change_payload
@@ -18,31 +17,10 @@ from . import router
 from .items import lock_item_entry
 
 
-class ArtworkFocusIn(Schema):
-    x: float
-    y: float
-
-
-def require_csrf(request) -> None:
-    response = check_csrf(request)
-    if response is not None:
-        raise HttpError(403, "보안 인증에 실패했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요")
-
-
 def validate_artwork_kind(kind: str) -> str:
     if kind not in CUSTOM_ARTWORK_KINDS:
         raise HttpError(400, "포스터 또는 배경 이미지만 변경할 수 있습니다")
     return kind
-
-
-def validate_focus_coordinate(value, label: str) -> float:
-    try:
-        coordinate = float(value)
-    except (TypeError, ValueError) as exc:
-        raise HttpError(400, f"{label} 초점 위치가 올바르지 않습니다") from exc
-    if not math.isfinite(coordinate) or not 0 <= coordinate <= 1:
-        raise HttpError(400, f"{label} 초점 위치는 0에서 1 사이여야 합니다")
-    return coordinate
 
 
 @router.post("/items/{media_id}/artwork/{kind}", response=ItemChangeOut, auth=catalog_auth)

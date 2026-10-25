@@ -133,6 +133,11 @@ class ImageFocusOut(Schema):
     y: float
 
 
+class ArtworkFocusIn(Schema):
+    x: float
+    y: float
+
+
 class BackdropImageOut(BackdropOut):
     default_url: str
     custom: bool
