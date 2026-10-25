@@ -2,6 +2,7 @@ from apps.core.admin_api import router as admin_router
 from apps.core.api_common import preferences_payload, user_payload
 from apps.core.api import router as core_router
 from apps.core.api_schemas import PreferencesOut, UserOut
+from apps.core.field_errors import FieldError
 from apps.core.models import get_user_preferences
 from apps.core.security_api import router as security_router
 from apps.media.api import router as media_router
@@ -15,6 +16,12 @@ from django.http import JsonResponse
 from ninja import NinjaAPI, Schema
 
 api = NinjaAPI(title="Plot API", version="0.1.0")
+
+# Shaped like Ninja's own validation errors, so the client marks the field's input the same way.
+@api.exception_handler(FieldError)
+def field_error(request, exc):
+    return api.create_response(request, {"detail": [{"loc": ["body", exc.field], "msg": str(exc)}]}, status=exc.status_code)
+
 
 @api.exception_handler(CatalogContractMismatch)
 def catalog_contract_mismatch(request, exc):

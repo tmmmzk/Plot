@@ -7,6 +7,7 @@ from plot.test_client import CatalogClient as Client
 from django.utils import timezone
 
 from .models import PasskeyCredential, UserPreferences, UserSecurity
+from .test_support import refused_field
 
 
 User = get_user_model()
@@ -84,7 +85,7 @@ class AdminUserCreationApiTests(AdminUserApiTestCase):
 
     def test_creating_a_user_needs_the_admins_own_password(self):
         response = self.post(self.admin_client, self.admin_csrf, self.path, {"current_password": "wrong-password", **self.new_user("created-user")})
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(refused_field(response), (400, "current_password"))
         self.assertFalse(User.objects.filter(username="created-user").exists())
 
     def test_a_regular_user_cannot_create_users(self):
@@ -111,10 +112,11 @@ class AdminUserCreationApiTests(AdminUserApiTestCase):
 
     def test_a_weak_password_is_refused_with_the_policys_own_messages(self):
         response = self.as_owner(self.new_user("weak-user", password="password"))
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["detail"].splitlines(), ["최소 10자 이상이어야 합니다.", "너무 흔히 사용되는 비밀번호입니다."])
+        self.assertEqual(refused_field(response), (400, "password"))
+        message = response.json()["detail"][0]["msg"]
+        self.assertEqual(message.splitlines(), ["최소 10자 이상이어야 합니다.", "너무 흔히 사용되는 비밀번호입니다."])
         # Django's own wording for the same rule is replaced, not repeated.
-        self.assertNotIn("이 비밀번호는 너무 짧습니다", response.json()["detail"])
+        self.assertNotIn("이 비밀번호는 너무 짧습니다", message)
 
     def test_a_password_may_be_up_to_128_characters(self):
         longest = "Zx-" + ("a" * 123) + "1!"
@@ -123,8 +125,8 @@ class AdminUserCreationApiTests(AdminUserApiTestCase):
 
         too_long = self.as_owner(self.new_user("too-long-user", password=longest + "x"))
 
-        self.assertEqual(too_long.status_code, 400)
-        self.assertEqual(too_long.json()["detail"], "최대 128자 이하여야 합니다.")
+        self.assertEqual(refused_field(too_long), (400, "password"))
+        self.assertEqual(too_long.json()["detail"][0]["msg"], "최대 128자 이하여야 합니다.")
         self.assertFalse(User.objects.filter(username="too-long-user").exists())
 
 

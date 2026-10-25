@@ -31,6 +31,7 @@ from webauthn.helpers.structs import (
 
 from .api_common import user_payload
 from .csrf import require_csrf
+from .field_errors import FieldError
 from .login_service import (
     clear_failed_logins,
     login_attempt_key,
@@ -311,7 +312,7 @@ def confirm_totp_setup(request, payload: CodeIn):
     code = normalize_security_code(payload.code)
     matched_timecode = matching_totp_timecode(secret, code, at_time=timezone.now())
     if matched_timecode is None:
-        raise HttpError(400, "인증 코드가 올바르지 않습니다")
+        raise FieldError(400, "인증 코드가 올바르지 않습니다", "code")
 
     recovery_codes, recovery_hashes = make_recovery_codes()
     with transaction.atomic():
