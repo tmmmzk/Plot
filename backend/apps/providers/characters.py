@@ -13,6 +13,7 @@ from apps.providers.http_client import client
 from apps.providers.types import ProviderSearchError, item_summary
 
 from .adapters.anilist import anilist_payload
+from .catalog_settings import TMDB_FALLBACK_LOCALE, provider_language, tmdb_locale
 from .models import ProviderConfig
 from .normalization import clean_text, first_int, string_list, tmdb_image_url
 from .publication import publication_date
@@ -28,10 +29,12 @@ def fetch_character_detail(provider_key: str, *, entity_id: str) -> dict[str, An
     if not provider or "details" not in provider.capabilities or provider_key not in {"anilist", "tmdb"}:
         raise CharacterDetailNotFound("Character provider is unavailable")
 
-    # One entry per entity: the same person opened from different works shares it. provider.updated_at keeps
-    # settings such as locale apart.
+    # One entry per entity: the same person opened from different works shares it, in each metadata language.
     # v9: appearances are work summaries.
-    key = cache_key("character-detail", "v10", provider.provider_key, provider.updated_at.isoformat(), entity_id)
+    key = cache_key(
+        "character-detail", "v10", provider.provider_key, provider.updated_at.isoformat(),
+        provider_language(provider.provider_key), entity_id,
+    )
     cached = cache_get(key)
     if isinstance(cached, dict):
         return cached
@@ -281,7 +284,7 @@ def _fetch_tmdb_person(provider: ProviderConfig, *, entity_id: str) -> dict[str,
         raise CharacterDetailNotFound("Person identifier is missing")
 
     headers, auth_params = tmdb_auth(provider)
-    locale = str(provider.settings.get("locale", "ko-KR"))
+    locale = tmdb_locale()
     params = {**auth_params, "language": locale, "append_to_response": "combined_credits"}
     with client(provider) as http:
         response = tmdb_get(
@@ -293,12 +296,11 @@ def _fetch_tmdb_person(provider: ProviderConfig, *, entity_id: str) -> dict[str,
         person = response.json()
         if _numeric_id(person.get("id")) is None:
             raise CharacterDetailNotFound("Cast member was not found")
-        fallback_locale = str(provider.settings.get("fallback_locale", "en-US"))
-        if fallback_locale and fallback_locale != locale and not person.get("biography"):
+        if TMDB_FALLBACK_LOCALE != locale and not person.get("biography"):
             fallback = tmdb_get(
                 http,
                 f"https://api.themoviedb.org/3/person/{person_id}",
-                params={**auth_params, "language": fallback_locale},
+                params={**auth_params, "language": TMDB_FALLBACK_LOCALE},
                 headers=headers,
             ).json()
             person["biography"] = fallback.get("biography") or ""

@@ -39,6 +39,7 @@ from apps.providers.types import (
 )
 
 from .cache_policy import detail_cache_ttl
+from .catalog_settings import provider_language
 from .models import ProviderConfig
 from .search_sources import (
     SEARCH_SOURCES,
@@ -222,7 +223,7 @@ def _search_cache_key(provider, query, media_types, cache_namespace, page):
         "provider-search", "pagination-v6", page, cache_namespace,
         provider.provider_key, provider.updated_at.isoformat(),
         normalize_search_query(query).casefold(), sorted(set(media_types)),
-        str(provider.settings.get("locale", "")).strip(),
+        provider_language(provider.provider_key),
     )
 
 
@@ -263,7 +264,7 @@ def popular_tmdb_cached(
         provider.provider_key,
         provider.updated_at.isoformat(),
         normalized_types,
-        str(provider.settings.get("locale", "ko-KR")),
+        provider_language(provider.provider_key),
         limit,
     )
     stale_key = cache_key(
@@ -271,7 +272,7 @@ def popular_tmdb_cached(
         provider.provider_key,
         provider.updated_at.isoformat(),
         normalized_types,
-        str(provider.settings.get("locale", "ko-KR")),
+        provider_language(provider.provider_key),
         limit,
     )
     cached = cache_get(key)
@@ -312,6 +313,7 @@ def fetch_provider_detail(
         "v9",
         provider.provider_key,
         provider.updated_at.isoformat(),
+        provider_language(provider.provider_key),
         provider_id,
         media_type,
     )

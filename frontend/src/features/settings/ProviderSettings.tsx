@@ -8,23 +8,22 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, FormField, Notice, OverflowText, Reveal, Select, SettingsSection, Switch, TextInput } from "../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText, Reveal, SettingsSection, Switch, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
 import { cx } from "../../lib/cx";
+import { CatalogSettingsSection } from "./CatalogSettings";
 import settingsStyles from "./settings.module.css";
 import providerStyles from "./provider-settings.module.css";
 
 type CredentialField = { key: string; label: string };
-type LocaleSetting = { options: Array<[string, string]> };
 type ProviderConfiguration = {
   credentialDescription?: string;
   credentialFields?: CredentialField[];
   credentialRequirement?: "all" | "any";
   helpLink?: { href: string; label: string };
-  locale?: LocaleSetting;
 };
 
 const providerConfigurations: Record<string, ProviderConfiguration> = {
@@ -38,13 +37,6 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
     helpLink: {
       href: "https://www.themoviedb.org/settings/api",
       label: "API 키 발급 및 관리"
-    },
-    locale: {
-      options: [
-        ["ko-KR", "한국어"],
-        ["en-US", "영어"],
-        ["ja-JP", "일본어"]
-      ]
     }
   },
   igdb: {
@@ -84,15 +76,6 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
     helpLink: {
       href: "https://myanimelist.net/apiconfig",
       label: "API 클라이언트 발급 및 관리"
-    }
-  },
-  "open-library": {
-    locale: {
-      options: [
-        ["en", "영어"],
-        ["ko", "한국어"],
-        ["ja", "일본어"]
-      ]
     }
   }
 };
@@ -165,7 +148,7 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
   }, [navigationBlocked, onNavigationBlockedChange]);
   useEffect(() => () => onNavigationBlockedChange?.(false), [onNavigationBlockedChange]);
 
-  return (
+  const providerSection = (
     <SettingsSection
       className={providerStyles.settings}
       description={embedded ? undefined : "검색과 작품 정보를 가져올 외부 서비스를 관리합니다."}
@@ -196,6 +179,15 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
       )}
     </SettingsSection>
   );
+  // The setup steps lay out their own content.
+  if (embedded) return <><CatalogSettingsSection embedded />{providerSection}</>;
+
+  return (
+    <div className={settingsStyles.tabPanel}>
+      <CatalogSettingsSection />
+      {providerSection}
+    </div>
+  );
 }
 
 function ProviderSettingsRow({
@@ -216,21 +208,17 @@ function ProviderSettingsRow({
 }) {
   const configuration = providerConfigurations[provider.provider_key];
   const credentialFields = configuration?.credentialFields ?? [];
-  const localeOptions = configuration?.locale?.options ?? [];
-  const currentLocale = typeof provider.settings.locale === "string" ? provider.settings.locale : "";
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
-  const [locale, setLocale] = useState(currentLocale);
   const [disconnectConfirmOpen, setDisconnectConfirmOpen] = useState(false);
   const firstCredentialRef = useRef<HTMLInputElement>(null);
   const [focusCredentials, setFocusCredentials] = useState(false);
   const { showToast } = useToast();
   const updatePending = Boolean(pendingPatch);
-  const savePending = Boolean(pendingPatch?.credentials || pendingPatch?.settings);
+  const savePending = Boolean(pendingPatch?.credentials);
   const disconnectPending = Boolean(pendingPatch?.clear_credentials);
 
-  useEffect(() => setLocale(currentLocale), [currentLocale]);
   // The disconnect button is gone once the credentials are cleared, so focus moves to where a new key goes,
   // as soon as the fields are enabled again.
   useEffect(() => {
@@ -245,10 +233,9 @@ function ProviderSettingsRow({
     configuration?.credentialRequirement === "any"
       ? hasCredentialChanges
       : changedCredentialCount === credentialFields.length;
-  const hasLocaleChange = Boolean(localeOptions.length && locale !== currentLocale);
-  const hasConfiguration = Boolean(credentialFields.length || localeOptions.length);
+  const hasConfiguration = credentialFields.length > 0;
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
-  const changed = hasLocaleChange || hasCredentialChanges;
+  const changed = hasCredentialChanges;
   const categoryLabel = categories.map(getMediaTypeLabel).join(" · ");
   useEffect(() => {
     onDirtyChange(provider.provider_key, changed);
@@ -256,7 +243,6 @@ function ProviderSettingsRow({
   }, [changed, onDirtyChange, provider.provider_key]);
   const resetDraft = () => {
     setCredentials({});
-    setLocale(currentLocale);
   };
   const saveConfiguration = async () => {
     if (hasIncompleteCredentialDraft) return;
@@ -265,7 +251,6 @@ function ProviderSettingsRow({
     );
     const patch: ProviderPatch = {};
     if (Object.keys(nextCredentials).length) patch.credentials = nextCredentials;
-    if (hasLocaleChange) patch.settings = { ...provider.settings, locale };
     if (!Object.keys(patch).length) return;
 
     try {
@@ -333,68 +318,43 @@ function ProviderSettingsRow({
         {hasConfiguration && (
           <Reveal id={detailsId} open={expanded}>
             <form className={providerStyles.details} onSubmit={submitConfiguration}>
-              {!!localeOptions.length && (
-                <div className={providerStyles.localeSetting}>
-                  <FormField label="메타데이터 언어">
-                    {(controlId) => (
-                      <Select
-                        disabled={updatesDisabled}
-                        id={controlId}
-                        onChange={(event) => setLocale(event.target.value)}
-                        value={locale}
-                      >
-                        {locale && !localeOptions.some(([value]) => value === locale) && (
-                          <option value={locale}>{locale}</option>
-                        )}
-                        {localeOptions.map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </Select>
-                    )}
-                  </FormField>
+              <div className={providerStyles.credentials}>
+                <div className={providerStyles.credentialHeading}>
+                  <strong>인증 정보</strong>
+                  {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
                 </div>
-              )}
-              {!!credentialFields.length && (
-                <div className={providerStyles.credentials}>
-                  <div className={providerStyles.credentialHeading}>
-                    <strong>인증 정보</strong>
-                    {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
-                  </div>
-                  <div className={providerStyles.credentialFields}>
-                    {credentialFields.map((field, index) => (
-                      <FormField key={field.key} label={field.label}>
-                        {(controlId) => (
-                          <TextInput
-                            autoComplete="new-password"
-                            disabled={updatesDisabled}
-                            id={controlId}
-                            ref={index === 0 ? firstCredentialRef : undefined}
-                            onChange={(event) => {
-                              setCredentials((current) => ({
-                                ...current,
-                                [field.key]: event.target.value
-                              }));
-                            }}
-                            placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
-                            type="password"
-                            value={credentials[field.key] ?? ""}
-                          />
-                        )}
-                      </FormField>
-                    ))}
-                  </div>
-                  {configuration?.helpLink && (
-                    <a className={settingsStyles.helpLink} href={configuration.helpLink.href} rel="noreferrer" target="_blank">
-                      {configuration.helpLink.label}
-                      <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-                    </a>
-                  )}
+                <div className={providerStyles.credentialFields}>
+                  {credentialFields.map((field, index) => (
+                    <FormField key={field.key} label={field.label}>
+                      {(controlId) => (
+                        <TextInput
+                          autoComplete="new-password"
+                          disabled={updatesDisabled}
+                          id={controlId}
+                          ref={index === 0 ? firstCredentialRef : undefined}
+                          onChange={(event) => {
+                            setCredentials((current) => ({
+                              ...current,
+                              [field.key]: event.target.value
+                            }));
+                          }}
+                          placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
+                          type="password"
+                          value={credentials[field.key] ?? ""}
+                        />
+                      )}
+                    </FormField>
+                  ))}
                 </div>
-              )}
+                {configuration?.helpLink && (
+                  <a className={settingsStyles.helpLink} href={configuration.helpLink.href} rel="noreferrer" target="_blank">
+                    {configuration.helpLink.label}
+                    <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                  </a>
+                )}
+              </div>
               <div className={providerStyles.detailActions}>
-                {provider.credentials_configured && !!credentialFields.length && (
+                {provider.credentials_configured && (
                   <ActionButton
                     disabled={updatesDisabled}
                     onClick={() => setDisconnectConfirmOpen(true)}

@@ -7,7 +7,8 @@ import httpx
 from django.utils import timezone
 
 from apps.providers.http_client import client
-from apps.providers.models import ProviderConfig
+from apps.providers.catalog_settings import metadata_country, tmdb_locale
+from apps.providers.models import MetadataCountry, ProviderConfig
 from ..models import MediaItem, ReleaseEvent
 from ..release_dates import date_only_fields
 from ..release_store import persist_release_definitions
@@ -46,7 +47,8 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
         raise ReleaseScheduleError("TMDB 인증 정보가 필요합니다", blocked_sources={TMDB_SOURCE})
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
     auth_params = {"api_key": api_key} if api_key else {}
-    locale = str(provider.settings.get("locale", "ko-KR"))
+    locale = tmdb_locale()
+    region = metadata_country()
 
     event_count = 0
     removed_event_count = 0
@@ -69,7 +71,7 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                     if not isinstance(detail, dict):
                         raise ValueError("Invalid TMDB detail response")
                     if item.media_type == MediaItem.MediaType.MOVIE:
-                        definitions = _tmdb_movie_events(item, detail, locale)
+                        definitions = _tmdb_movie_events(item, detail, region)
                     else:
                         definitions = _tmdb_tv_events(http, item, detail, locale, auth_params, headers)
 
@@ -94,8 +96,7 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     return ReleaseSyncResult(len(items), event_count, removed_event_count, refreshed_at)
 
 
-def _tmdb_movie_events(item: MediaItem, detail: dict[str, Any], locale: str) -> list[ReleaseDefinition]:
-    region = _locale_region(locale)
+def _tmdb_movie_events(item: MediaItem, detail: dict[str, Any], region: str) -> list[ReleaseDefinition]:
     release_results = (detail.get("release_dates") or {}).get("results")
     country_releases: list[dict[str, Any]] = []
     if isinstance(release_results, list):
@@ -149,7 +150,7 @@ def _tmdb_movie_events(item: MediaItem, detail: dict[str, Any], locale: str) -> 
     }
     label = release_labels.get(release_type, "개봉")
     if country_releases:
-        label = f"{'한국' if region == 'KR' else region} {label}"
+        label = f"{MetadataCountry(region).label} {label}"
     return [
         {
             "source_event_id": f"movie:{item.primary_provider_id}:release",
@@ -220,7 +221,3 @@ def _tmdb_tv_events(
         )
     return definitions
 
-
-def _locale_region(locale: str) -> str:
-    parts = locale.replace("_", "-").split("-")
-    return parts[-1].upper() if len(parts) > 1 and len(parts[-1]) == 2 else "US"

@@ -146,7 +146,7 @@ class SeriesAdditionApiTests(TvApiTestCase):
             provider_key="tmdb",
             defaults={
                 "display_name": "TMDB", "enabled": True, "media_types": ["movie", "tv"],
-                "capabilities": ["search", "details"], "settings": {"locale": "ko-KR"},
+                "capabilities": ["search", "details"],
             },
         )
         fetch_structure.return_value = {

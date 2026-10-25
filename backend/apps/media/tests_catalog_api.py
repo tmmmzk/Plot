@@ -29,7 +29,6 @@ class CatalogApiTestCase(TestCase):
                 "enabled": True,
                 "media_types": ["book"],
                 "capabilities": ["search", "details"],
-                "settings": {"locale": "en"},
             },
         )
         self.client = Client(enforce_csrf_checks=True)

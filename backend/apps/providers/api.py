@@ -7,7 +7,7 @@ from ninja.security import django_auth
 
 from apps.providers.credentials import missing_required_credentials
 
-from .models import ProviderConfig
+from .models import CatalogSettings, MetadataCountry, MetadataLanguage, ProviderConfig
 from .registry import BUILTIN_PROVIDERS
 from .search_sources import DEFAULT_SEARCH_SOURCES, SEARCH_SOURCES
 
@@ -29,6 +29,11 @@ class ProviderPatchIn(Schema):
     settings: dict[str, Any] | None = None
     credentials: dict[str, Any] | None = None
     clear_credentials: bool = False
+
+
+class CatalogSettingsSchema(Schema):
+    metadata_language: MetadataLanguage
+    metadata_country: MetadataCountry
 
 
 class SearchSourceOut(Schema):
@@ -107,6 +112,27 @@ def search_source_options(request):
         }
         for category, sources in SEARCH_SOURCES.items()
     ]
+
+
+def catalog_settings_payload(settings: CatalogSettings) -> dict:
+    return {"metadata_language": settings.metadata_language, "metadata_country": settings.metadata_country}
+
+
+@router.get("/catalog-settings", response=CatalogSettingsSchema, auth=django_auth)
+def get_catalog_settings(request):
+    require_staff(request)
+    return catalog_settings_payload(CatalogSettings.load())
+
+
+# Works already stored keep their language until they are refreshed.
+@router.put("/catalog-settings", response=CatalogSettingsSchema, auth=django_auth)
+def update_catalog_settings(request, payload: CatalogSettingsSchema):
+    require_staff(request)
+    settings = CatalogSettings.load()
+    settings.metadata_language = payload.metadata_language
+    settings.metadata_country = payload.metadata_country
+    settings.save(update_fields=["metadata_language", "metadata_country"])
+    return catalog_settings_payload(settings)
 
 
 @router.patch("/{provider_key}", response=ProviderOut, auth=django_auth)
