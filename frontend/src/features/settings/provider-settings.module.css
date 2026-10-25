@@ -140,11 +140,21 @@
   gap: 12px;
 }
 
-.detailActions {
+/* Disconnecting sits apart on the left, away from the buttons that save. */
+.detailActions,
+.detailActions > div {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  align-items: center;
   gap: var(--space-1);
+}
+
+.detailActions {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.detailActions > div {
+  margin-left: auto;
 }
 
 @media (max-width: 460px) {
@@ -152,7 +162,11 @@
     grid-template-columns: 1fr;
   }
 
-  .detailActions > * {
+  .detailActions > div {
+    flex: 1;
+  }
+
+  .detailActions > div > * {
     flex: 1;
   }
 }

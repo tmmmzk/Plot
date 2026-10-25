@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 
 import { getSearchSourceOptions, listProviders, updateProvider } from "../../api/providers";
+import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
+import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, Notice, OverflowText, Reveal, Select, SettingsSection, Switch, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -219,9 +222,11 @@ function ProviderSettingsRow({
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const [locale, setLocale] = useState(currentLocale);
-  const [clearCredentials, setClearCredentials] = useState(false);
+  const [disconnectConfirmOpen, setDisconnectConfirmOpen] = useState(false);
+  const { showToast } = useToast();
   const updatePending = Boolean(pendingPatch);
-  const savePending = Boolean(pendingPatch?.credentials || pendingPatch?.settings || pendingPatch?.clear_credentials);
+  const savePending = Boolean(pendingPatch?.credentials || pendingPatch?.settings);
+  const disconnectPending = Boolean(pendingPatch?.clear_credentials);
 
   useEffect(() => setLocale(currentLocale), [currentLocale]);
 
@@ -234,7 +239,7 @@ function ProviderSettingsRow({
   const hasLocaleChange = Boolean(localeOptions.length && locale !== currentLocale);
   const hasConfiguration = Boolean(credentialFields.length || localeOptions.length);
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
-  const changed = hasLocaleChange || hasCredentialChanges || clearCredentials;
+  const changed = hasLocaleChange || hasCredentialChanges;
   const categoryLabel = categories.map(getMediaTypeLabel).join(" · ");
   useEffect(() => {
     onDirtyChange(provider.provider_key, changed);
@@ -243,7 +248,6 @@ function ProviderSettingsRow({
   const resetDraft = () => {
     setCredentials({});
     setLocale(currentLocale);
-    setClearCredentials(false);
   };
   const saveConfiguration = async () => {
     if (hasIncompleteCredentialDraft) return;
@@ -252,14 +256,12 @@ function ProviderSettingsRow({
     );
     const patch: ProviderPatch = {};
     if (Object.keys(nextCredentials).length) patch.credentials = nextCredentials;
-    if (clearCredentials) patch.clear_credentials = true;
     if (hasLocaleChange) patch.settings = { ...provider.settings, locale };
     if (!Object.keys(patch).length) return;
 
     try {
       await onUpdate(patch);
       setCredentials({});
-      setClearCredentials(false);
     } catch {
       // The shared mutation displays the error and keeps the entered values for retry.
     }
@@ -269,6 +271,16 @@ function ProviderSettingsRow({
     void onUpdate({ enabled }).catch(() => {
       // The shared mutation puts the switch back and shows the error.
     });
+  };
+  const disconnect = async () => {
+    try {
+      await onUpdate({ clear_credentials: true });
+      setCredentials({});
+      setDisconnectConfirmOpen(false);
+      showToast(`${provider.display_name} 연결을 해제했습니다`);
+    } catch {
+      // The shared mutation shows the error, and the dialog stays open to try again.
+    }
   };
   const submitConfiguration = (event: FormEvent) => {
     event.preventDefault();
@@ -284,125 +296,138 @@ function ProviderSettingsRow({
   );
 
   return (
-    <article aria-busy={updatePending} className={cx(providerStyles.row, provider.enabled ? "" : providerStyles.isDisabled)}>
-      <header>
-        {hasConfiguration ? (
-          <button
-            aria-controls={detailsId}
-            aria-expanded={expanded}
-            className={providerStyles.summary}
-            onClick={() => setExpanded((value) => !value)}
-            type="button"
-          >
-            {identity}
-            <FontAwesomeIcon className={providerStyles.chevron} icon={faChevronDown} />
-          </button>
-        ) : identity}
-        <div className={providerStyles.headerActions}>
-          <Switch
-            checked={provider.enabled}
-            disabled={updatesDisabled}
-            label={`${provider.display_name} 활성화`}
-            onChange={(event) => toggleEnabled(event.target.checked)}
-          />
-        </div>
-      </header>
-      {hasConfiguration && (
-        <Reveal id={detailsId} open={expanded}>
-          <form className={providerStyles.details} onSubmit={submitConfiguration}>
-            {!!localeOptions.length && (
-              <div className={providerStyles.localeSetting}>
-                <FormField label="메타데이터 언어">
-                  {(controlId) => (
-                    <Select
-                      disabled={updatesDisabled}
-                      id={controlId}
-                      onChange={(event) => setLocale(event.target.value)}
-                      value={locale}
-                    >
-                      {locale && !localeOptions.some(([value]) => value === locale) && (
-                        <option value={locale}>{locale}</option>
-                      )}
-                      {localeOptions.map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </FormField>
-              </div>
-            )}
-            {!!credentialFields.length && (
-              <div className={providerStyles.credentials}>
-                <div className={providerStyles.credentialHeading}>
-                  <strong>인증 정보</strong>
-                  {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
+    <>
+      <article aria-busy={updatePending} className={cx(providerStyles.row, provider.enabled ? "" : providerStyles.isDisabled)}>
+        <header>
+          {hasConfiguration ? (
+            <button
+              aria-controls={detailsId}
+              aria-expanded={expanded}
+              className={providerStyles.summary}
+              onClick={() => setExpanded((value) => !value)}
+              type="button"
+            >
+              {identity}
+              <FontAwesomeIcon className={providerStyles.chevron} icon={faChevronDown} />
+            </button>
+          ) : identity}
+          <div className={providerStyles.headerActions}>
+            <Switch
+              checked={provider.enabled}
+              disabled={updatesDisabled}
+              label={`${provider.display_name} 활성화`}
+              onChange={(event) => toggleEnabled(event.target.checked)}
+            />
+          </div>
+        </header>
+        {hasConfiguration && (
+          <Reveal id={detailsId} open={expanded}>
+            <form className={providerStyles.details} onSubmit={submitConfiguration}>
+              {!!localeOptions.length && (
+                <div className={providerStyles.localeSetting}>
+                  <FormField label="메타데이터 언어">
+                    {(controlId) => (
+                      <Select
+                        disabled={updatesDisabled}
+                        id={controlId}
+                        onChange={(event) => setLocale(event.target.value)}
+                        value={locale}
+                      >
+                        {locale && !localeOptions.some(([value]) => value === locale) && (
+                          <option value={locale}>{locale}</option>
+                        )}
+                        {localeOptions.map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </FormField>
                 </div>
-                <div className={providerStyles.credentialFields}>
-                  {credentialFields.map((field) => (
-                    <FormField key={field.key} label={field.label}>
-                      {(controlId) => (
-                        <TextInput
-                          autoComplete="new-password"
-                          disabled={updatesDisabled}
-                          id={controlId}
-                          onChange={(event) => {
-                            setClearCredentials(false);
-                            setCredentials((current) => ({
-                              ...current,
-                              [field.key]: event.target.value
-                            }));
-                          }}
-                          placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
-                          type="password"
-                          value={credentials[field.key] ?? ""}
-                        />
-                      )}
-                    </FormField>
-                  ))}
-                </div>
-                {configuration?.helpLink && (
-                  <a className={settingsStyles.helpLink} href={configuration.helpLink.href} rel="noreferrer" target="_blank">
-                    {configuration.helpLink.label}
-                    <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-                  </a>
-                )}
-              </div>
-            )}
-            <div className={providerStyles.detailActions}>
-              {provider.credentials_configured && !!credentialFields.length && (
-                <ActionButton
-                  disabled={updatesDisabled}
-                  onClick={() => {
-                    setClearCredentials((current) => !current);
-                    setCredentials({});
-                  }}
-                  size="compact"
-                  type="button"
-                  variant={clearCredentials ? "primary" : "raised"}
-                >
-                  <FontAwesomeIcon icon={faTrashCan} />
-                  {clearCredentials ? "연결 해제 취소" : "연결 해제"}
-                </ActionButton>
               )}
-              <ActionButton disabled={updatesDisabled || !changed} onClick={resetDraft} size="compact" type="button">
-                취소
-              </ActionButton>
-              <ActionButton
-                disabled={updatesDisabled || !changed || hasIncompleteCredentialDraft}
-                loading={savePending}
-                loadingLabel="저장 중"
-                size="compact"
-                type="submit"
-                variant="primary"
-              >
-                저장
-              </ActionButton>
-            </div>
-          </form>
-        </Reveal>
-      )}
-    </article>
+              {!!credentialFields.length && (
+                <div className={providerStyles.credentials}>
+                  <div className={providerStyles.credentialHeading}>
+                    <strong>인증 정보</strong>
+                    {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
+                  </div>
+                  <div className={providerStyles.credentialFields}>
+                    {credentialFields.map((field) => (
+                      <FormField key={field.key} label={field.label}>
+                        {(controlId) => (
+                          <TextInput
+                            autoComplete="new-password"
+                            disabled={updatesDisabled}
+                            id={controlId}
+                            onChange={(event) => {
+                              setCredentials((current) => ({
+                                ...current,
+                                [field.key]: event.target.value
+                              }));
+                            }}
+                            placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
+                            type="password"
+                            value={credentials[field.key] ?? ""}
+                          />
+                        )}
+                      </FormField>
+                    ))}
+                  </div>
+                  {configuration?.helpLink && (
+                    <a className={settingsStyles.helpLink} href={configuration.helpLink.href} rel="noreferrer" target="_blank">
+                      {configuration.helpLink.label}
+                      <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                    </a>
+                  )}
+                </div>
+              )}
+              <div className={providerStyles.detailActions}>
+                {provider.credentials_configured && !!credentialFields.length && (
+                  <ActionButton
+                    disabled={updatesDisabled}
+                    onClick={() => setDisconnectConfirmOpen(true)}
+                    size="compact"
+                    type="button"
+                    variant="danger"
+                  >
+                    <FontAwesomeIcon icon={faTrashCan} />
+                    연결 해제
+                  </ActionButton>
+                )}
+                <div>
+                  <ActionButton disabled={updatesDisabled || !changed} onClick={resetDraft} size="compact" type="button">
+                    취소
+                  </ActionButton>
+                  <ActionButton
+                    disabled={updatesDisabled || !changed || hasIncompleteCredentialDraft}
+                    loading={savePending}
+                    loadingLabel="저장 중"
+                    size="compact"
+                    type="submit"
+                    variant="primary"
+                  >
+                    저장
+                  </ActionButton>
+                </div>
+              </div>
+            </form>
+          </Reveal>
+        )}
+      </article>
+      <DialogPresence>{disconnectConfirmOpen && (
+        <DialogFrame size="compact" onClose={() => setDisconnectConfirmOpen(false)} title="연결 해제">
+          <DestructiveActionConfirm
+            confirmLabel="연결 해제"
+            description={<>저장된 인증 정보를 지웁니다. 다시 쓰려면 인증 정보를 새로 입력해야 합니다.</>}
+            loading={disconnectPending}
+            loadingLabel="연결 해제 중"
+            onCancel={() => setDisconnectConfirmOpen(false)}
+            onConfirm={() => void disconnect()}
+            subject={provider.display_name}
+          />
+        </DialogFrame>
+      )}</DialogPresence>
+    </>
   );
 }
