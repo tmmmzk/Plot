@@ -55,6 +55,7 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
             ]}
           />
           <SettingsSelectRow
+            description="캘린더의 요일·월 이름, 통계의 숫자, 제목 정렬 순서에 씁니다."
             label="지역"
             value={preferences.locale}
             onChange={(value) => patchPreferences({ locale: value as UserPreferences["locale"] })}
