@@ -1,7 +1,7 @@
 import { ProvidersSkeleton } from "./SettingsSkeleton";
-import { faArrowUpRightFromSquare, faSliders, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import { faArrowUpRightFromSquare, faChevronDown, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 
 import { listProviders, updateProvider } from "../../api/providers";
 import { useToast } from "../../components/feedback/Toast";
@@ -201,6 +201,7 @@ function ProviderSettingsRow({
   const currentLocale = typeof provider.settings.locale === "string" ? provider.settings.locale : "";
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
   const [locale, setLocale] = useState(currentLocale);
   const [clearCredentials, setClearCredentials] = useState(false);
 
@@ -216,6 +217,7 @@ function ProviderSettingsRow({
   const hasConfiguration = Boolean(credentialFields.length || localeOptions.length);
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
   const changed = hasLocaleChange || hasCredentialChanges || clearCredentials;
+  const mediaTypeLabel = provider.media_types.map(getMediaTypeLabel).join(" · ");
   useEffect(() => {
     onDirtyChange(provider.provider_key, changed);
     return () => onDirtyChange(provider.provider_key, false);
@@ -255,26 +257,30 @@ function ProviderSettingsRow({
     void saveConfiguration();
   };
 
+  const identity = (
+    // Spans, since this sits inside the button that opens the details.
+    <span className={providerStyles.identity}>
+      <OverflowText as="strong" tooltip={provider.display_name}>{provider.display_name}</OverflowText>
+      <OverflowText tooltip={mediaTypeLabel}>{mediaTypeLabel}</OverflowText>
+    </span>
+  );
+
   return (
     <article aria-busy={updatePending} className={cx(providerStyles.row, provider.enabled ? "" : providerStyles.isDisabled)}>
       <header>
-        <div className={providerStyles.identity}>
-          <OverflowText as="strong" tooltip={provider.display_name}>{provider.display_name}</OverflowText>
-          <OverflowText tooltip={provider.media_types.map(getMediaTypeLabel).join(" · ")}>{provider.media_types.map(getMediaTypeLabel).join(" · ")}</OverflowText>
-        </div>
+        {hasConfiguration ? (
+          <button
+            aria-controls={detailsId}
+            aria-expanded={expanded}
+            className={providerStyles.summary}
+            onClick={() => setExpanded((value) => !value)}
+            type="button"
+          >
+            {identity}
+            <FontAwesomeIcon className={providerStyles.chevron} icon={faChevronDown} />
+          </button>
+        ) : identity}
         <div className={providerStyles.headerActions}>
-          {hasConfiguration && (
-            <ActionButton
-              aria-expanded={expanded}
-              disabled={updatesDisabled}
-              onClick={() => setExpanded((value) => !value)}
-              size="compact"
-              variant="raised"
-            >
-              <FontAwesomeIcon icon={faSliders} />
-              {expanded ? "설정 닫기" : "설정"}
-            </ActionButton>
-          )}
           <Switch
             checked={provider.enabled}
             disabled={updatesDisabled}
@@ -284,7 +290,7 @@ function ProviderSettingsRow({
         </div>
       </header>
       {hasConfiguration && (
-        <Reveal open={expanded}>
+        <Reveal id={detailsId} open={expanded}>
           <form className={providerStyles.details} onSubmit={submitConfiguration}>
             {!!localeOptions.length && (
               <div className={providerStyles.localeSetting}>
