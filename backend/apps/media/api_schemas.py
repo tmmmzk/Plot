@@ -207,6 +207,9 @@ class RecordOut(Schema):
     status: str
     progress: RecordProgressOut
     score: float | None
+    # The work's last given score, the same on each of its records: its highest playthrough's with one, which the
+    # screens show for the work while a later playthrough has none yet. A season's is its own.
+    last_score: float | None
     dates: RecordDatesOut
     created_at: datetime
     updated_at: datetime

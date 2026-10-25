@@ -235,9 +235,27 @@ def _record_date(day, unknown: bool) -> dict[str, Any] | None:
     return {"date": day, "unknown": False} if day else None
 
 
-def tracking_record_payload(entry: TrackingEntry, seasons: dict[int, dict] | None = None, *, notes: bool = True) -> dict[str, Any]:
+def last_score_map(entries: list[TrackingEntry]) -> dict[tuple[int, int | None], float]:
+    """From an already complete collection of a user's records, each work's last given score: its highest playthrough's
+    with one, as the stats count it. A season is a work of its own here, as its screen is."""
+    scores = {}
+    for entry in sorted(entries, key=lambda entry: (entry.playthrough, entry.id)):
+        if entry.score is not None:
+            scores[entry.media_id, entry.season_number] = float(entry.score)
+    return scores
+
+
+def tracking_record_payload(
+    entry: TrackingEntry,
+    seasons: dict[int, dict] | None = None,
+    last_scores: dict[tuple[int, int | None], float] | None = None,
+    *,
+    notes: bool = True,
+) -> dict[str, Any]:
     """One record; the library list reads records without their notes and leaves them out."""
     scope = tracking_scope_payload(entry, seasons)
+    if last_scores is None:
+        last_scores = last_score_map([entry])
     media = entry.media
     record = {
         "id": entry.id,
@@ -267,6 +285,7 @@ def tracking_record_payload(entry: TrackingEntry, seasons: dict[int, dict] | Non
             "unit": PROGRESS_UNITS.get(media.media_type, "item"),
         },
         "score": float(entry.score) if entry.score is not None else None,
+        "last_score": last_scores.get((entry.media_id, entry.season_number)),
         "dates": {
             "started": _record_date(entry.started_on, entry.started_on_unknown),
             "finished": _record_date(entry.finished_on, entry.finished_on_unknown),
@@ -289,7 +308,8 @@ def work_entries(user, media_id: int) -> list[TrackingEntry]:
 
 def tracking_records_payload(entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     seasons = season_scope_map(entries)
-    return [tracking_record_payload(entry, seasons) for entry in entries]
+    last_scores = last_score_map(entries)
+    return [tracking_record_payload(entry, seasons, last_scores) for entry in entries]
 
 
 def tracking_change_payload(
@@ -319,13 +339,14 @@ def library_record_payload(
     *,
     next_release: dict[str, Any] | None = None,
     seasons: dict[int, dict] | None = None,
+    last_scores: dict[tuple[int, int | None], float] | None = None,
 ) -> dict[str, Any]:
     """A row of the library list: the record, without notes, and its work."""
     media = entry.media
     metadata = source_metadata if source_metadata is not None else media_summary(media)
     summary = stored_item_summary(media, _resolved_artwork(entry, metadata, _entry_artwork(entry, artwork))[0])
     return {
-        **tracking_record_payload(entry, seasons, notes=False),
+        **tracking_record_payload(entry, seasons, last_scores, notes=False),
         "item": {
             **summary,
             "id": media.id,
@@ -354,6 +375,7 @@ def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     next_releases = next_release_payload_map(entries, summaries)
     next_by_media = {entry.media_id: next_releases[entry.id] for entry in entries if entry.id in next_releases}
     seasons = season_scope_map(entries)
+    last_scores = last_score_map(entries)
     return [
         library_record_payload(
             entry,
@@ -361,6 +383,7 @@ def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
             artworks.get(entry.media_id),
             next_release=next_by_media.get(entry.media_id),
             seasons=seasons,
+            last_scores=last_scores,
         )
         for entry in entries
     ]

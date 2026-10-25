@@ -112,6 +112,20 @@ class SeasonRecordApiTests(TvApiTestCase):
         self.assertFalse(TrackingEntry.objects.filter(id=parent_two.id).exists())
         self.assertFalse(TrackingEntry.objects.filter(id=season_two.id).exists())
 
+    def test_a_season_keeps_its_own_last_score_apart_from_the_series(self, _fetch_structure):
+        tv = MediaItem.objects.create(media_type="tv", title="Season Score TV")
+        parent_one = TrackingEntry.objects.create(user=self.user, media=tv, playthrough=1, score=9)
+        parent_two = TrackingEntry.objects.create(user=self.user, media=tv, playthrough=2)
+        TrackingEntry.objects.create(user=self.user, media=tv, parent_entry=parent_one, season_number=1, playthrough=1, score=7)
+        TrackingEntry.objects.create(user=self.user, media=tv, parent_entry=parent_two, season_number=1, playthrough=2)
+
+        records = self.client.get(f"/api/media/items/{tv.id}/trackings").json()
+
+        self.assertEqual(
+            sorted((record["scope"]["season_number"] or 0, record["scope"]["playthrough"], record["last_score"]) for record in records),
+            [(0, 1, 9.0), (0, 2, 9.0), (1, 1, 7.0), (1, 2, 7.0)],
+        )
+
     def test_notes_and_score_do_not_load_the_provider_structure(self, fetch_structure):
         self.media.media_type = "tv"
         self.media.save(update_fields=["media_type"])

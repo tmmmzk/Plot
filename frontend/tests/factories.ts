@@ -11,7 +11,7 @@ export function workScope(overrides: Partial<RecordScope> = {}): RecordScope {
 
 export function trackingRecord(overrides: Partial<TrackingRecord> = {}): TrackingRecord {
   return {
-    id: 1, status: "in_progress", score: null, notes: "", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+    id: 1, status: "in_progress", score: null, last_score: overrides.score ?? null, notes: "", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
     scope: workScope(), progress: { value: 0, total: null, unit: "item" }, dates: { started: null, finished: null },
     ...overrides
   };
