@@ -7,11 +7,11 @@ from apps.providers.adapters.anilist import fetch_anilist_rating
 from apps.providers.ratings.types import SEASONS, RatingSource, count_value
 
 
-def _score(kind: str, value: Any) -> dict | None:
+def _score(value: Any) -> dict | None:
     # 0 means nobody's score counts yet, as for the work's own rating.
     if type(value) not in {int, float} or not 0 < value <= 100:
         return None
-    return {"kind": kind, "value": float(value), "scale": 100, "count": None}
+    return {"value": float(value), "scale": 100}
 
 
 def _url(value: Any) -> str | None:
@@ -41,8 +41,8 @@ def _ranking(item: Any) -> dict | None:
     }
 
 
-def anilist_sites(raw: dict) -> list[dict]:
-    """AniList's answer as one row, AniList's own."""
+def anilist_rating(raw: dict) -> dict:
+    """AniList's answer as its row."""
     stats = raw.get("stats") if isinstance(raw.get("stats"), dict) else {}
     distribution = {}
     for item in stats.get("scoreDistribution") or []:
@@ -52,21 +52,18 @@ def anilist_sites(raw: dict) -> list[dict]:
         score, count = item.get("score"), count_value(item.get("amount"))
         if type(score) is int and 10 <= score <= 100 and score % 10 == 0 and count is not None:
             distribution[score] = count
-    counts = [
-        {"kind": kind, "count": count}
-        for kind, field in (("listed", "popularity"), ("favourites", "favourites"))
-        if (count := count_value(raw.get(field))) is not None
-    ]
-    return [{
-        "site": "anilist",
-        "scope": "work",
+    return {
         # The weighted average AniList shows, and the plain one.
-        "scores": [score for score in (_score("average", raw.get("averageScore")), _score("mean", raw.get("meanScore"))) if score],
+        "score": _score(raw.get("averageScore")),
+        "mean": _score(raw.get("meanScore")),
+        # AniList tells how many scored only through its spread.
+        "scored": sum(distribution.values()) if distribution else None,
+        "listed": count_value(raw.get("popularity")),
+        "favourites": count_value(raw.get("favourites")),
         "distribution": [{"score": score, "count": distribution[score]} for score in sorted(distribution)],
         "rankings": [ranking for item in raw.get("rankings") or [] if (ranking := _ranking(item))],
-        "counts": counts,
         "url": _url(raw.get("siteUrl")),
-    }]
+    }
 
 
 SOURCE = RatingSource(
@@ -74,5 +71,5 @@ SOURCE = RatingSource(
     provider_key="anilist",
     media_types=("anime", "manga"),
     fetch=fetch_anilist_rating,
-    read=anilist_sites,
+    read=anilist_rating,
 )

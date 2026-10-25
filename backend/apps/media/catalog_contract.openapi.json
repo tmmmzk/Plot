@@ -3046,40 +3046,78 @@
         "title": "Rating",
         "type": "object"
       },
-      "RatingCount": {
-        "additionalProperties": false,
-        "properties": {
-          "count": {
-            "minimum": 0,
-            "title": "Count",
-            "type": "integer"
-          },
-          "kind": {
-            "enum": [
-              "listed",
-              "favourites"
-            ],
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "count"
-        ],
-        "title": "RatingCount",
-        "type": "object"
-      },
       "RatingOut": {
         "additionalProperties": false,
         "properties": {
-          "sites": {
+          "distribution": {
             "items": {
-              "$ref": "#/components/schemas/RatingSiteOut"
+              "$ref": "#/components/schemas/RatingScoreCount"
             },
-            "minItems": 1,
-            "title": "Sites",
+            "title": "Distribution",
             "type": "array"
+          },
+          "favourites": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favourites"
+          },
+          "listed": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listed"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatingScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rankings": {
+            "items": {
+              "$ref": "#/components/schemas/RatingRanking"
+            },
+            "title": "Rankings",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatingScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scored": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scored"
           },
           "source": {
             "enum": [
@@ -3088,11 +3126,29 @@
             ],
             "title": "Source",
             "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "required": [
           "source",
-          "sites"
+          "score",
+          "mean",
+          "scored",
+          "listed",
+          "favourites",
+          "distribution",
+          "rankings",
+          "url"
         ],
         "title": "RatingOut",
         "type": "object"
@@ -3170,26 +3226,6 @@
       "RatingScore": {
         "additionalProperties": false,
         "properties": {
-          "count": {
-            "anyOf": [
-              {
-                "minimum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Count"
-          },
-          "kind": {
-            "enum": [
-              "average",
-              "mean"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
           "scale": {
             "enum": [
               10,
@@ -3205,10 +3241,8 @@
           }
         },
         "required": [
-          "kind",
           "value",
-          "scale",
-          "count"
+          "scale"
         ],
         "title": "RatingScore",
         "type": "object"
@@ -3233,74 +3267,6 @@
           "count"
         ],
         "title": "RatingScoreCount",
-        "type": "object"
-      },
-      "RatingSiteOut": {
-        "additionalProperties": false,
-        "properties": {
-          "counts": {
-            "items": {
-              "$ref": "#/components/schemas/RatingCount"
-            },
-            "title": "Counts",
-            "type": "array"
-          },
-          "distribution": {
-            "items": {
-              "$ref": "#/components/schemas/RatingScoreCount"
-            },
-            "title": "Distribution",
-            "type": "array"
-          },
-          "rankings": {
-            "items": {
-              "$ref": "#/components/schemas/RatingRanking"
-            },
-            "title": "Rankings",
-            "type": "array"
-          },
-          "scope": {
-            "const": "work",
-            "title": "Scope",
-            "type": "string"
-          },
-          "scores": {
-            "items": {
-              "$ref": "#/components/schemas/RatingScore"
-            },
-            "title": "Scores",
-            "type": "array"
-          },
-          "site": {
-            "enum": [
-              "anilist",
-              "myanimelist"
-            ],
-            "title": "Site",
-            "type": "string"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Url"
-          }
-        },
-        "required": [
-          "site",
-          "scope",
-          "scores",
-          "distribution",
-          "rankings",
-          "counts",
-          "url"
-        ],
-        "title": "RatingSiteOut",
         "type": "object"
       },
       "RecordDateIn": {
@@ -6292,7 +6258,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-3"
+    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-4"
   },
   "openapi": "3.1.0",
   "paths": {}

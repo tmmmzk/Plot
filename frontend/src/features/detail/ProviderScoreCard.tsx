@@ -11,7 +11,7 @@ import { normalizeCommunityScore } from "../../lib/format";
 import { getProviderName, getSeasonLabel, mediaFormatLabels } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaItem } from "../../types/library";
-import type { Rating, RatingSite } from "../../types/media";
+import type { Rating } from "../../types/media";
 import heroStyles from "./detail-hero.module.css";
 import { HeroPopover, type HeroPopoverPanel, useHeroPopover } from "./HeroPopover";
 
@@ -27,7 +27,7 @@ const DISTRIBUTION_HEIGHT = 110;
 const compactCount = new Intl.NumberFormat("ko-KR", { notation: "compact", maximumFractionDigits: 1 });
 
 // The sites' logos, as the settings' credits show them.
-const siteLogos: Record<RatingSite["site"], string> = {
+const siteLogos: Record<Rating["source"], string> = {
   anilist: "/assets/logo-anilist.svg",
   myanimelist: "/assets/logo-myanimelist.svg"
 };
@@ -55,7 +55,7 @@ export function ProviderScoreCard({ item, score }: { item: ProviderScoreWork; sc
 function RatingPopover({ item, panel, source }: { item: ProviderScoreWork; panel: HeroPopoverPanel; source: string }) {
   const panelRef = useRef<HTMLDivElement>(null);
   // One site's details open at a time; the popover opens on the sites' summaries.
-  const [openSite, setOpenSite] = useState<RatingSite["site"] | null>(null);
+  const [openSite, setOpenSite] = useState<Rating["source"] | null>(null);
   // Asked only once the card opens, so a detail screen alone costs the sources nothing; each source answers on its own.
   const queries = useQueries({
     queries: item.source.rating_sources.map((ratingSource) => ({
@@ -76,9 +76,9 @@ function RatingPopover({ item, panel, source }: { item: ProviderScoreWork; panel
       <ul aria-label="평점 사이트" className={heroStyles.ratingSites}>
         {queries.map((query, index) => {
           const ratingSource = item.source.rating_sources[index];
-          if (query.data) return query.data.sites.map((site) => (
-            <RatingSiteRow key={site.site} onToggle={() => setOpenSite((current) => current === site.site ? null : site.site)} open={openSite === site.site} site={site} />
-          ));
+          if (query.data) return (
+            <RatingSiteRow key={ratingSource} onToggle={() => setOpenSite((current) => current === ratingSource ? null : ratingSource)} open={openSite === ratingSource} rating={query.data} />
+          );
           if (query.error && notFound(query.error)) return null;
           return <PendingSiteRow failed={!!query.error} key={ratingSource} source={ratingSource} />;
         })}
@@ -116,55 +116,43 @@ function PendingSiteRow({ failed, source }: { failed: boolean; source: Rating["s
 }
 
 /** A site's score on one line, which opens on how it was scored. */
-function RatingSiteRow({ onToggle, open, site }: { onToggle: () => void; open: boolean; site: RatingSite }) {
+function RatingSiteRow({ onToggle, open, rating }: { onToggle: () => void; open: boolean; rating: Rating }) {
   const detailsId = useId();
-  const averageScore = site.scores.find((item) => item.kind === "average");
-  const average = averageScore ? normalizeCommunityScore(averageScore.value, averageScore.scale) : null;
-  const total = scoredCount(site);
+  const score = rating.score ? normalizeCommunityScore(rating.score.value, rating.score.scale) : null;
   return (
     <li className={heroStyles.ratingSite}>
       <button aria-controls={detailsId} aria-expanded={open} className={heroStyles.ratingSiteSummary} onClick={onToggle} type="button">
-        <SiteName site={site.site} />
+        <SiteName site={rating.source} />
         <span className={heroStyles.ratingSiteScore}>
-          <strong>{average != null ? average.toFixed(1) : "-"}</strong><small>/ 10</small>
+          <strong>{score != null ? score.toFixed(1) : "-"}</strong><small>/ 10</small>
         </span>
-        {total > 0 && <span className={heroStyles.ratingSiteCount}>{compactCount.format(total)}명</span>}
+        {!!rating.scored && <span className={heroStyles.ratingSiteCount}>{compactCount.format(rating.scored)}명</span>}
         <FontAwesomeIcon className={heroStyles.ratingSiteChevron} icon={faChevronDown} />
       </button>
       <Reveal id={detailsId} open={open}>
-        <RatingDetails site={site} />
+        <RatingDetails rating={rating} />
       </Reveal>
     </li>
   );
 }
 
-// How many scored: the spread's total, or the count a site without a spread gives beside its average.
-function scoredCount(site: RatingSite) {
-  const spread = site.distribution.reduce((sum, item) => sum + item.count, 0);
-  return spread || (site.scores.find((item) => item.kind === "average")?.count ?? 0);
-}
-
-function RatingDetails({ site }: { site: RatingSite }) {
-  const name = getProviderName(site.site);
-  const averageScore = site.scores.find((item) => item.kind === "average");
-  const meanScore = site.scores.find((item) => item.kind === "mean");
-  const average = averageScore ? normalizeCommunityScore(averageScore.value, averageScore.scale) : null;
-  const mean = meanScore ? normalizeCommunityScore(meanScore.value, meanScore.scale) : null;
-  const spread = site.distribution.reduce((sum, item) => sum + item.count, 0);
-  const total = scoredCount(site);
-  const counts = Object.fromEntries(site.counts.map((item) => [item.kind, item.count]));
-  const rankings = [...site.rankings].sort((left, right) => Number(left.kind === "popular") - Number(right.kind === "popular"));
+function RatingDetails({ rating }: { rating: Rating }) {
+  const name = getProviderName(rating.source);
+  const score = rating.score ? normalizeCommunityScore(rating.score.value, rating.score.scale) : null;
+  const mean = rating.mean ? normalizeCommunityScore(rating.mean.value, rating.mean.scale) : null;
+  const spread = rating.distribution.reduce((sum, item) => sum + item.count, 0);
+  const rankings = [...rating.rankings].sort((left, right) => Number(left.kind === "popular") - Number(right.kind === "popular"));
   return (
     <div className={heroStyles.ratingDetails}>
-      {total > 0
-        ? <span className={heroStyles.ratingNote}>{total.toLocaleString("ko-KR")}명이 점수를 매겼어요</span>
+      {rating.scored
+        ? <span className={heroStyles.ratingNote}>{rating.scored.toLocaleString("ko-KR")}명이 점수를 매겼어요</span>
         : <span className={heroStyles.ratingNote}>아직 점수를 매긴 사람이 없어요</span>}
       {/* The plain mean shows only when the weighting moved it, or when it is all there is. */}
-      {mean != null && mean.toFixed(1) !== average?.toFixed(1) && <span className={heroStyles.ratingNote}>단순 평균 {mean.toFixed(1)}</span>}
+      {mean != null && mean.toFixed(1) !== score?.toFixed(1) && <span className={heroStyles.ratingNote}>단순 평균 {mean.toFixed(1)}</span>}
       {spread > 0 && <div>
         <Suspense fallback={<div style={{ height: DISTRIBUTION_HEIGHT }} />}>
           <HoverBars
-            data={site.distribution.map(({ count, score }) => ({ label: String(score / 10), value: count, highlight: true }))}
+            data={rating.distribution.map(({ count, score }) => ({ label: String(score / 10), value: count, highlight: true }))}
             format={(count) => `${count.toLocaleString("ko-KR")}명 · ${Math.round(count / spread * 100)}%`}
             formatLabel={(label) => `${label}점`}
             height={DISTRIBUTION_HEIGHT}
@@ -172,18 +160,18 @@ function RatingDetails({ site }: { site: RatingSite }) {
         </Suspense>
         {/* The chart answers the pointer; the same counts are read out from this list. */}
         <ol aria-label="점수 분포" className="srOnly">
-          {site.distribution.map(({ count, score }) => <li key={score}>{`${score / 10}점 ${count.toLocaleString("ko-KR")}명`}</li>)}
+          {rating.distribution.map(({ count, score }) => <li key={score}>{`${score / 10}점 ${count.toLocaleString("ko-KR")}명`}</li>)}
         </ol>
       </div>}
       {rankings.length > 0 && <ul aria-label="순위" className={heroStyles.ratingRanks}>
         {/* A top ten in any period stands out from the rest. */}
         {rankings.map((ranking) => <li className={cx(ranking.rank <= 10 && heroStyles.ratingTop)} key={rankingLabel(ranking)}>{rankingLabel(ranking)}</li>)}
       </ul>}
-      {site.counts.length > 0 && <dl className={heroStyles.ratingCounts}>
-        {counts.listed !== undefined && <div><dt>목록에 담은 사람</dt><dd>{compactCount.format(counts.listed)}명</dd></div>}
-        {counts.favourites !== undefined && <div><dt>즐겨찾기</dt><dd>{compactCount.format(counts.favourites)}명</dd></div>}
+      {(rating.listed !== null || rating.favourites !== null) && <dl className={heroStyles.ratingCounts}>
+        {rating.listed !== null && <div><dt>목록에 담은 사람</dt><dd>{compactCount.format(rating.listed)}명</dd></div>}
+        {rating.favourites !== null && <div><dt>즐겨찾기</dt><dd>{compactCount.format(rating.favourites)}명</dd></div>}
       </dl>}
-      {site.url && <a className={heroStyles.ratingLink} href={site.url} rel="noreferrer" target="_blank">
+      {rating.url && <a className={heroStyles.ratingLink} href={rating.url} rel="noreferrer" target="_blank">
         {name}에서 보기 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
       </a>}
     </div>
@@ -191,7 +179,7 @@ function RatingDetails({ site }: { site: RatingSite }) {
 }
 
 /** "역대 TV 시리즈 평점 1위", "2023년 가을 TV 시리즈 인기 1위". */
-export function rankingLabel({ format, kind, rank, season, year }: RatingSite["rankings"][number]) {
+export function rankingLabel({ format, kind, rank, season, year }: Rating["rankings"][number]) {
   const period = year === null ? "역대" : season ? `${year}년 ${getSeasonLabel(season)}` : `${year}년`;
   const scope = format ? mediaFormatLabels[format] ?? format : "";
   return [period, scope, kind === "rated" ? "평점" : "인기", `${rank}위`].filter(Boolean).join(" ");

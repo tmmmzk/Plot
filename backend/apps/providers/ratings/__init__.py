@@ -59,7 +59,8 @@ def source_rating(source_key: str, provider_key: str, provider_id: str, media_ty
     linked_id = source_id(source, provider_key, provider_id, media_type)
     if not linked_id:
         return None
-    key = cache_key("rating", "v2", source.key, provider.updated_at.isoformat(), linked_id, media_type)
+    # Bump when the answer's shape changes, so copies kept in the old one are read again (v3: one row per site).
+    key = cache_key("rating", "v3", source.key, provider.updated_at.isoformat(), linked_id, media_type)
     cached = cache_get(key)
     if cached == NO_RATING:
         return None
@@ -73,8 +74,7 @@ def source_rating(source_key: str, provider_key: str, provider_id: str, media_ty
         if exc.response.status_code != 404:
             raise
         raw = {}
-    sites = source.read(raw) if raw else []
-    rating = RatingOut.model_validate({"source": source.key, "sites": sites}).model_dump() if sites else None
+    rating = RatingOut.model_validate({"source": source.key, **source.read(raw)}).model_dump() if raw else None
     # A work the source does not know is kept for the day too, so asking again costs it nothing either.
     cache_set(key, NO_RATING if rating is None else rating, RATING_CACHE_SECONDS)
     return rating
