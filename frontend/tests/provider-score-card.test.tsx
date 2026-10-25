@@ -24,6 +24,7 @@ const rating: Rating = {
   listed: 15300,
   favourites: 420,
   distribution: [{ score: 70, count: 10 }, { score: 80, count: 40 }, { score: 90, count: 50 }],
+  statuses: { planned: 300, in_progress: 120, completed: 480, paused: 50, dropped: 50 },
   rankings: [
     { rank: 12, kind: "popular", format: "TV", year: null, season: null },
     { rank: 3, kind: "rated", format: "TV", year: 2024, season: "SPRING" }
@@ -98,6 +99,22 @@ describe("제공처 평점 카드", () => {
     expect(within(panel).getByRole("link", { name: /AniList에서 보기/ })).toHaveAttribute("href", "https://anilist.co/anime/7");
   });
 
+  test("사이트 줄 펼침 → 기록 상태별 수와 비율 표시", async () => {
+    renderCard();
+    await openCard();
+    await openSite(/AniList/);
+    expect(within(screen.getByRole("list", { name: "기록 상태" })).getAllByRole("listitem").map((item) => item.textContent))
+      .toEqual(["진행 중 120명 12%", "계획됨 300명 30%", "완료 480명 48%", "중단 50명 5%", "그만둠 50명 5%"]);
+  });
+
+  test("기록 상태를 주지 않는 사이트 → 상태 목록 없음", async () => {
+    vi.mocked(getRating).mockResolvedValue(rated({ statuses: null }));
+    renderCard();
+    await openCard();
+    await openSite(/AniList/);
+    expect(screen.queryByRole("list", { name: "기록 상태" })).toBeNull();
+  });
+
   test("Esc → 닫고 카드로 포커스", async () => {
     renderCard();
     const card = await openCard();
@@ -143,7 +160,7 @@ describe("여러 평점 출처", () => {
   const both = mediaItem({ media_type: "anime", source: { ...anime.source, rating_sources: ["anilist", "myanimelist"] } });
   const mal: Rating = {
     source: "myanimelist", score: { value: 8.1, scale: 10 }, mean: null, scored: 2400, listed: null, favourites: null,
-    distribution: [], rankings: [{ rank: 41, kind: "rated", format: null, year: null, season: null }], url: "https://myanimelist.net/anime/9"
+    distribution: [], statuses: null, rankings: [{ rank: 41, kind: "rated", format: null, year: null, season: null }], url: "https://myanimelist.net/anime/9"
   };
   const notFound = new ApiError("이 평점 사이트에 작품의 평점이 없습니다", 404);
 

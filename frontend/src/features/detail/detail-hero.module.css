@@ -489,6 +489,41 @@ button.ratingSiteSummary[aria-expanded="true"] {
   padding: var(--space-1) var(--space-1) var(--space-2);
 }
 
+/* How the site's users keep the work on their lists: one bar of shares, and each status with its count. */
+.ratingStatuses {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.ratingStatusList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--font-size-micro);
+  font-weight: 500;
+}
+
+.ratingStatusList li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+.ratingStatusList strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ratingStatusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
 .ratingRanks {
   display: flex;
   flex-wrap: wrap;

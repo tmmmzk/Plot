@@ -1,0 +1,48 @@
+/* A thin bar split into shares, and the tooltip naming the one under the pointer. */
+
+@layer base, components;
+
+@layer components {
+  /* The pointer is followed a little above and below the bar, without the bar taking that room. */
+  .shareBar {
+    margin: -8px 0;
+    padding: 8px 0;
+  }
+
+  .track {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+  }
+
+  .track span {
+    flex-basis: 0;
+    min-width: 2px;
+  }
+
+  .track span:first-child {
+    border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  }
+
+  .track span:last-child {
+    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  }
+
+  .track span:only-child {
+    border-radius: var(--radius-pill);
+  }
+
+  /* Above popovers and sheets, as other tooltips stand; it only shows, so the pointer passes through it. */
+  .tooltip {
+    position: fixed;
+    z-index: 1500;
+    pointer-events: none;
+    animation: shareTooltipReveal var(--motion-hover) var(--ease-ui) both;
+  }
+}
+
+@keyframes shareTooltipReveal {
+  from {
+    opacity: 0;
+  }
+}

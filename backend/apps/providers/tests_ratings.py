@@ -17,7 +17,8 @@ from apps.providers.ratings.sources.myanimelist import myanimelist_rating
 from apps.providers.search import fetch_provider_detail
 from apps.providers.tests import StubClient, StubResponse
 
-# AniList's answers to the rating query, trimmed to its fields (2026-10-23): a finished TV anime and an unaired one.
+# AniList's answers to the rating query, trimmed to its fields (2026-10-23, statuses 2026-10-25): a finished TV anime
+# and an unaired one.
 SAMPLES = json.loads(Path(__file__).with_name("anilist_rating.fixture.json").read_text())
 # MAL's answers to the rating fields, without their pictures (2026-10-25): a finished TV anime and an unaired one.
 MAL_SAMPLES = json.loads(Path(__file__).with_name("myanimelist_rating.fixture.json").read_text())
@@ -31,6 +32,17 @@ class AniListRatingTests(SimpleTestCase):
         self.assertEqual(rating["distribution"][-1], {"score": 100, "count": 106581})
         self.assertEqual((rating["listed"], rating["favourites"]), (492119, 56458))
         self.assertEqual(rating["url"], "https://anilist.co/anime/154587")
+
+    def test_statuses_read_as_plots(self):
+        self.assertEqual(anilist_rating(SAMPLES["released"])["statuses"], {
+            "planned": 93675, "in_progress": 74036, "completed": 304608, "paused": 12875, "dropped": 7547,
+        })
+
+    def test_statuses_missing_one_are_left_out(self):
+        raw = deepcopy(SAMPLES["released"])
+        raw["stats"]["statusDistribution"] = [item for item in raw["stats"]["statusDistribution"] if item["status"] != "PAUSED"]
+        raw["stats"]["statusDistribution"].append({"status": "REPEATING", "amount": 3})
+        self.assertIsNone(anilist_rating(raw)["statuses"])
 
     def test_how_many_scored_is_the_spread_total(self):
         rating = anilist_rating(SAMPLES["released"])
@@ -121,6 +133,18 @@ class MyAnimeListRatingTests(SimpleTestCase):
         self.assertEqual([(ranking["kind"], ranking["rank"]) for ranking in rating["rankings"]], [("rated", 75), ("popular", 47)])
         self.assertEqual(rating["listed"], 2039017)
         self.assertEqual(rating["url"], "https://myanimelist.net/anime/33352")
+
+    def test_statuses_written_as_strings_read_as_counts(self):
+        self.assertEqual(myanimelist_rating(MAL_SAMPLES["released"])["statuses"], {
+            "planned": 454252, "in_progress": 142348, "completed": 1315682, "paused": 65496, "dropped": 60602,
+        })
+
+    def test_manga_without_statuses_has_none(self):
+        # MAL's manga answers carry no statistics, and a count that is not one leaves them all out.
+        self.assertIsNone(myanimelist_rating({**MAL_SAMPLES["released"], "statistics": None})["statuses"])
+        broken = deepcopy(MAL_SAMPLES["released"])
+        broken["statistics"]["status"]["dropped"] = "-1"
+        self.assertIsNone(myanimelist_rating(broken)["statuses"])
 
     def test_unaired_work_has_no_average_or_score_rank(self):
         # MAL leaves out the mean and the rank of a work it has not ranked yet.

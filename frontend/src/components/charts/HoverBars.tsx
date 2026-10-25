@@ -1,6 +1,6 @@
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { chartTooltipLabelStyle, chartTooltipStyle } from "./chartTooltip";
+import { ChartTooltipCard } from "./ChartTooltipCard";
 
 export type ChartBar = { label: string; value: number; highlight?: boolean };
 
@@ -40,19 +40,16 @@ export default function HoverBars({ className, data, format, formatLabel, height
           {/* The tallest bar reaches only as high as `height` allows, the stretch above it left empty. The top is given
           exactly: left to the chart it is rounded up to a tidy number, and the bars come out shorter. */}
           <YAxis allowDataOverflow domain={[0, most * (plot + reach) / plot]} hide />
-          {/* A short glide that slows as it arrives keeps up with the pointer; the default 0.4s trails behind it. Its value
-          takes the text color: the bars' colors are set bar by bar, so the series has none of its own to give it. */}
+          {/* A short glide that slows as it arrives keeps up with the pointer; the default 0.4s trails behind it. */}
           <Tooltip
             animationDuration={150}
             animationEasing="ease-out"
-            contentStyle={chartTooltipStyle}
-            itemStyle={{ color: "var(--text)" }}
-            labelStyle={chartTooltipLabelStyle}
+            content={({ active, label, payload }) => {
+              const bar = payload?.[0]?.payload as ChartBar | undefined;
+              return active && bar ? <ChartTooltipCard label={formatLabel ? formatLabel(String(label)) : String(label)} value={format(bar.value, bar)} /> : null;
+            }}
             // Over a stretch the drawing behind it answers the pointer, so no column is shaded.
             cursor={reach ? false : { fill: "var(--surface-subtle)" }}
-            formatter={(value, _name, item) => [format(Number(value), item.payload as ChartBar), ""]}
-            labelFormatter={formatLabel ? (label) => formatLabel(String(label)) : undefined}
-            separator=""
           />
           <Bar dataKey="value" radius={[4, 4, 2, 2]}>
             {data.map((bar) => (

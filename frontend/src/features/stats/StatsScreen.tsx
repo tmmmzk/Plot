@@ -5,7 +5,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { getStatsReplay, getStatsSummary } from "../../api/activity";
 import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdrop";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
+import { mediaTypes, statusChartColors, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
 import type { StatsSummary } from "../../types/activity";
@@ -25,16 +25,8 @@ const statsMediaColors: Record<string, string> = {
   book: "#c7cccf"
 };
 
-const statsStatusColors: Record<TrackingStatus, string> = {
-  planned: "#b7aa91",
-  in_progress: "#778a9c",
-  completed: "#7d9182",
-  paused: "#a4a4a4",
-  dropped: "#a68383"
-};
-
 const mediaSeries = mediaTypes.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
-const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statsStatusColors[status] }));
+const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statusChartColors[status] }));
 
 export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
   entriesById: Map<number, LibraryRecord>;

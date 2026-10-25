@@ -12,6 +12,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { cx } from "../../lib/cx";
+import { type TooltipPosition, tooltipPosition } from "./tooltipPosition";
 import styles from "./ui.module.css";
 
 export type TooltipTriggerProps = {
@@ -26,15 +27,7 @@ export type TooltipTriggerProps = {
   ref: (element: HTMLElement | null) => void;
 };
 
-type TooltipPosition = {
-  left: number;
-  top: number;
-};
-
 type TooltipPhase = "closed" | "open" | "closing";
-
-const viewportMargin = 10;
-const anchorGap = 8;
 
 // Supplemental information on hover/focus. Keep essential information in visible UI or accessible labels too.
 export function Tooltip({
@@ -120,23 +113,7 @@ export function Tooltip({
     const tooltip = tooltipRef.current;
     if (!anchor || !tooltip) return;
 
-    const anchorRect = anchor.getBoundingClientRect();
-    const tooltipRect = tooltip.getBoundingClientRect();
-    const left = Math.min(
-      window.innerWidth - tooltipRect.width - viewportMargin,
-      Math.max(viewportMargin, anchorRect.left + (anchorRect.width - tooltipRect.width) / 2)
-    );
-    const topPosition = anchorRect.top - tooltipRect.height - anchorGap;
-    const bottomPosition = anchorRect.bottom + anchorGap;
-    const topFits = topPosition >= viewportMargin;
-    const bottomFits = bottomPosition + tooltipRect.height <= window.innerHeight - viewportMargin;
-    const top = topFits || !bottomFits
-      ? topPosition
-      : bottomPosition;
-    setPosition({
-      left,
-      top: Math.max(viewportMargin, Math.min(top, window.innerHeight - tooltipRect.height - viewportMargin))
-    });
+    setPosition(tooltipPosition(anchor.getBoundingClientRect(), tooltip.getBoundingClientRect()));
   }, []);
 
   useLayoutEffect(() => {

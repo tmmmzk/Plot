@@ -1,10 +1,13 @@
-"""AniList's score of a work: its averages, how its users' scores spread, and its rankings."""
+"""AniList's score of a work: its averages, how its users' scores and statuses spread, and its rankings."""
 
 from typing import Any
 from urllib.parse import urlsplit
 
 from apps.providers.adapters.anilist import fetch_anilist_rating
-from apps.providers.ratings.types import SEASONS, RatingSource, count_value
+from apps.providers.ratings.types import SEASONS, RatingSource, count_value, statuses_value
+
+# AniList's list statuses by Plot's.
+STATUS_NAMES = {"PLANNING": "planned", "CURRENT": "in_progress", "COMPLETED": "completed", "PAUSED": "paused", "DROPPED": "dropped"}
 
 
 def _score(value: Any) -> dict | None:
@@ -52,6 +55,11 @@ def anilist_rating(raw: dict) -> dict:
         score, count = item.get("score"), count_value(item.get("amount"))
         if type(score) is int and 10 <= score <= 100 and score % 10 == 0 and count is not None:
             distribution[score] = count
+    statuses = {
+        STATUS_NAMES[item["status"]]: item.get("amount")
+        for item in stats.get("statusDistribution") or []
+        if isinstance(item, dict) and item.get("status") in STATUS_NAMES
+    }
     return {
         # The weighted average AniList shows, and the plain one.
         "score": _score(raw.get("averageScore")),
@@ -61,6 +69,7 @@ def anilist_rating(raw: dict) -> dict:
         "listed": count_value(raw.get("popularity")),
         "favourites": count_value(raw.get("favourites")),
         "distribution": [{"score": score, "count": distribution[score]} for score in sorted(distribution)],
+        "statuses": statuses_value(statuses),
         "rankings": [ranking for item in raw.get("rankings") or [] if (ranking := _ranking(item))],
         "url": _url(raw.get("siteUrl")),
     }

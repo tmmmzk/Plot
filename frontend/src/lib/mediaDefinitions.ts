@@ -14,6 +14,10 @@ export const mediaTypeLabels: Record<MediaType, string> = { movie: "영화", tv:
 export const progressUnits: Record<MediaType, ProgressUnit> = { movie: "item", tv: "episode", anime: "episode", manga: "chapter", game: "hour", book: "page" };
 export const statusLabels: Record<TrackingStatus, string> = { planned: "계획됨", in_progress: "진행 중", completed: "완료", paused: "중단", dropped: "그만둠" };
 export const statusOrder: TrackingStatus[] = ["in_progress", "planned", "completed", "paused", "dropped"];
+// The muted colours charts give each status, the same in both themes: the stats screen's and the rating sites' spreads.
+export const statusChartColors: Record<TrackingStatus, string> = {
+  planned: "#b7aa91", in_progress: "#778a9c", completed: "#7d9182", paused: "#a4a4a4", dropped: "#a68383"
+};
 export const defaultPreferences: UserPreferences = {
   theme: "system", setup_completed: true, search_sources: {}, date_format: "yyyy-mm-dd", time_format: "24h",
   week_starts_on: "monday", locale: "ko-KR", set_finished_on_complete: true, set_started_on_progress: true,
