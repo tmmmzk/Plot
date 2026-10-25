@@ -20,7 +20,9 @@ import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "../../../components/feedback/Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
 import { ActionButton, FormField, IconButton, Notice, SettingsSection, TextInput } from "../../../components/ui";
+import { formatDate } from "../../../lib/format";
 import { queryKeys } from "../../../lib/queryKeys";
+import type { UserPreferences } from "../../../types/preferences";
 import settingsStyles from "../settings.module.css";
 
 type SecurityAction =
@@ -61,7 +63,7 @@ function dialogTitle(dialog: SecurityDialog) {
   }
 }
 
-export function SecuritySettingsPanel({ username }: { username: string }) {
+export function SecuritySettingsPanel({ preferences, username }: { preferences: UserPreferences; username: string }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const securityQuery = useQuery({ queryKey: queryKeys.security, queryFn: getSecurityStatus });
@@ -235,7 +237,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
           {securityQuery.isLoading && <PasskeyListSkeleton rows={2} />}
           {status?.passkeys.map((passkey) => (
             <div className={settingsStyles.passkeyRow} key={passkey.id}>
-              <div><strong>{passkey.name}</strong><span>{new Date(passkey.created_at).toLocaleDateString()} 등록{passkey.last_used_at ? ` · 최근 사용 ${new Date(passkey.last_used_at).toLocaleDateString()}` : ""}</span></div>
+              <div><strong>{passkey.name}</strong><span>{formatDate(passkey.created_at, preferences)} 등록{passkey.last_used_at ? ` · 최근 사용 ${formatDate(passkey.last_used_at, preferences)}` : ""}</span></div>
               <IconButton
                 label={`${passkey.name} 삭제`}
                 loading={passkeyDeleteMutation.isPending && passkeyDeleteMutation.variables?.id === passkey.id}

@@ -251,7 +251,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             <LoadingState label="보안 설정 화면을 불러오는 중입니다" />
           }
         >
-          <SecuritySettingsPanel username={user.email || user.username} />
+          <SecuritySettingsPanel preferences={preferences} username={user.email || user.username} />
         </Suspense>
       </div>
       <DialogPresence>{avatarFile && (
