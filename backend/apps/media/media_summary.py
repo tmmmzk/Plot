@@ -44,21 +44,35 @@ MAX_RETRY_DELAY = timedelta(days=1)
 # Book formats are free text (Open Library) or page dimensions (YES24), which make no usable filter.
 FORMAT_PROVIDERS = {"anilist", "tmdb", "igdb"}
 
-# TMDB TV genres arrive untranslated and combine two genres.
-GENRE_ALIASES = {
+# TMDB's English genre names (apps.providers.normalization.TMDB_GENRES); its TV genres combine two.
+TMDB_GENRE_LABELS_KO = {
+    "Action": ("액션",),
+    "Adventure": ("모험",),
+    "Animation": ("애니메이션",),
+    "Comedy": ("코미디",),
+    "Crime": ("범죄",),
+    "Documentary": ("다큐멘터리",),
+    "Drama": ("드라마",),
+    "Family": ("가족",),
+    "Fantasy": ("판타지",),
+    "History": ("역사",),
+    "Horror": ("공포",),
+    "Music": ("음악",),
+    "Mystery": ("미스터리",),
+    "Romance": ("로맨스",),
+    "Science Fiction": ("SF",),
+    "TV Movie": ("TV 영화",),
+    "Thriller": ("스릴러",),
+    "War": ("전쟁",),
+    "Western": ("서부",),
     "Action & Adventure": ("액션", "모험"),
-    "액션 & 어드벤처": ("액션", "모험"),
-    "Sci-Fi & Fantasy": ("SF", "판타지"),
-    "SF & 판타지": ("SF", "판타지"),
-    "War & Politics": ("전쟁", "정치"),
-    "전쟁 & 정치": ("전쟁", "정치"),
-    "어드벤처": ("모험",),
     "Kids": ("키즈",),
     "News": ("뉴스",),
     "Reality": ("리얼리티",),
+    "Sci-Fi & Fantasy": ("SF", "판타지"),
     "Soap": ("연속극",),
     "Talk": ("토크",),
-    "Documentary": ("다큐멘터리",),
+    "War & Politics": ("전쟁", "정치"),
 }
 IGDB_GENRE_LABELS_KO = {
     "Adventure": "모험",
@@ -185,16 +199,19 @@ def _release_status(metadata: dict[str, Any]) -> str:
 
 
 def genre_names(provider_key: str, genres: list) -> list[str]:
-    """The names the library shows and filters genres by: AniList's and IGDB's in Korean, TMDB's
+    """The names the library shows and filters genres by: AniList's, IGDB's and TMDB's in Korean, TMDB's
     combined genres apart."""
     labels: list[str] = []
     for genre in genres:
         name = str(genre).strip()
         if provider_key == "anilist":
-            name = ANILIST_GENRE_LABELS_KO.get(name, name)
+            labels.append(ANILIST_GENRE_LABELS_KO.get(name, name))
         elif provider_key == "igdb":
-            name = IGDB_GENRE_LABELS_KO.get(name, name)
-        labels.extend(GENRE_ALIASES.get(name, (name,)))
+            labels.append(IGDB_GENRE_LABELS_KO.get(name, name))
+        elif provider_key == "tmdb":
+            labels.extend(TMDB_GENRE_LABELS_KO.get(name, (name,)))
+        else:
+            labels.append(name)
     return list(dict.fromkeys(labels))
 
 
