@@ -21,7 +21,7 @@ from .image_sources import (
     source_revision,
     unwrap_proxy_image_url,
 )
-from .image_storage import clear_proxy_image_cache, ensure_media_point_color, remote_artwork_point_color
+from .image_storage import _point_color_from_path, clear_proxy_image_cache, ensure_media_point_color, remote_artwork_point_color
 from .models import MediaItem, TrackingEntry, UserMediaArtwork
 
 
@@ -48,6 +48,11 @@ class ImageDeliveryTests(TestCase):
         with Image.open(io.BytesIO(first.content)) as image:
             self.assertEqual(image.size, (128, 64))
             self.assertEqual(len(image.convert("RGB").getcolors()), 1)
+
+    def test_point_color_of_unreadable_file_is_empty(self):
+        path = Path(self.temporary_directory.name) / "broken.png"
+        path.write_bytes(b"not an image")
+        self.assertEqual(_point_color_from_path(path), "")
 
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()

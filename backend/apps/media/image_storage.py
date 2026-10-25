@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from django.conf import settings
 from django.core.cache import cache
 
