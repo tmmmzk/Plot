@@ -2,7 +2,7 @@
 
 작성일: 2026-10-25
 
-상태: 진행 중. 1~4단계(#223~#227)와 5단계(시청 상태 분포)로 애니·만화 상세의 AniList 카드를 누르면 AniList와 MyAnimeList(MAL) 줄이 점수 분포·기록 상태·순위와 함께 보인다. MDBList는 취소했다. 남은 일은 게임과 책이다.
+상태: 진행 중. 1~4단계(#223~#227)와 5단계(시청 상태 분포)로 애니·만화 상세의 AniList 카드를 누르면 AniList와 MyAnimeList(MAL) 줄이 점수 분포·기록 상태·순위와 함께 보인다. MDBList와 게임은 취소했다. 남은 일은 책이다.
 
 ## 기준
 
@@ -11,6 +11,7 @@
 - 남이 모은 점수를 다시 받는 모음 서비스(MDBList·OMDb)는 쓰지 않는다. 값이 맞는지 대조할 수 없다.
 - 시리즈 전체 점수를 시즌 작품에 붙이지 않는다. 애니는 AniList·MAL이 시즌마다 작품이 따로인데, IMDb·로튼토마토·메타크리틱은 시리즈 점수뿐이다.
 - 2026-10-25 MDBList를 붙여 보고 취소했다. 시즌 칸(`seasons[].tomatofresh`)은 유명작 7편 모두 비어 있었고, 사이트마다 점수·인원·링크 말고는 주는 것이 없었다. 서울의 봄 로튼토마토 관객 98%는 7명의 값이었다.
+- 같은 날 게임도 뺐다. 값어치는 Steam 유저 리뷰에 있는데, 리뷰 요약(`store.steampowered.com/appreviews/{앱 ID}?json=1`)이 서버에서 JSON 대신 상점 첫 화면으로 돌려보냈다(302, 같은 상점의 `appdetails`는 정상). IGDB만으로는 카드에 이미 있는 종합 점수를 유저·평론가로 나누는 정도다.
 
 넣지 않는 것: MDBList·OMDb(모음 서비스), Trakt(API 정책), Simkl(VIP 전용), Kitsu, Jikan(공개 API가 2026-10-01에 종료), Tenrai(비공식 베타), OpenCritic(유료 라이선스), IMDb·로튼토마토·메타크리틱·Letterboxd·왓챠피디아(공개 API 없음).
 
@@ -40,7 +41,6 @@ url: "https://anilist.co/anime/7"
 | 작품 | 출처 | 방법 |
 | --- | --- | --- |
 | AniList 애니·만화 | MAL | AniList 상세의 `idMal` |
-| IGDB 게임 | Steam | IGDB `external_games` (6단계) |
 
 - `idMal`은 AniList가 직접 관리하는 값이다. 상세 화면이 이미 읽어 캐시한 AniList 상세(`fetch_provider_detail`)에서 꺼내므로 AniList 호출이 늘지 않는다. ARM은 이 값을 모은 서비스라 걷어냈고, 만화도 이어진다.
 - `idMal`이 없는 작품(새 작품·마이너 작품)은 MAL 줄이 빠진다.
@@ -58,13 +58,7 @@ url: "https://anilist.co/anime/7"
 
 PR은 앞의 것이 합쳐진 뒤 하나씩 연다. 각 PR은 500줄 안팎이다.
 
-6. **게임**: IGDB 평점 출처(유저 `rating`·`rating_count`, 평론가 `aggregated_rating`·`aggregated_rating_count`), `external_games`로 Steam 앱 ID를 얻어 Steam 유저 리뷰 줄.
-7. **책**: 출처를 다시 조사한 뒤 정한다. 후보는 Open Library(키 없음, 1–5점 분포까지 줌, 2026-10-25 확인), 알라딘(TTBKey 필요). 연결은 ISBN인데, 판본과 작품이 갈리는 문제를 먼저 본다.
-
-## 확인할 것
-
-- **Steam 리뷰 요약**(`store.steampowered.com/appreviews/{앱 ID}?json=1`): 2026-10-25 조사 환경에서 응답이 없었다. 6단계 전에 운영 서버에서 확인한다.
-- **IGDB `external_games`의 Steam 구분 값**: 공식 문서에서 확인한다.
+6. **책**: 출처를 다시 조사한 뒤 정한다. 후보는 Open Library(키 없음, 1–5점 분포까지 줌, 2026-10-25 확인), 알라딘(TTBKey 필요). 연결은 ISBN인데, 판본과 작품이 갈리는 문제를 먼저 본다.
 
 ## 나중에 볼 것
 
