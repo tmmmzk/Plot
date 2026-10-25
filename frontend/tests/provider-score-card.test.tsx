@@ -24,6 +24,7 @@ const rating: Rating = {
   listed: 15300,
   favourites: 420,
   distribution: [{ score: 70, count: 10 }, { score: 80, count: 40 }, { score: 90, count: 50 }],
+  statuses: { planned: 300, in_progress: 120, completed: 480, paused: 50, dropped: 50 },
   rankings: [
     { rank: 12, kind: "popular", format: "TV", year: null, season: null },
     { rank: 3, kind: "rated", format: "TV", year: 2024, season: "SPRING" }
@@ -143,7 +144,7 @@ describe("여러 평점 출처", () => {
   const both = mediaItem({ media_type: "anime", source: { ...anime.source, rating_sources: ["anilist", "myanimelist"] } });
   const mal: Rating = {
     source: "myanimelist", score: { value: 8.1, scale: 10 }, mean: null, scored: 2400, listed: null, favourites: null,
-    distribution: [], rankings: [{ rank: 41, kind: "rated", format: null, year: null, season: null }], url: "https://myanimelist.net/anime/9"
+    distribution: [], statuses: null, rankings: [{ rank: 41, kind: "rated", format: null, year: null, season: null }], url: "https://myanimelist.net/anime/9"
   };
   const notFound = new ApiError("이 평점 사이트에 작품의 평점이 없습니다", 404);
 

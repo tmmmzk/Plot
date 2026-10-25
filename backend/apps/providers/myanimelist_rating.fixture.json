@@ -6,13 +6,33 @@
     "rank": 75,
     "popularity": 47,
     "num_list_users": 2039017,
-    "num_scoring_users": 1112719
+    "num_scoring_users": 1112719,
+    "statistics": {
+      "status": {
+        "watching": "142348",
+        "completed": "1315682",
+        "on_hold": "65496",
+        "dropped": "60602",
+        "plan_to_watch": "454252"
+      },
+      "num_list_users": 2038380
+    }
   },
   "unreleased": {
     "id": 59068,
     "title": "Dungeon Meshi Season 2",
     "popularity": 2100,
     "num_list_users": 124950,
-    "num_scoring_users": 0
+    "num_scoring_users": 0,
+    "statistics": {
+      "status": {
+        "watching": "4",
+        "completed": "1",
+        "on_hold": "7",
+        "dropped": "2",
+        "plan_to_watch": "124981"
+      },
+      "num_list_users": 124995
+    }
   }
 }

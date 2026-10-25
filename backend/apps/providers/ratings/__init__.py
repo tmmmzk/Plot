@@ -59,8 +59,8 @@ def source_rating(source_key: str, provider_key: str, provider_id: str, media_ty
     linked_id = source_id(source, provider_key, provider_id, media_type)
     if not linked_id:
         return None
-    # Bump when the answer's shape changes, so copies kept in the old one are read again (v3: one row per site).
-    key = cache_key("rating", "v3", source.key, provider.updated_at.isoformat(), linked_id, media_type)
+    # Bump when the answer's shape changes, so copies kept in the old one are read again (v3: one row per site; v4: statuses).
+    key = cache_key("rating", "v4", source.key, provider.updated_at.isoformat(), linked_id, media_type)
     cached = cache_get(key)
     if cached == NO_RATING:
         return None

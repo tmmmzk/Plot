@@ -3127,6 +3127,16 @@
             "title": "Source",
             "type": "string"
           },
+          "statuses": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatingStatuses"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "url": {
             "anyOf": [
               {
@@ -3147,6 +3157,7 @@
           "listed",
           "favourites",
           "distribution",
+          "statuses",
           "rankings",
           "url"
         ],
@@ -3267,6 +3278,45 @@
           "count"
         ],
         "title": "RatingScoreCount",
+        "type": "object"
+      },
+      "RatingStatuses": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "minimum": 0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "dropped": {
+            "minimum": 0,
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "in_progress": {
+            "minimum": 0,
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "paused": {
+            "minimum": 0,
+            "title": "Paused",
+            "type": "integer"
+          },
+          "planned": {
+            "minimum": 0,
+            "title": "Planned",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "planned",
+          "in_progress",
+          "completed",
+          "paused",
+          "dropped"
+        ],
+        "title": "RatingStatuses",
         "type": "object"
       },
       "RecordDateIn": {
@@ -6258,7 +6308,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-4"
+    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-5"
   },
   "openapi": "3.1.0",
   "paths": {}

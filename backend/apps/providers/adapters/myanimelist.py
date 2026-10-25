@@ -12,7 +12,8 @@ from ..models import ProviderConfig
 MAL_API_URL = "https://api.myanimelist.net/v2"
 # MAL's path for each kind of work Plot reads from it.
 MAL_TYPES = {"anime": "anime", "manga": "manga"}
-RATING_FIELDS = "mean,rank,popularity,num_list_users,num_scoring_users"
+# MAL tells its users' statuses only for anime; a manga's answer leaves them out.
+RATING_FIELDS = "mean,rank,popularity,num_list_users,num_scoring_users,statistics"
 
 
 def _client_id(provider: ProviderConfig) -> str:

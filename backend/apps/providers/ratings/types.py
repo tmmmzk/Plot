@@ -12,6 +12,7 @@ from apps.providers.models import ProviderConfig
 RatingSourceKey = Literal["anilist", "myanimelist"]
 Season = Literal["WINTER", "SPRING", "SUMMER", "FALL"]
 SEASONS = set(get_args(Season))
+STATUSES = ("planned", "in_progress", "completed", "paused", "dropped")
 
 
 class RatingValue(BaseModel):
@@ -46,6 +47,15 @@ class RatingRanking(RatingValue):
     season: Season | None
 
 
+class RatingStatuses(RatingValue):
+    # How many users keep the work on their list under each of Plot's statuses.
+    planned: int = Field(ge=0)
+    in_progress: int = Field(ge=0)
+    completed: int = Field(ge=0)
+    paused: int = Field(ge=0)
+    dropped: int = Field(ge=0)
+
+
 class RatingOut(RatingValue):
     source: RatingSourceKey
     # The score the site shows, and its plain average where the one it shows is weighted; None when the site
@@ -57,6 +67,8 @@ class RatingOut(RatingValue):
     listed: int | None = Field(ge=0)
     favourites: int | None = Field(ge=0)
     distribution: list[RatingScoreCount]
+    # None when the site does not tell them, as MAL does not for manga.
+    statuses: RatingStatuses | None
     rankings: list[RatingRanking]
     url: str | None
 
@@ -64,6 +76,12 @@ class RatingOut(RatingValue):
 def count_value(value: Any) -> int | None:
     """A count in a source's answer, or None when it is not one."""
     return value if type(value) is int and value >= 0 else None
+
+
+def statuses_value(counts: dict[str, Any]) -> dict | None:
+    """Each of Plot's statuses with its count, from counts keyed by them; None unless all five are counts."""
+    statuses = {status: count_value(counts.get(status)) for status in STATUSES}
+    return statuses if None not in statuses.values() else None
 
 
 @dataclass(frozen=True)
