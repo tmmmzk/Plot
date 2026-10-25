@@ -9,8 +9,6 @@ from decimal import Decimal
 from typing import Any
 
 import httpx
-from django.core.exceptions import ValidationError
-from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Max
 from django.shortcuts import get_object_or_404
@@ -41,12 +39,9 @@ from .tracking_state import (
     validate_watched_at,
 )
 from .tv_tracking import episode_progress_status, released_season_groups, season_groups
+from .url_validation import normalize_optional_url
 
-MAX_URL_LENGTH = 2048
 MAX_SEASON_EPISODES = 1000
-
-
-http_url_validator = URLValidator(schemes=["http", "https"])
 
 
 TV_PARENT_MIRRORED_FIELDS = (
@@ -60,19 +55,6 @@ TV_PARENT_MIRRORED_FIELDS = (
     "finished_on_unknown",
     "notes",
 )
-
-
-def normalize_optional_url(value: str, label: str) -> str:
-    value = value.strip()
-    if not value:
-        return ""
-    if len(value) > MAX_URL_LENGTH:
-        raise HttpError(400, f"{label} is too long")
-    try:
-        http_url_validator(value)
-    except ValidationError as exc:
-        raise HttpError(400, f"Invalid {label.lower()}") from exc
-    return value
 
 
 def fill_completed_episode_watches(entry: TrackingEntry) -> int:
