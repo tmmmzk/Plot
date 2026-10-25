@@ -31,10 +31,14 @@ def store_tmdb_genres_in_english(apps, schema_editor):
     batch = []
     for media in MediaItem.objects.filter(primary_provider="tmdb").only("id", "metadata").iterator(chunk_size=500):
         metadata = media.metadata if isinstance(media.metadata, dict) else {}
-        overview = (metadata.get("catalog") or {}).get("overview")
-        if not isinstance(overview, dict) or not isinstance(overview.get("genres"), list):
+        catalog = metadata.get("catalog") if isinstance(metadata.get("catalog"), dict) else {}
+        raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
+        overview = catalog.get("overview")
+        stored = overview.get("genres") if isinstance(overview, dict) else None
+        # A row that does not hold a list of names is left as it is rather than stopping the upgrade.
+        if not isinstance(stored, list) or not all(isinstance(name, str) for name in stored):
             continue
-        genres = _english(overview["genres"], (metadata.get("raw") or {}).get("genres"))
+        genres = _english(overview["genres"], raw.get("genres"))
         if genres != overview["genres"]:
             overview["genres"] = genres
             batch.append(media)
