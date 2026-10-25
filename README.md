@@ -238,10 +238,10 @@ npm run build
 cd ..
 docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm -T --user "$(id -u):$(id -g)" \
   -v "$PWD/backend/apps:/app/apps" -v "$PWD/backend/plot:/app/plot" \
-  --entrypoint python backend manage.py test --keepdb
+  --entrypoint python backend manage.py test --noinput
 ```
 
-로컬에서 `--parallel`은 실패한 테스트의 traceback을 넘기지 못해 멈추므로 직렬로 돌린다(CI는 `--parallel 2`).
+로컬에서 `--parallel`은 실패한 테스트의 traceback을 넘기지 못해 멈추므로 직렬로 돌린다(CI는 `--parallel 2`). 테스트 DB는 CI처럼 매번 새로 만든다. `--keepdb`로 남겨 두면 테이블을 비우는 테스트가 돈 뒤 마이그레이션이 넣은 기본 제공자가 사라져 다음 실행이 엉뚱하게 실패한다.
 
 ## 의존성 업데이트
 
