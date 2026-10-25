@@ -21,13 +21,11 @@ function clamp(value: number, minimum: number, maximum: number) {
 }
 
 export function AvatarCropDialog({
-  error,
   file,
   onClose,
   onSave,
   saving
 }: {
-  error?: string;
   file: File;
   onClose: () => void;
   onSave: (file: File) => Promise<void>;
@@ -40,6 +38,8 @@ export function AvatarCropDialog({
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [interacting, setInteracting] = useState(false);
   const [cropError, setCropError] = useState("");
+  // A failed upload can be tried again, unlike a photo that cannot be read or cropped.
+  const [saveError, setSaveError] = useState("");
   const [processing, setProcessing] = useState(false);
   const zoomId = useId();
   const zoomLabelId = useId();
@@ -51,6 +51,7 @@ export function AvatarCropDialog({
     setCroppedArea(undefined);
     setZoom(MIN_ZOOM);
     setCropError("");
+    setSaveError("");
   }, [file]);
 
   const resetCrop = () => {
@@ -62,19 +63,29 @@ export function AvatarCropDialog({
     const image = imageRef.current;
     if (!image || !croppedArea) return;
     setCropError("");
+    setSaveError("");
     setProcessing(true);
     try {
-      await onSave(await cropImageFile({
-        area: croppedArea,
-        errorMessage: "사진을 처리할 수 없습니다",
-        file,
-        height: CROP_OUTPUT_SIZE,
-        image,
-        quality: 0.9,
-        width: CROP_OUTPUT_SIZE
-      }));
-    } catch (cropFailure) {
-      setCropError(cropFailure instanceof Error ? cropFailure.message : "사진을 처리하지 못했습니다");
+      let cropped: File;
+      try {
+        cropped = await cropImageFile({
+          area: croppedArea,
+          errorMessage: "사진을 처리할 수 없습니다",
+          file,
+          height: CROP_OUTPUT_SIZE,
+          image,
+          quality: 0.9,
+          width: CROP_OUTPUT_SIZE
+        });
+      } catch (cropFailure) {
+        setCropError(cropFailure instanceof Error ? cropFailure.message : "사진을 처리하지 못했습니다");
+        return;
+      }
+      try {
+        await onSave(cropped);
+      } catch (saveFailure) {
+        setSaveError(saveFailure instanceof Error ? saveFailure.message : "사진을 저장하지 못했습니다");
+      }
     } finally {
       setProcessing(false);
     }
@@ -176,7 +187,7 @@ export function AvatarCropDialog({
         <output htmlFor={zoomId}>{Math.round(zoom * 100)}%</output>
       </div>
 
-      <FormError message={cropError || error} />
+      <FormError message={cropError || saveError} />
       <div className={settingsStyles.avatarCropActions}>
         <ActionButton
           className={settingsStyles.avatarCropReset}

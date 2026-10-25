@@ -1,6 +1,7 @@
 import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
+import notificationStyles from "./notifications.module.css";
 import providerStyles from "./provider-settings.module.css";
 
 export function ManagedUsersSkeleton({ rows = 4 }: { rows?: number }) {
@@ -19,6 +20,23 @@ export function ManagedUsersSkeleton({ rows = 4 }: { rows?: number }) {
             <SkeletonBlock className={settingsStyles.managedUserSkeletonLogin} />
           </div>
           <SkeletonBlock className={settingsStyles.managedUserSkeletonAction} />
+        </li>
+      ))}
+    </SkeletonRegion>
+  );
+}
+
+export function NotificationChannelsSkeleton({ rows = 2 }: { rows?: number }) {
+  return (
+    <SkeletonRegion as="ul" className={notificationStyles.channelList}>
+      <LoadingAnnouncement>알림 목록을 불러오는 중입니다</LoadingAnnouncement>
+      {Array.from({ length: rows }, (_, index) => (
+        <li className={notificationStyles.channelRow} key={index}>
+          <div className={notificationStyles.channelIdentity}>
+            <SkeletonBlock className={notificationStyles.channelSkeletonName} />
+            <SkeletonBlock className={notificationStyles.channelSkeletonMeta} />
+          </div>
+          <SkeletonBlock className={notificationStyles.channelSkeletonAction} />
         </li>
       ))}
     </SkeletonRegion>

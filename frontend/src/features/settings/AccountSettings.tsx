@@ -8,7 +8,6 @@ import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { ActionButton, FormError, FormField, LoadingState, PasswordField, SettingsSection, TextInput, UserAvatar } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import type { User } from "../../types/auth";
@@ -16,11 +15,6 @@ import type { UserPreferences } from "../../types/preferences";
 import { AvatarCropDialog } from "./AvatarCropDialog";
 import { SecurityReauthDialog } from "./security/SecurityReauthDialog";
 import settingsStyles from "./settings.module.css";
-
-type AvatarUpdate =
-  | { kind: "keep" }
-  | { kind: "remove" }
-  | { kind: "replace"; file: File };
 
 const SecuritySettingsPanel = lazy(() =>
   import("./security/SecuritySettings").then((module) => ({ default: module.SecuritySettingsPanel }))
@@ -36,31 +30,15 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordMismatch, setPasswordMismatch] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File>();
-  const [avatarUpdate, setAvatarUpdate] = useState<AvatarUpdate>({ kind: "keep" });
-  const avatarPreviewUrl = useObjectUrl(avatarUpdate.kind === "replace" ? avatarUpdate.file : undefined);
   const [profileReauthOpen, setProfileReauthOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const profileChanged = username.trim() !== user.username || email.trim() !== user.email;
-  const profileDraftChanged = profileChanged || avatarUpdate.kind !== "keep";
 
   const profileMutation = useMutation({
-    scope: preferencesMutationScope,
-    mutationFn: async () => {
-      const updatedUser = profileChanged
-        ? await updateProfile(username.trim(), email.trim())
-        : user;
-      const updatedPreferences = avatarUpdate.kind === "replace"
-        ? await uploadAvatar(avatarUpdate.file)
-        : avatarUpdate.kind === "remove"
-          ? await deleteAvatar()
-          : undefined;
-      return { updatedPreferences, updatedUser };
-    },
-    onSuccess: ({ updatedPreferences, updatedUser }) => {
+    mutationFn: () => updateProfile(username.trim(), email.trim()),
+    onSuccess: (updatedUser) => {
       setProfileReauthOpen(false);
       queryClient.setQueryData(queryKeys.app.user, updatedUser);
-      if (updatedPreferences) queryClient.setQueryData(queryKeys.preferences, updatedPreferences);
-      setAvatarUpdate({ kind: "keep" });
       showToast("프로필을 변경했습니다");
     },
     onError: (error) => {
@@ -72,6 +50,20 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
         setProfileReauthOpen(true);
       }
       void queryClient.invalidateQueries({ queryKey: queryKeys.app.user });
+    }
+  });
+  // The photo is saved on its own as soon as it is chosen, apart from the name and email.
+  const avatarMutation = useMutation({
+    scope: preferencesMutationScope,
+    mutationFn: (file: File | null) => file ? uploadAvatar(file) : deleteAvatar(),
+    onSuccess: (updatedPreferences, file) => {
+      queryClient.setQueryData(queryKeys.preferences, updatedPreferences);
+      setAvatarFile(undefined);
+      showToast(file ? "프로필 사진을 변경했습니다" : "프로필 사진을 삭제했습니다");
+    },
+    onError: (error, file) => {
+      // A failed upload is shown in the crop dialog, which stays open.
+      if (!file) showToast(error.message, "error");
       void queryClient.invalidateQueries({ queryKey: queryKeys.preferences });
     }
   });
@@ -88,7 +80,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   useEffect(() => setEmail(user.email), [user.email]);
   const submitProfile = (event: FormEvent) => {
     event.preventDefault();
-    if (username.trim() && email.trim() && profileDraftChanged) profileMutation.mutate();
+    if (username.trim() && email.trim() && profileChanged) profileMutation.mutate();
   };
   const submitPassword = (event: FormEvent) => {
     event.preventDefault();
@@ -106,19 +98,13 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
         throw new Error("PNG, JPEG, WebP 이미지만 사용할 수 있습니다");
       if (file.size > 10 * 1024 * 1024) throw new Error("10MB 이하 이미지를 선택해 주세요");
-      profileMutation.reset();
+      avatarMutation.reset();
       setAvatarFile(file);
     } catch (error) {
       showToast(error instanceof Error ? error.message : "프로필 사진을 처리하지 못했습니다", "error");
     }
   };
-  const applyAvatar = async (file: File) => {
-    setAvatarUpdate({ kind: "replace", file });
-    setAvatarFile(undefined);
-  };
-  const avatar = avatarUpdate.kind === "replace"
-    ? avatarPreviewUrl
-    : avatarUpdate.kind === "remove" ? "" : preferences.avatar_data_url;
+  const avatar = preferences.avatar_data_url;
 
   return (
     <>
@@ -138,7 +124,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
                 type="file"
               />
               <ActionButton
-                disabled={profileMutation.isPending}
+                disabled={avatarMutation.isPending}
                 onClick={() => avatarInputRef.current?.click()}
                 size="compact"
               >
@@ -147,17 +133,14 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
               </ActionButton>
               {avatar && (
                 <ActionButton
-                  disabled={profileMutation.isPending}
-                  onClick={() => setAvatarUpdate({ kind: "remove" })}
+                  disabled={avatarMutation.isPending}
+                  loading={avatarMutation.isPending && avatarMutation.variables === null}
+                  loadingLabel="삭제 중"
+                  onClick={() => avatarMutation.mutate(null)}
                   size="compact"
                   variant="danger"
                 >
                   삭제
-                </ActionButton>
-              )}
-              {avatarUpdate.kind !== "keep" && (
-                <ActionButton disabled={profileMutation.isPending} onClick={() => setAvatarUpdate({ kind: "keep" })} size="compact">
-                  사진 변경 취소
                 </ActionButton>
               )}
             </div>
@@ -192,7 +175,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             </FormField>
             <div className={settingsStyles.profileActions}>
               <ActionButton
-                disabled={!username.trim() || !email.trim() || !profileDraftChanged}
+                disabled={!username.trim() || !email.trim() || !profileChanged}
                 loading={profileMutation.isPending}
                 loadingLabel="저장 중"
                 type="submit"
@@ -270,8 +253,10 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
         <AvatarCropDialog
           file={avatarFile}
           onClose={() => setAvatarFile(undefined)}
-          onSave={applyAvatar}
-          saving={false}
+          onSave={async (file) => {
+            await avatarMutation.mutateAsync(file);
+          }}
+          saving={avatarMutation.isPending}
         />
       )}</DialogPresence>
       <DialogPresence>{profileReauthOpen && (
