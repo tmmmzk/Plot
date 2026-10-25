@@ -879,25 +879,27 @@ export interface components {
             /** Value */
             value: number;
         };
-        /** RatingCount */
-        RatingCount: {
-            /** Count */
-            count: number;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "listed" | "favourites";
-        };
         /** RatingOut */
         RatingOut: {
-            /** Sites */
-            sites: components["schemas"]["RatingSiteOut"][];
+            /** Distribution */
+            distribution: components["schemas"]["RatingScoreCount"][];
+            /** Favourites */
+            favourites: number | null;
+            /** Listed */
+            listed: number | null;
+            mean: components["schemas"]["RatingScore"] | null;
+            /** Rankings */
+            rankings: components["schemas"]["RatingRanking"][];
+            score: components["schemas"]["RatingScore"] | null;
+            /** Scored */
+            scored: number | null;
             /**
              * Source
              * @enum {string}
              */
             source: "anilist" | "myanimelist";
+            /** Url */
+            url: string | null;
         };
         /** RatingRanking */
         RatingRanking: {
@@ -917,13 +919,6 @@ export interface components {
         };
         /** RatingScore */
         RatingScore: {
-            /** Count */
-            count: number | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "average" | "mean";
             /**
              * Scale
              * @enum {integer}
@@ -938,29 +933,6 @@ export interface components {
             count: number;
             /** Score */
             score: number;
-        };
-        /** RatingSiteOut */
-        RatingSiteOut: {
-            /** Counts */
-            counts: components["schemas"]["RatingCount"][];
-            /** Distribution */
-            distribution: components["schemas"]["RatingScoreCount"][];
-            /** Rankings */
-            rankings: components["schemas"]["RatingRanking"][];
-            /**
-             * Scope
-             * @constant
-             */
-            scope: "work";
-            /** Scores */
-            scores: components["schemas"]["RatingScore"][];
-            /**
-             * Site
-             * @enum {string}
-             */
-            site: "anilist" | "myanimelist";
-            /** Url */
-            url: string | null;
         };
         /** RecordDateIn */
         RecordDateIn: {
@@ -1914,4 +1886,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-3";
+export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-4";

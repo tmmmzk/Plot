@@ -16,19 +16,21 @@ vi.mock("../src/api/catalog", async (original) => ({
 }));
 
 // An anime scored by a hundred users: most gave it 80 or 90.
-const site: Rating["sites"][number] = {
-  site: "anilist",
-  scope: "work",
-  scores: [{ kind: "average", value: 84, scale: 100, count: null }, { kind: "mean", value: 82, scale: 100, count: null }],
+const rating: Rating = {
+  source: "anilist",
+  score: { value: 84, scale: 100 },
+  mean: { value: 82, scale: 100 },
+  scored: 100,
+  listed: 15300,
+  favourites: 420,
   distribution: [{ score: 70, count: 10 }, { score: 80, count: 40 }, { score: 90, count: 50 }],
   rankings: [
     { rank: 12, kind: "popular", format: "TV", year: null, season: null },
     { rank: 3, kind: "rated", format: "TV", year: 2024, season: "SPRING" }
   ],
-  counts: [{ kind: "listed", count: 15300 }, { kind: "favourites", count: 420 }],
   url: "https://anilist.co/anime/7"
 };
-const rated = (changes: Partial<typeof site> = {}): Rating => ({ source: "anilist", sites: [{ ...site, ...changes }] });
+const rated = (changes: Partial<Rating> = {}): Rating => ({ ...rating, ...changes });
 const anime = mediaItem({ media_type: "anime", source: { provider: "anilist", id: "7", url: "", supports_refresh: true, rating_sources: ["anilist"] } });
 
 beforeEach(() => {
@@ -113,7 +115,7 @@ describe("제공처 평점 카드", () => {
   });
 
   test("점수 매긴 사람 없음 → 펼치면 분포 없이 안내", async () => {
-    vi.mocked(getRating).mockResolvedValue(rated({ scores: [], distribution: [] }));
+    vi.mocked(getRating).mockResolvedValue(rated({ score: null, mean: null, scored: null, distribution: [] }));
     renderCard();
     await openCard();
     await openSite(/AniList/);
@@ -122,7 +124,7 @@ describe("제공처 평점 카드", () => {
   });
 
   test("평균 없음 → 카드와 줄은 \"-\"로, 펼쳐서 분포와 순위 보기", async () => {
-    vi.mocked(getRating).mockResolvedValue(rated({ scores: [] }));
+    vi.mocked(getRating).mockResolvedValue(rated({ score: null, mean: null }));
     renderCard(anime, null);
     expect(screen.getByRole("button", { name: /AniList 평점/ })).toHaveTextContent("AniList 평점-/ 10");
     await openCard();
@@ -140,15 +142,12 @@ describe("제공처 평점 카드", () => {
 describe("여러 평점 출처", () => {
   const both = mediaItem({ media_type: "anime", source: { ...anime.source, rating_sources: ["anilist", "myanimelist"] } });
   const mal: Rating = {
-    source: "myanimelist",
-    sites: [{
-      site: "myanimelist", scope: "work", scores: [{ kind: "average", value: 8.1, scale: 10, count: 2400 }], distribution: [],
-      rankings: [{ rank: 41, kind: "rated", format: null, year: null, season: null }], counts: [], url: "https://myanimelist.net/anime/9"
-    }]
+    source: "myanimelist", score: { value: 8.1, scale: 10 }, mean: null, scored: 2400, listed: null, favourites: null,
+    distribution: [], rankings: [{ rank: 41, kind: "rated", format: null, year: null, season: null }], url: "https://myanimelist.net/anime/9"
   };
   const notFound = new ApiError("이 평점 사이트에 작품의 평점이 없습니다", 404);
 
-  test("출처 둘 → 각각 요청하고 줄 둘, 분포 없는 사이트는 평균이 준 수를 표시", async () => {
+  test("출처 둘 → 각각 요청하고 줄 둘, 분포 없는 사이트도 점수 매긴 수 표시", async () => {
     vi.mocked(getRating).mockImplementation(async (source) => source === "myanimelist" ? mal : rated());
     renderCard(both);
     await openCard();

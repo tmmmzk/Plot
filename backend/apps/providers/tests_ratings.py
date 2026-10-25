@@ -1,4 +1,4 @@
-"""A work's scores at rating sources: reading AniList's answer, and asking a source at most once a day per work."""
+"""A work's scores at rating sites: reading their answers, linking works, and asking a site at most once a day per work."""
 
 import json
 from copy import deepcopy
@@ -11,10 +11,10 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.providers.models import ProviderConfig
 from apps.providers.ratings import rating_sources, source_rating
-from apps.providers.ratings.links import arm_ids
 from apps.providers.ratings.outages import RatingSourceDown
-from apps.providers.ratings.sources.anilist import anilist_sites
-from apps.providers.ratings.sources.myanimelist import myanimelist_sites
+from apps.providers.ratings.sources.anilist import anilist_rating
+from apps.providers.ratings.sources.myanimelist import myanimelist_rating
+from apps.providers.search import fetch_provider_detail
 from apps.providers.tests import StubClient, StubResponse
 
 # AniList's answers to the rating query, trimmed to its fields (2026-10-23): a finished TV anime and an unaired one.
@@ -23,22 +23,19 @@ SAMPLES = json.loads(Path(__file__).with_name("anilist_rating.fixture.json").rea
 MAL_SAMPLES = json.loads(Path(__file__).with_name("myanimelist_rating.fixture.json").read_text())
 
 
-def anilist_rating(raw: dict) -> dict:
-    [site] = anilist_sites(raw)
-    return site
-
-
 class AniListRatingTests(SimpleTestCase):
     def test_finished_work_reads_averages_spread_and_counts(self):
         rating = anilist_rating(SAMPLES["released"])
-        self.assertEqual(rating["scores"], [
-            {"kind": "average", "value": 91.0, "scale": 100, "count": None},
-            {"kind": "mean", "value": 91.0, "scale": 100, "count": None},
-        ])
+        self.assertEqual((rating["score"], rating["mean"]), ({"value": 91.0, "scale": 100}, {"value": 91.0, "scale": 100}))
         self.assertEqual([item["score"] for item in rating["distribution"]], list(range(10, 101, 10)))
         self.assertEqual(rating["distribution"][-1], {"score": 100, "count": 106581})
-        self.assertEqual(rating["counts"], [{"kind": "listed", "count": 492119}, {"kind": "favourites", "count": 56458}])
+        self.assertEqual((rating["listed"], rating["favourites"]), (492119, 56458))
         self.assertEqual(rating["url"], "https://anilist.co/anime/154587")
+
+    def test_how_many_scored_is_the_spread_total(self):
+        rating = anilist_rating(SAMPLES["released"])
+        self.assertEqual(rating["scored"], sum(item["count"] for item in rating["distribution"]))
+        self.assertIsNone(anilist_rating({**SAMPLES["released"], "stats": {"scoreDistribution": []}})["scored"])
 
     def test_rankings_name_their_period(self):
         rankings = anilist_rating(SAMPLES["released"])["rankings"]
@@ -48,7 +45,7 @@ class AniListRatingTests(SimpleTestCase):
 
     def test_unaired_work_has_no_average_but_keeps_its_spread(self):
         rating = anilist_rating(SAMPLES["unreleased"])
-        self.assertEqual(rating["scores"], [])
+        self.assertEqual((rating["score"], rating["mean"]), (None, None))
         self.assertEqual(len(rating["distribution"]), 10)
         self.assertEqual(rating["rankings"], [{"rank": 1, "kind": "popular", "format": "TV", "year": 2027, "season": None}])
 
@@ -63,7 +60,7 @@ class AniListRatingTests(SimpleTestCase):
         self.assertEqual(rating["distribution"], anilist_rating(SAMPLES["released"])["distribution"])
         self.assertEqual(len(rating["rankings"]), 6)
         self.assertEqual(rating["url"], None)
-        self.assertEqual([score["kind"] for score in rating["scores"]], ["mean"])
+        self.assertEqual((rating["score"], rating["mean"]), (None, {"value": 91.0, "scale": 100}))
 
 
 class SourceRatingTests(TestCase):
@@ -83,7 +80,7 @@ class SourceRatingTests(TestCase):
         first = source_rating("anilist", "anilist", "154587", "anime")
         second = source_rating("anilist", "anilist", "154587", "anime")
         self.assertEqual(first, second)
-        self.assertEqual((first["source"], [site["site"] for site in first["sites"]]), ("anilist", ["anilist"]))
+        self.assertEqual((first["source"], first["score"]), ("anilist", {"value": 91.0, "scale": 100}))
         self.assertEqual(len(client.return_value.calls), 1)
         self.assertEqual(client.return_value.calls[0][2]["json"]["variables"], {"id": 154587, "type": "ANIME"})
 
@@ -119,60 +116,69 @@ class SourceRatingTests(TestCase):
 
 class MyAnimeListRatingTests(SimpleTestCase):
     def test_finished_work_reads_mean_rankings_and_list_count(self):
-        [site] = myanimelist_sites({**MAL_SAMPLES["released"], "url": "https://myanimelist.net/anime/33352"})
-        self.assertEqual(site["scores"], [{"kind": "average", "value": 8.69, "scale": 10, "count": 1112719}])
-        self.assertEqual([(ranking["kind"], ranking["rank"]) for ranking in site["rankings"]], [("rated", 75), ("popular", 47)])
-        self.assertEqual(site["counts"], [{"kind": "listed", "count": 2039017}])
-        self.assertEqual(site["url"], "https://myanimelist.net/anime/33352")
+        rating = myanimelist_rating({**MAL_SAMPLES["released"], "url": "https://myanimelist.net/anime/33352"})
+        self.assertEqual((rating["score"], rating["scored"]), ({"value": 8.69, "scale": 10}, 1112719))
+        self.assertEqual([(ranking["kind"], ranking["rank"]) for ranking in rating["rankings"]], [("rated", 75), ("popular", 47)])
+        self.assertEqual(rating["listed"], 2039017)
+        self.assertEqual(rating["url"], "https://myanimelist.net/anime/33352")
 
     def test_unaired_work_has_no_average_or_score_rank(self):
         # MAL leaves out the mean and the rank of a work it has not ranked yet.
-        [site] = myanimelist_sites(MAL_SAMPLES["unreleased"])
-        self.assertEqual((site["scores"], [ranking["kind"] for ranking in site["rankings"]]), ([], ["popular"]))
+        rating = myanimelist_rating(MAL_SAMPLES["unreleased"])
+        self.assertEqual((rating["score"], [ranking["kind"] for ranking in rating["rankings"]]), (None, ["popular"]))
 
 class RatingSourceLinkTests(TestCase):
     def setUp(self):
         cache.clear()
-        for key, enabled in (("anilist", True), ("myanimelist", True)):
+        for key, capabilities in (("anilist", ["search", "details"]), ("myanimelist", ["rating"])):
             provider, _ = ProviderConfig.objects.update_or_create(
                 provider_key=key,
-                defaults={"display_name": key, "enabled": enabled, "media_types": ["anime", "manga"]},
+                defaults={"display_name": key, "enabled": True, "media_types": ["anime", "manga"], "capabilities": capabilities},
             )
             if key == "myanimelist":
                 provider.set_credentials({"client_id": "client"})
                 provider.save()
 
-    def test_manga_is_not_linked_to_another_site(self):
-        self.assertEqual(rating_sources("anilist", "manga"), ["anilist"])
+    def test_anilist_works_offer_mal_beside_their_own(self):
+        for media_type in ("anime", "manga"):
+            with self.subTest(media_type):
+                self.assertEqual(rating_sources("anilist", media_type), ["anilist", "myanimelist"])
 
     @patch("apps.providers.http_client.client")
-    @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={"anilist": 1, "myanimelist": 2})
-    def test_an_anilist_anime_is_read_at_mal_by_its_linked_id(self, fetch_ids, client):
-        client.return_value = StubClient(MAL_SAMPLES["released"])
-        rating = source_rating("myanimelist", "anilist", "1", "anime")
-        self.assertEqual(rating["sites"][0]["site"], "myanimelist")
-        method, url, kwargs = client.return_value.calls[0]
-        self.assertEqual((method, url), ("GET", "https://api.myanimelist.net/v2/anime/2"))
-        self.assertEqual(kwargs["headers"], {"X-MAL-CLIENT-ID": "client"})
+    @patch("apps.providers.ratings.links.fetch_provider_detail", return_value={"id": 1, "idMal": 2})
+    def test_an_anilist_work_is_read_at_mal_by_the_id_anilist_keeps(self, fetch_detail, client):
+        client.return_value = StubClient(MAL_SAMPLES["released"], MAL_SAMPLES["released"])
+        for media_type in ("anime", "manga"):
+            with self.subTest(media_type):
+                rating = source_rating("myanimelist", "anilist", "1", media_type)
+                self.assertEqual(rating["source"], "myanimelist")
+                method, url, kwargs = client.return_value.calls[-1]
+                self.assertEqual((method, url), ("GET", f"https://api.myanimelist.net/v2/{media_type}/2"))
+                self.assertEqual(kwargs["headers"], {"X-MAL-CLIENT-ID": "client"})
+                fetch_detail.assert_called_with("anilist", "1", media_type)
 
-    @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={"anilist": 1, "myanimelist": 2})
-    def test_arm_is_asked_about_a_work_once_a_month(self, fetch_ids):
-        self.assertEqual(arm_ids("anilist", "1"), arm_ids("anilist", "1"))
-        fetch_ids.assert_called_once_with("anilist", "1")
+    @patch("apps.providers.http_client.client")
+    def test_the_link_comes_from_the_details_a_screen_already_read(self, client):
+        client.return_value = StubClient({"data": {"Media": {"id": 1, "idMal": 2}}}, MAL_SAMPLES["released"])
+        fetch_provider_detail("anilist", "1", "anime")
+        self.assertIsNotNone(source_rating("myanimelist", "anilist", "1", "anime"))
+        anilist_calls = [call for call in client.return_value.calls if call[1] == "https://graphql.anilist.co"]
+        self.assertEqual(len(anilist_calls), 1)
+        self.assertIn("idMal", anilist_calls[0][2]["json"]["query"])
 
-    @patch("apps.providers.ratings.links.fetch_arm_ids")
-    def test_a_work_whose_provider_is_off_offers_no_linked_source(self, fetch_ids):
+    @patch("apps.providers.http_client.client")
+    @patch("apps.providers.ratings.links.fetch_provider_detail")
+    def test_a_work_whose_provider_is_off_offers_no_linked_source(self, fetch_detail, client):
         ProviderConfig.objects.filter(provider_key="anilist").update(enabled=False)
         self.assertEqual(rating_sources("anilist", "anime"), [])
         self.assertIsNone(source_rating("myanimelist", "anilist", "1", "anime"))
-        fetch_ids.assert_not_called()
+        fetch_detail.assert_not_called()
+        client.assert_not_called()
 
     @patch("apps.providers.http_client.client")
-    @patch("apps.providers.ratings.links.fetch_arm_ids", return_value={})
-    def test_an_anime_arm_does_not_know_is_not_asked_at_mal(self, fetch_ids, client):
+    @patch("apps.providers.ratings.links.fetch_provider_detail", return_value={"id": 1, "idMal": None})
+    def test_a_work_anilist_keeps_no_mal_id_for_is_not_asked_at_mal(self, fetch_detail, client):
         self.assertIsNone(source_rating("myanimelist", "anilist", "1", "anime"))
-        self.assertIsNone(source_rating("myanimelist", "anilist", "1", "anime"))
-        fetch_ids.assert_called_once()
         client.assert_not_called()
 
 
@@ -191,14 +197,6 @@ class BrokenAnswerTests(TestCase):
     @staticmethod
     def broken(url: str) -> httpx.Response:
         return httpx.Response(200, text="<html>점검 중</html>", request=httpx.Request("GET", url))
-
-    @patch("apps.providers.adapters.arm.httpx.Client")
-    def test_a_broken_arm_answer_is_not_kept_as_no_link(self, client):
-        client.return_value = StubClient({"anilist": 1, "myanimelist": 2})
-        client.return_value.responses.insert(0, self.broken("https://arm.haglund.dev/api/v2/ids"))
-        with self.assertRaises(ValueError):
-            arm_ids("anilist", "1")
-        self.assertEqual(arm_ids("anilist", "1"), {"anilist": 1, "myanimelist": 2})
 
     @patch("apps.providers.http_client.client")
     def test_a_broken_mal_answer_is_not_kept_as_no_rating(self, client):

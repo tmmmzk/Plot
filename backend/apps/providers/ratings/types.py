@@ -1,4 +1,4 @@
-"""What a rating source answers: a row for each rating site it tells, as the screen reads it."""
+"""What a rating site answers about a work: one row, as the screen reads it."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -8,9 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from apps.providers.models import ProviderConfig
 
-# The APIs Plot asks for scores, and the sites their answers show; one source may tell several sites.
+# The sites Plot asks for scores, each about the work itself.
 RatingSourceKey = Literal["anilist", "myanimelist"]
-RatingSiteKey = Literal["anilist", "myanimelist"]
 Season = Literal["WINTER", "SPRING", "SUMMER", "FALL"]
 SEASONS = set(get_args(Season))
 
@@ -20,13 +19,9 @@ class RatingValue(BaseModel):
 
 
 class RatingScore(RatingValue):
-    # "average" is the score the site shows; "mean" its plain average, where the one it shows is weighted.
-    kind: Literal["average", "mean"]
     value: float = Field(gt=0)
     # The top score: AniList scores out of 100, MAL out of 10.
     scale: Literal[10, 100]
-    # How many scored, where the site says so apart from its spread.
-    count: int | None = Field(ge=0)
 
     @model_validator(mode="after")
     def within_scale(self):
@@ -51,27 +46,19 @@ class RatingRanking(RatingValue):
     season: Season | None
 
 
-class RatingCount(RatingValue):
-    # How many users have the work on their list, and how many marked it a favourite.
-    kind: Literal["listed", "favourites"]
-    count: int = Field(ge=0)
-
-
-class RatingSiteOut(RatingValue):
-    site: RatingSiteKey
-    # What the scores are of: the work itself, for now the only one a site is asked about.
-    scope: Literal["work"]
-    # Missing ones are left out, as when too few scored yet.
-    scores: list[RatingScore]
-    distribution: list[RatingScoreCount]
-    rankings: list[RatingRanking]
-    counts: list[RatingCount]
-    url: str | None
-
-
 class RatingOut(RatingValue):
     source: RatingSourceKey
-    sites: list[RatingSiteOut] = Field(min_length=1)
+    # The score the site shows, and its plain average where the one it shows is weighted; None when the site
+    # has none, as when too few scored yet.
+    score: RatingScore | None
+    mean: RatingScore | None
+    # How many scored the work, how many have it on their list, and how many marked it a favourite.
+    scored: int | None = Field(ge=0)
+    listed: int | None = Field(ge=0)
+    favourites: int | None = Field(ge=0)
+    distribution: list[RatingScoreCount]
+    rankings: list[RatingRanking]
+    url: str | None
 
 
 def count_value(value: Any) -> int | None:
@@ -87,5 +74,5 @@ class RatingSource:
     media_types: tuple[str, ...]
     # The source's answer for its own ID of the work: {} or a 404 when it does not know the work.
     fetch: Callable[[ProviderConfig, str, str], dict[str, Any]]
-    # The rows its answer shows; a malformed part is left out rather than failing the rest.
-    read: Callable[[dict[str, Any]], list[dict]]
+    # The row its answer shows, without its key; a malformed part is left out rather than failing the rest.
+    read: Callable[[dict[str, Any]], dict[str, Any]]

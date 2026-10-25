@@ -23,8 +23,7 @@ const rated = catalogDetail({
 beforeEach(() => {
   vi.mocked(getCatalogStructure).mockResolvedValue({ kind: "episodes", provider: "anilist", selected_group: "", groups: [], items: [], related: [] });
   vi.mocked(getRating).mockReset().mockResolvedValue({
-    source: "anilist",
-    sites: [{ site: "anilist", scope: "work", scores: [], distribution: [], rankings: [], counts: [{ kind: "listed", count: 12 }], url: null }]
+    source: "anilist", score: null, mean: null, scored: null, listed: 12, favourites: null, distribution: [], rankings: [], url: null
   });
 });
 

@@ -349,9 +349,9 @@ class CatalogRatingApiTests(CatalogApiTestCase):
         client.return_value = StubClient({"data": {"Media": {"averageScore": 91, "stats": {"scoreDistribution": [{"score": 100, "amount": 5}]}}}})
         response = self.client.get("/api/media/catalog/rating", self.query)
         self.assertEqual(response.status_code, 200)
-        [site] = response.json()["sites"]
-        self.assertEqual(site["scores"], [{"kind": "average", "value": 91.0, "scale": 100, "count": None}])
-        self.assertEqual(site["distribution"], [{"score": 100, "count": 5}])
+        rating = response.json()
+        self.assertEqual((rating["score"], rating["scored"]), ({"value": 91.0, "scale": 100}, 5))
+        self.assertEqual(rating["distribution"], [{"score": 100, "count": 5}])
 
     @patch("apps.providers.http_client.client")
     def test_a_work_the_provider_does_not_know_is_not_found(self, client):
