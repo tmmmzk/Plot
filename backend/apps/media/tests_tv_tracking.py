@@ -10,7 +10,7 @@ from apps.core.models import get_user_preferences
 from apps.providers.models import ProviderConfig
 
 from .models import MediaItem, MediaStructureSnapshot, TrackingEntry
-from .structures import structure_revision
+from .structures import store_structure_snapshot, structure_revision
 from .test_support import MediaApiTestCase
 
 
@@ -473,3 +473,36 @@ class EpisodeWatchApiTests(TvApiTestCase):
         self.assertEqual(len(self.client.get(f"/api/media/items/{tv.id}/seasons/2/episode-watches").json()), 1)
         watch_id = created.json()["watches"][0]["id"]
         self.assertEqual(other_client.delete(f"/api/media/episode-watches/{watch_id}", HTTP_X_CSRFTOKEN=other_csrf).status_code, 404)
+
+
+class SeasonTitleTests(TvApiTestCase):
+    def structure(self, *groups):
+        return {"kind": "episodes", "provider": "tmdb", "groups": list(groups), "items": [], "related": []}
+
+    def season_added_in_english(self, parent, number):
+        record = self.make_season(parent, number)
+        TrackingEntry.objects.filter(pk=record.pk).update(season_title=f"Season {number}")
+        return record
+
+    def test_a_structure_fetched_again_brings_season_records_its_titles(self):
+        for provider_id, group in (("88", season(1, 8)), ("87", season(1, 8, title=""))):
+            with self.subTest(title=group["title"]):
+                tv = self.make_tv(provider_id)
+                parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress")
+                record = self.season_added_in_english(parent, 1)
+
+                store_structure_snapshot(tv, self.structure(group))
+
+                record.refresh_from_db()
+                # A season without a title is named by its number, as when it was added.
+                self.assertEqual(record.season_title, "시즌 1")
+
+    def test_a_single_seasons_structure_leaves_the_titles_alone(self):
+        tv = self.make_tv("89")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress")
+        record = self.season_added_in_english(parent, 1)
+
+        store_structure_snapshot(tv, self.structure(season(1, 8)), "1")
+
+        record.refresh_from_db()
+        self.assertEqual(record.season_title, "Season 1")
