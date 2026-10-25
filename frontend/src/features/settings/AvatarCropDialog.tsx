@@ -21,13 +21,11 @@ function clamp(value: number, minimum: number, maximum: number) {
 }
 
 export function AvatarCropDialog({
-  error,
   file,
   onClose,
   onSave,
   saving
 }: {
-  error?: string;
   file: File;
   onClose: () => void;
   onSave: (file: File) => Promise<void>;
@@ -176,7 +174,7 @@ export function AvatarCropDialog({
         <output htmlFor={zoomId}>{Math.round(zoom * 100)}%</output>
       </div>
 
-      <FormError message={cropError || error} />
+      <FormError message={cropError} />
       <div className={settingsStyles.avatarCropActions}>
         <ActionButton
           className={settingsStyles.avatarCropReset}
