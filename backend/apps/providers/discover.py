@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 import httpx
 from django.conf import settings
+from django.db import connections
 
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.credentials import missing_required_credentials
@@ -20,6 +21,7 @@ from .adapters.anilist import discover_anilist_section
 from .adapters.igdb import discover_igdb_section
 from .adapters.tmdb import discover_tmdb_section
 from .adapters.yes24 import discover_yes24_section
+from .catalog_settings import metadata_country, provider_language
 from .models import ProviderConfig
 from .registry import provider_definition
 
@@ -113,9 +115,8 @@ def _discover_cache_key(provider: ProviderConfig, media_type: str, section_key: 
         media_type,
         section_key,
         limit,
-        str(provider.settings.get("locale", "")),
-        str(provider.settings.get("region", "")),
-        str(provider.settings.get("timezone", "")),
+        provider_language(provider.provider_key),
+        metadata_country() if provider.provider_key == "tmdb" else "",
         str(provider.settings.get("discover_category_id", "")),
     )
 
@@ -157,6 +158,14 @@ def discover_section_cached(
     return results
 
 
+def _discover_in_thread(provider: ProviderConfig, media_type: str, section_key: str, *, limit: int):
+    try:
+        return discover_section_cached(provider, media_type, section_key, limit=limit)
+    finally:
+        # The catalog settings are read here, so close the connection this thread opened for them.
+        connections.close_all()
+
+
 def discover_media_type(
     media_type: str,
     *,
@@ -181,7 +190,7 @@ def discover_media_type(
     with ThreadPoolExecutor(max_workers=len(definitions), thread_name_prefix="provider-discover") as executor:
         section_futures = {
             section_key: executor.submit(
-                discover_section_cached,
+                _discover_in_thread,
                 provider,
                 media_type,
                 section_key,

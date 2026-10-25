@@ -25,7 +25,6 @@ class MediaApiTestCase(TestCase):
                 "enabled": True,
                 "media_types": ["book"],
                 "capabilities": ["search", "details"],
-                "settings": {"locale": "en"},
             },
         )
         self.media = MediaItem.objects.create(
