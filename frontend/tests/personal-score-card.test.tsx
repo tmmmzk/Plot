@@ -96,12 +96,22 @@ describe("내 평점 팝오버", () => {
   });
 
   test("점수 없음 → 저장 버튼은 고르기 전까지 꺼져 있고 지우기 없음", async () => {
-    const { stars } = await openCard({ ...watched, score: null });
+    const { stars } = await openCard({ ...watched, score: null, last_score: null });
     const save = screen.getByRole("button", { name: "점수 저장" });
     expect(save).toBeDisabled();
     expect(screen.queryByRole("button", { name: "점수 지우기" })).not.toBeInTheDocument();
     press(stars, 95);
     expect(save).toBeEnabled();
+  });
+
+  test("다시 보는 중, 이번 회차 점수 없음 → 지난 점수에서 시작하고 고른 점수는 이번 회차에 저장", async () => {
+    const { card, stars } = await openCard({ ...watched, score: null, last_score: 7 });
+    expect(card).toHaveTextContent("7.0 / 10");
+    expect(stars).toHaveAttribute("aria-valuetext", "10점 중 7.0점");
+    expect(screen.queryByRole("button", { name: "점수 지우기" })).not.toBeInTheDocument();
+    press(stars, 95);
+    await userEvent.click(screen.getByRole("button", { name: "점수 저장" }));
+    await waitFor(() => expect(updateTracking).toHaveBeenCalledExactlyOnceWith(4, { score: 5 }));
   });
 
   test("고른 점수 없이 지우기 → 점수 비움", async () => {

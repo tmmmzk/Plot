@@ -29,7 +29,7 @@ export function getHomeSectionItems(library: LibraryRecord[], section: BuiltinHo
   const byUpdated = (items: LibraryRecord[]) => [...items].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at));
   if (["in_progress", "planned", "completed"].includes(section.key)) return byUpdated(library.filter((item) => item.status === section.key));
   if (section.key === "recent") return byUpdated(library);
-  if (section.key === "highly_rated") return [...library].filter((item) => item.score !== null).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
+  if (section.key === "highly_rated") return [...library].filter((item) => item.last_score !== null).sort((a, b) => (b.last_score ?? 0) - (a.last_score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
   return byUpdated(library.filter((row) => row.item.classification.effective === section.key));
 }
 export function getLatestEntriesByMedia(entries: LibraryRecord[]) {
@@ -73,7 +73,7 @@ export function getPosterSummaryText(item: LibraryRecord, trackingNumber?: numbe
   if (mediaType !== "game" && trackingNumber && trackingNumber > 1) parts.push(`${trackingNumber}회차`);
   const progress = getShortProgress(item, { includeStatus }); if (progress) parts.push(progress);
   if (item.status === "completed" && mediaType === "game" && item.progress.value > 0) parts.push(formatHours(item.progress.value));
-  if (includeScore && item.score !== null) parts.push(`${item.score}점`); return parts.join(" · ");
+  if (includeScore && item.last_score !== null) parts.push(`${item.last_score}점`); return parts.join(" · ");
 }
 /** What a record of the kind is called: read, played, or watched. The detail screen names its records and their buttons by it. */
 export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book" || mediaType === "manga") return "독서 기록"; if (mediaType === "game") return "플레이 기록"; return "시청 기록"; }
