@@ -155,7 +155,7 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
       ]);
     }
   });
-  const pendingProviderKey = updateMutation.isPending ? updateMutation.variables?.providerKey : undefined;
+  const pendingUpdate = updateMutation.isPending ? updateMutation.variables : undefined;
   const navigationBlocked = updateMutation.isPending || Object.values(dirtyProviders).some(Boolean);
   useEffect(() => {
     onNavigationBlockedChange?.(navigationBlocked);
@@ -180,7 +180,7 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
               updatesDisabled={updateMutation.isPending}
               provider={provider}
               onDirtyChange={reportDirty}
-              updatePending={pendingProviderKey === provider.provider_key}
+              pendingPatch={pendingUpdate?.providerKey === provider.provider_key ? pendingUpdate.patch : undefined}
               onUpdate={(patch) =>
                 updateMutation.mutateAsync({
                   providerKey: provider.provider_key,
@@ -197,16 +197,17 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
 
 function ProviderSettingsRow({
   categories,
+  pendingPatch,
   provider,
   updatesDisabled,
-  updatePending,
   onDirtyChange,
   onUpdate
 }: {
   categories: string[];
   provider: Provider;
   updatesDisabled: boolean;
-  updatePending: boolean;
+  /** What is being saved for this provider, so only the control that asked for it shows the wait. */
+  pendingPatch?: ProviderPatch;
   onDirtyChange: (key: string, dirty: boolean) => void;
   onUpdate: (patch: ProviderPatch) => Promise<Provider>;
 }) {
@@ -219,6 +220,8 @@ function ProviderSettingsRow({
   const detailsId = useId();
   const [locale, setLocale] = useState(currentLocale);
   const [clearCredentials, setClearCredentials] = useState(false);
+  const updatePending = Boolean(pendingPatch);
+  const savePending = Boolean(pendingPatch?.credentials || pendingPatch?.settings || pendingPatch?.clear_credentials);
 
   useEffect(() => setLocale(currentLocale), [currentLocale]);
 
@@ -388,7 +391,7 @@ function ProviderSettingsRow({
               </ActionButton>
               <ActionButton
                 disabled={updatesDisabled || !changed || hasIncompleteCredentialDraft}
-                loading={updatePending}
+                loading={savePending}
                 loadingLabel="저장 중"
                 size="compact"
                 type="submit"
