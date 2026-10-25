@@ -7,7 +7,8 @@ from apps.providers.normalization import canonical_total
 from .locking import lock_tracking_entry
 from .media_summary import normalized_metadata
 from .models import MediaItem, TrackingEntry
-from .tracking import normalize_progress, record_change_events, tracking_snapshot
+from .tracking_events import record_change_events, tracking_snapshot
+from .tracking_state import normalize_progress
 
 
 def provider_total(media: MediaItem) -> int | None:

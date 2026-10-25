@@ -10,7 +10,7 @@ from plot.test_client import CatalogClient as Client
 from apps.media.image_sources import IMAGE_PROXY_PREFIX, public_image_payload
 from apps.media.serializers import catalog_result_payload, release_event_payload
 from apps.media.structures import STRUCTURE_SHAPE, get_or_refresh_structure, structure_revision
-from apps.media.tracking import record_created_event
+from apps.media.tracking_events import record_created_event
 from apps.providers.types import ProviderSearchResult
 
 from .models import MediaItem, MediaList, MediaListItem, MediaStructureSnapshot, ReleaseEvent, TrackingEntry
