@@ -9,6 +9,8 @@ from django.db.models import Case, CharField, Count, DecimalField, Exists, F, Ou
 from django.db.models.functions import Coalesce, NullIf
 from django.utils import timezone
 
+from apps.providers.genres import rule_genre_keys
+
 from .media_summary import MAX_COUNT
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
 from .release_dates import upcoming_release_q
@@ -147,6 +149,8 @@ def _condition(raw: Any) -> dict[str, Any]:
             for value in values
         ):
             raise SmartListRuleError("조건 값이 올바르지 않습니다")
+        if field == "genre":
+            values = rule_genre_keys(values)
         return {"field": field, "values": list(dict.fromkeys(values))}
     if field in RANGE_FIELDS and RANGE_FIELDS[field][1] == "date" and raw.get("period") is not None:
         return _period_condition(field, raw)
@@ -264,6 +268,15 @@ def set_list_kind(
         )
 
 
+def public_rules(rules: dict[str, Any]) -> dict[str, Any]:
+    """Saved rules as the screen edits them: genre values as keys, even in a rule saved before them."""
+    conditions = [
+        {**condition, "values": rule_genre_keys(condition["values"])} if condition.get("field") == "genre" else condition
+        for condition in rules.get("conditions", [])
+    ]
+    return {**rules, "conditions": conditions}
+
+
 def _condition_filter(condition: dict[str, Any]) -> Q:
     field = condition["field"]
     if field in CHOICE_FIELDS:
@@ -277,7 +290,8 @@ def _condition_filter(condition: dict[str, Any]) -> Q:
         return Q(Exists(MediaFacet.objects.filter(
             media_id=OuterRef("media_id"),
             kind=FACET_FIELDS[field],
-            key__in=condition["values"],
+            # A rule saved before genre keys still names its genres the earlier way.
+            key__in=rule_genre_keys(condition["values"]) if field == "genre" else condition["values"],
         )))
     lookup = RANGE_FIELDS[field][0]
     if "period" in condition:

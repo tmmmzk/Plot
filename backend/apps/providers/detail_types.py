@@ -103,7 +103,7 @@ OverviewField = Literal["description", "genres", "rating", "source_material", "b
 class OverviewFacts(DetailValue):
     """Facts every kind of work can have."""
     description: str | None = Field(min_length=1)
-    # In responses, the names the library's genre filter uses (stored: the provider's own names).
+    # In responses, the keys the library's genre filter uses (stored: the provider's own names).
     genres: list[str]
     rating: Rating | None
     # What the work adapts, as AniList's source code (MANGA, LIGHT_NOVEL, ORIGINAL ...).

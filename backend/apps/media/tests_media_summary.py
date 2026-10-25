@@ -47,7 +47,7 @@ SUMMARY_SAMPLES = [
         {"library_category": "anime", "media_status": "RELEASING", "release_date": "2024-04-05", "duration_minutes": 24,
          "media_format": "TV", "release_status": "ongoing", "source": "MANGA", "season": "SPRING", "average_score": 8.2,
          "language": "", "episode_count": 12, "page_count": None},
-        {("genre", "SF"), ("genre", "드라마"), ("studio", "Studio Lumen")},
+        {("genre", "sci_fi"), ("genre", "drama"), ("studio", "Studio Lumen")},
     ),
     (
         "tmdb", "tv",
@@ -57,7 +57,7 @@ SUMMARY_SAMPLES = [
         {"library_category": "tv", "media_status": "Returning Series", "release_date": "2023-01-10", "duration_minutes": 45,
          "media_format": "TV", "release_status": "ongoing", "source": "", "season": "", "average_score": 8.1,
          "language": "en", "episode_count": 9, "page_count": None},
-        {("creator", "Craig Mazin"), ("genre", "SF"), ("genre", "판타지"), ("studio", "HBO"), ("language", "en")},
+        {("creator", "Craig Mazin"), ("genre", "sci_fi"), ("genre", "fantasy"), ("studio", "HBO"), ("language", "en")},
     ),
     (
         "tmdb", "movie",
@@ -66,7 +66,7 @@ SUMMARY_SAMPLES = [
         {"library_category": "anime", "media_status": "Released", "release_date": "2016-08-26", "duration_minutes": 118,
          "media_format": "MOVIE", "release_status": "finished", "source": "", "season": "", "average_score": 7.4,
          "language": "ja", "episode_count": None, "page_count": None},
-        {("creator", "신카이 마코토"), ("genre", "애니메이션"), ("language", "ja")},
+        {("creator", "신카이 마코토"), ("genre", "animation"), ("language", "ja")},
     ),
     (
         "igdb", "game",
@@ -77,7 +77,7 @@ SUMMARY_SAMPLES = [
         {"library_category": "game", "media_status": "Released", "release_date": "2022-02-25", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": 9.45,
          "language": "", "episode_count": None, "page_count": None},
-        {("genre", "RPG"), ("platform", "PC (Microsoft Windows)"), ("publisher", "Bandai Namco Entertainment"),
+        {("genre", "rpg"), ("platform", "PC (Microsoft Windows)"), ("publisher", "Bandai Namco Entertainment"),
          ("studio", "FromSoftware")},
     ),
     (
@@ -147,6 +147,25 @@ class MediaSummarySampleTests(SimpleTestCase):
                 metadata = ingest_contributors(metadata, provider, media_type, raw)
                 metadata = ingest_details(metadata, provider, media_type, raw)
                 self.assertEqual(derived_values(provider, "9788900000023", media_type, metadata), (expected, facets))
+
+    def test_tmdb_genres_stay_the_same_in_every_metadata_language(self):
+        responses = {
+            "ko": [{"id": 10765, "name": "Sci-Fi & Fantasy"}, {"id": 18, "name": "드라마"}],
+            "en": [{"id": 10765, "name": "Sci-Fi & Fantasy"}, {"id": 18, "name": "Drama"}],
+            "ja": [{"id": 10765, "name": "Sci-Fi & Fantasy"}, {"id": 18, "name": "ドラマ"}],
+        }
+        for language, genres in responses.items():
+            with self.subTest(language=language):
+                metadata = ingest_details({"raw": {"genres": genres}}, "tmdb", "tv", {"genres": genres})
+                self.assertEqual(metadata["catalog"]["overview"]["genres"], ["Sci-Fi & Fantasy", "Drama"])
+                _, facets = derived_values("tmdb", "1", "tv", metadata)
+                self.assertEqual({key for kind, key in facets if kind == "genre"}, {"sci_fi", "fantasy", "drama"})
+
+    def test_genres_stored_before_keys_read_as_keys(self):
+        # TMDB's Korean names and the library's earlier ones, from works fetched before.
+        metadata = ingest_details({}, "tmdb", "tv", {"genres": [{"name": "드라마"}, {"name": "SF & 판타지"}]})
+        _, facets = derived_values("tmdb", "1", "tv", metadata)
+        self.assertEqual({key for kind, key in facets if kind == "genre"}, {"drama", "sci_fi", "fantasy"})
 
     def test_detail_refresh_due_time_follows_the_work_state(self):
         refreshed = timezone.now().replace(microsecond=0)
@@ -245,7 +264,7 @@ class MediaSummaryFieldTests(TestCase):
 
         media.refresh_from_db()
         self.assertEqual(media.media_status, "RELEASING")
-        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
+        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["drama"])
 
     def test_sync_command_repairs_all_batches(self):
         media_ids = [anilist_media(str(index)).pk for index in range(3)]
@@ -262,7 +281,7 @@ class MediaSummaryFieldTests(TestCase):
         output = StringIO()
         call_command("sync_media_summary", stdout=output)
         self.assertIn("Updated 1 media summaries", output.getvalue())
-        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
+        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["drama"])
 
 
 class MediaItemBulkWriteTests(TestCase):
@@ -320,7 +339,7 @@ class MediaSummarySyncConcurrencyTests(TransactionTestCase):
 
         media.refresh_from_db()
         self.assertEqual(media.media_status, "FINISHED")
-        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["로맨스"])
+        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["romance"])
 
 
 class MediaSummaryQueryTests(TestCase):
@@ -418,7 +437,7 @@ class MediaSummaryMigrationTests(TransactionTestCase):
             slug="migrated",
             primary_provider="tmdb",
             primary_provider_id="1429",
-            metadata={"raw": {"genres": [{"id": 16, "name": "Sci-Fi & Fantasy"}], "status": "Ended", "episode_run_time": [24]}},
+            metadata={"raw": {"genres": [{"id": 16, "name": "Animation"}, {"id": 10765, "name": "Sci-Fi & Fantasy"}], "status": "Ended", "episode_run_time": [24]}},
         ).id
         # Later data migrations move runtimes into screen facts; existing rows have them after startup.
         executor = MigrationExecutor(connection)
@@ -437,4 +456,4 @@ class MediaSummaryMigrationTests(TransactionTestCase):
             ("anime", "Ended", "finished", 24),
         )
         facets = self.apps.get_model("media", "MediaFacet").objects.filter(media_id=self.media_id)
-        self.assertEqual(set(facets.values_list("kind", "key")), {("genre", "SF"), ("genre", "판타지")})
+        self.assertEqual(set(facets.values_list("kind", "key")), {("genre", "animation"), ("genre", "sci_fi"), ("genre", "fantasy")})
