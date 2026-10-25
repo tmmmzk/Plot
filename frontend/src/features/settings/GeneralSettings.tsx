@@ -1,25 +1,27 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { updatePreferences } from "../../api/auth";
+import { useToast } from "../../components/feedback/Toast";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
-import { Notice, SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow, Switch } from "../../components/ui";
+import { SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow, Switch } from "../../components/ui";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 import settingsStyles from "./settings.module.css";
 
 export function GeneralSettings({ preferences }: { preferences: UserPreferences }) {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: updatePreferences,
-    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated),
+    onError: (error) => showToast(error.message, "error")
   });
   const patchPreferences = (patch: UserPreferencesPatch) => preferencesMutation.mutate(patch);
 
   return (
     <div className={settingsStyles.tabPanel}>
-      {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
       <SettingsSection className={settingsStyles.selectSettingsSection} title="화면">
         <SettingsRows>
           <SettingsSelectRow

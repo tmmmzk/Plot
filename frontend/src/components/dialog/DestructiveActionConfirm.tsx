@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { ActionButton, Notice } from "../ui";
+import { ActionButton, FormError } from "../ui";
 import styles from "./dialog.module.css";
 
 export function DestructiveActionConfirm({
@@ -33,7 +33,7 @@ export function DestructiveActionConfirm({
         {subject && <p className={styles.questionSubject}>{subject}</p>}
         <p className={styles.questionCopy}>{description}</p>
       </div>
-      {error && <Notice state="error">{error}</Notice>}
+      <FormError message={error} />
       <div className={styles.questionActions}>
         <ActionButton className={styles.questionButton} data-dialog-close={!onCancel || undefined} data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">{cancelLabel}</ActionButton>
         <ActionButton className={styles.questionButton} variant={confirmVariant} loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">

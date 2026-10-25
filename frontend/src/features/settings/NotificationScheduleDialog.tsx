@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice, OverflowText, Select, Switch, TextInput, TokenSelect } from "../../components/ui";
+import { ActionButton, FormError, FormField, Notice, OverflowText, Select, Switch, TextInput, TokenSelect } from "../../components/ui";
 import { mediaTypeLabels } from "../../lib/mediaDefinitions";
 import type { LibraryRecord } from "../../types/library";
 import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
@@ -52,7 +52,7 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
         <OverflowText tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
       </div><Switch checked={schedule?.enabled ?? false} className={notificationStyles.identitySwitch} disabled={pending || !rule} label={`${channel.name} 활성화`} onChange={(event) => setSchedule((current) => current ? { ...current, enabled: event.target.checked } : current)} /></div>
       {schedule ? <ScheduleFields draft={schedule} mediaOptions={mediaOptions} setDraft={(update) => setSchedule((current) => current ? update(current) : current)} /> : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
-      {saveError && <Notice state="error">{saveError.message}</Notice>}
+      <FormError message={saveError?.message} />
       <div className={notificationStyles.dialogActions}>
         <ActionButton variant="danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">삭제</ActionButton>
         <div>

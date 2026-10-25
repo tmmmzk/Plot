@@ -8,7 +8,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, Notice, SettingsSection } from "../../components/ui";
+import { ActionButton, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { clearClientImageCaches } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
@@ -34,6 +34,7 @@ export function DataSettings({ isStaff }: { isStaff: boolean }) {
       ])
         queryClient.removeQueries({ queryKey });
       setCacheDeleteConfirmOpen(false);
+      showToast("캐시를 삭제했습니다");
     }
   });
   const dataExportMutation = useMutation({
@@ -48,7 +49,8 @@ export function DataSettings({ isStaff }: { isStaff: boolean }) {
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 0);
       showToast("데이터 백업 파일을 만들었습니다");
-    }
+    },
+    onError: (error) => showToast(error.message, "error")
   });
   const dataImportMutation = useMutation({
     mutationFn: importUserData,
@@ -58,7 +60,8 @@ export function DataSettings({ isStaff }: { isStaff: boolean }) {
         queryClient.invalidateQueries({ queryKey: queryKeys.preferences })
       ]);
       showToast(`작품 ${result.media_count}개와 기록 ${result.tracking_count}개를 불러왔습니다`);
-    }
+    },
+    onError: (error) => showToast(error.message, "error")
   });
   const selectDataImport = (file?: File) => {
     if (!file) return;
@@ -108,8 +111,6 @@ export function DataSettings({ isStaff }: { isStaff: boolean }) {
               {dataImportMutation.isPending ? "불러오는 중" : "데이터 불러오기"}
             </ActionButton>
           </div>
-          {dataExportMutation.error && <Notice state="error">{dataExportMutation.error.message}</Notice>}
-          {dataImportMutation.error && <Notice state="error">{dataImportMutation.error.message}</Notice>}
         </SettingsSection>
         <SettingsSection title="캐시">
           <div className={settingsStyles.cacheSettingsCopy}>
@@ -133,8 +134,6 @@ export function DataSettings({ isStaff }: { isStaff: boolean }) {
             <FontAwesomeIcon icon={faTrashCan} />
             {cacheClearMutation.isPending ? "삭제 중" : "캐시 삭제"}
           </ActionButton>
-          {cacheClearMutation.error && <Notice state="error">{cacheClearMutation.error.message}</Notice>}
-          {cacheClearMutation.isSuccess && <Notice state="success">캐시를 삭제했습니다</Notice>}
         </SettingsSection>
       </div>
       <DialogPresence>{cacheDeleteConfirmOpen && (

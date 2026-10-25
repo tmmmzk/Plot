@@ -19,7 +19,7 @@ import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "../../../components/feedback/Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
-import { ActionButton, FormField, IconButton, Notice, SettingsSection, TextInput } from "../../../components/ui";
+import { ActionButton, FormError, FormField, IconButton, Notice, SettingsSection, TextInput } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
 import { queryKeys } from "../../../lib/queryKeys";
 import type { UserPreferences } from "../../../types/preferences";
@@ -270,7 +270,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
                     <p>QR 코드를 인증 앱으로 스캔한 뒤 표시되는 6자리 코드를 입력하세요.</p>
                     <code>{setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
                     <FormField label="인증 코드">{(controlId) => <TextInput autoComplete="one-time-code" autoFocus id={controlId} inputMode="numeric" name="one-time-code" onChange={(event) => setSetupCode(event.target.value)} value={setupCode} />}</FormField>
-                    {confirmMutation.error && <Notice state="error">{confirmMutation.error.message}</Notice>}
+                    <FormError message={confirmMutation.error?.message} />
                     <div className={settingsStyles.securityDialogActions}>
                       <ActionButton data-dialog-close type="button">취소</ActionButton>
                       <ActionButton variant="primary" disabled={!setupCode} loading={confirmMutation.isPending} type="submit">{confirmMutation.isPending ? "확인하는 중" : "설정 완료"}</ActionButton>
@@ -283,7 +283,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
             {dialog.kind === "recovery-regenerate" && (
               <div className={settingsStyles.securityDialogForm}>
                 <p className={settingsStyles.securityDialogCopy}>새 복구 코드를 만들면 남아 있는 기존 복구 코드는 모두 사용할 수 없게 됩니다.</p>
-                {recoveryMutation.error && <Notice state="error">{recoveryMutation.error.message}</Notice>}
+                <FormError message={recoveryMutation.error?.message} />
                 <div className={settingsStyles.securityDialogActions}>
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
                   <ActionButton variant="primary" data-dialog-initial-focus loading={recoveryMutation.isPending} onClick={() => recoveryMutation.mutate()}>{recoveryMutation.isPending ? "발급하는 중" : "재발급"}</ActionButton>
@@ -308,7 +308,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
             {dialog.kind === "totp-disable" && (
               <div className={settingsStyles.securityDialogForm}>
                 <p className={settingsStyles.securityDialogCopy}>2단계 인증과 현재 복구 코드를 삭제합니다.</p>
-                {disableMutation.error && <Notice state="error">{disableMutation.error.message}</Notice>}
+                <FormError message={disableMutation.error?.message} />
                 <div className={settingsStyles.securityDialogActions}>
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
                   <ActionButton variant="danger" data-dialog-initial-focus loading={disableMutation.isPending} onClick={() => disableMutation.mutate()}>{disableMutation.isPending ? "끄는 중" : "2단계 인증 끄기"}</ActionButton>
@@ -320,7 +320,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
               <form className={settingsStyles.securityDialogForm} onSubmit={(event: FormEvent) => { event.preventDefault(); if (passkeyName.trim()) passkeyMutation.mutate(); }}>
                 <p className={settingsStyles.securityDialogCopy}>이 기기를 구분할 수 있는 이름을 입력한 뒤 브라우저의 안내에 따라 등록하세요.</p>
                 <FormField label="패스키 이름">{(controlId) => <TextInput autoComplete="off" id={controlId} maxLength={80} name="passkey-name" onChange={(event) => setPasskeyName(event.target.value)} placeholder="예: 내 노트북" value={passkeyName} />}</FormField>
-                {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
+                <FormError message={passkeyMutation.error?.message} />
                 <div className={settingsStyles.securityDialogActions}>
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
                   <ActionButton variant="primary" disabled={!passkeyName.trim()} loading={passkeyMutation.isPending} type="submit">{passkeyMutation.isPending ? "등록하는 중" : "패스키 등록"}</ActionButton>
@@ -331,7 +331,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
             {dialog.kind === "passkey-delete" && (
               <div className={settingsStyles.securityDialogForm}>
                 <p className={settingsStyles.securityDialogCopy}><strong>{dialog.passkey.name}</strong> 패스키를 삭제하면 이 패스키로 더 이상 로그인할 수 없습니다.</p>
-                {passkeyDeleteMutation.error && <Notice state="error">{passkeyDeleteMutation.error.message}</Notice>}
+                <FormError message={passkeyDeleteMutation.error?.message} />
                 <div className={settingsStyles.securityDialogActions}>
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
                   <ActionButton variant="danger" data-dialog-initial-focus loading={passkeyDeleteMutation.isPending} onClick={() => passkeyDeleteMutation.mutate(dialog.passkey)}>{passkeyDeleteMutation.isPending ? "삭제하는 중" : "패스키 삭제"}</ActionButton>

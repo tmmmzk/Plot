@@ -4,7 +4,7 @@ import { type FormEvent, useState } from "react";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { enterSecuritySudo, enterSecuritySudoWithPasskey, getSecurityStatus } from "../../../api/security";
 import type { SecurityStatus } from "../../../types/auth";
-import { ActionButton, FormField, Notice, SegmentedControl, TextInput } from "../../../components/ui";
+import { ActionButton, FormError, FormField, Notice, SegmentedControl, TextInput } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryKeys";
 import settingsStyles from "../settings.module.css";
 
@@ -86,7 +86,7 @@ export function SecurityReauthDialog({
                 </div>
               )}
             </div>
-            {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
+            <FormError message={mutation.error?.message} />
             <div className={settingsStyles.securityDialogActions}>
               <ActionButton data-dialog-close type="button">취소</ActionButton>
               <ActionButton variant="primary" disabled={method === "credentials" && (!password || Boolean(status?.totp_enabled && !code))} loading={mutation.isPending} type="submit">
