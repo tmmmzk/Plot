@@ -15,7 +15,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import settingsStyles from "./settings.module.css";
 
-export function DataSettings() {
+export function DataSettings({ isStaff }: { isStaff: boolean }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [cacheDeleteConfirmOpen, setCacheDeleteConfirmOpen] = useState(false);
@@ -118,8 +118,8 @@ export function DataSettings() {
               저장됩니다.
             </p>
             <p>
-              삭제해도 라이브러리 작품용으로 서버에 보관된 이미지는 유지됩니다. 서버의 공용 임시 이미지 캐시는 관리자
-              계정에서만 함께 삭제됩니다.
+              삭제해도 라이브러리 작품용으로 서버에 보관된 이미지는 유지됩니다.
+              {isStaff && " 관리자 계정에서는 서버의 공용 임시 이미지 캐시도 함께 삭제됩니다."}
             </p>
           </div>
           <ActionButton

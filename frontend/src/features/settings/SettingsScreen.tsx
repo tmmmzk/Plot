@@ -68,7 +68,7 @@ export function SettingsScreen({
               <NotificationSettingsPanel />
             </Suspense>
           )}
-          {activeTab === "data" && <DataSettings />}
+          {activeTab === "data" && <DataSettings isStaff={user.is_staff} />}
           {activeTab === "users" && user.is_staff && (
             <Suspense fallback={<LoadingState label="사용자 관리 화면을 불러오는 중입니다" />}>
               <AdminUsersPanel currentUser={user} />

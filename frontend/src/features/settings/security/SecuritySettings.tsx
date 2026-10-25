@@ -225,7 +225,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
 
       <SettingsSection
         className={settingsStyles.securitySettings}
-        description="지문, 얼굴 인식 또는 기기 잠금으로 비밀번호 없이 로그인합니다. 운영 환경에서는 HTTPS가 필요합니다."
+        description="지문, 얼굴 인식 또는 기기 잠금으로 비밀번호 없이 로그인합니다."
         headingActions={(
           <ActionButton variant="primary" disabled={securityQuery.isLoading} onClick={() => requestAction({ kind: "passkey-add" })} size="compact">
             패스키 추가
