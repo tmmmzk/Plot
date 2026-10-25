@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from datetime import date
 from typing import Any
 
@@ -13,6 +12,7 @@ from ..models import MediaItem, ReleaseEvent
 from ..release_dates import date_only_fields
 from ..release_store import persist_release_definitions
 from ..release_types import ReleaseDefinition, TMDB_SOURCE, ReleaseScheduleError, ReleaseSyncResult
+from .values import date_from_iso_value, positive_int
 
 class _RejectedCredentials(Exception):
     pass
@@ -113,8 +113,8 @@ def _tmdb_movie_events(item: MediaItem, detail: dict[str, Any], locale: str) -> 
     type_priority = (3, 2, 4, 5, 6, 1)
     parsed_candidates: list[tuple[int, date]] = []
     for release in country_releases:
-        release_date = _date_from_iso_value(release.get("release_date"))
-        release_type = _positive_int(release.get("type"))
+        release_date = date_from_iso_value(release.get("release_date"))
+        release_type = positive_int(release.get("type"))
         if release_date is not None and release_type is not None:
             parsed_candidates.append((release_type, release_date))
 
@@ -133,7 +133,7 @@ def _tmdb_movie_events(item: MediaItem, detail: dict[str, Any], locale: str) -> 
                 break
 
     if selected is None:
-        fallback = _date_from_iso_value(detail.get("release_date"))
+        fallback = date_from_iso_value(detail.get("release_date"))
         if fallback is None:
             return []
         selected = (0, fallback)
@@ -171,15 +171,15 @@ def _tmdb_tv_events(
     headers: dict[str, str],
 ) -> list[ReleaseDefinition]:
     next_episode = detail.get("next_episode_to_air") if isinstance(detail.get("next_episode_to_air"), dict) else {}
-    season_number = _positive_int(next_episode.get("season_number"))
+    season_number = positive_int(next_episode.get("season_number"))
     if season_number is None:
         future_seasons = []
         today = timezone.localdate()
         for season in detail.get("seasons", []):
             if not isinstance(season, dict):
                 continue
-            candidate_number = _positive_int(season.get("season_number"))
-            candidate_date = _date_from_iso_value(season.get("air_date"))
+            candidate_number = positive_int(season.get("season_number"))
+            candidate_date = date_from_iso_value(season.get("air_date"))
             if candidate_number and candidate_date and candidate_date >= today:
                 future_seasons.append((candidate_date, candidate_number))
         if future_seasons:
@@ -200,12 +200,12 @@ def _tmdb_tv_events(
     for episode in season_detail.get("episodes", []):
         if not isinstance(episode, dict):
             continue
-        air_date = _date_from_iso_value(episode.get("air_date"))
-        episode_number = _positive_int(episode.get("episode_number"))
-        episode_season = _positive_int(episode.get("season_number")) or season_number
+        air_date = date_from_iso_value(episode.get("air_date"))
+        episode_number = positive_int(episode.get("episode_number"))
+        episode_season = positive_int(episode.get("season_number")) or season_number
         if air_date is None or episode_number is None:
             continue
-        episode_id = _positive_int(episode.get("id"))
+        episode_id = positive_int(episode.get("id"))
         stable_id = str(episode_id or f"{item.primary_provider_id}:s{episode_season}:e{episode_number}")
         name = str(episode.get("name") or "").strip()
         definitions.append(
@@ -221,27 +221,6 @@ def _tmdb_tv_events(
     return definitions
 
 
-def _date_from_iso_value(value: Any) -> date | None:
-    text = str(value or "").strip()
-    match = re.match(r"^(\d{4}-\d{2}-\d{2})", text)
-    if not match:
-        return None
-    try:
-        return date.fromisoformat(match.group(1))
-    except ValueError:
-        return None
-
-
 def _locale_region(locale: str) -> str:
     parts = locale.replace("_", "-").split("-")
     return parts[-1].upper() if len(parts) > 1 and len(parts[-1]) == 2 else "US"
-
-
-def _positive_int(value: Any) -> int | None:
-    if isinstance(value, bool):
-        return None
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if parsed > 0 else None

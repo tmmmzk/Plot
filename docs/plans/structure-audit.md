@@ -70,7 +70,6 @@
 | --- | --- |
 | 옛 설치 지원 코드 | 호환용 재수출(`api/index.ts`, `types.ts`, `lib/media.ts`)은 외부 소비자가 없어 2026-10-25에 지웠다. 옛 URL·service worker 정리 코드는 기존 설치 지원 용도라 일괄 삭제하지 않는다 |
 | route 간 helper import | `api_routes/lists.py`가 `artwork.py`에서 CSRF·focus 스키마와 검증을 가져온다. CSRF는 `core/api_common.py`를 직접 쓰고, 실제로 공유하는 focus 검증만 알맞은 모듈로 옮긴다. route마다 service를 의무로 만들 필요는 없다 |
-| 비공개 이름의 공유 함수 | `serializers.py`가 artwork의 `_entry_artwork`·`_resolved_artwork`를, ICS가 serializer의 `_deduplicate_release_events`를, `core/home_sections.py`가 백업 검증의 `_uuid`를 쓴다. 공유할 함수의 이름과 소유권을 명시한다 |
 | 조밀한 코드 표기 | `detailMetadata.ts`처럼 한 줄에 조건·반복·할당이 몰린 곳은 그 로직을 고칠 때 풀어 쓴다. 저장소 전체 포맷 변경과 기능 수정을 섞지 않는다 |
 | 큰 UI·CSS 파일 | `AdminUsers.tsx`, `AuthPosterSettings.tsx`, `CharacterSection.tsx`, `settings.css` 등은 크지만 크기 자체가 결함은 아니다. 독립된 폼이나 상태 전이를 고칠 때만 떼고, CSS는 소유권 충돌이 확인된 선택자만 나눈다 |
 

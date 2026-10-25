@@ -12,9 +12,10 @@ from apps.providers.http_client import client
 from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchError
 from ..models import MediaItem, ReleaseEvent
-from ..release_dates import _date_only_datetime, date_only_fields
+from ..release_dates import date_only_datetime, date_only_fields
 from ..release_store import persist_release_definitions
 from ..release_types import IGDB_SOURCE, ReleaseDefinition, ReleaseScheduleError, ReleaseSyncResult
+from .values import positive_int
 
 IGDB_RELEASE_PAGE_SIZE = 500
 IGDB_MAX_RELEASE_PAGES = 10
@@ -87,7 +88,7 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
         if not isinstance(row, dict) or not _is_exact_igdb_date(row):
             continue
         game_id = _reference_id(row.get("game"))
-        timestamp = _positive_int(row.get("date"))
+        timestamp = positive_int(row.get("date"))
         status = row.get("status") if isinstance(row.get("status"), dict) else {}
         if str(status.get("name") or "").casefold() in {"cancelled", "canceled"}:
             continue
@@ -125,7 +126,7 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
             })
         saved, removed = persist_release_definitions(
             item, IGDB_SOURCE, definitions, refreshed_at,
-            reconcile_since=_date_only_datetime(cutoff_date),
+            reconcile_since=date_only_datetime(cutoff_date),
         )
         event_count += saved
         removed_event_count += removed
@@ -133,22 +134,12 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     return ReleaseSyncResult(len(items_by_provider_id), event_count, removed_event_count, refreshed_at)
 
 
-def _positive_int(value: Any) -> int | None:
-    if isinstance(value, bool):
-        return None
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if parsed > 0 else None
-
-
 def _reference_id(value: Any) -> int | None:
-    return _positive_int(value.get("id")) if isinstance(value, dict) else _positive_int(value)
+    return positive_int(value.get("id")) if isinstance(value, dict) else positive_int(value)
 
 
 def _is_exact_igdb_date(value: dict[str, Any]) -> bool:
-    if _positive_int(value.get("d")) is not None:
+    if positive_int(value.get("d")) is not None:
         return True
     try:
         return int(value.get("date_format")) == 0

@@ -85,15 +85,15 @@ class StoredImage:
     stale: bool = False
 
 
-def _source_digest(source_url: str) -> str:
+def source_digest(source_url: str) -> str:
     return hashlib.sha256(source_url.encode("utf-8")).hexdigest()
 
 
 def source_revision(source_url: str) -> str:
-    return _source_digest(source_url)[:20] if source_url else ""
+    return source_digest(source_url)[:20] if source_url else ""
 
 
-def _image_signer() -> signing.Signer:
+def image_signer() -> signing.Signer:
     return signing.Signer(salt=IMAGE_SIGNING_SALT)
 
 
@@ -107,7 +107,7 @@ def public_image_url(source_url: Any) -> str:
         source = normalize_remote_image_url(source)
     except ImageSourceError:
         return ""
-    token = _image_signer().sign_object(source, compress=True)
+    token = image_signer().sign_object(source, compress=True)
     return f"{IMAGE_PROXY_PREFIX}{token}"
 
 
@@ -145,7 +145,7 @@ def unwrap_proxy_image_url(value: str) -> str:
         return source
     token = path.removeprefix(IMAGE_PROXY_PREFIX)
     try:
-        decoded = _image_signer().unsign_object(token)
+        decoded = image_signer().unsign_object(token)
     except signing.BadSignature:
         return ""
     return decoded.strip() if isinstance(decoded, str) else ""
@@ -300,7 +300,7 @@ def _get_upstream_client() -> httpx.Client:
     return _upstream_client
 
 
-def _download_remote_image(source_url: str) -> DownloadedImage:
+def download_remote_image(source_url: str) -> DownloadedImage:
     source = normalize_remote_image_url(source_url)
     timeout_seconds = settings.PLOT_IMAGE_DOWNLOAD_TIMEOUT_SECONDS
     timeout = httpx.Timeout(timeout_seconds, connect=min(timeout_seconds, 5))

@@ -8,7 +8,7 @@ from apps.providers.titles import original_title
 from apps.providers.publication import MISSING, publication_date
 
 from apps.providers.adapters.igdb import fetch_igdb_token
-from apps.providers.adapters.tmdb import _tmdb_auth
+from apps.providers.adapters.tmdb import tmdb_auth
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.http_client import client
 from apps.providers.search import fetch_provider_detail
@@ -110,7 +110,7 @@ def fetch_tmdb_structure(
     if not detail:
         return empty_structure(provider.provider_key)
 
-    headers, auth_params = _tmdb_auth(provider)
+    headers, auth_params = tmdb_auth(provider)
     locale = str(provider.settings.get("locale", "ko-KR"))
     if media_type == "movie":
         collection = detail.get("belongs_to_collection")

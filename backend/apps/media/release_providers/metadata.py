@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.utils import timezone
 
 from ..models import MediaItem, ReleaseEvent
-from ..release_dates import _exact_release_date, date_only_fields
+from ..release_dates import exact_release_date, date_only_fields
 from ..release_store import persist_release_definitions
 from ..release_types import METADATA_SOURCE, ReleaseDefinition, ReleaseSyncResult
 
@@ -31,7 +31,7 @@ def sync_metadata_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     }
     for item in unique_media.values():
         source = item.primary_provider or METADATA_SOURCE
-        release_date = _exact_release_date(item)
+        release_date = exact_release_date(item)
         definitions: list[ReleaseDefinition] = []
         if release_date is not None:
             definitions.append({

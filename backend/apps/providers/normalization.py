@@ -214,7 +214,7 @@ def language_code(value: Any, provider_codes: dict[str, str] | None = None) -> s
     return code if re.fullmatch(r"[a-z]{2,3}", code) and code not in NO_LANGUAGE else ""
 
 
-def _split_people(value: Any) -> list[str]:
+def split_people(value: Any) -> list[str]:
     if isinstance(value, list):
         return string_list(value)
     if not isinstance(value, str):

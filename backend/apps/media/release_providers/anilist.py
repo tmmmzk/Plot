@@ -11,8 +11,9 @@ from django.utils import timezone
 from apps.providers.http_client import client
 from apps.providers.models import ProviderConfig
 from ..models import MediaItem, ReleaseEvent
-from ..release_store import _mark_schedule_refreshed
+from ..release_store import mark_schedule_refreshed
 from ..release_types import ANILIST_SOURCE, ReleaseScheduleError, ReleaseSyncResult
+from .values import positive_int
 
 ANILIST_BATCH_SIZE = 50
 ANILIST_MAX_AIRING_PAGES = 20
@@ -61,14 +62,14 @@ def sync_anilist_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     with transaction.atomic():
         for provider_id, item in provider_ids.items():
             media_schedule = schedules.get(provider_id, {"episodes": None, "nodes": []})
-            total_episodes = _positive_int(media_schedule.get("episodes"))
+            total_episodes = positive_int(media_schedule.get("episodes"))
             schedule_by_episode: dict[int, dict[str, int]] = {}
             for node in media_schedule.get("nodes", []):
                 if not isinstance(node, dict):
                     continue
-                episode = _positive_int(node.get("episode"))
-                airing_at = _positive_int(node.get("airingAt"))
-                source_event_id = _positive_int(node.get("id"))
+                episode = positive_int(node.get("episode"))
+                airing_at = positive_int(node.get("airingAt"))
+                source_event_id = positive_int(node.get("id"))
                 if not episode or not airing_at or not source_event_id:
                     continue
                 if total_episodes and episode > total_episodes:
@@ -139,7 +140,7 @@ def sync_anilist_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                             "source_event_id", "label", "precision", "airs_at", "release_date", "updated_at",
                         ])
                 event_count += 1
-            _mark_schedule_refreshed(item, ANILIST_SOURCE, refreshed_at)
+            mark_schedule_refreshed(item, ANILIST_SOURCE, refreshed_at)
 
     return ReleaseSyncResult(
         media_count=len(unique_media),
@@ -185,7 +186,7 @@ def fetch_anilist_airing_schedules(provider_ids: list[int]) -> dict[int, dict[st
                 for media_node in media_nodes:
                     if not isinstance(media_node, dict):
                         continue
-                    provider_id = _positive_int(media_node.get("id"))
+                    provider_id = positive_int(media_node.get("id"))
                     if provider_id not in schedules:
                         continue
                     schedules[provider_id]["episodes"] = media_node.get("episodes")
@@ -209,13 +210,3 @@ def fetch_anilist_airing_schedules(provider_ids: list[int]) -> dict[int, dict[st
         raise ReleaseScheduleError("AniList 방영 일정을 불러오지 못했습니다") from exc
 
     raise ReleaseScheduleError("AniList 방영 일정 페이지가 너무 많습니다")
-
-
-def _positive_int(value: Any) -> int | None:
-    if isinstance(value, bool):
-        return None
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if parsed > 0 else None

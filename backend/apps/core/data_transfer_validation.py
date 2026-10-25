@@ -57,12 +57,12 @@ class BackupDocument:
     media_lists: list[Any]
 
 
-def _mapping(value: Any, label: str) -> dict[str, Any]:
+def backup_mapping(value: Any, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise HttpError(400, f"{label} 형식이 올바르지 않습니다")
     return value
 
-def _list_kind_and_rules(item: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+def backup_list_kind_and_rules(item: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     kind = item.get("kind", "manual")
     if kind == "manual":
         return kind, {}
@@ -74,12 +74,12 @@ def _list_kind_and_rules(item: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         raise HttpError(400, f"스마트 리스트 조건이 올바르지 않습니다: {exc}") from exc
 
 
-def _list(value: Any, label: str, *, maximum: int) -> list[Any]:
+def backup_list(value: Any, label: str, *, maximum: int) -> list[Any]:
     if not isinstance(value, list) or len(value) > maximum:
         raise HttpError(400, f"{label} 형식이나 개수가 올바르지 않습니다")
     return value
 
-def _string(value: Any, label: str, *, maximum: int, required: bool = False) -> str:
+def backup_string(value: Any, label: str, *, maximum: int, required: bool = False) -> str:
     if value is None:
         value = ""
     if not isinstance(value, str):
@@ -89,7 +89,7 @@ def _string(value: Any, label: str, *, maximum: int, required: bool = False) -> 
         raise HttpError(400, f"{label} 값이 올바르지 않습니다")
     return value
 
-def _integer(value: Any, label: str, *, minimum: int = 0, optional: bool = False) -> int | None:
+def backup_integer(value: Any, label: str, *, minimum: int = 0, optional: bool = False) -> int | None:
     if value is None and optional:
         return None
     if isinstance(value, bool) or not isinstance(value, int):
@@ -98,7 +98,7 @@ def _integer(value: Any, label: str, *, minimum: int = 0, optional: bool = False
         raise HttpError(400, f"{label} 값이 올바르지 않습니다")
     return value
 
-def _decimal(value: Any, label: str, *, optional: bool = False) -> Decimal | None:
+def backup_decimal(value: Any, label: str, *, optional: bool = False) -> Decimal | None:
     if value is None and optional:
         return None
     if isinstance(value, bool):
@@ -111,12 +111,12 @@ def _decimal(value: Any, label: str, *, optional: bool = False) -> Decimal | Non
         raise HttpError(400, f"{label} 값이 올바르지 않습니다")
     return parsed
 
-def _boolean(value: Any, label: str) -> bool:
+def backup_boolean(value: Any, label: str) -> bool:
     if not isinstance(value, bool):
         raise HttpError(400, f"{label} 값이 올바르지 않습니다")
     return value
 
-def _date(value: Any, label: str):
+def backup_date(value: Any, label: str):
     if value is None or value == "":
         return None
     try:
@@ -127,7 +127,7 @@ def _date(value: Any, label: str):
         raise HttpError(400, f"{label} 값이 올바르지 않습니다")
     return parsed
 
-def _datetime(value: Any, label: str):
+def backup_datetime(value: Any, label: str):
     if value is None or value == "":
         return None
     try:
@@ -140,7 +140,7 @@ def _datetime(value: Any, label: str):
         parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
     return parsed
 
-def _uuid(value: Any, label: str) -> uuid.UUID | None:
+def backup_uuid(value: Any, label: str) -> uuid.UUID | None:
     if value is None or value == "":
         return None
     if not isinstance(value, str):
@@ -161,8 +161,8 @@ def _checked(label: str, rule, *args):
 
 def backup_tracking_key(item: dict[str, Any]) -> tuple[int | None, int]:
     """Season number and playthrough of a backup record. Season 0 holds specials, as in the app."""
-    season_number = _integer(item.get("season_number"), "시즌 번호", minimum=0, optional=True)
-    playthrough = _integer(item.get("playthrough", 1), "회차", minimum=1)
+    season_number = backup_integer(item.get("season_number"), "시즌 번호", minimum=0, optional=True)
+    playthrough = backup_integer(item.get("playthrough", 1), "회차", minimum=1)
     return season_number, playthrough
 
 
@@ -175,28 +175,28 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
     Automatic dates and activity events are not applied, so a restore keeps the recorded
     history as it was.
     """
-    status = _string(item.get("status"), "상태", maximum=20, required=True)
+    status = backup_string(item.get("status"), "상태", maximum=20, required=True)
     if status not in TrackingEntry.Status.values:
         raise HttpError(400, "기록 상태가 올바르지 않습니다")
-    total = _checked("전체 분량", normalize_total, _integer(item.get("total"), "전체 분량", minimum=0, optional=True))
-    score = _decimal(item.get("score"), "평점", optional=True)
+    total = _checked("전체 분량", normalize_total, backup_integer(item.get("total"), "전체 분량", minimum=0, optional=True))
+    score = backup_decimal(item.get("score"), "평점", optional=True)
     # Kept only as data: nothing reads it any more, so any count the database holds restores.
-    repeats = _integer(item.get("repeats", 1), "반복 횟수", minimum=0)
-    progress = _decimal(item.get("progress", 0), "진행도")
+    repeats = backup_integer(item.get("repeats", 1), "반복 횟수", minimum=0)
+    progress = backup_decimal(item.get("progress", 0), "진행도")
     if status == TrackingEntry.Status.COMPLETED and total is not None:
         # Same as apply_status_invariants: a completed record has covered its whole total.
         progress = Decimal(total)
-    started_on_unknown = _boolean(item.get("started_on_unknown", False), "시작 날짜 상태")
-    finished_on_unknown = _boolean(item.get("finished_on_unknown", False), "종료 날짜 상태")
+    started_on_unknown = backup_boolean(item.get("started_on_unknown", False), "시작 날짜 상태")
+    finished_on_unknown = backup_boolean(item.get("finished_on_unknown", False), "종료 날짜 상태")
     # Same as saving a record: a date marked unknown holds no date.
-    started_on = None if started_on_unknown else _date(item.get("started_on"), "시작 날짜")
-    finished_on = None if finished_on_unknown else _date(item.get("finished_on"), "종료 날짜")
+    started_on = None if started_on_unknown else backup_date(item.get("started_on"), "시작 날짜")
+    finished_on = None if finished_on_unknown else backup_date(item.get("finished_on"), "종료 날짜")
     _checked("시작 날짜와 종료 날짜", validate_date_range, started_on, finished_on)
     return {
         "status": status,
-        "library_category": _string(item.get("library_category"), "보관 분류", maximum=20),
-        "season_title": _string(item.get("season_title"), "시즌 제목", maximum=255),
-        "season_poster_url": _string(item.get("season_poster_url"), "시즌 포스터 주소", maximum=2048),
+        "library_category": backup_string(item.get("library_category"), "보관 분류", maximum=20),
+        "season_title": backup_string(item.get("season_title"), "시즌 제목", maximum=255),
+        "season_poster_url": backup_string(item.get("season_poster_url"), "시즌 포스터 주소", maximum=2048),
         "total": total,
         "progress": _checked("진행도", normalize_progress, progress, total),
         "score": None if score is None else _checked("평점", normalize_score, float(score)),
@@ -205,7 +205,7 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
         "finished_on": finished_on,
         "started_on_unknown": started_on_unknown,
         "finished_on_unknown": finished_on_unknown,
-        "notes": _checked("메모", normalize_notes, _string(item.get("notes"), "메모", maximum=1_000_000)),
+        "notes": _checked("메모", normalize_notes, backup_string(item.get("notes"), "메모", maximum=1_000_000)),
     }
 
 
@@ -219,9 +219,9 @@ def backup_event(event: Any) -> tuple[str, dict[str, Any]]:
     A change's values are plain ones, as responses give them; a progress change's are what
     `progress_change_value` makes of them, as activity queries compare them. Everything else is kept as it is.
     """
-    event = _mapping(event, "활동 기록")
-    payload = dict(_mapping(event.get("payload", {}), "활동 기록 내용"))
-    kind = _string(event.get("kind"), "활동 종류", maximum=80, required=True)
+    event = backup_mapping(event, "활동 기록")
+    payload = dict(backup_mapping(event.get("payload", {}), "활동 기록 내용"))
+    kind = backup_string(event.get("kind"), "활동 종류", maximum=80, required=True)
     if kind != "created" and not all(_plain(payload.get(key)) for key in ("from", "to")):
         raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
     if kind == "progress_changed":
@@ -231,7 +231,7 @@ def backup_event(event: Any) -> tuple[str, dict[str, Any]]:
 
 def validate_backup_document(payload: Any) -> BackupDocument:
     """Validate file shape and cross-record references before any database write."""
-    root = _mapping(payload, "백업 파일")
+    root = backup_mapping(payload, "백업 파일")
     version = root.get("version")
     if (
         root.get("format") != CURRENT_BACKUP_FORMAT.name
@@ -241,24 +241,24 @@ def validate_backup_document(payload: Any) -> BackupDocument:
     ):
         raise HttpError(400, "지원하지 않는 백업 파일입니다")
 
-    media = _list(root.get("media"), "작품 데이터", maximum=MAX_MEDIA_ITEMS)
-    trackings = _list(root.get("trackings"), "기록 데이터", maximum=MAX_TRACKING_ENTRIES)
-    media_lists = _list(root.get("lists", []), "리스트 데이터", maximum=MAX_MEDIA_LISTS)
-    preferences = _mapping(root.get("preferences", {}), "설정 데이터")
+    media = backup_list(root.get("media"), "작품 데이터", maximum=MAX_MEDIA_ITEMS)
+    trackings = backup_list(root.get("trackings"), "기록 데이터", maximum=MAX_TRACKING_ENTRIES)
+    media_lists = backup_list(root.get("lists", []), "리스트 데이터", maximum=MAX_MEDIA_LISTS)
+    preferences = backup_mapping(root.get("preferences", {}), "설정 데이터")
 
     converted_media = []
     media_refs: set[str] = set()
     for raw_media in media:
-        item = _mapping(raw_media, "작품")
-        ref = _string(item.get("ref"), "작품 참조", maximum=80, required=True)
+        item = backup_mapping(raw_media, "작품")
+        ref = backup_string(item.get("ref"), "작품 참조", maximum=80, required=True)
         if ref in media_refs:
             raise HttpError(400, "작품 참조가 중복되었습니다")
         media_refs.add(ref)
-        _datetime(item.get("created_at"), "작품 생성 시각")
-        _datetime(item.get("updated_at"), "작품 수정 시각")
-        _list(item.get("external_ids", []), "외부 ID", maximum=500)
-        metadata = _mapping(item.get("metadata", {}), "작품 부가 정보")
-        original_title = _string(item.get("original_title"), "원제", maximum=255)
+        backup_datetime(item.get("created_at"), "작품 생성 시각")
+        backup_datetime(item.get("updated_at"), "작품 수정 시각")
+        backup_list(item.get("external_ids", []), "외부 ID", maximum=500)
+        metadata = backup_mapping(item.get("metadata", {}), "작품 부가 정보")
+        original_title = backup_string(item.get("original_title"), "원제", maximum=255)
         try:
             metadata = migrate_credits(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
             metadata = migrate_contributors(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
@@ -274,8 +274,8 @@ def validate_backup_document(payload: Any) -> BackupDocument:
 
     tracking_keys: set[tuple[str, int | None, int]] = set()
     for raw_tracking in trackings:
-        item = _mapping(raw_tracking, "기록")
-        media_ref = _string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
+        item = backup_mapping(raw_tracking, "기록")
+        media_ref = backup_string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
         if media_ref not in media_refs:
             raise HttpError(400, "기록이 존재하지 않는 작품을 참조합니다")
         season, playthrough = backup_tracking_key(item)
@@ -284,34 +284,34 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             raise HttpError(400, "같은 작품과 회차 기록이 중복되었습니다")
         tracking_keys.add(key)
         backup_tracking_values(item)
-        _datetime(item.get("created_at"), "기록 생성 시각")
-        _datetime(item.get("updated_at"), "기록 수정 시각")
-        watches = _list(item.get("episode_watches", []), "에피소드 기록", maximum=MAX_CHILD_RECORDS)
-        events = _list(item.get("events", []), "활동 기록", maximum=MAX_CHILD_RECORDS)
+        backup_datetime(item.get("created_at"), "기록 생성 시각")
+        backup_datetime(item.get("updated_at"), "기록 수정 시각")
+        watches = backup_list(item.get("episode_watches", []), "에피소드 기록", maximum=MAX_CHILD_RECORDS)
+        events = backup_list(item.get("events", []), "활동 기록", maximum=MAX_CHILD_RECORDS)
         for raw_watch in watches:
-            watch = _mapping(raw_watch, "에피소드 기록")
-            watched_at_unknown = _boolean(watch.get("watched_at_unknown", False), "시청 날짜 상태")
-            watched_at = _datetime(watch.get("watched_at"), "시청 시각")
+            watch = backup_mapping(raw_watch, "에피소드 기록")
+            watched_at_unknown = backup_boolean(watch.get("watched_at_unknown", False), "시청 날짜 상태")
+            watched_at = backup_datetime(watch.get("watched_at"), "시청 시각")
             if watched_at_unknown == (watched_at is not None):
                 raise HttpError(400, "에피소드 시청 날짜 상태가 올바르지 않습니다")
             if watched_at is not None:
                 _checked("시청 시각", validate_watched_at, watched_at)
-            _datetime(watch.get("created_at"), "시청 기록 생성 시각")
-            _datetime(watch.get("updated_at"), "시청 기록 수정 시각")
+            backup_datetime(watch.get("created_at"), "시청 기록 생성 시각")
+            backup_datetime(watch.get("updated_at"), "시청 기록 수정 시각")
         for raw_event in events:
             backup_event(raw_event)
-            _datetime(raw_event.get("occurred_at"), "활동 시각")
+            backup_datetime(raw_event.get("occurred_at"), "활동 시각")
 
     for raw_list in media_lists:
-        item = _mapping(raw_list, "리스트")
-        _list_kind_and_rules(item)
-        _uuid(item.get("backup_id"), "리스트 백업 식별자")
-        _datetime(item.get("created_at"), "리스트 생성 시각")
-        _datetime(item.get("updated_at"), "리스트 수정 시각")
+        item = backup_mapping(raw_list, "리스트")
+        backup_list_kind_and_rules(item)
+        backup_uuid(item.get("backup_id"), "리스트 백업 식별자")
+        backup_datetime(item.get("created_at"), "리스트 생성 시각")
+        backup_datetime(item.get("updated_at"), "리스트 수정 시각")
         seen: set[str] = set()
-        for raw_list_item in _list(item.get("items", []), "리스트 작품", maximum=MAX_MEDIA_LIST_ITEMS):
-            list_item = _mapping(raw_list_item, "리스트 작품")
-            media_ref = _string(list_item.get("media_ref"), "리스트 작품 참조", maximum=80, required=True)
+        for raw_list_item in backup_list(item.get("items", []), "리스트 작품", maximum=MAX_MEDIA_LIST_ITEMS):
+            list_item = backup_mapping(raw_list_item, "리스트 작품")
+            media_ref = backup_string(list_item.get("media_ref"), "리스트 작품 참조", maximum=80, required=True)
             if media_ref not in media_refs:
                 raise HttpError(400, "리스트가 존재하지 않는 작품을 참조합니다")
             if media_ref in seen:

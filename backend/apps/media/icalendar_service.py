@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
+from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -11,7 +12,6 @@ from icalendar import Calendar, Event
 from .models import ReleaseEvent
 from .release_dates import release_day
 from .releases import latest_schedule_entries
-from .serializers import _deduplicate_release_events
 
 
 def valid_zone(name: str) -> ZoneInfo:
@@ -48,6 +48,35 @@ def _description(event: ReleaseEvent) -> str:
     details = [event.label] if event.label else []
     details.append(f"제공자: {event.source}")
     return "\n".join(details)
+
+
+def _deduplicate_release_events(events: list[ReleaseEvent]) -> list[ReleaseEvent]:
+    selected: dict[tuple[Any, ...], ReleaseEvent] = {}
+    for event in events:
+        if event.kind == ReleaseEvent.Kind.EPISODE:
+            key = (
+                event.media_id,
+                event.source,
+                event.kind,
+                event.season_number,
+                event.episode_number,
+            )
+        else:
+            key = ("event", event.id)
+        previous = selected.get(key)
+        if previous is None or (event.updated_at, event.id) > (previous.updated_at, previous.id):
+            selected[key] = event
+
+    return sorted(
+        selected.values(),
+        key=lambda event: (
+            event.airs_at,
+            event.media.title,
+            event.season_number if event.season_number is not None else -1,
+            event.episode_number if event.episode_number is not None else -1,
+            event.id,
+        ),
+    )
 
 
 def events_for_range(entries, start: date, end: date, zone: ZoneInfo) -> list[ReleaseEvent]:

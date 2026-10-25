@@ -22,11 +22,11 @@ def exact_date(value: str) -> date | None:
         return None
 
 
-def _exact_release_date(media: MediaItem) -> date | None:
+def exact_release_date(media: MediaItem) -> date | None:
     return exact_date(media.release_date)
 
 
-def _date_only_datetime(value: date) -> datetime:
+def date_only_datetime(value: date) -> datetime:
     return timezone.make_aware(
         datetime.combine(value, time(hour=DATE_ONLY_HOUR)),
         timezone.get_default_timezone(),
@@ -35,7 +35,7 @@ def _date_only_datetime(value: date) -> datetime:
 
 def date_only_fields(day: date) -> dict:
     """What a date-only event on `day` stores: its day, and 09:00 of it in the server's time zone to sort by."""
-    return {"precision": ReleaseEvent.Precision.DATE, "airs_at": _date_only_datetime(day), "release_date": day}
+    return {"precision": ReleaseEvent.Precision.DATE, "airs_at": date_only_datetime(day), "release_date": day}
 
 
 def release_day(event: ReleaseEvent) -> date | None:

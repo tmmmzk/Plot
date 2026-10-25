@@ -10,8 +10,7 @@ from ..models import MediaItem, ReleaseEvent, ReleaseScheduleSync
 from ..release_dates import date_only_fields
 from ..release_store import schedule_refresh_cutoff
 from ..release_types import ANILIST_SOURCE, TMDB_SOURCE, ReleaseDefinition
-from .anilist import _positive_int
-from .tmdb import _date_from_iso_value
+from .values import date_from_iso_value, positive_int
 
 
 def names_next_episode(provider_key: str, media_type: str) -> bool:
@@ -40,7 +39,7 @@ def next_episode_definition(provider_key: str, media_type: str, detail: dict[str
         node = detail.get("nextAiringEpisode")
         if not isinstance(node, dict):
             return None
-        event_id, episode, airing_at = (_positive_int(node.get(key)) for key in ("id", "episode", "airingAt"))
+        event_id, episode, airing_at = (positive_int(node.get(key)) for key in ("id", "episode", "airingAt"))
         if not event_id or not episode or not airing_at:
             return None
         airs_at = datetime.fromtimestamp(airing_at, tz=UTC)
@@ -60,8 +59,8 @@ def next_episode_definition(provider_key: str, media_type: str, detail: dict[str
         node = detail.get("next_episode_to_air")
         if not isinstance(node, dict):
             return None
-        event_id, season, episode = (_positive_int(node.get(key)) for key in ("id", "season_number", "episode_number"))
-        air_date = _date_from_iso_value(node.get("air_date"))
+        event_id, season, episode = (positive_int(node.get(key)) for key in ("id", "season_number", "episode_number"))
+        air_date = date_from_iso_value(node.get("air_date"))
         if not event_id or not season or not episode or air_date is None or air_date < timezone.localdate():
             return None
         return {

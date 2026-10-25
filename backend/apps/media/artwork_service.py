@@ -13,7 +13,7 @@ from apps.media.image_storage import ensure_custom_artwork_point_color, ensure_m
 from apps.media.details import backdrop_source
 from apps.media.models import MediaItem, TrackingEntry, UserMediaArtwork
 
-_ARTWORK_UNSET = object()
+ARTWORK_UNSET = object()
 
 
 def user_artwork_map(user_id: int, media_ids) -> dict[int, UserMediaArtwork]:
@@ -23,8 +23,8 @@ def user_artwork_map(user_id: int, media_ids) -> dict[int, UserMediaArtwork]:
     }
 
 
-def _entry_artwork(entry: TrackingEntry, artwork):
-    if artwork is not _ARTWORK_UNSET:
+def entry_artwork(entry: TrackingEntry, artwork):
+    if artwork is not ARTWORK_UNSET:
         return artwork
     return UserMediaArtwork.objects.filter(user_id=entry.user_id, media_id=entry.media_id).first()
 
@@ -41,7 +41,7 @@ def stored_media_point_color(media: MediaItem, kind: str, source_url: str) -> st
     return getattr(media, f"{kind}_point_color")
 
 
-def _resolved_artwork(
+def resolved_artwork(
     entry: TrackingEntry,
     source_metadata: dict[str, Any],
     artwork,
@@ -76,8 +76,8 @@ def _resolved_artwork(
     return poster_url, backdrop_url, point_color
 
 
-def ensure_entry_artwork_point_color(entry: TrackingEntry, artwork=_ARTWORK_UNSET):
-    artwork = _entry_artwork(entry, artwork)
+def ensure_entry_artwork_point_color(entry: TrackingEntry, artwork=ARTWORK_UNSET):
+    artwork = entry_artwork(entry, artwork)
     if artwork is not None and artwork.poster_revision:
         ensure_custom_artwork_point_color(artwork, "poster")
     elif entry.media.poster_url:

@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from .credit_types import CompanyContribution, PersonContribution, StoredContributors
-from .normalization import _split_people, clean_text, national_library_credits, string_list, yes24_credits
+from .normalization import split_people, clean_text, national_library_credits, string_list, yes24_credits
 
 CONTRIBUTORS_VERSION = 1
 
@@ -199,7 +199,7 @@ def _named_people(value: Any, path: str, roles: list[str], *, split: bool = Fals
     if split:
         if not isinstance(value, str):
             raise ContributorsParseError(path)
-        names = _split_people(clean_text(value))
+        names = split_people(clean_text(value))
     else:
         if any(not isinstance(item, str) for item in _list(value, path)):
             raise ContributorsParseError(path)
