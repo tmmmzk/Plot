@@ -1,7 +1,7 @@
 import { ProvidersSkeleton } from "./SettingsSkeleton";
 import { faArrowUpRightFromSquare, faChevronDown, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { getSearchSourceOptions, listProviders, updateProvider } from "../../api/providers";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
@@ -223,12 +223,21 @@ function ProviderSettingsRow({
   const detailsId = useId();
   const [locale, setLocale] = useState(currentLocale);
   const [disconnectConfirmOpen, setDisconnectConfirmOpen] = useState(false);
+  const firstCredentialRef = useRef<HTMLInputElement>(null);
+  const [focusCredentials, setFocusCredentials] = useState(false);
   const { showToast } = useToast();
   const updatePending = Boolean(pendingPatch);
   const savePending = Boolean(pendingPatch?.credentials || pendingPatch?.settings);
   const disconnectPending = Boolean(pendingPatch?.clear_credentials);
 
   useEffect(() => setLocale(currentLocale), [currentLocale]);
+  // The disconnect button is gone once the credentials are cleared, so focus moves to where a new key goes,
+  // as soon as the fields are enabled again.
+  useEffect(() => {
+    if (!focusCredentials || updatesDisabled) return;
+    firstCredentialRef.current?.focus();
+    setFocusCredentials(false);
+  }, [focusCredentials, updatesDisabled]);
 
   const changedCredentialCount = credentialFields.filter((field) => credentials[field.key]?.trim()).length;
   const hasCredentialChanges = changedCredentialCount > 0;
@@ -277,6 +286,7 @@ function ProviderSettingsRow({
       await onUpdate({ clear_credentials: true });
       setCredentials({});
       setDisconnectConfirmOpen(false);
+      setFocusCredentials(true);
       showToast(`${provider.display_name} 연결을 해제했습니다`);
     } catch {
       // The shared mutation shows the error, and the dialog stays open to try again.
@@ -353,13 +363,14 @@ function ProviderSettingsRow({
                     {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
                   </div>
                   <div className={providerStyles.credentialFields}>
-                    {credentialFields.map((field) => (
+                    {credentialFields.map((field, index) => (
                       <FormField key={field.key} label={field.label}>
                         {(controlId) => (
                           <TextInput
                             autoComplete="new-password"
                             disabled={updatesDisabled}
                             id={controlId}
+                            ref={index === 0 ? firstCredentialRef : undefined}
                             onChange={(event) => {
                               setCredentials((current) => ({
                                 ...current,
