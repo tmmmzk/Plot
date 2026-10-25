@@ -17,6 +17,16 @@ KOREAN_NAMES = {
     "SF & 판타지": "Sci-Fi & Fantasy", "전쟁 & 정치": "War & Politics",
 }
 
+# The library's names for TMDB's English ones, as apps.media.media_summary.TMDB_GENRE_LABELS_KO gives them.
+KOREAN_LABELS = {
+    "Action": ("액션",), "Adventure": ("모험",), "Animation": ("애니메이션",), "Comedy": ("코미디",), "Crime": ("범죄",),
+    "Documentary": ("다큐멘터리",), "Drama": ("드라마",), "Family": ("가족",), "Fantasy": ("판타지",), "History": ("역사",),
+    "Horror": ("공포",), "Music": ("음악",), "Mystery": ("미스터리",), "Romance": ("로맨스",), "Science Fiction": ("SF",),
+    "TV Movie": ("TV 영화",), "Thriller": ("스릴러",), "War": ("전쟁",), "Western": ("서부",),
+    "Action & Adventure": ("액션", "모험"), "Kids": ("키즈",), "News": ("뉴스",), "Reality": ("리얼리티",),
+    "Sci-Fi & Fantasy": ("SF", "판타지"), "Soap": ("연속극",), "Talk": ("토크",), "War & Politics": ("전쟁", "정치"),
+}
+
 
 def _english(genres, raw_genres):
     if isinstance(raw_genres, list) and raw_genres and all(isinstance(item, dict) and item.get("id") in TMDB_GENRES for item in raw_genres):
@@ -48,6 +58,26 @@ def store_tmdb_genres_in_english(apps, schema_editor):
     MediaItem.objects.bulk_update(batch, ["metadata"])
 
 
+def translate_smart_list_genres(apps, schema_editor):
+    """A server that fetched TMDB in English saved genre conditions in its English names; the library now names
+    them in Korean. English names come only from TMDB, as AniList's and IGDB's were already Korean."""
+    MediaList = apps.get_model("media", "MediaList")
+    for media_list in MediaList.objects.exclude(rules={}).only("id", "rules"):
+        rules = media_list.rules if isinstance(media_list.rules, dict) else {}
+        conditions = rules.get("conditions") if isinstance(rules.get("conditions"), list) else []
+        changed = False
+        for condition in conditions:
+            values = condition.get("values") if isinstance(condition, dict) and condition.get("field") == "genre" else None
+            if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+                continue
+            translated = list(dict.fromkeys(label for value in values for label in KOREAN_LABELS.get(value, (value,))))
+            if translated != values:
+                condition["values"] = translated
+                changed = True
+        if changed:
+            MediaList.objects.filter(pk=media_list.pk).update(rules=rules)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -56,4 +86,5 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.RunPython(store_tmdb_genres_in_english, migrations.RunPython.noop),
+        migrations.RunPython(translate_smart_list_genres, migrations.RunPython.noop),
     ]

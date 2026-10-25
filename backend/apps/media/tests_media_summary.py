@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from io import StringIO
 from unittest.mock import patch
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import DatabaseError, close_old_connections, connection, transaction
@@ -135,6 +136,25 @@ SUMMARY_SAMPLES = [
         {("creator", "서하늘"), ("publisher", "달빛서가")},
     ),
 ]
+
+
+class TmdbGenreMigrationTests(TestCase):
+    def test_english_tmdb_genres_in_smart_list_conditions_become_the_library_names(self):
+        migration = importlib.import_module("apps.media.migrations.0065_tmdb_genres_by_id")
+        user = get_user_model().objects.create_user(username="genre-rules")
+        rules = {"sort": "title", "conditions": [
+            {"field": "genre", "values": ["Drama", "Sci-Fi & Fantasy", "액션"]},
+            {"field": "studio", "values": ["Drama"]},
+        ]}
+        media_list = MediaList.objects.create(user=user, title="Genres", kind=MediaList.Kind.SMART, rules=rules)
+
+        migration.translate_smart_list_genres(django_apps, None)
+
+        media_list.refresh_from_db()
+        self.assertEqual(media_list.rules["conditions"], [
+            {"field": "genre", "values": ["드라마", "SF", "판타지", "액션"]},
+            {"field": "studio", "values": ["Drama"]},
+        ])
 
 
 class MediaSummarySampleTests(SimpleTestCase):
