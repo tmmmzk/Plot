@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { ApiError, apiFetch } from "../src/api/client";
+import { ApiError, apiFetch, isFieldError } from "../src/api/client";
 
 // The server's contract snapshot; the client's marker is generated from it.
 const snapshot: { info: { version: string } } = JSON.parse(readFileSync(join(import.meta.dirname, "../../backend/apps/media/catalog_contract.openapi.json"), "utf8"));
@@ -30,6 +30,13 @@ describe("API 오류", () => {
   test("필드 검증 오류 → 메시지와 필드별 메시지", async () => {
     server(() => json({ detail: [{ loc: ["body", "email"], msg: "올바른 이메일을 입력해 주세요" }] }, 422));
     await expect(apiFetch("/api/test")).rejects.toMatchObject({ message: "올바른 이메일을 입력해 주세요", fields: { email: ["올바른 이메일을 입력해 주세요"] } });
+  });
+
+  test("칸 하나에 대한 오류 → 그 칸만 표시", async () => {
+    server(() => json({ detail: [{ loc: ["body", "current_password"], msg: "현재 비밀번호가 올바르지 않습니다" }] }, 400));
+    const error = await rejection(apiFetch("/api/test"));
+    expect(error).toMatchObject({ message: "현재 비밀번호가 올바르지 않습니다" });
+    expect([isFieldError(error, "current_password"), isFieldError(error, "new_password")]).toEqual([true, false]);
   });
 
   test.each([

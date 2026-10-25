@@ -7,6 +7,7 @@ from ninja.security import django_auth
 
 from ..api_common import email_is_taken, normalize_email, user_payload
 from ..csrf import require_csrf
+from ..field_errors import FieldError
 from ..api_schemas import PasswordChangeIn, ProfileUpdateIn, UserOut
 from ..security import clear_security_sudo, security_sudo_expires_at
 from .router import router
@@ -30,13 +31,13 @@ def update_profile(request, payload: ProfileUpdateIn):
     if "username" in payload_data:
         username = (payload_data["username"] or "").strip()
         if not username:
-            raise HttpError(400, "사용자 이름을 입력해 주세요")
+            raise FieldError(400, "사용자 이름을 입력해 주세요", "username")
         try:
             User._meta.get_field("username").run_validators(username)
         except ValidationError as exc:
-            raise HttpError(400, " ".join(exc.messages)) from exc
+            raise FieldError(400, " ".join(exc.messages), "username") from exc
         if User.objects.filter(username__iexact=username).exclude(id=request.user.id).exists():
-            raise HttpError(409, "이미 사용 중인 사용자 이름입니다")
+            raise FieldError(409, "이미 사용 중인 사용자 이름입니다", "username")
         request.user.username = username
         update_fields.append("username")
 
@@ -46,7 +47,7 @@ def update_profile(request, payload: ProfileUpdateIn):
         if email_changed and security_sudo_expires_at(request) is None:
             raise HttpError(403, "이메일을 변경하려면 보안 인증이 필요합니다")
         if email_is_taken(email, excluding_user_id=request.user.id):
-            raise HttpError(409, "이미 등록된 이메일입니다")
+            raise FieldError(409, "이미 등록된 이메일입니다", "email")
         request.user.email = email
         update_fields.append("email")
 
@@ -62,11 +63,11 @@ def update_profile(request, payload: ProfileUpdateIn):
 def change_password(request, payload: PasswordChangeIn):
     require_csrf(request)
     if not request.user.check_password(payload.current_password):
-        raise HttpError(400, "현재 비밀번호가 올바르지 않습니다")
+        raise FieldError(400, "현재 비밀번호가 올바르지 않습니다", "current_password")
     try:
         validate_password(payload.new_password, user=request.user)
     except ValidationError as exc:
-        raise HttpError(400, "\n".join(exc.messages)) from exc
+        raise FieldError(400, "\n".join(exc.messages), "new_password") from exc
     request.user.set_password(payload.new_password)
     request.user.save(update_fields=["password"])
     update_session_auth_hash(request, request.user)

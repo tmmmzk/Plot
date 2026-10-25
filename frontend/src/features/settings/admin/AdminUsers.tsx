@@ -10,6 +10,7 @@ import {
   resetManagedUserPassword,
   updateManagedUser
 } from "../../../api/admin";
+import { isFieldError } from "../../../api/client";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { useToast } from "../../../components/feedback/Toast";
@@ -156,7 +157,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
       <DialogPresence>{creating && (
         <ManagedUserCreateDialog
           currentUser={currentUser}
-          error={createMutation.error?.message ?? ""}
+          error={createMutation.error}
           pending={createMutation.isPending}
           onClose={() => setCreating(false)}
           onCreate={(payload) => createMutation.mutate(payload)}
@@ -165,10 +166,10 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
       <DialogPresence>{selectedUser && (
         <ManagedUserDialog
           currentUser={currentUser}
-          passwordError={passwordMutation.error?.message ?? ""}
+          passwordError={passwordMutation.error}
           passwordPending={passwordMutation.isPending}
           target={selectedUser}
-          updateError={updateMutation.error?.message ?? ""}
+          updateError={updateMutation.error}
           updatePending={updateMutation.isPending}
           onClose={() => setSelectedUser(null)}
           onOpenPassword={() => passwordMutation.reset()}
@@ -193,7 +194,7 @@ function ManagedUserCreateDialog({
   pending
 }: {
   currentUser: User;
-  error: string;
+  error: Error | null;
   onClose: () => void;
   onCreate: (payload: ManagedUserCreate) => void;
   pending: boolean;
@@ -205,6 +206,8 @@ function ManagedUserCreateDialog({
   const [currentPassword, setCurrentPassword] = useState("");
   const [role, setRole] = useState<"user" | "admin">("user");
   const [mismatch, setMismatch] = useState(false);
+  // A mismatch is checked before sending, so an earlier refusal no longer applies.
+  const serverError = mismatch ? null : error;
   // The acting admin's password alone is not the new account's details.
   const dirty = Boolean(username.trim() || email.trim() || password || passwordConfirmation || role !== "user");
 
@@ -236,9 +239,9 @@ function ManagedUserCreateDialog({
       <form className={settingsStyles.managedUserDialogForm} onSubmit={submit}>
         <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
         <div className={settingsStyles.managedUserFormGrid}>
-          <FormField label="사용자 이름">{(controlId) => <TextInput autoComplete="off" id={controlId} onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
-          <FormField label="이메일">{(controlId) => <TextInput autoComplete="off" id={controlId} onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
-          <FormField label="초기 비밀번호">{(controlId) => <TextInput autoComplete="new-password" id={controlId} onChange={(event) => { setPassword(event.target.value); setMismatch(false); }} required type="password" value={password} />}</FormField>
+          <FormField label="사용자 이름">{(controlId) => <TextInput aria-invalid={isFieldError(serverError, "username") || undefined} autoComplete="off" id={controlId} onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
+          <FormField label="이메일">{(controlId) => <TextInput aria-invalid={isFieldError(serverError, "email") || undefined} autoComplete="off" id={controlId} onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
+          <FormField label="초기 비밀번호">{(controlId) => <TextInput aria-invalid={isFieldError(serverError, "password") || undefined} autoComplete="new-password" id={controlId} onChange={(event) => { setPassword(event.target.value); setMismatch(false); }} required type="password" value={password} />}</FormField>
           <FormField label="초기 비밀번호 확인">{(controlId) => <TextInput aria-invalid={mismatch || undefined} autoComplete="new-password" id={controlId} onChange={(event) => { setPasswordConfirmation(event.target.value); setMismatch(false); }} required type="password" value={passwordConfirmation} />}</FormField>
           {currentUser.is_superuser && (
             <FormField label="역할">{(controlId) => (
@@ -251,9 +254,9 @@ function ManagedUserCreateDialog({
               </>
             )}</FormField>
           )}
-          <FormField className={currentUser.is_superuser ? "" : settingsStyles.managedUserActorPassword} label="현재 관리자 비밀번호">{(controlId) => <TextInput autoComplete="current-password" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+          <FormField className={currentUser.is_superuser ? "" : settingsStyles.managedUserActorPassword} label="현재 관리자 비밀번호">{(controlId) => <TextInput aria-invalid={isFieldError(serverError, "current_password") || undefined} autoComplete="current-password" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
         </div>
-        <FormError message={mismatch ? "초기 비밀번호가 일치하지 않습니다" : error} />
+        <FormError message={mismatch ? "초기 비밀번호가 일치하지 않습니다" : serverError?.message} />
         <div className={settingsStyles.managedUserDialogActions}>
           <ActionButton data-dialog-close type="button">취소</ActionButton>
           <ActionButton variant="primary" disabled={!username.trim() || !email.trim() || !password || !passwordConfirmation || !currentPassword} loading={pending} type="submit">
@@ -285,10 +288,10 @@ export function ManagedUserDialog({
   onResetPassword: (currentPassword: string, newPassword: string, resetSecurity: boolean, onDone: () => void) => void;
   /** `onDone` runs after the update succeeds and `target` holds the saved account. */
   onUpdate: (patch: ManagedUserUpdate, onDone: () => void) => void;
-  passwordError: string;
+  passwordError: Error | null;
   passwordPending: boolean;
   target: ManagedUser;
-  updateError: string;
+  updateError: Error | null;
   updatePending: boolean;
 }) {
   const [view, setView] = useState<"manage" | "password">("manage");
@@ -395,7 +398,7 @@ function ManagedUserEditForm({
   onUpdate: (patch: ManagedUserUpdate) => void;
   setAccount: (update: (current: ManagedUserAccountDraft) => ManagedUserAccountDraft) => void;
   target: ManagedUser;
-  updateError: string;
+  updateError: Error | null;
   updatePending: boolean;
 }) {
   const { active, role } = account;
@@ -449,8 +452,8 @@ function ManagedUserEditForm({
         </div>
       </div>
 
-      <FormField label="현재 관리자 비밀번호">{(controlId) => <TextInput autoComplete="current-password" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
-      <FormError message={updateError} />
+      <FormField label="현재 관리자 비밀번호">{(controlId) => <TextInput aria-invalid={isFieldError(updateError, "current_password") || undefined} autoComplete="current-password" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+      <FormError message={updateError?.message} />
 
       <div className={settingsStyles.managedUserDialogFooter}>
         <ActionButton disabled={updatePending} onClick={onOpenPassword} type="button">
@@ -478,7 +481,7 @@ function ManagedUserPasswordForm({
 }: {
   currentUser: User;
   draft: ManagedUserPasswordDraft;
-  error: string;
+  error: Error | null;
   onResetPassword: (currentPassword: string, newPassword: string, resetSecurity: boolean) => void;
   pending: boolean;
   setDraft: (update: (current: ManagedUserPasswordDraft) => ManagedUserPasswordDraft) => void;
@@ -487,6 +490,7 @@ function ManagedUserPasswordForm({
   const { confirmation: newPasswordConfirmation, newPassword, resetSecurity } = draft;
   const [currentPassword, setCurrentPassword] = useState("");
   const [mismatch, setMismatch] = useState(false);
+  const serverError = mismatch ? null : error;
   const setNewPassword = (value: string) => {
     setDraft((current) => ({ ...current, newPassword: value }));
     setMismatch(false);
@@ -512,7 +516,7 @@ function ManagedUserPasswordForm({
       <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
       <p className={settingsStyles.managedUserPasswordDescription}>새 비밀번호를 설정하면 이 사용자의 기존 로그인 세션이 모두 만료됩니다.</p>
       <div className={settingsStyles.managedUserFormGrid}>
-        <FormField label="새 비밀번호">{(controlId) => <TextInput autoComplete="new-password" id={controlId} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />}</FormField>
+        <FormField label="새 비밀번호">{(controlId) => <TextInput aria-invalid={isFieldError(serverError, "new_password") || undefined} autoComplete="new-password" id={controlId} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />}</FormField>
         <FormField label="새 비밀번호 확인">{(controlId) => <TextInput aria-invalid={mismatch || undefined} autoComplete="new-password" id={controlId} onChange={(event) => setNewPasswordConfirmation(event.target.value)} required type="password" value={newPasswordConfirmation} />}</FormField>
       </div>
 
@@ -521,8 +525,8 @@ function ManagedUserPasswordForm({
         <Switch checked={resetSecurity} label={`${target.username} 추가 인증 수단 초기화`} onChange={(event) => setResetSecurity(event.target.checked)} />
       </div>
 
-      <FormField label="현재 관리자 비밀번호">{(controlId) => <TextInput autoComplete="current-password" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
-      <FormError message={mismatch ? "새 비밀번호가 일치하지 않습니다" : error} />
+      <FormField label="현재 관리자 비밀번호">{(controlId) => <TextInput aria-invalid={isFieldError(serverError, "current_password") || undefined} autoComplete="current-password" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+      <FormError message={mismatch ? "새 비밀번호가 일치하지 않습니다" : serverError?.message} />
 
       <div className={cx(settingsStyles.managedUserDialogActions, settingsStyles.managedUserPasswordActions)}>
         <ActionButton data-dialog-close type="button">취소</ActionButton>

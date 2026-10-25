@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 
-import { ApiError } from "../../../api/client";
+import { ApiError, isFieldError } from "../../../api/client";
 import {
   confirmTotpSetup,
   deletePasskey,
@@ -269,7 +269,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
                   <div>
                     <p>QR 코드를 인증 앱으로 스캔한 뒤 표시되는 6자리 코드를 입력하세요.</p>
                     <code>{setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
-                    <FormField label="인증 코드">{(controlId) => <TextInput autoComplete="one-time-code" autoFocus id={controlId} inputMode="numeric" name="one-time-code" onChange={(event) => setSetupCode(event.target.value)} value={setupCode} />}</FormField>
+                    <FormField label="인증 코드">{(controlId) => <TextInput aria-invalid={isFieldError(confirmMutation.error, "code") || undefined} autoComplete="one-time-code" autoFocus id={controlId} inputMode="numeric" name="one-time-code" onChange={(event) => setSetupCode(event.target.value)} value={setupCode} />}</FormField>
                     <FormError message={confirmMutation.error?.message} />
                     <div className={settingsStyles.securityDialogActions}>
                       <ActionButton data-dialog-close type="button">취소</ActionButton>

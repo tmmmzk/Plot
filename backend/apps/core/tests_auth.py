@@ -24,6 +24,7 @@ from .security import (
     matching_totp_timecode,
     verify_totp_for_security,
 )
+from .test_support import refused_field
 
 
 @override_settings(PLOT_LOGIN_ATTEMPTS=2, PLOT_LOGIN_LOCK_SECONDS=60)
@@ -320,7 +321,8 @@ class TwoFactorSetupApiTests(AccountSecurityApiTestCase):
         self.assertEqual(self.enter_sudo_with_password().status_code, 200)
         setup = self.post("/api/auth/security/totp/setup")
         self.assertTrue(setup.json()["qr_code_data_url"].startswith("data:image/png;base64,"))
-        self.assertEqual(self.post("/api/auth/security/totp/confirm", {"code": "000000"}).status_code, 400)
+        refused = self.post("/api/auth/security/totp/confirm", {"code": "000000"})
+        self.assertEqual(refused_field(refused), (400, "code"))
 
         confirmed = self.post("/api/auth/security/totp/confirm", {"code": pyotp.TOTP(setup.json()["secret"]).now()})
 

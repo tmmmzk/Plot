@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.media.models import MediaItem, TrackingEntry
 
 from .models import UserPreferences, get_user_preferences
-from .test_support import SettingsApiTestCase, make_image_bytes
+from .test_support import SettingsApiTestCase, make_image_bytes, refused_field
 
 
 class PreferencesApiTests(SettingsApiTestCase):
@@ -198,6 +198,13 @@ class ProfileApiTests(SettingsApiTestCase):
         self.assertTrue(self.user.check_password("Changed-pass-456"))
         self.assertIsNone(self.client.get("/api/auth/security").json()["sudo_mode_expires_at"])
 
+    def test_a_refused_password_change_names_the_field_to_fix(self):
+        wrong = self.post("/api/auth/change-password", {"current_password": "Wrong-pass-123", "new_password": "Changed-pass-456"})
+        weak = self.post("/api/auth/change-password", {"current_password": "Initial-pass-123", "new_password": "password"})
+
+        self.assertEqual(refused_field(wrong), (400, "current_password"))
+        self.assertEqual(refused_field(weak), (400, "new_password"))
+
     def test_profile_email_is_required_when_changed_and_unique_case_insensitively(self):
         get_user_model().objects.create_user(
             username="email-owner",
@@ -210,7 +217,8 @@ class ProfileApiTests(SettingsApiTestCase):
             self.post("/api/auth/security/sudo", {"current_password": "Initial-pass-123"}).status_code,
             200,
         )
-        self.assertEqual(self.patch("/api/auth/profile", {"email": "OWNER@EXAMPLE.COM"}).status_code, 409)
+        taken = self.patch("/api/auth/profile", {"email": "OWNER@EXAMPLE.COM"})
+        self.assertEqual(refused_field(taken), (409, "email"))
         overlong_email = f"{'a' * 64}@{'b' * 63}.{'c' * 63}.{'d' * 62}"
         self.assertEqual(len(overlong_email), 255)
         self.assertEqual(self.patch("/api/auth/profile", {"email": overlong_email}).status_code, 400)
