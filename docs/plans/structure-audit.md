@@ -52,7 +52,7 @@
 | S15 진행률 계산 | 후속 | 해당 코드 수정 시 확인 |
 | S16 상세 보강 가능 제공처 | 완료(6번) | PR #90에서 프론트 `isRefreshableProvider`를 없애고 서버가 보내는 `source.supports_refresh`만 읽는다 |
 | S19·S20 제공처 해석·조회 지원 | 부분 처리 | 5번까지 반영. 조회 지원(제공처 목록 중복)은 6번 |
-| S21 tracking 책임(D08) | 후속 | 기록 계약 4번과 별개로 활동·유틸·TV 동기화 책임 분리는 해당 기능 수정 시 진행. 기존 소유자가 있는 함수(`first_int`는 `tracking_state.py`)는 그곳에서 직접 가져오고, 활동 스냅샷·이벤트 기록처럼 독립된 묶음부터 뗀다. TV 동기화는 마지막에 떼고 media → entry → episode 잠금 순서를 지킨다. serializer와 일반 입력 검증이 tracking mutation 모듈을 가져오지 않으면 끝이다. 파일 길이를 목표로 자르지 않는다 |
+| S21 tracking 책임(D08) | 부분 처리 | 2026-10-25. 활동 스냅샷/이벤트 기록을 `tracking_events.py`로 떼고, serializer/활동/총량 동기화가 `first_int`/`normalize_progress`를 `tracking_state.py`에서 직접 가져온다. 남은 것은 URL 검증(`normalize_optional_url`, `library_service.py`가 씀)과 TV 동기화다. TV 동기화는 마지막에 떼고 media → entry → episode 잠금 순서를 지킨다. 일반 입력 검증이 tracking mutation 모듈을 가져오지 않으면 끝이다. 파일 길이를 목표로 자르지 않는다 |
 | S23 큰 화면 | 조건부 | 독립된 폼·미리보기·행 애니메이션 등을 실제로 수정할 때만 분리 |
 | S31 CSS 파일 소유권 | 완료 | 2026-10-13. CSS를 주인 컴포넌트 폴더로 옮기고 `src/styles.css`에서 순서대로 불러온다. 여러 파일에 정의된 선택자는 64개에서 16개로 줄었다. 규칙은 [프론트엔드 안내](../../frontend/README.md#스타일-소유권) |
 | S24–S26·S30·S32–S35 UI·CSS | 부분 처리 | 2026-10-22. CSS Modules 전환 완료(#157–#188). 규칙은 [프론트엔드 안내](../../frontend/README.md#스타일-소유권). 확인된 값 불일치(S26·S33·S34)가 남았다. S33 중 통계 화면의 700/701px 경계는 2026-10-25에 앱과 같은 720px로 맞췄고, 기준점 표는 남았다 |

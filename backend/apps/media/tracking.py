@@ -4,7 +4,7 @@ Mutation entry points own their transaction; helpers run inside that transaction
 Acquire the media lock before entries or watches (see locking.py).
 HTTP routes serialize the returned records and do not orchestrate synchronization.
 """
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -21,8 +21,9 @@ from apps.core.models import get_user_preferences
 from apps.providers.types import ProviderSearchError
 
 from .locking import lock_tracking_entry
-from .models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
+from .models import EpisodeWatch, MediaItem, TrackingEntry
 from .structures import get_or_refresh_structure, stored_structure_snapshot
+from .tracking_events import record_change_events, record_created_event, tracking_snapshot
 from .tracking_schemas import (
     ProgressAdjustmentIn,
     TrackingEntryCreateIn,
@@ -30,14 +31,12 @@ from .tracking_schemas import (
 )
 
 from .tracking_state import (
-    MAX_PROGRESS,
     apply_status_invariants,
     first_int,
     normalize_notes,
     normalize_progress,
     normalize_score,
     normalize_total,
-    validate_date_range,
     validate_status,
     validate_watched_at,
 )
@@ -48,23 +47,6 @@ MAX_SEASON_EPISODES = 1000
 
 
 http_url_validator = URLValidator(schemes=["http", "https"])
-
-
-TRACKED_ACTIVITY_FIELDS = (
-    "status",
-    "progress",
-    "total",
-    "score",
-    "repeats",
-    "started_on",
-    "finished_on",
-    "started_on_unknown",
-    "finished_on_unknown",
-    "notes",
-)
-
-
-ACTIVITY_KIND_BY_FIELD = {field: f"{field}_changed" for field in TRACKED_ACTIVITY_FIELDS}
 
 
 TV_PARENT_MIRRORED_FIELDS = (
@@ -78,74 +60,6 @@ TV_PARENT_MIRRORED_FIELDS = (
     "finished_on_unknown",
     "notes",
 )
-
-
-def activity_value(value: Any) -> Any:
-    if isinstance(value, Decimal):
-        return float(value)
-    if isinstance(value, (date, datetime)):
-        return value.isoformat()
-    return value
-
-
-def tracking_snapshot(entry: TrackingEntry) -> dict[str, Any]:
-    return {
-        "status": entry.status,
-        "progress": activity_value(entry.progress),
-        "total": entry.total,
-        "score": activity_value(entry.score),
-        "repeats": entry.repeats,
-        "playthrough": entry.playthrough,
-        "started_on": activity_value(entry.started_on),
-        "finished_on": activity_value(entry.finished_on),
-        "started_on_unknown": entry.started_on_unknown,
-        "finished_on_unknown": entry.finished_on_unknown,
-        "notes": entry.notes,
-    }
-
-
-def record_created_event(entry: TrackingEntry) -> None:
-    TrackingEvent.objects.create(
-        entry=entry,
-        kind="created",
-        payload={
-            "field": "tracking",
-            "from": None,
-            "to": tracking_snapshot(entry),
-            "source": "create",
-        },
-    )
-
-
-def record_change_events(
-    entry: TrackingEntry,
-    before: dict[str, Any],
-    *,
-    source: str,
-    extra_by_field: dict[str, dict[str, Any]] | None = None,
-) -> None:
-    after = tracking_snapshot(entry)
-    events = []
-    for field in TRACKED_ACTIVITY_FIELDS:
-        if before[field] == after[field]:
-            continue
-        payload = {
-            "field": field,
-            "from": before[field],
-            "to": after[field],
-            "source": source,
-        }
-        if extra_by_field and field in extra_by_field:
-            payload.update(extra_by_field[field])
-        events.append(
-            TrackingEvent(
-                entry=entry,
-                kind=ACTIVITY_KIND_BY_FIELD[field],
-                payload=payload,
-            )
-        )
-    if events:
-        TrackingEvent.objects.bulk_create(events)
 
 
 def normalize_optional_url(value: str, label: str) -> str:
