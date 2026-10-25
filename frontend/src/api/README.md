@@ -1,8 +1,7 @@
 # Frontend API boundaries
 
-Each feature imports its API module and response types directly. `api/index.ts` and
-`types.ts` exist only as compatibility entry points for code outside this source
-tree; application code must not import them.
+Each feature imports its API module and response types directly; there is no barrel
+that re-exports them.
 
 Credits, character/person details, original titles, classification and tracking scope types come from the Django Ninja schemas in
 `backend/apps/media/catalog_contract.openapi.json`. `openapi-typescript` is pinned
