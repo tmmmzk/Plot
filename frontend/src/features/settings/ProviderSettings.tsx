@@ -397,7 +397,7 @@ function ProviderSettingsRow({
                 type="submit"
                 variant="primary"
               >
-                변경 저장
+                저장
               </ActionButton>
             </div>
           </form>
