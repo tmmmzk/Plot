@@ -3,7 +3,7 @@ import { faArrowUpRightFromSquare, faChevronDown, faTrashCan } from "@fortawesom
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 
-import { listProviders, updateProvider } from "../../api/providers";
+import { getSearchSourceOptions, listProviders, updateProvider } from "../../api/providers";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, Notice, OverflowText, Reveal, Select, SettingsSection, Switch, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -109,6 +109,18 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
     queryKey: queryKeys.providers.all,
     queryFn: listProviders
   });
+  // The categories a provider is searched for, as the search tab lists them; one searched for none, such as a
+  // rating-only provider, keeps its own media types.
+  const searchSourcesQuery = useQuery({
+    queryKey: queryKeys.providers.searchSourceOptions,
+    queryFn: ({ signal }) => getSearchSourceOptions(signal)
+  });
+  const searchCategories = new Map<string, string[]>();
+  for (const category of searchSourcesQuery.data ?? []) {
+    for (const source of category.sources) {
+      searchCategories.set(source.provider_key, [...(searchCategories.get(source.provider_key) ?? []), category.media_type]);
+    }
+  }
   const updateMutation = useMutation({
     mutationFn: ({ providerKey, patch }: { providerKey: string; patch: ProviderPatch }) =>
       updateProvider(providerKey, patch),
@@ -157,12 +169,13 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
       plain={embedded}
       title={embedded ? undefined : "제공자"}
     >
-      {providersQuery.isLoading && <ProvidersSkeleton rows={6} />}
+      {(providersQuery.isLoading || searchSourcesQuery.isLoading) && <ProvidersSkeleton rows={6} />}
       {providersQuery.error && <Notice state="error">{providersQuery.error.message}</Notice>}
-      {!!providersQuery.data?.length && (
+      {!!providersQuery.data?.length && !searchSourcesQuery.isLoading && (
         <div className={providerStyles.list}>
           {providersQuery.data.map((provider) => (
             <ProviderSettingsRow
+              categories={searchCategories.get(provider.provider_key) ?? provider.media_types}
               key={provider.provider_key}
               updatesDisabled={updateMutation.isPending}
               provider={provider}
@@ -183,12 +196,14 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
 }
 
 function ProviderSettingsRow({
+  categories,
   provider,
   updatesDisabled,
   updatePending,
   onDirtyChange,
   onUpdate
 }: {
+  categories: string[];
   provider: Provider;
   updatesDisabled: boolean;
   updatePending: boolean;
@@ -217,7 +232,7 @@ function ProviderSettingsRow({
   const hasConfiguration = Boolean(credentialFields.length || localeOptions.length);
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
   const changed = hasLocaleChange || hasCredentialChanges || clearCredentials;
-  const mediaTypeLabel = provider.media_types.map(getMediaTypeLabel).join(" · ");
+  const categoryLabel = categories.map(getMediaTypeLabel).join(" · ");
   useEffect(() => {
     onDirtyChange(provider.provider_key, changed);
     return () => onDirtyChange(provider.provider_key, false);
@@ -261,7 +276,7 @@ function ProviderSettingsRow({
     // Spans, since this sits inside the button that opens the details.
     <span className={providerStyles.identity}>
       <OverflowText as="strong" tooltip={provider.display_name}>{provider.display_name}</OverflowText>
-      <OverflowText tooltip={mediaTypeLabel}>{mediaTypeLabel}</OverflowText>
+      <OverflowText tooltip={categoryLabel}>{categoryLabel}</OverflowText>
     </span>
   );
 

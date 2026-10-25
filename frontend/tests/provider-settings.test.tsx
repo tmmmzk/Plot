@@ -12,7 +12,7 @@ import { mediaItem } from "./factories";
 
 vi.mock("../src/api/providers", async (original) => ({
   ...await original<typeof import("../src/api/providers")>(),
-  listProviders: vi.fn(), updateProvider: vi.fn()
+  getSearchSourceOptions: vi.fn(async () => []), listProviders: vi.fn(), updateProvider: vi.fn()
 }));
 
 // A rating-only provider with its key, switched off.
