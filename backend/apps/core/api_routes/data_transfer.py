@@ -7,7 +7,7 @@ from ninja import File, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
-from ..api_common import require_csrf
+from ..csrf import require_csrf
 from ..home_sections import validate_home_sections
 from ..api_schemas import DataImportOut
 from ..data_transfer import export_user_data, import_user_data
