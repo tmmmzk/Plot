@@ -1,19 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
 
 import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
-import { LoadingState, Notice, SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow, Switch } from "../../components/ui";
-import type { User } from "../../types/auth";
+import { Notice, SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow, Switch } from "../../components/ui";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
-import { SearchSourceSettings } from "./SearchSourceSettings";
 import settingsStyles from "./settings.module.css";
 
-const AuthPosterSettingsPanel = lazy(() => import("./admin/AuthPosterSettings"));
-
-export function GeneralSettings({ preferences, user }: { preferences: UserPreferences; user: User }) {
+export function GeneralSettings({ preferences }: { preferences: UserPreferences }) {
   const queryClient = useQueryClient();
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
@@ -25,7 +20,7 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
   return (
     <div className={settingsStyles.tabPanel}>
       {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
-      <SettingsSection className={settingsStyles.displaySettingsSection} title="표시">
+      <SettingsSection className={settingsStyles.selectSettingsSection} title="화면">
         <SettingsRows>
           <SettingsSelectRow
             label="테마"
@@ -33,6 +28,10 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
             onChange={(value) => patchPreferences({ theme: value as UserPreferences["theme"] })}
             options={themeOptions}
           />
+        </SettingsRows>
+      </SettingsSection>
+      <SettingsSection className={settingsStyles.selectSettingsSection} title="날짜와 지역">
+        <SettingsRows>
           <SettingsSelectRow
             label="날짜 형식"
             value={preferences.date_format}
@@ -65,6 +64,10 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
               ["ja-JP", "일본"]
             ]}
           />
+        </SettingsRows>
+      </SettingsSection>
+      <SettingsSection className={settingsStyles.selectSettingsSection} title="작품 상세">
+        <SettingsRows>
           <SettingsSelectRow
             label="추천·연관 작품 열기"
             value={preferences.related_link_behavior}
@@ -83,7 +86,6 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
           />
         </SettingsRows>
       </SettingsSection>
-      <SearchSourceSettings preferences={preferences} />
       <SettingsSection title="기록">
         <SettingsRows>
           <SettingsToggleRow
@@ -103,15 +105,6 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
           />
         </SettingsRows>
       </SettingsSection>
-      {user.is_staff && (
-        <Suspense
-          fallback={
-            <LoadingState label="로그인 포스터 설정을 불러오는 중입니다" />
-          }
-        >
-          <AuthPosterSettingsPanel />
-        </Suspense>
-      )}
     </div>
   );
 }

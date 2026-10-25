@@ -86,10 +86,14 @@ describe("화면 주소", () => {
   test.each<[string, Screen]>([
     ["/lists", { kind: "lists" }], ["/lists/42", { kind: "lists", listId: 42 }], ["/timeline", { kind: "timeline" }], ["/setup", { kind: "setup" }],
     ["/discover", { kind: "discover", mediaType: "movie" }], ["/discover/anime", { kind: "discover", mediaType: "anime" }],
-    ["/stats/replay", { kind: "replay" }]
+    ["/stats/replay", { kind: "replay" }], ["/settings/login-screen", { kind: "settings", tab: "login-screen" }]
   ])("%s ↔ 화면", (path, screen) => {
     expect(visit(path)).toEqual(screen);
     expect(screenPath(screen)).toBe(path);
+  });
+
+  test("옛 고급 설정 주소 → 데이터 탭", () => {
+    expect(at("/settings/advanced")).toEqual({ kind: "settings", tab: "data" });
   });
 
   test("Replay 연도 → 서버가 셀 수 있는 해까지", () => {
