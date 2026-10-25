@@ -109,10 +109,6 @@
   font-weight: 500;
 }
 
-.localeSetting {
-  width: min(240px, 100%);
-}
-
 .credentialHeading > p {
   margin: 0;
   line-height: 1.5;
