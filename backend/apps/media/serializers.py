@@ -6,7 +6,8 @@ from django.utils import timezone
 
 from apps.media.artwork_service import ARTWORK_UNSET, entry_artwork, resolved_artwork, user_artwork_map
 from apps.media.image_sources import media_image_url, public_image_payload, public_image_url, season_image_url
-from apps.media.media_summary import genre_names, media_summary
+from apps.media.media_summary import media_summary
+from apps.providers.genres import genre_keys
 from apps.media.metadata import metadata_from_media
 from apps.media.models import (
     EpisodeWatch,
@@ -128,7 +129,7 @@ def next_release_payload_map(
 
 def public_catalog(provider_key: str, catalog: dict[str, Any]) -> dict[str, Any]:
     """The stored facts as responses give them: without the server's record of which fields were received,
-    the provider backdrop that responses give as the work's image, and with genres in the library's names."""
+    the provider backdrop that responses give as the work's image, and with genres as the library's keys."""
     result = dict(catalog)
     for domain in ("screen", "game"):
         if result.get(domain) is not None:
@@ -137,7 +138,7 @@ def public_catalog(provider_key: str, catalog: dict[str, Any]) -> dict[str, Any]
     if overview is not None:
         result["overview"] = {
             **{key: value for key, value in overview.items() if key not in {"received", "backdrop_url"}},
-            "genres": genre_names(provider_key, overview["genres"]),
+            "genres": genre_keys(provider_key, overview["genres"]),
         }
     return public_image_payload(result)
 

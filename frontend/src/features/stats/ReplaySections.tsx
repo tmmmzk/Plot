@@ -3,7 +3,7 @@ import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef, u
 
 import { Tooltip } from "../../components/ui";
 import type { TooltipTriggerProps } from "../../components/ui/Tooltip";
-import { getMediaTypeLabel, sourceLabels } from "../../lib/mediaDefinitions";
+import { getGenreLabel, getMediaTypeLabel, sourceLabels } from "../../lib/mediaDefinitions";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
@@ -521,7 +521,7 @@ export function TasteSection({ replay, works }: { replay: StatsReplay; works: Re
   const finished = categoryView(replay.taste, getMediaTypeLabel);
   if (!finished && !genres.length && !studios.length && !creators.length && !sources.length) return null;
   const firsts = [
-    { label: "장르", keys: newGenres },
+    { label: "장르", keys: newGenres.map(getGenreLabel) },
     { label: "제작사", keys: newStudios.slice(0, 3) },
     { label: "감독·작가", keys: newCreators.slice(0, 3) }
   ].filter((first) => first.keys.length > 0);
@@ -534,7 +534,7 @@ export function TasteSection({ replay, works }: { replay: StatsReplay; works: Re
         </div>
       )}
       <div className={styles.taste}>
-        <TasteList mediaIds={leaders.genres} rows={genres} title="장르" works={works} />
+        <TasteList mediaIds={leaders.genres} rows={genres.map((row) => ({ ...row, key: getGenreLabel(row.key) }))} title="장르" works={works} />
         <TasteList mediaIds={leaders.studios} rows={studios} title="제작사" works={works} />
         <TasteList mediaIds={leaders.creators} rows={creators} title="감독·작가" works={works} />
         <TasteList mediaIds={leaders.sources} rows={sources.map((row) => ({ ...row, key: sourceLabels[row.key] ?? row.key }))} title="원작" works={works} />

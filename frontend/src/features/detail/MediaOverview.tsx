@@ -3,7 +3,7 @@ import { faChevronLeft, faChevronRight, faMagnifyingGlass } from "@fortawesome/f
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
-import { getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions";
+import { getGenreLabel, getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
@@ -54,8 +54,9 @@ export function MediaHero({
     `${artworkFocusCoordinate(backdrop.focusX) * 100}%`,
     `${artworkFocusCoordinate(backdrop.focusY) * 100}%`
   ].join(" ");
-  const visibleGenres = genres.slice(0, 5);
-  const hiddenGenreCount = genres.length - visibleGenres.length;
+  const genreNames = genres.map(getGenreLabel);
+  const visibleGenres = genreNames.slice(0, 5);
+  const hiddenGenreCount = genreNames.length - visibleGenres.length;
   return (
     <header className={cx(heroStyles.hero, hasBackdrop ? heroStyles.hasBackdrop : heroStyles.noBackdrop)}>
       {hasBackdrop && (
@@ -84,11 +85,11 @@ export function MediaHero({
             <div className={cx(heroStyles.genreList, genreStyle ? heroStyles.hasPointColor : "")} style={genreStyle}>
               {visibleGenres.map((genre) => <span className={heroStyles.genreBadge} key={genre}>{genre}</span>)}
               {hiddenGenreCount > 0 && (
-                <Tooltip announce={false} content={genres.slice(5).join(", ")} toggleOnTouch>
+                <Tooltip announce={false} content={genreNames.slice(5).join(", ")} toggleOnTouch>
                   {(triggerProps) => (
                     <button
                       {...triggerProps}
-                      aria-label={`장르 ${hiddenGenreCount}개 더 보기: ${genres.slice(5).join(", ")}`}
+                      aria-label={`장르 ${hiddenGenreCount}개 더 보기: ${genreNames.slice(5).join(", ")}`}
                       className={cx(heroStyles.genreBadge, heroStyles.genreOverflow)}
                       type="button"
                     >+{hiddenGenreCount}</button>

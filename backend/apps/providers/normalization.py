@@ -16,6 +16,50 @@ PROGRESS_UNITS: dict[str, ProgressUnit] = {
     "book": "page",
 }
 
+# TMDB's genres by id, in its English names. The names it gives follow the metadata language, so the id is
+# what is kept: a work's genres then stay the same whatever language it was fetched in.
+TMDB_GENRES = {
+    12: "Adventure",
+    14: "Fantasy",
+    16: "Animation",
+    18: "Drama",
+    27: "Horror",
+    28: "Action",
+    35: "Comedy",
+    36: "History",
+    37: "Western",
+    53: "Thriller",
+    80: "Crime",
+    99: "Documentary",
+    878: "Science Fiction",
+    9648: "Mystery",
+    10402: "Music",
+    10749: "Romance",
+    10751: "Family",
+    10752: "War",
+    10759: "Action & Adventure",
+    10762: "Kids",
+    10763: "News",
+    10764: "Reality",
+    10765: "Sci-Fi & Fantasy",
+    10766: "Soap",
+    10767: "Talk",
+    10768: "War & Politics",
+    10770: "TV Movie",
+}
+
+
+def tmdb_genre_names(value: Any) -> list[str]:
+    """TMDB's genre names in English by id; a genre TMDB has no id for keeps the name it came with."""
+    if not isinstance(value, list):
+        return string_list(value)
+    names = []
+    for item in value:
+        genre_id = item.get("id") if isinstance(item, dict) else None
+        names.extend([TMDB_GENRES[genre_id]] if genre_id in TMDB_GENRES else string_list([item]))
+    return list(dict.fromkeys(names))
+
+
 ANILIST_GENRE_LABELS_KO = {
     "Action": "액션",
     "Adventure": "모험",
@@ -367,7 +411,7 @@ def normalize_metadata(
         normalized.update(
             description=clean_text(raw.get("overview")) or normalized["description"],
             backdrop_url=tmdb_image_url(raw.get("backdrop_path")) or normalized["backdrop_url"],
-            genres=string_list(raw.get("genres")) or normalized["genres"],
+            genres=tmdb_genre_names(raw.get("genres")) or normalized["genres"],
             media_format="MOVIE" if media_type == "movie" else "TV",
             media_status=str(raw.get("status") or normalized["media_status"]),
             average_score=first_float(raw.get("vote_average"), normalized["average_score"]),

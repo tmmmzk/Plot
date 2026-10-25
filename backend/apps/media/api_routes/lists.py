@@ -41,6 +41,7 @@ from ..image_storage import prune_list_cover, store_list_cover
 from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from ..smart_lists import (
     SmartListRuleError,
+    public_rules,
     set_list_kind,
     smart_list_media_ids,
     smart_list_options,
@@ -120,7 +121,7 @@ def _list_payload(media_list: MediaList) -> dict:
         "cover_focus_y": media_list.cover_focus_y,
         "has_custom_cover": bool(custom_cover_url),
         "kind": media_list.kind,
-        "rules": media_list.rules if media_list.kind == MediaList.Kind.SMART else None,
+        "rules": public_rules(media_list.rules) if media_list.kind == MediaList.Kind.SMART else None,
         "share_path": f"/shared/lists/{media_list.share_token}" if media_list.share_token else "",
         "item_count": len(items),
         "items": items,

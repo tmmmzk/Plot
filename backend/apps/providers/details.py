@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from .detail_types import MAX_RUNTIME_MINUTES, GameDetails, OverviewDetails, ScreenDetails
-from .normalization import TMDB_LANGUAGES, clean_text, igdb_image_url, language_code, string_list, tmdb_image_url
+from .normalization import TMDB_LANGUAGES, clean_text, igdb_image_url, language_code, string_list, tmdb_genre_names, tmdb_image_url
 # One marker for an unreadable value, shared with the publication converters these patches reuse.
 from .publication import MISSING, provider_code, publication_date, release_status
 
@@ -232,13 +232,13 @@ def game_patch(raw: dict) -> dict:
     return patch
 
 
-def _genres(value: Any):
+def _genres(value: Any, provider: str = ""):
     """Genre names; None for none, MISSING when not a list of names."""
     if value is None:
         return []
     if not isinstance(value, list) or not all(isinstance(item, (str, dict)) for item in value):
         return MISSING
-    return string_list(value)
+    return tmdb_genre_names(value) if provider == "tmdb" else string_list(value)
 
 
 def _description(value: Any):
@@ -273,7 +273,7 @@ def overview_patch(provider: str, media_type: str, raw: dict) -> dict:
         if "overview" in raw:
             _put(patch, "description", _description(raw["overview"]))
         if "genres" in raw:
-            _put(patch, "genres", _genres(raw["genres"]))
+            _put(patch, "genres", _genres(raw["genres"], provider))
         if "vote_average" in raw:
             _put(patch, "rating", _rating(raw["vote_average"], 10))
         if "backdrop_path" in raw:
