@@ -135,9 +135,16 @@
     line-height: 1.4;
   }
 
+  /* The error line between the question and its buttons is their gap, so it costs no more room. */
   .question {
     display: grid;
-    gap: 24px;
+  }
+
+  .question .questionError {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    margin-block: 0;
   }
 
   .questionBody {
