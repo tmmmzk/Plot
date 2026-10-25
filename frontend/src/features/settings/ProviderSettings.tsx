@@ -200,13 +200,11 @@ function ProviderSettingsRow({
   const localeOptions = configuration?.locale?.options ?? [];
   const currentLocale = typeof provider.settings.locale === "string" ? provider.settings.locale : "";
   const [credentials, setCredentials] = useState<Record<string, string>>({});
-  const [enabled, setEnabled] = useState(provider.enabled);
   const [expanded, setExpanded] = useState(false);
   const [locale, setLocale] = useState(currentLocale);
   const [clearCredentials, setClearCredentials] = useState(false);
 
   useEffect(() => setLocale(currentLocale), [currentLocale]);
-  useEffect(() => setEnabled(provider.enabled), [provider.enabled]);
 
   const changedCredentialCount = credentialFields.filter((field) => credentials[field.key]?.trim()).length;
   const hasCredentialChanges = changedCredentialCount > 0;
@@ -215,17 +213,15 @@ function ProviderSettingsRow({
       ? hasCredentialChanges
       : changedCredentialCount === credentialFields.length;
   const hasLocaleChange = Boolean(localeOptions.length && locale !== currentLocale);
-  const hasEnabledChange = enabled !== provider.enabled;
   const hasConfiguration = Boolean(credentialFields.length || localeOptions.length);
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
-  const changed = hasEnabledChange || hasLocaleChange || hasCredentialChanges || clearCredentials;
+  const changed = hasLocaleChange || hasCredentialChanges || clearCredentials;
   useEffect(() => {
     onDirtyChange(provider.provider_key, changed);
     return () => onDirtyChange(provider.provider_key, false);
   }, [changed, onDirtyChange, provider.provider_key]);
   const resetDraft = () => {
     setCredentials({});
-    setEnabled(provider.enabled);
     setLocale(currentLocale);
     setClearCredentials(false);
   };
@@ -238,7 +234,6 @@ function ProviderSettingsRow({
     if (Object.keys(nextCredentials).length) patch.credentials = nextCredentials;
     if (clearCredentials) patch.clear_credentials = true;
     if (hasLocaleChange) patch.settings = { ...provider.settings, locale };
-    if (hasEnabledChange) patch.enabled = enabled;
     if (!Object.keys(patch).length) return;
 
     try {
@@ -249,13 +244,19 @@ function ProviderSettingsRow({
       // The shared mutation displays the error and keeps the entered values for retry.
     }
   };
+  // Switching a provider on or off saves at once, as every other switch in the settings does.
+  const toggleEnabled = (enabled: boolean) => {
+    void onUpdate({ enabled }).catch(() => {
+      // The shared mutation puts the switch back and shows the error.
+    });
+  };
   const submitConfiguration = (event: FormEvent) => {
     event.preventDefault();
     void saveConfiguration();
   };
 
   return (
-    <article aria-busy={updatePending} className={cx(providerStyles.row, enabled ? "" : providerStyles.isDisabled)}>
+    <article aria-busy={updatePending} className={cx(providerStyles.row, provider.enabled ? "" : providerStyles.isDisabled)}>
       <header>
         <div className={providerStyles.identity}>
           <OverflowText as="strong" tooltip={provider.display_name}>{provider.display_name}</OverflowText>
@@ -274,17 +275,11 @@ function ProviderSettingsRow({
               {expanded ? "설정 닫기" : "설정"}
             </ActionButton>
           )}
-          {!expanded && changed && (
-            <>
-              <ActionButton disabled={updatesDisabled} onClick={resetDraft} size="compact">취소</ActionButton>
-              <ActionButton disabled={updatesDisabled || hasIncompleteCredentialDraft} loading={updatePending} loadingLabel="저장 중" onClick={() => void saveConfiguration()} size="compact" variant="primary">변경 저장</ActionButton>
-            </>
-          )}
           <Switch
-            checked={enabled}
+            checked={provider.enabled}
             disabled={updatesDisabled}
             label={`${provider.display_name} 활성화`}
-            onChange={(event) => setEnabled(event.target.checked)}
+            onChange={(event) => toggleEnabled(event.target.checked)}
           />
         </div>
       </header>
