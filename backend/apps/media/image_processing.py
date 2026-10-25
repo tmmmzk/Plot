@@ -68,7 +68,7 @@ def artwork_point_color(image: Image.Image) -> str:
     return "#" + "".join(f"{component:02x}" for component in components)
 
 
-def _normalize_custom_artwork(
+def normalize_custom_artwork(
     content: bytes,
     kind: str,
     *,
@@ -133,7 +133,7 @@ def _normalize_custom_artwork(
     return DownloadedImage(output.getvalue(), "image/webp", ".webp", point_color)
 
 
-def _normalize_home_background(content: bytes) -> DownloadedImage:
+def normalize_home_background(content: bytes) -> DownloadedImage:
     if not content:
         raise ImageSourceError("Image is empty")
     if len(content) > settings.PLOT_IMAGE_DOWNLOAD_MAX_BYTES:

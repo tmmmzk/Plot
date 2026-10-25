@@ -7,7 +7,7 @@ from apps.providers.titles import original_title
 
 from django.conf import settings
 
-from apps.providers.adapters.tmdb import _tmdb_auth, _tmdb_get
+from apps.providers.adapters.tmdb import tmdb_auth, tmdb_get
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.http_client import client
 from apps.providers.types import ProviderSearchError, item_summary
@@ -280,11 +280,11 @@ def _fetch_tmdb_person(provider: ProviderConfig, *, entity_id: str) -> dict[str,
     if person_id is None:
         raise CharacterDetailNotFound("Person identifier is missing")
 
-    headers, auth_params = _tmdb_auth(provider)
+    headers, auth_params = tmdb_auth(provider)
     locale = str(provider.settings.get("locale", "ko-KR"))
     params = {**auth_params, "language": locale, "append_to_response": "combined_credits"}
     with client(provider) as http:
-        response = _tmdb_get(
+        response = tmdb_get(
             http,
             f"https://api.themoviedb.org/3/person/{person_id}",
             params=params,
@@ -295,7 +295,7 @@ def _fetch_tmdb_person(provider: ProviderConfig, *, entity_id: str) -> dict[str,
             raise CharacterDetailNotFound("Cast member was not found")
         fallback_locale = str(provider.settings.get("fallback_locale", "en-US"))
         if fallback_locale and fallback_locale != locale and not person.get("biography"):
-            fallback = _tmdb_get(
+            fallback = tmdb_get(
                 http,
                 f"https://api.themoviedb.org/3/person/{person_id}",
                 params={**auth_params, "language": fallback_locale},

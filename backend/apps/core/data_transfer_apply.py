@@ -15,8 +15,8 @@ from apps.media.smart_lists import set_list_kind
 from apps.providers.search_sources import validate_search_sources
 
 from .data_transfer_validation import (
-    MAX_CHILD_RECORDS, MAX_MEDIA_LIST_ITEMS, _boolean, _datetime,
-    _integer, _list, _list_kind_and_rules, _mapping, _string, _uuid, backup_tracking_key,
+    MAX_CHILD_RECORDS, MAX_MEDIA_LIST_ITEMS, backup_boolean, backup_datetime,
+    backup_integer, backup_list, backup_list_kind_and_rules, backup_mapping, backup_string, backup_uuid, backup_tracking_key,
     backup_event, backup_tracking_values, validate_backup_document,
 )
 from .home_sections import restored_home_sections
@@ -62,18 +62,18 @@ def import_user_data(
     preference_updates: dict[str, Any] = {}
     for field, allowed in choice_fields.items():
         if field in preferences_data:
-            value = _string(preferences_data[field], field, maximum=20, required=True)
+            value = backup_string(preferences_data[field], field, maximum=20, required=True)
             if value not in allowed:
                 raise HttpError(400, f"{field} 값이 올바르지 않습니다")
             preference_updates[field] = value
     for field in boolean_fields:
         if field in preferences_data:
-            preference_updates[field] = _boolean(preferences_data[field], field)
+            preference_updates[field] = backup_boolean(preferences_data[field], field)
     if "search_sources" in preferences_data:
         preference_updates["search_sources"] = validate_search_sources(preferences_data["search_sources"])
     if "avatar_data_url" in preferences_data:
         preference_updates["avatar_data_url"] = validate_avatar(
-            _string(preferences_data["avatar_data_url"], "프로필 사진", maximum=15_000_000)
+            backup_string(preferences_data["avatar_data_url"], "프로필 사진", maximum=15_000_000)
         )
     for field, value in preference_updates.items():
         setattr(preferences, field, value)
@@ -85,18 +85,18 @@ def import_user_data(
     restored = []
     refs: set[str] = set()
     for raw_media in media_data:
-        item = _mapping(raw_media, "작품")
-        ref = _string(item.get("ref"), "작품 참조", maximum=80, required=True)
+        item = backup_mapping(raw_media, "작품")
+        ref = backup_string(item.get("ref"), "작품 참조", maximum=80, required=True)
         if ref in refs:
             raise HttpError(400, "작품 참조가 중복되었습니다")
         refs.add(ref)
-        media_type = _string(item.get("media_type"), "작품 종류", maximum=20, required=True)
+        media_type = backup_string(item.get("media_type"), "작품 종류", maximum=20, required=True)
         if media_type not in {value for value, _ in MediaItem.MediaType.choices}:
             raise HttpError(400, "작품 종류가 올바르지 않습니다")
-        title = _string(item.get("title"), "작품 제목", maximum=255, required=True)
-        slug = _string(item.get("slug"), "작품 주소", maximum=280)
-        provider = _string(item.get("primary_provider"), "제공자", maximum=80)
-        provider_id = _string(item.get("primary_provider_id"), "제공자 ID", maximum=120)
+        title = backup_string(item.get("title"), "작품 제목", maximum=255, required=True)
+        slug = backup_string(item.get("slug"), "작품 주소", maximum=280)
+        provider = backup_string(item.get("primary_provider"), "제공자", maximum=80)
+        provider_id = backup_string(item.get("primary_provider_id"), "제공자 ID", maximum=120)
         metadata = item.get("metadata", {})
         if not isinstance(metadata, dict):
             raise HttpError(400, "작품 부가 정보가 올바르지 않습니다")
@@ -122,9 +122,9 @@ def import_user_data(
                 media_type=media_type,
                 title=title,
                 slug=slug,
-                original_title=_string(item.get("original_title"), "원제", maximum=255),
-                release_year=_integer(item.get("release_year"), "출시 연도", minimum=1, optional=True),
-                poster_url=_string(item.get("poster_url"), "포스터 주소", maximum=2048),
+                original_title=backup_string(item.get("original_title"), "원제", maximum=255),
+                release_year=backup_integer(item.get("release_year"), "출시 연도", minimum=1, optional=True),
+                poster_url=backup_string(item.get("poster_url"), "포스터 주소", maximum=2048),
                 primary_provider=provider,
                 primary_provider_id=provider_id,
                 metadata=metadata,
@@ -152,19 +152,19 @@ def import_user_data(
         media.save()
         _save_original_timestamps(
             media,
-            created_at=_datetime(item.get("created_at"), "작품 생성 시각"),
-            updated_at=_datetime(item.get("updated_at"), "작품 수정 시각"),
+            created_at=backup_datetime(item.get("created_at"), "작품 생성 시각"),
+            updated_at=backup_datetime(item.get("updated_at"), "작품 수정 시각"),
         )
 
     media_by_ref: dict[str, MediaItem] = {}
     for ref, item, media in restored:
         MediaExternalId.claim_primary(media)
-        external_ids = _list(item.get("external_ids", []), "외부 ID", maximum=500)
+        external_ids = backup_list(item.get("external_ids", []), "외부 ID", maximum=500)
         for raw_external in external_ids:
-            external = _mapping(raw_external, "외부 ID")
-            external_provider = _string(external.get("provider"), "외부 제공자", maximum=80, required=True)
-            external_provider_id = _string(external.get("provider_id"), "외부 제공자 ID", maximum=120, required=True)
-            external_type = _string(external.get("media_type"), "외부 작품 종류", maximum=20, required=True)
+            external = backup_mapping(raw_external, "외부 ID")
+            external_provider = backup_string(external.get("provider"), "외부 제공자", maximum=80, required=True)
+            external_provider_id = backup_string(external.get("provider_id"), "외부 제공자 ID", maximum=120, required=True)
+            external_type = backup_string(external.get("media_type"), "외부 작품 종류", maximum=20, required=True)
             if external_type not in {value for value, _ in MediaItem.MediaType.choices}:
                 raise HttpError(400, "외부 작품 종류가 올바르지 않습니다")
             # Another work's own ID stays with it; claim_primary() moves it when that work is restored.
@@ -181,8 +181,8 @@ def import_user_data(
     tracking_keys: set[tuple[int, int | None, int]] = set()
     pending_parent_links: list[tuple[int, int, int]] = []
     for raw_tracking in tracking_data:
-        item = _mapping(raw_tracking, "기록")
-        media_ref = _string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
+        item = backup_mapping(raw_tracking, "기록")
+        media_ref = backup_string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
         media = media_by_ref.get(media_ref)
         if media is None:
             raise HttpError(400, "기록이 존재하지 않는 작품을 참조합니다")
@@ -208,7 +208,7 @@ def import_user_data(
             raise HttpError(400, "기록 데이터가 올바르지 않습니다") from exc
         entry.save()
         if media.media_type == MediaItem.MediaType.TV and season_number is not None:
-            parent_playthrough = _integer(
+            parent_playthrough = backup_integer(
                 item.get("parent_playthrough") or playthrough,
                 "상위 기록 회차",
                 minimum=1,
@@ -216,37 +216,37 @@ def import_user_data(
             pending_parent_links.append((entry.pk, media.pk, parent_playthrough))
         _save_original_timestamps(
             entry,
-            created_at=_datetime(item.get("created_at"), "기록 생성 시각"),
-            updated_at=_datetime(item.get("updated_at"), "기록 수정 시각"),
+            created_at=backup_datetime(item.get("created_at"), "기록 생성 시각"),
+            updated_at=backup_datetime(item.get("updated_at"), "기록 수정 시각"),
         )
 
-        watches = _list(item.get("episode_watches", []), "에피소드 기록", maximum=MAX_CHILD_RECORDS)
-        events = _list(item.get("events", []), "활동 기록", maximum=MAX_CHILD_RECORDS)
+        watches = backup_list(item.get("episode_watches", []), "에피소드 기록", maximum=MAX_CHILD_RECORDS)
+        events = backup_list(item.get("events", []), "활동 기록", maximum=MAX_CHILD_RECORDS)
         entry.episode_watches.all().delete()
         entry.events.all().delete()
         for raw_watch in watches:
-            watch = _mapping(raw_watch, "에피소드 기록")
-            watched_at_unknown = _boolean(watch.get("watched_at_unknown", False), "시청 날짜 상태")
-            watched_at = _datetime(watch.get("watched_at"), "시청 시각")
+            watch = backup_mapping(raw_watch, "에피소드 기록")
+            watched_at_unknown = backup_boolean(watch.get("watched_at_unknown", False), "시청 날짜 상태")
+            watched_at = backup_datetime(watch.get("watched_at"), "시청 시각")
             if watched_at_unknown == (watched_at is not None):
                 raise HttpError(400, "에피소드 시청 날짜 상태가 올바르지 않습니다")
             episode_watch = EpisodeWatch.objects.create(
                 entry=entry,
-                episode_number=_integer(watch.get("episode_number"), "에피소드 번호", minimum=1),
-                provider_episode_id=_string(watch.get("provider_episode_id"), "에피소드 ID", maximum=120),
+                episode_number=backup_integer(watch.get("episode_number"), "에피소드 번호", minimum=1),
+                provider_episode_id=backup_string(watch.get("provider_episode_id"), "에피소드 ID", maximum=120),
                 watched_at=watched_at,
                 watched_at_unknown=watched_at_unknown,
             )
             _save_original_timestamps(
                 episode_watch,
-                created_at=_datetime(watch.get("created_at"), "시청 기록 생성 시각"),
-                updated_at=_datetime(watch.get("updated_at"), "시청 기록 수정 시각"),
+                created_at=backup_datetime(watch.get("created_at"), "시청 기록 생성 시각"),
+                updated_at=backup_datetime(watch.get("updated_at"), "시청 기록 수정 시각"),
             )
             watch_count += 1
         for raw_event in events:
             kind, event_payload = backup_event(raw_event)
             tracking_event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=event_payload)
-            occurred_at = _datetime(raw_event.get("occurred_at"), "활동 시각")
+            occurred_at = backup_datetime(raw_event.get("occurred_at"), "활동 시각")
             if occurred_at is not None:
                 TrackingEvent.objects.filter(pk=tracking_event.pk).update(occurred_at=occurred_at)
             event_count += 1
@@ -332,17 +332,17 @@ def import_user_data(
         claimed_parent_ids.add(parent.id)
 
     for raw_list in media_list_data:
-        item = _mapping(raw_list, "리스트")
-        title = _string(item.get("title"), "리스트 제목", maximum=160, required=True)
-        description = _string(item.get("description"), "리스트 설명", maximum=10_000)
-        backup_id = _uuid(item.get("backup_id"), "리스트 백업 식별자")
-        kind, rules = _list_kind_and_rules(item)
-        raw_items = _list(item.get("items", []), "리스트 작품", maximum=MAX_MEDIA_LIST_ITEMS)
+        item = backup_mapping(raw_list, "리스트")
+        title = backup_string(item.get("title"), "리스트 제목", maximum=160, required=True)
+        description = backup_string(item.get("description"), "리스트 설명", maximum=10_000)
+        backup_id = backup_uuid(item.get("backup_id"), "리스트 백업 식별자")
+        kind, rules = backup_list_kind_and_rules(item)
+        raw_items = backup_list(item.get("items", []), "리스트 작품", maximum=MAX_MEDIA_LIST_ITEMS)
         list_media: list[MediaItem] = []
         list_media_ids: set[int] = set()
         for raw_list_item in raw_items:
-            list_item = _mapping(raw_list_item, "리스트 작품")
-            media_ref = _string(list_item.get("media_ref"), "리스트 작품 참조", maximum=80, required=True)
+            list_item = backup_mapping(raw_list_item, "리스트 작품")
+            media_ref = backup_string(list_item.get("media_ref"), "리스트 작품 참조", maximum=80, required=True)
             media = media_by_ref.get(media_ref)
             if media is None:
                 raise HttpError(400, "리스트가 존재하지 않는 작품을 참조합니다")
@@ -371,8 +371,8 @@ def import_user_data(
         )
         _save_original_timestamps(
             media_list,
-            created_at=_datetime(item.get("created_at"), "리스트 생성 시각"),
-            updated_at=_datetime(item.get("updated_at"), "리스트 수정 시각"),
+            created_at=backup_datetime(item.get("created_at"), "리스트 생성 시각"),
+            updated_at=backup_datetime(item.get("updated_at"), "리스트 수정 시각"),
         )
 
     # List sections name lists by backup ID, so they are read once the lists exist.

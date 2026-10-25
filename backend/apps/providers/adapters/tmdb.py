@@ -41,7 +41,7 @@ def search_tmdb(
             }
             if api_key:
                 params["api_key"] = api_key
-            response = _tmdb_get(
+            response = tmdb_get(
                 http,
                 f"https://api.themoviedb.org/3/search/{media_type}",
                 params=params,
@@ -68,7 +68,7 @@ def _tmdb_credentials(provider: ProviderConfig) -> tuple[str | None, str | None]
     return api_key, access_token
 
 
-def _tmdb_get(
+def tmdb_get(
     http: httpx.Client,
     url: str,
     *,
@@ -143,7 +143,7 @@ def popular_tmdb(
                 params: dict[str, Any] = {"language": locale, "page": page}
                 if api_key:
                     params["api_key"] = api_key
-                response = _tmdb_get(
+                response = tmdb_get(
                     http,
                     f"https://api.themoviedb.org/3/{media_type}/popular",
                     params=params,
@@ -207,7 +207,7 @@ def discover_tmdb_section(
         params["timezone"] = str(provider.settings.get("timezone", "Asia/Seoul"))
 
     with http_client.client(provider) as http:
-        response = _tmdb_get(
+        response = tmdb_get(
             http,
             f"https://api.themoviedb.org/3{endpoint}",
             params=params,
@@ -230,7 +230,7 @@ def discover_tmdb_section(
     return results
 
 
-def _tmdb_auth(provider: ProviderConfig) -> tuple[dict[str, str], dict[str, Any]]:
+def tmdb_auth(provider: ProviderConfig) -> tuple[dict[str, str], dict[str, Any]]:
     credentials = provider.get_credentials()
     api_key = credentials.get("api_key")
     access_token = credentials.get("access_token") or credentials.get("bearer_token")
@@ -246,7 +246,7 @@ def _tmdb_auth(provider: ProviderConfig) -> tuple[dict[str, str], dict[str, Any]
 def fetch_tmdb_detail(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:
     if media_type not in {"movie", "tv"} or not provider_id.isdigit():
         return {}
-    headers, auth_params = _tmdb_auth(provider)
+    headers, auth_params = tmdb_auth(provider)
     locale = str(provider.settings.get("locale", "ko-KR"))
     params = {
         **auth_params,

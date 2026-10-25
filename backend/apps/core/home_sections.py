@@ -11,7 +11,7 @@ from ninja.errors import HttpError
 
 from apps.media.models import MediaList
 
-from .data_transfer_validation import _uuid
+from .data_transfer_validation import backup_uuid
 from .models import UserPreferences
 
 HomeSectionKey = Literal[
@@ -102,7 +102,7 @@ def restored_home_sections(value: Any, user) -> Any:
     if not isinstance(value, list):
         return value
     backup_ids = {
-        index: _uuid(item.get("list"), "홈 섹션 리스트") for index, item in enumerate(value) if _is_list_section(item)
+        index: backup_uuid(item.get("list"), "홈 섹션 리스트") for index, item in enumerate(value) if _is_list_section(item)
     }
     list_ids = dict(
         MediaList.objects.filter(user=user, backup_id__in=backup_ids.values()).values_list("backup_id", "id")

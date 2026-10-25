@@ -3,8 +3,8 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET
 
 from .image_sources import ImageCacheError, ImageSourceError
-from .image_storage import _get_custom_artwork, _get_persistent_image
-from .image_views import _not_found, _serve_image
+from .image_storage import get_custom_artwork, get_persistent_image
+from .image_views import not_found, serve_image
 from .models import MediaList, TrackingEntry, UserMediaArtwork
 from .tracking_contract import classification_payload
 
@@ -90,9 +90,9 @@ def shared_list_image(request, token, media_id):
             media__tracking_entries__user_id=media_list.user_id,
         ).first()
         if artwork and artwork.poster_revision:
-            image = _get_custom_artwork(media_list.user_id, media_id, "poster", artwork.poster_revision)
+            image = get_custom_artwork(media_list.user_id, media_id, "poster", artwork.poster_revision)
         else:
-            image = _get_persistent_image(media_id, "poster", membership.media.poster_url)
-        return private_response(_serve_image(request, image, permanent=False))
+            image = get_persistent_image(media_id, "poster", membership.media.poster_url)
+        return private_response(serve_image(request, image, permanent=False))
     except (ImageSourceError, ImageCacheError, OSError):
-        return _not_found()
+        return not_found()

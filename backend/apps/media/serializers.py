@@ -4,7 +4,7 @@ from typing import Any
 
 from django.utils import timezone
 
-from apps.media.artwork_service import _ARTWORK_UNSET, _entry_artwork, _resolved_artwork, user_artwork_map
+from apps.media.artwork_service import ARTWORK_UNSET, entry_artwork, resolved_artwork, user_artwork_map
 from apps.media.image_sources import media_image_url, public_image_payload, public_image_url, season_image_url
 from apps.media.media_summary import genre_names, media_summary
 from apps.media.metadata import metadata_from_media
@@ -179,13 +179,13 @@ def anchor_entry(user, media_id: int) -> TrackingEntry | None:
     )
 
 
-def item_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, refreshed: bool = False) -> dict[str, Any]:
+def item_payload(entry: TrackingEntry, artwork=ARTWORK_UNSET, *, refreshed: bool = False) -> dict[str, Any]:
     """A work as its user sees it, read through one of their records of it."""
     media = entry.media
     metadata = media.metadata or {}
     source_metadata = metadata_from_media(media)
-    artwork = _entry_artwork(entry, artwork)
-    poster_url, backdrop_url, artwork_point_color = _resolved_artwork(entry, source_metadata, artwork)
+    artwork = entry_artwork(entry, artwork)
+    poster_url, backdrop_url, artwork_point_color = resolved_artwork(entry, source_metadata, artwork)
     default_backdrop_source = str(source_metadata.get("backdrop_url") or "")
     return {
         "id": media.id,
@@ -325,7 +325,7 @@ def tracking_change_payload(
     }
 
 
-def item_change_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
+def item_change_payload(entry: TrackingEntry, artwork=ARTWORK_UNSET) -> dict[str, Any]:
     return {
         "item": item_payload(entry, artwork),
         "library": library_records_payload(entry.user, media_id=entry.media_id),
@@ -335,7 +335,7 @@ def item_change_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[st
 def library_record_payload(
     entry: TrackingEntry,
     source_metadata: dict[str, Any] | None = None,
-    artwork=_ARTWORK_UNSET,
+    artwork=ARTWORK_UNSET,
     *,
     next_release: dict[str, Any] | None = None,
     seasons: dict[int, dict] | None = None,
@@ -344,7 +344,7 @@ def library_record_payload(
     """A row of the library list: the record, without notes, and its work."""
     media = entry.media
     metadata = source_metadata if source_metadata is not None else media_summary(media)
-    summary = stored_item_summary(media, _resolved_artwork(entry, metadata, _entry_artwork(entry, artwork))[0])
+    summary = stored_item_summary(media, resolved_artwork(entry, metadata, entry_artwork(entry, artwork))[0])
     return {
         **tracking_record_payload(entry, seasons, last_scores, notes=False),
         "item": {
@@ -389,10 +389,10 @@ def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     ]
 
 
-def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
+def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=ARTWORK_UNSET) -> dict[str, Any]:
     media = event.media
-    artwork = _entry_artwork(entry, artwork)
-    poster_url, _, _ = _resolved_artwork(entry, media_summary(media), artwork)
+    artwork = entry_artwork(entry, artwork)
+    poster_url, _, _ = resolved_artwork(entry, media_summary(media), artwork)
     return {
         "id": event.id,
         "item": {**stored_item_summary(media, poster_url), "id": media.id, "slug": media.slug},
@@ -404,35 +404,6 @@ def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_AR
         "precision": event.precision,
         "airs_at": event.airs_at,
     }
-
-
-def _deduplicate_release_events(events: list[ReleaseEvent]) -> list[ReleaseEvent]:
-    selected: dict[tuple[Any, ...], ReleaseEvent] = {}
-    for event in events:
-        if event.kind == ReleaseEvent.Kind.EPISODE:
-            key = (
-                event.media_id,
-                event.source,
-                event.kind,
-                event.season_number,
-                event.episode_number,
-            )
-        else:
-            key = ("event", event.id)
-        previous = selected.get(key)
-        if previous is None or (event.updated_at, event.id) > (previous.updated_at, previous.id):
-            selected[key] = event
-
-    return sorted(
-        selected.values(),
-        key=lambda event: (
-            event.airs_at,
-            event.media.title,
-            event.season_number if event.season_number is not None else -1,
-            event.episode_number if event.episode_number is not None else -1,
-            event.id,
-        ),
-    )
 
 
 def tracking_event_payload(event: TrackingEvent) -> dict[str, Any]:

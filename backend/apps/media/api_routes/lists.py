@@ -10,7 +10,7 @@ from ninja.security import django_auth
 
 from apps.core.home_sections import remove_list_section
 from apps.media.contract import catalog_auth
-from apps.media.artwork_service import _resolved_artwork, user_artwork_map
+from apps.media.artwork_service import resolved_artwork, user_artwork_map
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import media_summary, normalized_metadata
 from apps.media.serializers import catalog_backdrop_url, catalog_preview
@@ -81,7 +81,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     for media in media_items:
         entry = entry_by_media.get(media.id)
         if entry is not None:
-            poster_url = _resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
+            poster_url = resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
             facts = {"backdrop_url": "", "total": entry.total, "preview": None}
         else:
             stored = media.metadata if isinstance(media.metadata, dict) else {}
@@ -172,7 +172,7 @@ def _list_summary_payloads(user) -> list[dict]:
         if media is not None:
             entry = entry_by_media.get(media.id)
             automatic_cover_url = (
-                _resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
+                resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
                 if entry is not None
                 else media_image_url(media.id, "poster", media.poster_url)
             )

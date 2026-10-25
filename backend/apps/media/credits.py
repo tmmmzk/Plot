@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from apps.media.contract import validate_contract_versions
 from apps.providers.credit_types import StoredCredits
-from apps.providers.credits import CREDITS_VERSION, CreditsParseError, _ref, provider_credits, public_credits
+from apps.providers.credits import CREDITS_VERSION, CreditsParseError, entity_ref, provider_credits, public_credits
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ def _legacy_credits(provider: str, media_type: str, old: Any) -> dict:
         if not isinstance(name, str) or not name.strip():
             continue
         if provider == "anilist":
-            ref = _ref(provider, "character", item.get("provider_id"))
+            ref = entity_ref(provider, "character", item.get("provider_id"))
             character = {"ref": ref, "name": name, "native_name": None, "image_url": item.get("image_url") or None, "external_url": f"https://anilist.co/character/{ref['provider_id']}" if ref else None}
             role = item.get("role")
             characters.append({"character": character, "participation_role": role if role in {"MAIN", "SUPPORTING", "BACKGROUND"} else "unknown", "source_role": role or None})
@@ -76,13 +76,13 @@ def _legacy_credits(provider: str, media_type: str, old: Any) -> dict:
             for actor in actors:
                 if not isinstance(actor, dict) or not isinstance(actor.get("name"), str) or not actor["name"].strip():
                     continue
-                actor_ref = _ref(provider, "person", actor.get("id"))
+                actor_ref = entity_ref(provider, "person", actor.get("id"))
                 performances.append({"performer": {"ref": actor_ref, "name": actor["name"], "native_name": actor.get("native_name") or None, "image_url": actor.get("image_url") or None, "external_url": actor.get("external_url") or (f"https://anilist.co/staff/{actor_ref['provider_id']}" if actor_ref else None)}, "character_ref": ref, "character_name": name, "performance_type": "voice", "language": "ja", "source_credit_id": None, "episode_count": None})
         elif provider == "tmdb":
             actor_name = item.get("voice_actor_name")
             if not isinstance(actor_name, str) or not actor_name.strip():
                 continue
-            ref = _ref(provider, "person", item.get("provider_id") or item.get("voice_actor_id"))
+            ref = entity_ref(provider, "person", item.get("provider_id") or item.get("voice_actor_id"))
             count = item.get("episode_count")
             count = count if isinstance(count, int) and not isinstance(count, bool) and count >= 0 else None
             performances.append({"performer": {"ref": ref, "name": actor_name, "native_name": None, "image_url": item.get("image_url") or None, "external_url": f"https://www.themoviedb.org/person/{ref['provider_id']}" if ref else None}, "character_ref": None, "character_name": name if name != actor_name else None, "performance_type": "unknown", "language": None, "source_credit_id": item.get("credit_id") or None, "episode_count": count})

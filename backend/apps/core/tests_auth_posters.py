@@ -287,7 +287,7 @@ class AuthPosterImageTests(TestCase):
         self.settings_override.disable()
         self.temporary_directory.cleanup()
 
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_selected_poster_is_public_immutable_and_lazily_recovers_cache(self, download):
         download.return_value = DownloadedImage(
             content=b"cached-poster",
@@ -314,14 +314,14 @@ class AuthPosterImageTests(TestCase):
         accelerated = Client().get(path, HTTP_X_PLOT_IMAGE_ACCEL="1")
         self.assertTrue(accelerated["X-Accel-Redirect"].startswith("/_protected_images/permanent/auth-posters/"))
 
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_unselected_revision_is_not_downloaded(self, download):
         response = Client().get(auth_poster_image_url("/not-selected.jpg"))
 
         self.assertEqual(response.status_code, 404)
         download.assert_not_called()
 
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_selected_poster_promotes_matching_proxy_cache_without_redownload(self, download):
         download.return_value = DownloadedImage(
             content=b"preview-cache",
