@@ -78,8 +78,9 @@ TMDB_GENRE_KEYS = {
     "Talk": ("talk",),
     "War & Politics": ("war", "politics"),
 }
-# The Korean names the library used before these keys, and TMDB's own Korean names. Works fetched before and smart
-# list rules saved before still hold them; they are read as keys rather than rewritten.
+# The Korean names the library used before these keys, and TMDB's own Korean and Japanese names from when its language
+# was set per provider. Works fetched before and smart list rules saved before still hold them; they are read as keys
+# rather than rewritten.
 EARLIER_GENRE_NAMES = {
     "액션": ("action",), "모험": ("adventure",), "어드벤처": ("adventure",), "애니메이션": ("animation",),
     "코미디": ("comedy",), "범죄": ("crime",), "다큐멘터리": ("documentary",), "드라마": ("drama",), "가족": ("family",),
@@ -94,6 +95,11 @@ EARLIER_GENRE_NAMES = {
     "실시간 전략": ("real_time_strategy",), "슈팅": ("shooter",), "시뮬레이션": ("simulation",), "전략": ("strategy",),
     "전술": ("tactical",), "MOBA": ("moba",), "RPG": ("rpg",), "턴제 전략": ("turn_based_strategy",), "비주얼 노벨": ("visual_novel",),
     "액션 & 어드벤처": ("action", "adventure"), "SF & 판타지": ("sci_fi", "fantasy"), "전쟁 & 정치": ("war", "politics"),
+    "アクション": ("action",), "アドベンチャー": ("adventure",), "アニメーション": ("animation",), "コメディ": ("comedy",),
+    "犯罪": ("crime",), "ドキュメンタリー": ("documentary",), "ドラマ": ("drama",), "ファミリー": ("family",),
+    "ファンタジー": ("fantasy",), "履歴": ("history",), "ホラー": ("horror",), "音楽": ("music",), "謎": ("mystery",),
+    "ロマンス": ("romance",), "サイエンスフィクション": ("sci_fi",), "テレビ映画": ("tv_movie",), "スリラー": ("thriller",),
+    "戦争": ("war",), "西洋": ("western",),
 }
 GENRE_KEYS = (
     set(ANILIST_GENRE_KEYS.values()) | set(IGDB_GENRE_KEYS.values())

@@ -499,8 +499,8 @@ class SmartListMediaConditionTests(TestCase):
         self.assertEqual(set(self.anime.facets.filter(kind="genre").values_list("key", flat=True)), {"romance"})
 
     def test_genre_rules_saved_before_keys_still_match(self):
-        # The library's Korean names, and TMDB's English ones from a server that fetched TMDB in English.
-        for values in (["SF"], ["Science Fiction"], ["Sci-Fi & Fantasy"]):
+        # The library's Korean names, and TMDB's English or Japanese ones from a server that fetched TMDB in them.
+        for values in (["SF"], ["Science Fiction"], ["Sci-Fi & Fantasy"], ["サイエンスフィクション"]):
             with self.subTest(values=values):
                 saved = {"sort": "title", "conditions": [{"field": "genre", "values": values}]}
                 media_ids = smart_list_media_ids(self.user, saved)
