@@ -16,11 +16,11 @@ export const settingsTabs = [
 export type SettingsTab = (typeof settingsTabs)[number]["key"];
 
 /** Older addresses that now open another tab. */
-const renamedSettingsTabs: Record<string, SettingsTab> = { advanced: "data" };
+const renamedSettingsTabs = new Map<string, SettingsTab>([["advanced", "data"]]);
 
 export function settingsTabFromPath(value: string | undefined): SettingsTab | undefined {
   if (!value) return undefined;
-  return settingsTabs.find((tab) => tab.key === value)?.key ?? renamedSettingsTabs[value];
+  return settingsTabs.find((tab) => tab.key === value)?.key ?? renamedSettingsTabs.get(value);
 }
 
 export function isStaffSettingsTab(tab: SettingsTab) {
