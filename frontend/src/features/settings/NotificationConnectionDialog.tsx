@@ -2,7 +2,7 @@ import { faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-ic
 import { type ChangeEvent, type FormEvent } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice, Select, TextInput } from "../../components/ui";
+import { ActionButton, FormError, FormField, Select, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { NotificationProvider } from "../../types/notifications";
 import {
@@ -73,7 +73,7 @@ export function NotificationConnectionDialog({ draft, error, onChangeProvider, o
         {providerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </Select>}</FormField>
       <ConnectionFields draft={draft} provider={provider} setDraft={setDraft} />
-      {error && <Notice state="error">{error}</Notice>}
+      <FormError message={error} />
       <div className={cx(notificationStyles.dialogActions, notificationStyles["is-end"])}>
         <ActionButton variant="primary" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
           <FontAwesomeIcon icon={faPlus} />추가

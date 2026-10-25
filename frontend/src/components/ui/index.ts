@@ -5,7 +5,7 @@ export { DetailSection } from "./DetailSection";
 export { FormField, FormFieldGroup, FormFieldLabel, Select, TextArea, TextInput } from "./FormField";
 export { IconButton } from "./IconButton";
 export { BackgroundRefreshIndicator, LoadingSpinner, LoadingState } from "./LoadingSpinner";
-export { Notice } from "./Notice";
+export { FormError, Notice } from "./Notice";
 export { OverflowText } from "./OverflowText";
 export { useClipped } from "./useClipped";
 export { PageHeading, PageHeadingAction, PageScreen } from "./PageHeading";

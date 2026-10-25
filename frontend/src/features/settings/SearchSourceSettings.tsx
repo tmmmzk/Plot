@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getSearchSourceOptions } from "../../api/providers";
 import { updatePreferences } from "../../api/auth";
+import { useToast } from "../../components/feedback/Toast";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { Description, LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
@@ -19,6 +20,7 @@ const sourceDescriptions: Partial<Record<MediaType, Record<string, string>>> = {
 
 export function SearchSourceSettings({ preferences }: { preferences: UserPreferences }) {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const optionsQuery = useQuery({
     queryKey: queryKeys.providers.searchSourceOptions,
     queryFn: ({ signal }) => getSearchSourceOptions(signal)
@@ -31,7 +33,8 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
     onSuccess: async (updated) => {
       queryClient.setQueryData(queryKeys.preferences, updated);
       await queryClient.invalidateQueries({ queryKey: queryKeys.providers.search });
-    }
+    },
+    onError: (error) => showToast(error.message, "error")
   });
 
   return (
@@ -77,7 +80,6 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
           );
         })}
       </div>
-      {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
     </SettingsSection>
   );
 }

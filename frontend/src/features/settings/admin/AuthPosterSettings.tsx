@@ -10,6 +10,7 @@ import { useLeavingItems } from "../../../lib/leavingItems";
 import { queryKeys } from "../../../lib/queryKeys";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../../components/dialog/DialogPresence";
+import { useToast } from "../../../components/feedback/Toast";
 import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import type { AuthPoster } from "../../../types/auth";
@@ -373,6 +374,7 @@ function SelectedPosterGrid({ managing, pending, onRemove, posters }: {
 
 export default function AuthPosterSettings() {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const selectedQuery = useQuery({ queryKey: queryKeys.authPosters.admin, queryFn: listAuthPosters });
   const [managing, setManaging] = useState(false);
   const [draftPosters, setDraftPosters] = useState<AuthPoster[] | null>(null);
@@ -383,8 +385,10 @@ export default function AuthPosterSettings() {
       queryClient.setQueryData(queryKeys.authPosters.admin, updated);
       setDraftPosters(null);
       setManaging(false);
+      showToast("로그인 배경을 저장했습니다");
       await queryClient.invalidateQueries({ queryKey: queryKeys.authPosters.public });
-    }
+    },
+    onError: (error) => showToast(error.message, "error")
   });
   const savedPosters = selectedQuery.data ?? [];
   const posters = draftPosters ?? savedPosters;
@@ -469,7 +473,6 @@ export default function AuthPosterSettings() {
               : <p className={settingsStyles.authPosterEmpty}>선택된 포스터가 없어 기본 배경을 사용합니다.</p>}
           </div>
         )}
-        {selectedQuery.data && saveMutation.error && <Notice state="error">{saveMutation.error.message}</Notice>}
       </SettingsSection>
 
       <DialogPresence>{addDialogOpen && (

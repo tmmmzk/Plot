@@ -4,7 +4,7 @@ import Cropper, { type Area, type Point } from "react-easy-crop";
 import "react-easy-crop/react-easy-crop.css";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, IconButton, LoadingSpinner, Notice } from "../../components/ui";
+import { ActionButton, FormError, IconButton, LoadingSpinner } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cropImageFile, useObjectUrl } from "../../components/artwork/imageProcessing";
 import { cx } from "../../lib/cx";
@@ -176,7 +176,7 @@ export function AvatarCropDialog({
         <output htmlFor={zoomId}>{Math.round(zoom * 100)}%</output>
       </div>
 
-      {(cropError || error) && <Notice state="error">{cropError || error}</Notice>}
+      <FormError message={cropError || error} />
       <div className={settingsStyles.avatarCropActions}>
         <ActionButton
           className={settingsStyles.avatarCropReset}
