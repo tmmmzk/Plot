@@ -13,11 +13,11 @@ from django.views.decorators.http import require_GET
 from apps.media.details import backdrop_source
 from .image_sources import (
     CUSTOM_ARTWORK_KINDS, ImageCacheError, ImageFetchError, ImageSourceError, StoredImage,
-    _image_signer, auth_poster_revision, source_revision, unwrap_proxy_image_url,
+    image_signer, auth_poster_revision, source_revision, unwrap_proxy_image_url,
 )
 from .image_storage import (
-    _get_auth_poster_image, _get_custom_artwork, _get_home_background,
-    _get_list_cover, _get_persistent_image, _get_proxy_image, _image_root,
+    get_auth_poster_image, get_custom_artwork, get_home_background,
+    get_list_cover, get_persistent_image, get_proxy_image, image_root,
 )
 from .models import MediaItem, MediaList, TrackingEntry, UserMediaArtwork
 
@@ -27,7 +27,7 @@ def _unauthorized() -> HttpResponse:
     return response
 
 
-def _not_found() -> HttpResponse:
+def not_found() -> HttpResponse:
     response = HttpResponse(status=404)
     response["Cache-Control"] = "no-store"
     return response
@@ -39,7 +39,7 @@ def _unavailable() -> HttpResponse:
     return response
 
 
-def _serve_image(
+def serve_image(
     request: HttpRequest,
     image: StoredImage,
     *,
@@ -49,7 +49,7 @@ def _serve_image(
     stat = image.path.stat()
     if request.META.get("HTTP_X_PLOT_IMAGE_ACCEL") == "1":
         try:
-            relative_path = image.path.resolve().relative_to(_image_root().resolve())
+            relative_path = image.path.resolve().relative_to(image_root().resolve())
         except ValueError as exc:
             raise ImageCacheError("Image path is outside the configured image root") from exc
         if stat.st_mode & 0o044 != 0o044:
@@ -84,36 +84,36 @@ def proxy_image(request: HttpRequest, token: str) -> HttpResponse:
     if not request.user.is_authenticated or not request.user.is_active:
         return _unauthorized()
     try:
-        source = _image_signer().unsign_object(token)
+        source = image_signer().unsign_object(token)
         if not isinstance(source, str):
-            return _not_found()
-        image = _get_proxy_image(source)
+            return not_found()
+        image = get_proxy_image(source)
     except (signing.BadSignature, ImageSourceError):
-        return _not_found()
+        return not_found()
     except (ImageFetchError, ImageCacheError, OSError):
         return _unavailable()
-    return _serve_image(request, image, permanent=False)
+    return serve_image(request, image, permanent=False)
 
 
 @require_GET
 def auth_poster_image(request: HttpRequest, revision: str) -> HttpResponse:
     if not re.fullmatch(r"[0-9a-f]{20}", revision):
-        return _not_found()
+        return not_found()
 
     from apps.core.models import AuthPoster
 
     selected = AuthPoster.objects.only("poster_path", "revision").filter(revision=revision).first()
     if selected is None:
-        return _not_found()
+        return not_found()
     try:
         if auth_poster_revision(selected.poster_path) != revision:
-            return _not_found()
-        image = _get_auth_poster_image(selected.poster_path)
+            return not_found()
+        image = get_auth_poster_image(selected.poster_path)
     except ImageSourceError:
-        return _not_found()
+        return not_found()
     except (ImageFetchError, ImageCacheError, OSError):
         return _unavailable()
-    return _serve_image(request, image, permanent=True, public=True)
+    return serve_image(request, image, permanent=True, public=True)
 
 
 @require_GET
@@ -125,21 +125,21 @@ def media_image(request: HttpRequest, media_id: int, kind: str, revision: str) -
         id=media_id,
     ).distinct().first()
     if media is None or kind not in {"poster", "backdrop"}:
-        return _not_found()
+        return not_found()
     source = media.poster_url if kind == "poster" else backdrop_source(media.primary_provider, media.media_type, media.metadata or {})
     try:
         source = unwrap_proxy_image_url(source)
     except ImageSourceError:
-        return _not_found()
+        return not_found()
     if not source or source_revision(source) != revision:
-        return _not_found()
+        return not_found()
     try:
-        image = _get_persistent_image(media.id, kind, source)
+        image = get_persistent_image(media.id, kind, source)
     except ImageSourceError:
-        return _not_found()
+        return not_found()
     except (ImageFetchError, ImageCacheError, OSError):
         return _unavailable()
-    return _serve_image(request, image, permanent=True)
+    return serve_image(request, image, permanent=True)
 
 
 @require_GET
@@ -152,7 +152,7 @@ def user_media_artwork_image(
     if not request.user.is_authenticated or not request.user.is_active:
         return _unauthorized()
     if kind not in CUSTOM_ARTWORK_KINDS or not re.fullmatch(r"[0-9a-f]{20}", revision):
-        return _not_found()
+        return not_found()
     artwork = (
         UserMediaArtwork.objects.filter(
             user=request.user,
@@ -163,12 +163,12 @@ def user_media_artwork_image(
         .first()
     )
     if artwork is None or getattr(artwork, f"{kind}_revision") != revision:
-        return _not_found()
+        return not_found()
     try:
-        image = _get_custom_artwork(request.user.id, media_id, kind, revision)
+        image = get_custom_artwork(request.user.id, media_id, kind, revision)
     except (ImageSourceError, ImageCacheError, OSError):
-        return _not_found()
-    return _serve_image(request, image, permanent=True)
+        return not_found()
+    return serve_image(request, image, permanent=True)
 
 
 @require_GET
@@ -176,18 +176,18 @@ def user_home_background_image(request: HttpRequest, revision: str) -> HttpRespo
     if not request.user.is_authenticated or not request.user.is_active:
         return _unauthorized()
     if not re.fullmatch(r"[0-9a-f]{20}", revision):
-        return _not_found()
+        return not_found()
 
     from apps.core.models import UserPreferences
 
     preferences = UserPreferences.objects.only("home_background_revision").filter(user=request.user).first()
     if preferences is None or preferences.home_background_revision != revision:
-        return _not_found()
+        return not_found()
     try:
-        image = _get_home_background(request.user.id, revision)
+        image = get_home_background(request.user.id, revision)
     except (ImageSourceError, ImageCacheError, OSError):
-        return _not_found()
-    return _serve_image(request, image, permanent=True)
+        return not_found()
+    return serve_image(request, image, permanent=True)
 
 
 @require_GET
@@ -195,15 +195,15 @@ def user_list_cover_image(request: HttpRequest, list_id: int, revision: str) -> 
     if not request.user.is_authenticated or not request.user.is_active:
         return _unauthorized()
     if not re.fullmatch(r"[0-9a-f]{20}", revision):
-        return _not_found()
+        return not_found()
     media_list = MediaList.objects.filter(id=list_id, user=request.user).only("cover_revision").first()
     if media_list is None or media_list.cover_revision != revision:
-        return _not_found()
+        return not_found()
     try:
-        image = _get_list_cover(request.user.id, list_id, revision)
+        image = get_list_cover(request.user.id, list_id, revision)
     except (ImageSourceError, ImageCacheError, OSError):
-        return _not_found()
-    return _serve_image(request, image, permanent=True)
+        return not_found()
+    return serve_image(request, image, permanent=True)
 
 
 @require_GET
@@ -226,17 +226,17 @@ def media_season_image(
         .first()
     )
     if entry is None:
-        return _not_found()
+        return not_found()
     try:
         source = unwrap_proxy_image_url(entry.season_poster_url)
     except ImageSourceError:
-        return _not_found()
+        return not_found()
     if not source or source_revision(source) != revision:
-        return _not_found()
+        return not_found()
     try:
-        image = _get_persistent_image(media_id, f"season-{season_number}", source)
+        image = get_persistent_image(media_id, f"season-{season_number}", source)
     except ImageSourceError:
-        return _not_found()
+        return not_found()
     except (ImageFetchError, ImageCacheError, OSError):
         return _unavailable()
-    return _serve_image(request, image, permanent=True)
+    return serve_image(request, image, permanent=True)

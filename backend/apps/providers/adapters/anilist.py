@@ -250,6 +250,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
     query ($id: Int, $type: MediaType, $charactersPerPage: Int) {
       Media(id: $id, type: $type) {
         id
+        idMal
         type
         title { userPreferred romaji english native }
         startDate { year month day }
@@ -306,7 +307,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
 
 
 def fetch_anilist_rating(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:
-    """The work's score as AniList's users gave it: averages, how the scores spread, and its rankings."""
+    """The work's score as AniList's users gave it: averages, how the scores and statuses spread, and its rankings."""
     anilist_type = ANILIST_TYPES.get(media_type)
     if not anilist_type:
         return {}
@@ -324,7 +325,7 @@ def fetch_anilist_rating(provider: ProviderConfig, provider_id: str, media_type:
         favourites
         siteUrl
         rankings { rank type format year season allTime }
-        stats { scoreDistribution { score amount } }
+        stats { scoreDistribution { score amount } statusDistribution { status amount } }
       }
     }
     """

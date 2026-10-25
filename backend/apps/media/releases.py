@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.providers.models import ProviderConfig
 from .models import MediaItem, ReleaseScheduleSync, TrackingEntry
-from .release_dates import _exact_release_date
+from .release_dates import exact_release_date
 from .release_providers.anilist import fetch_anilist_airing_schedules, sync_anilist_release_events
 from .release_providers.igdb import sync_igdb_release_events
 from .release_providers.metadata import SCHEDULE_MEDIA_TYPES, sync_metadata_release_events
@@ -53,7 +53,7 @@ def schedule_source_for_media(media: MediaItem) -> str | None:
         return TMDB_SOURCE
     if media.primary_provider == IGDB_SOURCE and media.media_type == MediaItem.MediaType.GAME:
         return IGDB_SOURCE
-    if media.media_type in SCHEDULE_MEDIA_TYPES and _exact_release_date(media) is not None:
+    if media.media_type in SCHEDULE_MEDIA_TYPES and exact_release_date(media) is not None:
         return media.primary_provider or METADATA_SOURCE
     return None
 
@@ -68,7 +68,7 @@ def _schedule_adapter_for_media(media: MediaItem) -> str | None:
         return TMDB_SOURCE
     if media.primary_provider == IGDB_SOURCE and media.media_type == MediaItem.MediaType.GAME:
         return IGDB_SOURCE
-    if media.media_type in SCHEDULE_MEDIA_TYPES and _exact_release_date(media) is not None:
+    if media.media_type in SCHEDULE_MEDIA_TYPES and exact_release_date(media) is not None:
         return METADATA_SOURCE
     return None
 

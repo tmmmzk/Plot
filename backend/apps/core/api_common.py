@@ -2,7 +2,6 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from ninja.errors import HttpError
-from ninja.utils import check_csrf
 
 from apps.media.image_sources import home_background_image_url
 from apps.providers.search_sources import resolved_search_sources
@@ -66,8 +65,3 @@ def email_is_taken(email: str, *, excluding_user_id: int | None = None) -> bool:
         users = users.exclude(id=excluding_user_id)
     return users.exists()
 
-
-def require_csrf(request) -> None:
-    response = check_csrf(request)
-    if response is not None:
-        raise HttpError(403, "보안 인증에 실패했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요")

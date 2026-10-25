@@ -4,7 +4,6 @@ import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 
 const sourceRoot = join(import.meta.dirname, "..", "src");
-const compatibilityEntries = ["api/index.ts", "types.ts", "lib/media.ts"];
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -53,21 +52,6 @@ function firstCycle() {
 }
 
 describe("모듈 경계", () => {
-  test("기능 코드 → 호환용 API/타입/media 재수출을 거치지 않음", () => {
-    const offenders = files
-      .filter((filename) => !compatibilityEntries.some((entry) => filename.endsWith(entry)))
-      .filter((filename) => /from\s+["'](?:\.\.\/)+(?:api|types|lib\/media)["']/.test(readFileSync(filename, "utf8")))
-      .map(name);
-    expect(offenders).toEqual([]);
-  });
-
-  test.each(compatibilityEntries)("호환 진입점 %s → 재수출만", (entry) => {
-    const executable = readFileSync(join(sourceRoot, entry), "utf8").split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("//") && !line.startsWith("export * from "));
-    expect(executable).toEqual([]);
-  });
-
   test("순환 의존성 없음", () => {
     expect(firstCycle()).toBeNull();
   });

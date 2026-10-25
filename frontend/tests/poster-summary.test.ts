@@ -16,6 +16,10 @@ describe("포스터 요약", () => {
     expect(getPosterSummaryText(watching({ status: "paused", score: 8 }), 2, { includeStatus: false })).toBe("2회차 · 에피소드 3 / 12 · 8점");
   });
 
+  test("다시 보는 중, 이번 회차 점수 없음 → 마지막으로 매긴 점수", () => {
+    expect(getPosterSummaryText(watching({ score: null, last_score: 8 }), 2, { includeStatus: false })).toBe("2회차 · 에피소드 3 / 12 · 8점");
+  });
+
   test("게임 → 플레이 시간만", () => {
     const game = libraryRecord({ item: { media_type: "game" }, status: "completed", progress: { value: 15.5, total: null, unit: "hour" } });
     expect(getPosterSummaryText(game, undefined, { includeStatus: false })).toBe("15.5시간");

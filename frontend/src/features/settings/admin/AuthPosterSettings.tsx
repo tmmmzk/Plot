@@ -13,7 +13,7 @@ import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import type { AuthPoster } from "../../../types/auth";
-import { ActionButton, Notice, OverflowText, SegmentedControl, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
+import { ActionButton, Notice, OverflowText, Reveal, SegmentedControl, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
 import { cx } from "../../../lib/cx";
 import settingsStyles from "../settings.module.css";
 
@@ -451,25 +451,19 @@ export default function AuthPosterSettings() {
         {selectedQuery.error && <Notice state="error">{selectedQuery.error.message}</Notice>}
         {selectedQuery.data && (
           <div>
-            <div
-              aria-hidden={!managing}
-              className={cx(settingsStyles.reveal, managing ? settingsStyles.isExpanded : "")}
-              {...(!managing ? { inert: "" } : {})}
-            >
-              <div className={settingsStyles.revealContent}>
-                <div className={settingsStyles.authPosterManageBar}>
-                  <div className={settingsStyles.authPosterSelectionSummary}>
-                    <strong>{posters.length} / {MAX_AUTH_POSTERS}</strong>
-                  </div>
-                  <div className={settingsStyles.authPosterManageActions}>
-                    <ActionButton variant="danger" disabled={!posters.length || saveMutation.isPending} onClick={clearPosters} size="compact">
-                      전체 선택 해제
-                    </ActionButton>
-                    <ActionButton disabled={saveMutation.isPending} onClick={openAddDialog} size="compact">포스터 선택</ActionButton>
-                  </div>
+            <Reveal open={managing}>
+              <div className={settingsStyles.authPosterManageBar}>
+                <div className={settingsStyles.authPosterSelectionSummary}>
+                  <strong>{posters.length} / {MAX_AUTH_POSTERS}</strong>
+                </div>
+                <div className={settingsStyles.authPosterManageActions}>
+                  <ActionButton variant="danger" disabled={!posters.length || saveMutation.isPending} onClick={clearPosters} size="compact">
+                    전체 선택 해제
+                  </ActionButton>
+                  <ActionButton disabled={saveMutation.isPending} onClick={openAddDialog} size="compact">포스터 선택</ActionButton>
                 </div>
               </div>
-            </div>
+            </Reveal>
             {posters.length
               ? <SelectedPosterGrid managing={managing} onRemove={removePoster} pending={saveMutation.isPending} posters={posters} />
               : <p className={settingsStyles.authPosterEmpty}>선택된 포스터가 없어 기본 배경을 사용합니다.</p>}

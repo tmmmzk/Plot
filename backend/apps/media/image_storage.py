@@ -12,15 +12,15 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from django.conf import settings
 from django.core.cache import cache
 
-from .image_processing import _normalize_custom_artwork, _normalize_home_background, artwork_point_color
+from .image_processing import normalize_custom_artwork, normalize_home_background, artwork_point_color
 from .image_sources import (
     CUSTOM_ARTWORK_KINDS, EXTENSION_CONTENT_TYPES, VALID_EXTENSIONS,
     DownloadedImage, ImageCacheError, ImageFetchError, ImageSourceError, StoredImage,
-    _download_remote_image, _source_digest, auth_poster_source_url,
+    download_remote_image, source_digest, auth_poster_source_url,
     is_proxy_image_url, normalize_remote_image_url, source_revision, unwrap_proxy_image_url,
 )
 from .models import MediaItem, MediaList, UserMediaArtwork
@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 POINT_COLOR_CACHE_PREFIX = "media-point-color:v1"
 POINT_COLOR_FAILURE_CACHE_SECONDS = 300
 
-def _image_root() -> Path:
+def image_root() -> Path:
     return Path(settings.PLOT_IMAGE_ROOT)
 
 
@@ -49,7 +49,7 @@ def _matching_files(directory: Path, stem: str) -> list[Path]:
 
 @contextmanager
 def _file_lock(name: str) -> Iterator[None]:
-    lock_directory = _image_root() / ".locks"
+    lock_directory = image_root() / ".locks"
     lock_directory.mkdir(parents=True, exist_ok=True)
     lock_name = hashlib.sha256(name.encode("utf-8")).hexdigest()
     with (lock_directory / f"{lock_name}.lock").open("a+b") as lock_file:
@@ -107,15 +107,15 @@ def _proxy_cache_file(source_url: str) -> Path | None:
         source = normalize_remote_image_url(source_url)
     except ImageSourceError:
         return None
-    digest = _source_digest(source)
-    matches = _matching_files(_image_root() / "cache" / digest[:2], digest)
+    digest = source_digest(source)
+    matches = _matching_files(image_root() / "cache" / digest[:2], digest)
     return matches[0] if matches else None
 
 
-def _get_proxy_image(source_url: str) -> StoredImage:
+def get_proxy_image(source_url: str) -> StoredImage:
     source = normalize_remote_image_url(source_url)
-    digest = _source_digest(source)
-    directory = _image_root() / "cache" / digest[:2]
+    digest = source_digest(source)
+    directory = image_root() / "cache" / digest[:2]
     existing = _matching_files(directory, digest)
     if existing and time.time() - existing[0].stat().st_mtime < settings.PLOT_IMAGE_PROXY_CACHE_SECONDS:
         return StoredImage(existing[0], _content_type_for_path(existing[0]))
@@ -125,7 +125,7 @@ def _get_proxy_image(source_url: str) -> StoredImage:
         if existing and time.time() - existing[0].stat().st_mtime < settings.PLOT_IMAGE_PROXY_CACHE_SECONDS:
             return StoredImage(existing[0], _content_type_for_path(existing[0]))
         try:
-            downloaded = _download_remote_image(source)
+            downloaded = download_remote_image(source)
             path = _atomic_write(directory, digest, downloaded)
             _maybe_prune_proxy_cache()
             return StoredImage(path, downloaded.content_type)
@@ -136,23 +136,23 @@ def _get_proxy_image(source_url: str) -> StoredImage:
 
 
 def _persistent_directory(media_id: int) -> Path:
-    return _image_root() / "permanent" / "media" / str(media_id)
+    return image_root() / "permanent" / "media" / str(media_id)
 
 
 def _custom_artwork_directory(user_id: int, media_id: int) -> Path:
-    return _image_root() / "permanent" / "users" / str(user_id) / "media" / str(media_id)
+    return image_root() / "permanent" / "users" / str(user_id) / "media" / str(media_id)
 
 
 def _home_background_directory(user_id: int) -> Path:
-    return _image_root() / "permanent" / "users" / str(user_id) / "home"
+    return image_root() / "permanent" / "users" / str(user_id) / "home"
 
 
 def _list_cover_directory(user_id: int, list_id: int) -> Path:
-    return _image_root() / "permanent" / "users" / str(user_id) / "lists" / str(list_id)
+    return image_root() / "permanent" / "users" / str(user_id) / "lists" / str(list_id)
 
 
 def _auth_poster_directory() -> Path:
-    return _image_root() / "permanent" / "auth-posters"
+    return image_root() / "permanent" / "auth-posters"
 
 
 def _persistent_stem(kind: str, source_url: str) -> str:
@@ -263,7 +263,7 @@ def ensure_media_point_color(media: MediaItem, kind: str, source_url: str) -> st
             _persist_media_point_color(media, kind, source, point_color=cached)
         return cached
     try:
-        image = _get_persistent_image(media.id, kind, source)
+        image = get_persistent_image(media.id, kind, source)
     except (ImageSourceError, ImageFetchError, ImageCacheError, OSError):
         _cache_point_color(source, "")
         return ""
@@ -282,7 +282,7 @@ def ensure_custom_artwork_point_color(artwork: UserMediaArtwork, kind: str) -> s
     if getattr(artwork, color_field):
         return getattr(artwork, color_field)
     try:
-        image = _get_custom_artwork(artwork.user_id, artwork.media_id, kind, revision)
+        image = get_custom_artwork(artwork.user_id, artwork.media_id, kind, revision)
     except (ImageSourceError, ImageCacheError, OSError):
         return ""
     _persist_custom_artwork_point_color(artwork, kind, revision, image.path)
@@ -300,7 +300,7 @@ def remote_artwork_point_color(source_url: str) -> str:
     if cached is not None:
         return cached
     try:
-        image = _get_proxy_image(source)
+        image = get_proxy_image(source)
     except (ImageFetchError, ImageCacheError, OSError):
         _cache_point_color(source, "")
         return ""
@@ -337,7 +337,7 @@ def promote_media_images(media_id: int, poster_url: str, backdrop_url: str) -> N
 
 
 def store_custom_artwork(user_id: int, media_id: int, kind: str, content: bytes) -> tuple[str, str]:
-    image = _normalize_custom_artwork(content, kind, calculate_point_color=True)
+    image = normalize_custom_artwork(content, kind, calculate_point_color=True)
     revision = hashlib.sha256(image.content).hexdigest()[:20]
     directory = _custom_artwork_directory(user_id, media_id)
     with _file_lock(f"custom:{user_id}:{media_id}:{kind}"):
@@ -368,7 +368,7 @@ def prune_custom_artwork(user_id: int, media_id: int, kind: str, keep_revision: 
         logger.warning("Could not prune custom %s image for user %s media %s", kind, user_id, media_id)
 
 
-def _get_custom_artwork(user_id: int, media_id: int, kind: str, revision: str) -> StoredImage:
+def get_custom_artwork(user_id: int, media_id: int, kind: str, revision: str) -> StoredImage:
     if kind not in CUSTOM_ARTWORK_KINDS:
         raise ImageSourceError("Invalid custom artwork kind")
     files = _matching_files(_custom_artwork_directory(user_id, media_id), f"{kind}-{revision}")
@@ -378,7 +378,7 @@ def _get_custom_artwork(user_id: int, media_id: int, kind: str, revision: str) -
 
 
 def store_list_cover(user_id: int, list_id: int, content: bytes) -> str:
-    image = _normalize_custom_artwork(content, "poster", target_size=(2400, 2400), preserve_aspect=True)
+    image = normalize_custom_artwork(content, "poster", target_size=(2400, 2400), preserve_aspect=True)
     revision = hashlib.sha256(image.content).hexdigest()[:20]
     directory = _list_cover_directory(user_id, list_id)
     with _file_lock(f"list-cover:{user_id}:{list_id}"):
@@ -412,7 +412,7 @@ def prune_list_cover(user_id: int, list_id: int) -> None:
         logger.warning("Could not prune list cover for user %s list %s", user_id, list_id)
 
 
-def _get_list_cover(user_id: int, list_id: int, revision: str) -> StoredImage:
+def get_list_cover(user_id: int, list_id: int, revision: str) -> StoredImage:
     files = _matching_files(_list_cover_directory(user_id, list_id), f"cover-{revision}")
     if not files:
         raise ImageSourceError("List cover was not found")
@@ -420,7 +420,7 @@ def _get_list_cover(user_id: int, list_id: int, revision: str) -> StoredImage:
 
 
 def store_home_background(user_id: int, content: bytes) -> str:
-    image = _normalize_home_background(content)
+    image = normalize_home_background(content)
     revision = hashlib.sha256(image.content).hexdigest()[:20]
     directory = _home_background_directory(user_id)
     with _file_lock(f"home-background:{user_id}"):
@@ -457,14 +457,14 @@ def prune_home_background(user_id: int) -> None:
         logger.warning("Could not prune home background for user %s", user_id)
 
 
-def _get_home_background(user_id: int, revision: str) -> StoredImage:
+def get_home_background(user_id: int, revision: str) -> StoredImage:
     files = _matching_files(_home_background_directory(user_id), f"background-{revision}")
     if not files:
         raise ImageSourceError("Home background was not found")
     return StoredImage(files[0], _content_type_for_path(files[0]))
 
 
-def _get_persistent_image(media_id: int, kind: str, source_url: str) -> StoredImage:
+def get_persistent_image(media_id: int, kind: str, source_url: str) -> StoredImage:
     source = normalize_remote_image_url(source_url)
     directory = _persistent_directory(media_id)
     stem = _persistent_stem(kind, source)
@@ -481,7 +481,7 @@ def _get_persistent_image(media_id: int, kind: str, source_url: str) -> StoredIm
             path = _atomic_copy(cached, directory, stem)
             return StoredImage(path, _content_type_for_path(path))
         try:
-            downloaded = _download_remote_image(source)
+            downloaded = download_remote_image(source)
             path = _atomic_write(directory, stem, downloaded)
             return StoredImage(path, downloaded.content_type)
         except (ImageFetchError, OSError):
@@ -504,7 +504,7 @@ def _get_persistent_image(media_id: int, kind: str, source_url: str) -> StoredIm
             raise
 
 
-def _get_auth_poster_image(poster_path: str) -> StoredImage:
+def get_auth_poster_image(poster_path: str) -> StoredImage:
     source = auth_poster_source_url(poster_path)
     revision = source_revision(source)
     directory = _auth_poster_directory()
@@ -520,13 +520,13 @@ def _get_auth_poster_image(poster_path: str) -> StoredImage:
         if cached is not None:
             path = _atomic_copy(cached, directory, revision)
             return StoredImage(path, _content_type_for_path(path))
-        downloaded = _download_remote_image(source)
+        downloaded = download_remote_image(source)
         path = _atomic_write(directory, revision, downloaded)
         return StoredImage(path, downloaded.content_type)
 
 
 def cache_auth_poster(poster_path: str) -> None:
-    _get_auth_poster_image(poster_path)
+    get_auth_poster_image(poster_path)
 
 
 def prune_auth_poster_cache(active_poster_paths: list[str]) -> None:
@@ -547,14 +547,14 @@ def prune_auth_poster_cache(active_poster_paths: list[str]) -> None:
 
 
 def _proxy_cache_files() -> list[Path]:
-    cache_directory = _image_root() / "cache"
+    cache_directory = image_root() / "cache"
     if not cache_directory.exists():
         return []
     return [path for path in cache_directory.rglob("*") if path.is_file() and path.suffix in VALID_EXTENSIONS]
 
 
 def _maybe_prune_proxy_cache() -> None:
-    cache_directory = _image_root() / "cache"
+    cache_directory = image_root() / "cache"
     marker = cache_directory / ".last-prune"
     if marker.exists() and time.time() - marker.stat().st_mtime < 600:
         return
@@ -587,7 +587,7 @@ def _maybe_prune_proxy_cache() -> None:
 
 
 def clear_proxy_image_cache() -> None:
-    cache_directory = _image_root() / "cache"
+    cache_directory = image_root() / "cache"
     try:
         with _file_lock("proxy-cache-clear"):
             if cache_directory.exists():

@@ -383,11 +383,11 @@ button.scoreCard[aria-expanded="true"] {
   color: var(--text);
 }
 
-/* The provider's score in detail: its average, how its users' scores spread, its rankings and counts. */
+/* The rating sites' scores, a line each, one of which opens on how it was scored. */
 .ratingPopover {
-  width: 300px;
-  gap: var(--space-2);
-  padding: var(--space-2);
+  width: 320px;
+  gap: var(--space-1);
+  padding: var(--space-1);
 }
 
 /* The panel takes focus only to hear Esc and to be read out, like a dialog's panel, so it shows no ring. */
@@ -395,34 +395,133 @@ button.scoreCard[aria-expanded="true"] {
   outline: 0;
 }
 
-.ratingLoading {
+.ratingSites {
   display: grid;
-  place-items: center;
-  min-height: 120px;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* The score at the start of the line, and how many scored it at the end. */
-.ratingSummary {
+/* The site, its score and how many scored it on one line; the chevron turns as its details open. */
+.ratingSiteSummary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
 }
 
-.ratingSummary strong {
+button.ratingSiteSummary {
+  cursor: pointer;
+}
+
+button.ratingSiteSummary:hover,
+button.ratingSiteSummary[aria-expanded="true"] {
+  background: var(--surface-subtle);
+}
+
+.ratingSiteLogo {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.ratingSiteName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ratingSiteScore {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.ratingSiteScore strong {
   font-size: var(--font-size-score);
   font-weight: 650;
   line-height: 1;
 }
 
-.ratingSummary small,
-.ratingSummary span,
+.ratingSiteScore small,
+.ratingSiteCount,
 .ratingNote,
 .ratingCounts dt,
 .ratingLink {
   color: var(--muted);
   font-size: var(--font-size-micro);
   font-weight: 500;
+}
+
+.ratingSiteCount {
+  min-width: 48px;
+  text-align: right;
+}
+
+.ratingSiteChevron {
+  flex: none;
+  width: 10px;
+  color: var(--muted);
+  transition: transform var(--motion-control) var(--ease-ui);
+}
+
+[aria-expanded="true"] > .ratingSiteChevron {
+  transform: rotate(180deg);
+}
+
+/* How the site's users scored it, under its line. */
+.ratingDetails {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-2);
+}
+
+/* How the site's users keep the work on their lists: one bar of shares, and each status with its count. */
+.ratingStatuses {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.ratingStatusList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--font-size-micro);
+  font-weight: 500;
+}
+
+.ratingStatusList li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+.ratingStatusList strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ratingStatusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
 .ratingRanks {

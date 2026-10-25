@@ -8,6 +8,7 @@ CalendarDate = date
 
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Rating, Runtime
+from apps.providers.ratings.types import RatingSourceKey
 from apps.providers.types import PartialDate, ProgressUnit, ReleaseCode, StructureKind
 from apps.providers.relation_types import RelationCode
 from .models import ReleaseEvent
@@ -113,8 +114,8 @@ class LibraryClassificationOut(Schema):
 class ItemSourceOut(SourceOut):
     # Whether the provider's detail lookup takes this ID; book IDs without an ISBN cannot be refreshed.
     supports_refresh: bool
-    # Whether the provider's score can be read in detail (`GET /catalog/rating`).
-    supports_rating: bool
+    # The rating sources a screen may ask about the work (`GET /catalog/rating`), in the order it shows them.
+    rating_sources: list[RatingSourceKey]
 
 
 class CatalogImagesOut(SummaryImagesOut):
@@ -128,6 +129,11 @@ class PosterImageOut(PosterOut):
 
 
 class ImageFocusOut(Schema):
+    x: float
+    y: float
+
+
+class ArtworkFocusIn(Schema):
     x: float
     y: float
 
@@ -206,6 +212,9 @@ class RecordOut(Schema):
     status: str
     progress: RecordProgressOut
     score: float | None
+    # The work's last given score, the same on each of its records: its highest playthrough's with one, which the
+    # screens show for the work while a later playthrough has none yet. A season's is its own.
+    last_score: float | None
     dates: RecordDatesOut
     created_at: datetime
     updated_at: datetime
@@ -368,7 +377,7 @@ class CatalogDetailImagesOut(Schema):
 
 class CatalogDetailSourceOut(Schema):
     # Joins the search result's source, so a catalog work reads it where a library work does.
-    supports_rating: bool
+    rating_sources: list[RatingSourceKey]
 
 
 class CatalogDetailOut(Schema):

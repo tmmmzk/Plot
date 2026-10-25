@@ -1,8 +1,7 @@
 # Frontend API boundaries
 
-Each feature imports its API module and response types directly. `api/index.ts` and
-`types.ts` exist only as compatibility entry points for code outside this source
-tree; application code must not import them.
+Each feature imports its API module and response types directly; there is no barrel
+that re-exports them.
 
 Credits, character/person details, original titles, classification and tracking scope types come from the Django Ninja schemas in
 `backend/apps/media/catalog_contract.openapi.json`. `openapi-typescript` is pinned
@@ -38,11 +37,11 @@ returned `next` back unchanged as `cursor`, with the same `query`; a 400 means t
 read again from its start. `state` is `complete` or `limited`: the server holds only part and never
 reads more, as with an AniList work, which keeps its first page and links its whole list at AniList.
 
-A provider's score in detail (`GET /catalog/rating?provider_key=&provider_id=&media_type=`: averages, how many
-gave each score, rankings and counts) is not stored with the work. The detail screen asks for it only when the
-score card opens, and only for a work whose `source.supports_rating` is true (a catalog work gets it from its
-details, which return only that field under `source`); the server keeps each answer for a
-day, so a work costs the provider at most one request a day.
+A work's scores at rating sources (`GET /catalog/rating?source=&provider_key=&provider_id=&media_type=`: for each
+site the source tells, its scores, how many gave each score, rankings and counts) are not stored with the work. The
+detail screen asks each source in `source.rating_sources` on its own, only when the score card opens (a catalog
+work gets the list from its details, which return only that field under `source`); the server keeps each answer
+for a day, so a work costs a source at most one request a day.
 
 `GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
 screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only

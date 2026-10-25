@@ -13,7 +13,7 @@ from .image_sources import custom_artwork_image_url, media_image_url
 from .media_summary import media_summary
 from .tracking_contract import activity_change, activity_record, classification_payload, stored_item_summary
 from .models import EpisodeWatch, MediaStructureSnapshot, TrackingEntry, TrackingEvent, UserMediaArtwork
-from .tracking import first_int
+from .tracking_state import first_int
 
 
 AUTOMATED_ACTIVITY_SOURCES = {"metadata_sync", "metadata_refresh"}

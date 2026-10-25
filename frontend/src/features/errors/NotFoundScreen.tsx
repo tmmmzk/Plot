@@ -13,7 +13,7 @@ import styles from "./NotFoundScreen.module.css";
 
 type NotFoundScreenProps = {
   kind?: "page" | "library-item";
-  posterItems: Pick<LibraryRecord, "id" | "score" | "item">[];
+  posterItems: Pick<LibraryRecord, "id" | "last_score" | "item">[];
   onOpenDetail: (entryId: number) => void;
   onOpenCatalog: (result: SearchResult) => void;
   onBack: () => void;
@@ -76,8 +76,8 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
   const libraryCandidates = useMemo(() => {
     const available = posterItems.filter((row) => Boolean(row.item.images.poster.url));
     const ranked = [...available]
-      .filter((item) => item.score !== null)
-      .sort((left, right) => (right.score ?? 0) - (left.score ?? 0))
+      .filter((item) => item.last_score !== null)
+      .sort((left, right) => (right.last_score ?? 0) - (left.last_score ?? 0))
       .slice(0, 20);
     const rankedIds = new Set(ranked.map((item) => item.id));
     return [

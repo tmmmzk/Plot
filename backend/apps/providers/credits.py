@@ -33,7 +33,7 @@ def _list(value: Any, path: str) -> list:
     return value
 
 
-def _ref(provider: str, kind: str, value: Any) -> dict | None:
+def entity_ref(provider: str, kind: str, value: Any) -> dict | None:
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return None
     text = str(value)
@@ -52,7 +52,7 @@ def _anilist_entity(node: Any, kind: str, path: str) -> dict:
     if image is not None:
         image = _mapping(image, f"{path}.image")
     image_url = next((_text((image or {}).get(key), f"{path}.image.{key}") for key in ("extraLarge", "large", "medium") if (image or {}).get(key)), None)
-    ref = _ref("anilist", kind, node.get("id"))
+    ref = entity_ref("anilist", kind, node.get("id"))
     external = _text(node.get("siteUrl"), f"{path}.siteUrl")
     if not external and ref:
         external = f"https://anilist.co/{'character' if kind == 'character' else 'staff'}/{ref['provider_id']}"
@@ -101,7 +101,7 @@ def _tmdb(raw: dict, media_type: str) -> dict | None:
         name = _text(person.get("name"), f"{path}.name")
         if not name:
             raise CreditsParseError(f"{path}.name")
-        ref = _ref("tmdb", "person", person.get("id"))
+        ref = entity_ref("tmdb", "person", person.get("id"))
         profile = _text(person.get("profile_path"), f"{path}.profile_path")
         performer = {
             "ref": ref, "name": name, "native_name": _text(person.get("original_name"), f"{path}.original_name"),

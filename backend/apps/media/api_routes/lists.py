@@ -8,9 +8,10 @@ from ninja import File, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.core.csrf import require_csrf
 from apps.core.home_sections import remove_list_section
 from apps.media.contract import catalog_auth
-from apps.media.artwork_service import _resolved_artwork, user_artwork_map
+from apps.media.artwork_service import resolved_artwork, user_artwork_map
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import media_summary, normalized_metadata
 from apps.media.serializers import catalog_backdrop_url, catalog_preview
@@ -19,6 +20,7 @@ from apps.media.tracking_contract import classification_payload, stored_item_sum
 from apps.providers.normalization import PROGRESS_UNITS, canonical_total
 
 from ..api_schemas import (
+    ArtworkFocusIn,
     DeleteResponseOut,
     MediaListItemsIn,
     MediaListKindIn,
@@ -34,6 +36,7 @@ from ..image_sources import (
     list_cover_image_url,
     media_image_url,
 )
+from ..image_focus import validate_focus_coordinate
 from ..image_storage import prune_list_cover, store_list_cover
 from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from ..smart_lists import (
@@ -45,7 +48,6 @@ from ..smart_lists import (
     validate_rules,
 )
 from . import router
-from .artwork import ArtworkFocusIn, require_csrf, validate_focus_coordinate
 
 MAX_LIST_ITEMS = 500
 MAX_COVER_BYTES = 15_728_640
@@ -81,7 +83,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     for media in media_items:
         entry = entry_by_media.get(media.id)
         if entry is not None:
-            poster_url = _resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
+            poster_url = resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
             facts = {"backdrop_url": "", "total": entry.total, "preview": None}
         else:
             stored = media.metadata if isinstance(media.metadata, dict) else {}
@@ -172,7 +174,7 @@ def _list_summary_payloads(user) -> list[dict]:
         if media is not None:
             entry = entry_by_media.get(media.id)
             automatic_cover_url = (
-                _resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
+                resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
                 if entry is not None
                 else media_image_url(media.id, "poster", media.poster_url)
             )

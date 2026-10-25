@@ -20,7 +20,7 @@ from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles, tit
 from apps.media.publication import PUBLICATION_VERSION, ingest_publication, should_keep_selected_edition, stored_publication
 from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES
 from apps.media.release_providers.detail import awaits_schedule
-from apps.media.tracking import normalize_optional_url
+from apps.media.url_validation import normalize_optional_url
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.media.tracking_schemas import MediaSeed
 from apps.providers.identity import MAX_PROVIDER_ID_LENGTH, supports_details

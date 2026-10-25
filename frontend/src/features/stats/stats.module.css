@@ -358,7 +358,7 @@
   --dialog-width: 640px;
 }
 
-@media (min-width: 701px) {
+@media (min-width: 721px) {
   .rankingMore {
     justify-self: center;
     width: fit-content;
@@ -397,7 +397,7 @@
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 720px) {
   .summary {
     grid-template-columns: 1fr;
     gap: 10px;

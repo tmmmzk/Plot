@@ -57,7 +57,7 @@ def persist_release_definitions(
     removed = _remove_stale_events(
         media, source, valid_source_ids, reconcile_since if reconcile_since is not None else refreshed_at,
     )
-    _mark_schedule_refreshed(media, source, refreshed_at)
+    mark_schedule_refreshed(media, source, refreshed_at)
     return len(definitions), removed
 
 def _remove_stale_events(
@@ -75,7 +75,7 @@ def _remove_stale_events(
     return count
 
 
-def _mark_schedule_refreshed(media: MediaItem, source: str, refreshed_at: datetime) -> None:
+def mark_schedule_refreshed(media: MediaItem, source: str, refreshed_at: datetime) -> None:
     ReleaseScheduleSync.objects.update_or_create(
         media=media,
         source=source,

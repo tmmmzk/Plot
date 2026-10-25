@@ -32,8 +32,8 @@ export type PersonDetail = components["schemas"]["PersonDetailOut"];
 export type CreditDetail = CharacterDetail | PersonDetail;
 
 export type Overview = components["schemas"]["OverviewFacts"];
-/** A provider's score of a work in detail (`GET /catalog/rating`), read when the screen opens it. */
-export type ProviderRating = components["schemas"]["ProviderRatingOut"];
+/** What one rating site tells of a work (`GET /catalog/rating`), read when the screen opens it. */
+export type Rating = components["schemas"]["RatingOut"];
 export type ReleaseStatus = components["schemas"]["ReleaseStatus"];
 export type ReleaseCode = NonNullable<ReleaseStatus["code"]>;
 export type ProgressUnit = components["schemas"]["MediaItemOut"]["progress_unit"];

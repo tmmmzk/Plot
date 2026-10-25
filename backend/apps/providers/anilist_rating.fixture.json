@@ -97,6 +97,28 @@
           "score": 100,
           "amount": 106581
         }
+      ],
+      "statusDistribution": [
+        {
+          "status": "CURRENT",
+          "amount": 74036
+        },
+        {
+          "status": "PLANNING",
+          "amount": 93675
+        },
+        {
+          "status": "COMPLETED",
+          "amount": 304608
+        },
+        {
+          "status": "DROPPED",
+          "amount": 7547
+        },
+        {
+          "status": "PAUSED",
+          "amount": 12875
+        }
       ]
     }
   },
@@ -157,6 +179,28 @@
         {
           "score": 100,
           "amount": 183
+        }
+      ],
+      "statusDistribution": [
+        {
+          "status": "CURRENT",
+          "amount": 2341
+        },
+        {
+          "status": "PLANNING",
+          "amount": 50627
+        },
+        {
+          "status": "COMPLETED",
+          "amount": 688
+        },
+        {
+          "status": "DROPPED",
+          "amount": 101
+        },
+        {
+          "status": "PAUSED",
+          "amount": 495
         }
       ]
     }

@@ -153,8 +153,8 @@ export interface components {
         };
         /** CatalogDetailSourceOut */
         CatalogDetailSourceOut: {
-            /** Supports Rating */
-            supports_rating: boolean;
+            /** Rating Sources */
+            rating_sources: ("anilist" | "myanimelist")[];
         };
         /** CatalogImagesOut */
         CatalogImagesOut: {
@@ -434,8 +434,8 @@ export interface components {
             id: string;
             /** Provider */
             provider: string;
-            /** Supports Rating */
-            supports_rating: boolean;
+            /** Rating Sources */
+            rating_sources: ("anilist" | "myanimelist")[];
             /** Supports Refresh */
             supports_refresh: boolean;
             /** Url */
@@ -496,6 +496,8 @@ export interface components {
             /** Id */
             id: number;
             item: components["schemas"]["LibraryItemOut"];
+            /** Last Score */
+            last_score: number | null;
             progress: components["schemas"]["RecordProgressOut"];
             scope: components["schemas"]["TrackingScopeOut"];
             /** Score */
@@ -807,59 +809,6 @@ export interface components {
             /** Url */
             url: string;
         };
-        /** ProviderRanking */
-        ProviderRanking: {
-            /** Format */
-            format: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "rated" | "popular";
-            /** Rank */
-            rank: number;
-            /** Season */
-            season: ("WINTER" | "SPRING" | "SUMMER" | "FALL") | null;
-            /** Year */
-            year: number | null;
-        };
-        /** ProviderRatingOut */
-        ProviderRatingOut: {
-            /** Distribution */
-            distribution: components["schemas"]["ProviderScoreCount"][];
-            /** Favourites */
-            favourites: number | null;
-            mean_score: components["schemas"]["ProviderRatingScore"] | null;
-            /** Popularity */
-            popularity: number | null;
-            /**
-             * Provider
-             * @constant
-             */
-            provider: "anilist";
-            /** Rankings */
-            rankings: components["schemas"]["ProviderRanking"][];
-            score: components["schemas"]["ProviderRatingScore"] | null;
-            /** Url */
-            url: string | null;
-        };
-        /** ProviderRatingScore */
-        ProviderRatingScore: {
-            /**
-             * Scale
-             * @constant
-             */
-            scale: 100;
-            /** Value */
-            value: number;
-        };
-        /** ProviderScoreCount */
-        ProviderScoreCount: {
-            /** Count */
-            count: number;
-            /** Score */
-            score: number;
-        };
         /** Publication */
         Publication: {
             chapters?: components["schemas"]["PublicationQuantity"] | null;
@@ -931,6 +880,75 @@ export interface components {
             scale: 10 | 100;
             /** Value */
             value: number;
+        };
+        /** RatingOut */
+        RatingOut: {
+            /** Distribution */
+            distribution: components["schemas"]["RatingScoreCount"][];
+            /** Favourites */
+            favourites: number | null;
+            /** Listed */
+            listed: number | null;
+            mean: components["schemas"]["RatingScore"] | null;
+            /** Rankings */
+            rankings: components["schemas"]["RatingRanking"][];
+            score: components["schemas"]["RatingScore"] | null;
+            /** Scored */
+            scored: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "anilist" | "myanimelist";
+            statuses: components["schemas"]["RatingStatuses"] | null;
+            /** Url */
+            url: string | null;
+        };
+        /** RatingRanking */
+        RatingRanking: {
+            /** Format */
+            format: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rated" | "popular";
+            /** Rank */
+            rank: number;
+            /** Season */
+            season: ("WINTER" | "SPRING" | "SUMMER" | "FALL") | null;
+            /** Year */
+            year: number | null;
+        };
+        /** RatingScore */
+        RatingScore: {
+            /**
+             * Scale
+             * @enum {integer}
+             */
+            scale: 10 | 100;
+            /** Value */
+            value: number;
+        };
+        /** RatingScoreCount */
+        RatingScoreCount: {
+            /** Count */
+            count: number;
+            /** Score */
+            score: number;
+        };
+        /** RatingStatuses */
+        RatingStatuses: {
+            /** Completed */
+            completed: number;
+            /** Dropped */
+            dropped: number;
+            /** In Progress */
+            in_progress: number;
+            /** Paused */
+            paused: number;
+            /** Planned */
+            planned: number;
         };
         /** RecordDateIn */
         RecordDateIn: {
@@ -1843,6 +1861,8 @@ export interface components {
             dates: components["schemas"]["RecordDatesOut"];
             /** Id */
             id: number;
+            /** Last Score */
+            last_score: number | null;
             /** Notes */
             notes: string;
             progress: components["schemas"]["RecordProgressOut"];
@@ -1884,4 +1904,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-1";
+export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-5";

@@ -13,7 +13,7 @@ from PIL import Image
 from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
-from .image_processing import _normalize_home_background, artwork_point_color
+from .image_processing import normalize_home_background, artwork_point_color
 from .image_sources import (
     DownloadedImage,
     ImageFetchError,
@@ -21,7 +21,7 @@ from .image_sources import (
     source_revision,
     unwrap_proxy_image_url,
 )
-from .image_storage import clear_proxy_image_cache, ensure_media_point_color, remote_artwork_point_color
+from .image_storage import _point_color_from_path, clear_proxy_image_cache, ensure_media_point_color, remote_artwork_point_color
 from .models import MediaItem, TrackingEntry, UserMediaArtwork
 
 
@@ -43,11 +43,16 @@ class ImageDeliveryTests(TestCase):
 
     def test_home_background_handles_solid_color_and_is_deterministic(self):
         source = make_image_bytes(size=(128, 64))
-        first = _normalize_home_background(source)
-        self.assertEqual(first.content, _normalize_home_background(source).content)
+        first = normalize_home_background(source)
+        self.assertEqual(first.content, normalize_home_background(source).content)
         with Image.open(io.BytesIO(first.content)) as image:
             self.assertEqual(image.size, (128, 64))
             self.assertEqual(len(image.convert("RGB").getcolors()), 1)
+
+    def test_point_color_of_unreadable_file_is_empty(self):
+        path = Path(self.temporary_directory.name) / "broken.png"
+        path.write_bytes(b"not an image")
+        self.assertEqual(_point_color_from_path(path), "")
 
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()
@@ -78,7 +83,7 @@ class ImageDeliveryTests(TestCase):
     def downloaded(content: bytes = b"cached-image") -> DownloadedImage:
         return DownloadedImage(content=content, content_type="image/jpeg", extension=".jpg")
 
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_signed_proxy_is_private_authenticated_and_cached(self, download):
         download.return_value = self.downloaded()
         source = "https://images.example.com/posters/one.jpg"
@@ -105,7 +110,7 @@ class ImageDeliveryTests(TestCase):
         self.assertTrue(accelerated["X-Accel-Redirect"].startswith("/_protected_images/cache/"))
 
     @patch("apps.media.image_storage._point_color_from_path", return_value="#336699")
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_remote_artwork_point_color_accepts_only_signed_image_urls(self, download, point_color):
         source = "https://images.example.com/posters/catalog.png"
         image_bytes = make_image_bytes(size=(64, 64))
@@ -118,7 +123,7 @@ class ImageDeliveryTests(TestCase):
         self.assertEqual(download.call_count, 1)
         point_color.assert_called_once()
 
-    @patch("apps.media.image_storage._get_persistent_image", side_effect=ImageFetchError("unavailable"))
+    @patch("apps.media.image_storage.get_persistent_image", side_effect=ImageFetchError("unavailable"))
     def test_media_point_color_temporarily_caches_fetch_failures(self, get_image):
         source = "https://images.example.com/posters/unavailable-point-color.png"
         media = MediaItem.objects.create(
@@ -131,7 +136,7 @@ class ImageDeliveryTests(TestCase):
         self.assertEqual(ensure_media_point_color(media, "poster", source), "")
         get_image.assert_called_once()
 
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_proxy_rejects_invalid_sources_before_signing_and_tampering(self, download):
         allowed_path = public_image_url("https://images.example.com/poster.jpg")
         invalid_sources = [
@@ -152,7 +157,7 @@ class ImageDeliveryTests(TestCase):
         download.assert_not_called()
 
     @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["*.example.com"])
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_proxy_allows_explicit_wildcard_subdomains(self, download):
         download.return_value = self.downloaded()
 
@@ -178,7 +183,7 @@ class ImageDeliveryTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()[0]["item"]["images"]["poster"]["url"], "")
 
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_library_image_is_persisted_and_scoped_to_its_user(self, download):
         download.return_value = self.downloaded(b"permanent-poster")
         media = MediaItem.objects.create(
@@ -207,7 +212,7 @@ class ImageDeliveryTests(TestCase):
         clear_proxy_image_cache()
         self.assertTrue(permanent_files[0].exists())
 
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_library_image_point_color_is_calculated_and_returned_by_detail(self, download):
         image_bytes = make_image_bytes(size=(64, 64))
         download.return_value = DownloadedImage(image_bytes, "image/png", ".png")
@@ -239,7 +244,7 @@ class ImageDeliveryTests(TestCase):
         self.assertRegex(replacement_payload["images"]["point_color"], r"^#[0-9a-f]{6}$")
         self.assertEqual(media.poster_point_color_revision, source_revision(replacement))
 
-    @patch("apps.media.image_storage._download_remote_image")
+    @patch("apps.media.image_storage.download_remote_image")
     def test_library_image_falls_back_to_previous_persistent_copy(self, download):
         download.return_value = self.downloaded(b"first-poster")
         media = MediaItem.objects.create(

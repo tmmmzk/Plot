@@ -5,7 +5,8 @@ from ninja.security import django_auth
 
 from apps.media.image_sources import ImageCacheError, ImageSourceError
 from apps.media.image_storage import prune_home_background, store_home_background
-from ..api_common import preferences_payload, require_csrf
+from ..api_common import preferences_payload
+from ..csrf import require_csrf
 from ..api_schemas import PreferencesOut
 from ..models import UserPreferences, get_user_preferences
 from ..profile_images import AVATAR_INPUT_MAX_BYTES, normalize_avatar_image

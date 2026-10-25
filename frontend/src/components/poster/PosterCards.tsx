@@ -294,9 +294,9 @@ export function PosterTrackingSummary({ item, playthrough, showStatus = true, tr
   const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: false, includeStatus: showStatus });
   return (
     <>
-      {playthrough && <><FontAwesomeIcon icon={faRotateRight} /> {playthrough}{(summaryText || item.score !== null) && " · "}</>}
+      {playthrough && <><FontAwesomeIcon icon={faRotateRight} /> {playthrough}{(summaryText || item.last_score !== null) && " · "}</>}
       {summaryText}
-      {item.score !== null && <>{summaryText && " · "}<FontAwesomeIcon icon={faStar} /> {item.score}</>}
+      {item.last_score !== null && <>{summaryText && " · "}<FontAwesomeIcon icon={faStar} /> {item.last_score}</>}
     </>
   );
 }
