@@ -4,11 +4,12 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 
 import { getRating } from "../../api/catalog";
 import { ApiError } from "../../api/client";
+import { HoverShareBar } from "../../components/charts/HoverShareBar";
 import { LoadingSpinner, Reveal } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
 import { normalizeCommunityScore } from "../../lib/format";
-import { getProviderName, getSeasonLabel, mediaFormatLabels } from "../../lib/mediaDefinitions";
+import { type TrackingStatus, getProviderName, getSeasonLabel, mediaFormatLabels, statusChartColors, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaItem } from "../../types/library";
 import type { Rating } from "../../types/media";
@@ -163,6 +164,7 @@ function RatingDetails({ rating }: { rating: Rating }) {
           {rating.distribution.map(({ count, score }) => <li key={score}>{`${score / 10}점 ${count.toLocaleString("ko-KR")}명`}</li>)}
         </ol>
       </div>}
+      {rating.statuses && <StatusSpread statuses={rating.statuses} />}
       {rankings.length > 0 && <ul aria-label="순위" className={heroStyles.ratingRanks}>
         {/* A top ten in any period stands out from the rest. */}
         {rankings.map((ranking) => <li className={cx(ranking.rank <= 10 && heroStyles.ratingTop)} key={rankingLabel(ranking)}>{rankingLabel(ranking)}</li>)}
@@ -174,6 +176,28 @@ function RatingDetails({ rating }: { rating: Rating }) {
       {rating.url && <a className={heroStyles.ratingLink} href={rating.url} rel="noreferrer" target="_blank">
         {name}에서 보기 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
       </a>}
+    </div>
+  );
+}
+
+/** How the site's users keep the work on their lists, in the colours the stats screen gives Plot's own statuses. */
+function StatusSpread({ statuses }: { statuses: NonNullable<Rating["statuses"]> }) {
+  const total = statusOrder.reduce((sum, status) => sum + statuses[status], 0);
+  if (!total) return null;
+  const share = (status: TrackingStatus) => Math.round(statuses[status] / total * 100);
+  return (
+    <div className={heroStyles.ratingStatuses}>
+      {/* The bar names each share on hover, as the score chart does; the same counts are read out from the list. */}
+      <HoverShareBar
+        data={statusOrder.map((status) => ({ key: status, label: statusLabels[status], value: statuses[status], color: statusChartColors[status] }))}
+        format={(count, part) => `${count.toLocaleString("ko-KR")}명 · ${Math.round(part * 100)}%`}
+      />
+      <ul aria-label="기록 상태" className={heroStyles.ratingStatusList}>
+        {statusOrder.map((status) => <li key={status}>
+          <span aria-hidden="true" className={heroStyles.ratingStatusDot} style={{ background: statusChartColors[status] }} />
+          {statusLabels[status]} <strong>{compactCount.format(statuses[status])}명</strong> <small>{share(status)}%</small>
+        </li>)}
+      </ul>
     </div>
   );
 }

@@ -99,6 +99,22 @@ describe("제공처 평점 카드", () => {
     expect(within(panel).getByRole("link", { name: /AniList에서 보기/ })).toHaveAttribute("href", "https://anilist.co/anime/7");
   });
 
+  test("사이트 줄 펼침 → 기록 상태별 수와 비율 표시", async () => {
+    renderCard();
+    await openCard();
+    await openSite(/AniList/);
+    expect(within(screen.getByRole("list", { name: "기록 상태" })).getAllByRole("listitem").map((item) => item.textContent))
+      .toEqual(["진행 중 120명 12%", "계획됨 300명 30%", "완료 480명 48%", "중단 50명 5%", "그만둠 50명 5%"]);
+  });
+
+  test("기록 상태를 주지 않는 사이트 → 상태 목록 없음", async () => {
+    vi.mocked(getRating).mockResolvedValue(rated({ statuses: null }));
+    renderCard();
+    await openCard();
+    await openSite(/AniList/);
+    expect(screen.queryByRole("list", { name: "기록 상태" })).toBeNull();
+  });
+
   test("Esc → 닫고 카드로 포커스", async () => {
     renderCard();
     const card = await openCard();
