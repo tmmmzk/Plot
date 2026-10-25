@@ -156,7 +156,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             </div>
           </div>
           <form className={settingsStyles.profileForm} onSubmit={submitProfile}>
-            <FormField label="이름">
+            <FormField label="사용자 이름">
               {(controlId) => (
                 <TextInput
                   autoComplete="username"
