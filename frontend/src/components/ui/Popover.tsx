@@ -1,14 +1,14 @@
 import { type FocusEvent, type ReactNode, type Ref, useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { cx } from "../../lib/cx";
-import heroStyles from "./detail-hero.module.css";
+import styles from "./popover.module.css";
 
 /**
- * A popover under one of the hero's score cards. It mounts first and opens a frame later, then closes
+ * A popover under the button that opens it. It mounts first and opens a frame later, then closes
  * before it unmounts, so it can move both ways. A press outside (for a touch, a tap) or focus moving elsewhere closes it;
  * `onClose` runs on every close, for whatever the card showed only while it was open.
  */
-export function useHeroPopover(onClose?: () => void) {
+export function usePopover(onClose?: () => void) {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -88,24 +88,24 @@ export function useHeroPopover(onClose?: () => void) {
       type: "button" as const,
       onClick: toggle
     },
-    /** What the popover itself takes; see `HeroPopover`. */
+    /** What the popover itself takes; see `Popover`. */
     panel: { id, open, onClose: close, onClosed: () => setMounted(false) }
   };
 }
 
-export type HeroPopoverPanel = ReturnType<typeof useHeroPopover>["panel"];
+export type PopoverPanel = ReturnType<typeof usePopover>["panel"];
 
 /**
- * The popover under a score card: a dialog that Esc closes, unless `closeDisabled`, and that leaves the page once
+ * The popover itself, which `className` places: a dialog that Esc closes, unless `closeDisabled`, and that leaves the page once
  * its closing motion ends. `onClose(false)` keeps focus where the person moved it; `onClose(true)` returns it to the card.
  */
-export function HeroPopover({ busy, children, className, closeDisabled = false, label, panel, panelRef, tabIndex }: {
+export function Popover({ busy, children, className, closeDisabled = false, label, panel, panelRef, tabIndex }: {
   busy?: boolean;
   children: ReactNode;
   className?: string;
   closeDisabled?: boolean;
   label: string;
-  panel: HeroPopoverPanel;
+  panel: PopoverPanel;
   panelRef?: Ref<HTMLDivElement>;
   tabIndex?: number;
 }) {
@@ -116,7 +116,7 @@ export function HeroPopover({ busy, children, className, closeDisabled = false, 
       aria-label={label}
       // While it opens and closes it stays on the page; inert, none of it takes focus or clicks then.
       {...(!panel.open ? { inert: "" } : {})}
-      className={cx(heroStyles.scorePopover, className, panel.open && heroStyles.open)}
+      className={cx(styles.popover, className, panel.open && styles.open)}
       id={panel.id}
       ref={panelRef}
       role="dialog"

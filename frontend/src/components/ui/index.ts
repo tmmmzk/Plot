@@ -11,6 +11,7 @@ export { OverflowText } from "./OverflowText";
 export { useClipped } from "./useClipped";
 export { PageHeading, PageHeadingAction, PageScreen } from "./PageHeading";
 export { PasswordField } from "./PasswordField";
+export { Popover, type PopoverPanel, usePopover } from "./Popover";
 export { RangeInput, type RangeInputValue } from "./RangeInput";
 export { Reveal } from "./Reveal";
 export { SegmentedControl } from "./SegmentedControl";
