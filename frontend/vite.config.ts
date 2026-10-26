@@ -1,7 +1,8 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
-const backendTarget = process.env.PLOT_DEV_PROXY_TARGET ?? "http://localhost:8000";
+// The page's own host goes through to the backend, which checks passkeys against the origin the browser saw.
+const backendTarget = { target: process.env.PLOT_DEV_PROXY_TARGET ?? "http://localhost:8000", changeOrigin: false };
 
 export default defineConfig({
   plugins: [react()],
