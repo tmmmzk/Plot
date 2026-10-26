@@ -1,5 +1,5 @@
 import { PasskeyListSkeleton, SecuritySummarySkeleton } from "../SettingsSkeleton";
-import { faDownload, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import { faCopy, faDownload, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -19,11 +19,13 @@ import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "../../../components/feedback/Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
-import { ActionButton, FormError, FormField, IconButton, Notice, SettingsSection, TextInput } from "../../../components/ui";
+import { ActionButton, CopyButton, FormError, FormField, IconButton, Notice, SettingsSection, TextInput } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
 import { queryKeys } from "../../../lib/queryKeys";
 import type { UserPreferences } from "../../../types/preferences";
 import settingsStyles from "../settings.module.css";
+
+const COPY_FAILED_MESSAGE = "자동으로 복사하지 못했습니다. 직접 선택해 복사해 주세요.";
 
 type SecurityAction =
   | { kind: "totp-setup" }
@@ -192,6 +194,16 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
     showToast("복구 코드를 다운로드했습니다");
   };
 
+  const copyRecoveryCodes = async (codes: string[]) => {
+    try {
+      await navigator.clipboard.writeText(codes.join("\n"));
+    } catch {
+      showToast(COPY_FAILED_MESSAGE, "error");
+      return;
+    }
+    showToast("복구 코드를 복사했습니다");
+  };
+
   const status = securityQuery.data;
 
   return (
@@ -268,7 +280,10 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
                   <img alt="인증 앱 등록용 QR 코드" src={setup.qr_code_data_url} />
                   <div>
                     <p>QR 코드를 인증 앱으로 스캔한 뒤 표시되는 6자리 코드를 입력하세요.</p>
-                    <code>{setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
+                    <div className={settingsStyles.totpSecret}>
+                      <code>{setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
+                      <CopyButton label="시크릿 키" onCopyError={() => showToast(COPY_FAILED_MESSAGE, "error")} value={setup.secret} />
+                    </div>
                     <FormField label="인증 코드">{(controlId) => <TextInput aria-invalid={isFieldError(confirmMutation.error, "code") || undefined} autoComplete="one-time-code" autoFocus id={controlId} inputMode="numeric" name="one-time-code" onChange={(event) => setSetupCode(event.target.value)} value={setupCode} />}</FormField>
                     <FormError message={confirmMutation.error?.message} />
                     <div className={settingsStyles.securityDialogActions}>
@@ -299,6 +314,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
                 </div>
                 <div className={settingsStyles.recoveryCodesList}>{dialog.codes.map((code) => <code key={code}>{code}</code>)}</div>
                 <div className={settingsStyles.securityDialogActions}>
+                  <ActionButton onClick={() => void copyRecoveryCodes(dialog.codes)} type="button"><FontAwesomeIcon icon={faCopy} />전체 복사</ActionButton>
                   <ActionButton onClick={() => downloadRecoveryCodes(dialog.codes)} type="button"><FontAwesomeIcon icon={faDownload} />텍스트로 다운로드</ActionButton>
                   <ActionButton variant="primary" data-dialog-close data-dialog-initial-focus type="button">보관 완료</ActionButton>
                 </div>
