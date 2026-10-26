@@ -1,5 +1,6 @@
 import base64
 import io
+import logging
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
@@ -62,6 +63,7 @@ from .security import (
 
 router = Router(tags=["security"])
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 class SecuritySudoIn(Schema):
@@ -400,6 +402,7 @@ def register_passkey(request, payload: PasskeyRegistrationIn):
             require_user_verification=True,
         )
     except (InvalidRegistrationResponse, KeyError, TypeError, ValueError) as exc:
+        logger.warning("Passkey registration refused: %s", exc)
         raise HttpError(400, "패스키 등록을 확인하지 못했습니다") from exc
 
     response = payload.credential.get("response")
