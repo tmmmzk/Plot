@@ -1,6 +1,8 @@
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, type DragStartEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { useEffect, useMemo, useState } from "react";
 
+import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
+import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, ButtonRow, FormField, FormFieldGroup, Notice, PageHeading, PageScreen, SegmentedControl, Select, Slider, TextInput } from "../../components/ui";
@@ -21,7 +23,7 @@ import {
 import { shelfDropId, WorkShelf } from "./WorkShelf";
 import styles from "./tools.module.css";
 
-type CollageDialog = { kind: "fill" } | { kind: "export" } | null;
+type CollageDialog = { kind: "fill" } | { kind: "export" } | { kind: "clear" } | null;
 type SidePanel = "works" | "settings";
 type DragData = { work: BoardWork | null; index?: number };
 type RangeKey = Exclude<keyof typeof collageRanges, "grid">;
@@ -95,7 +97,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
         actions={(
           <ButtonRow className={styles.boardActions}>
             <ActionButton onClick={() => setDialog({ kind: "fill" })}>한 번에 채우기</ActionButton>
-            <ActionButton disabled={!placedKeys.size} onClick={() => setCells(emptyCollageCells())}>비우기</ActionButton>
+            <ActionButton disabled={!placedKeys.size} onClick={() => setDialog({ kind: "clear" })}>비우기</ActionButton>
             <ActionButton disabled={!visibleCount} onClick={() => setDialog({ kind: "export" })} variant="primary">이미지 만들기</ActionButton>
           </ButtonRow>
         )}
@@ -169,7 +171,20 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
             setCells(result.cells);
             return result;
           }}
-        /> : dialog?.kind === "export" ? <CollageExportDialog cells={visibleCells} onClose={() => setDialog(null)} settings={settings} /> : null}
+        /> : dialog?.kind === "export" ? <CollageExportDialog cells={visibleCells} onClose={() => setDialog(null)} settings={settings} />
+          : dialog?.kind === "clear" ? (
+            <DialogFrame onClose={() => setDialog(null)} size="compact" title="비우기">
+              <DestructiveActionConfirm
+                confirmLabel="비우기"
+                description={`판에 담은 작품 ${placedKeys.size}개를 모두 뺍니다. 설정은 그대로입니다.`}
+                loading={false}
+                onConfirm={() => {
+                  setCells(emptyCollageCells());
+                  setDialog(null);
+                }}
+              />
+            </DialogFrame>
+          ) : null}
       </DialogPresence>
     </PageScreen>
   );
