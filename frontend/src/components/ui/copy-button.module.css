@@ -1,0 +1,28 @@
+/* A quiet icon button that copies a value and shows a check once it has. */
+
+@layer base, components;
+
+@layer components {
+  .copy {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .copy:hover:not(:disabled) {
+    background: transparent;
+    color: var(--text);
+  }
+
+  .copied {
+    color: var(--success-text);
+  }
+
+  .icon {
+    animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
+  }
+}
