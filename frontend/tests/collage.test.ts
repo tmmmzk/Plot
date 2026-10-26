@@ -1,0 +1,119 @@
+import { describe, expect, test } from "vitest";
+
+import { collageLayout, exportScale, textColorOn, wrapTitle } from "../src/features/tools/collageImage";
+import {
+  type BoardWork, boardWorkFromLibrary, boardWorkFromSearch, defaultCollageSettings, emptyCollageCells, fillCells, libraryShelfGroups, libraryWorks, placeWork, swapCells
+} from "../src/features/tools/collageModel";
+import { libraryItem, libraryRecord, searchResult } from "./factories";
+
+const work = (key: string): BoardWork => ({ key, title: key, posterUrl: "" });
+
+describe("콜라주 판", () => {
+  test("빈 칸만 앞에서부터 채우고 이미 담은 작품은 건너뜀", () => {
+    const cells = emptyCollageCells();
+    cells[1] = work("harbor");
+    const result = fillCells(cells, 4, [work("harbor"), work("lantern"), work("orchard"), work("lantern"), work("summit"), work("tide")]);
+    expect(result.cells.slice(0, 5).map((cell) => cell?.key ?? null)).toEqual(["lantern", "harbor", "orchard", "summit", null]);
+    expect(result).toMatchObject({ added: 3, leftOver: 1 });
+  });
+
+  test("판을 줄여 숨은 작품도 담긴 것으로 봄", () => {
+    const cells = emptyCollageCells();
+    cells[30] = work("harbor");
+    const result = fillCells(cells, 9, [work("harbor")]);
+    expect(result).toMatchObject({ added: 0, leftOver: 0 });
+  });
+
+  test("끌어 놓은 두 칸 → 서로 바뀜, 빈 칸과도 바뀜", () => {
+    const cells = emptyCollageCells();
+    cells[0] = work("harbor");
+    cells[2] = work("lantern");
+    expect(swapCells(cells, 0, 2).slice(0, 3).map((cell) => cell?.key ?? null)).toEqual(["lantern", null, "harbor"]);
+    expect(swapCells(cells, 0, 1).slice(0, 3).map((cell) => cell?.key ?? null)).toEqual([null, "harbor", "lantern"]);
+  });
+
+  test("목록에서 끌어 놓은 작품 → 그 칸의 작품을 바꾸고 다른 칸의 같은 작품은 비움", () => {
+    const cells = emptyCollageCells();
+    cells[0] = work("harbor");
+    cells[1] = work("lantern");
+    expect(placeWork(cells, 1, work("harbor")).slice(0, 2).map((cell) => cell?.key ?? null)).toEqual([null, "harbor"]);
+  });
+
+  test("라이브러리 작품과 같은 작품의 검색 결과 → 같은 작품", () => {
+    const source = { provider: "anilist", id: "77", url: "" };
+    expect(boardWorkFromLibrary(libraryItem({ media_type: "anime", source })).key)
+      .toBe(boardWorkFromSearch(searchResult({ media_type: "anime", source })).key);
+  });
+
+  test("종류로 채우기 → 그 종류만, 평점 순은 점수 없는 작품을 뒤로", () => {
+    const row = (id: number, mediaType: "anime" | "movie", score: number | null, updatedAt: string) => libraryRecord({
+      score, updated_at: updatedAt,
+      item: { id, title: `작품 ${id}`, media_type: mediaType, source: { provider: "anilist", id: String(id), url: "" } }
+    });
+    const library = [
+      row(1, "anime", null, "2026-03-01T00:00:00Z"), row(2, "anime", 8, "2026-01-01T00:00:00Z"),
+      row(3, "movie", 10, "2026-02-01T00:00:00Z"), row(4, "anime", 9.5, "2026-02-01T00:00:00Z")
+    ];
+    expect(libraryWorks(library, "anime", "score").map((item) => item.title)).toEqual(["작품 4", "작품 2", "작품 1"]);
+    expect(libraryWorks(library, "anime", "recent").map((item) => item.title)).toEqual(["작품 1", "작품 4", "작품 2"]);
+  });
+});
+
+describe("작품 목록", () => {
+  const library = [
+    libraryRecord({ status: "completed", score: 7, item: { id: 1, title: "새벽 정류장", media_type: "movie", source: { provider: "tmdb", id: "1", url: "" } } }),
+    libraryRecord({ status: "in_progress", item: { id: 2, title: "밤의 항구", media_type: "anime", source: { provider: "anilist", id: "2", url: "" } } }),
+    libraryRecord({ status: "completed", score: 9, item: { id: 3, title: "등대지기", media_type: "anime", source: { provider: "anilist", id: "3", url: "" } } })
+  ];
+  const summary = (groups: ReturnType<typeof libraryShelfGroups>) => groups.map((group) => [group.label, group.works.map((item) => item.title)]);
+
+  test("상태별 → 라이브러리 순서대로, 빈 상태는 뺌", () => {
+    expect(summary(libraryShelfGroups(library, "status", "score", ""))).toEqual([["진행 중", ["밤의 항구"]], ["완료", ["등대지기", "새벽 정류장"]]]);
+  });
+
+  test("종류별과 제목 검색", () => {
+    expect(summary(libraryShelfGroups(library, "type", "score", "항구"))).toEqual([["애니메이션", ["밤의 항구"]]]);
+  });
+});
+
+describe("콜라주 이미지", () => {
+  // One unit per character, so widths read as character counts.
+  const measure = (value: string) => Array.from(value).length;
+
+  test("한 줄에 들어가는 제목 → 그대로", () => {
+    expect(wrapTitle("새벽 정류장", 10, measure)).toEqual(["새벽 정류장"]);
+  });
+
+  test("긴 제목 → 띄어쓰기에서 나누고 둘째 줄을 말줄임", () => {
+    expect(wrapTitle("밤의 항구에서 만난 등대지기의 마지막 여름", 10, measure)).toEqual(["밤의 항구에서", "만난 등대지기의…"]);
+  });
+
+  test("띄어쓰기 없는 긴 제목 → 글자에서 나눔", () => {
+    expect(wrapTitle("가나다라마바사아자차카타파하", 5, measure)).toEqual(["가나다라마", "바사아자…"]);
+  });
+
+  test("맨 위 제목 → 포스터 크기는 그대로, 판만 길어짐", () => {
+    const plain = collageLayout(defaultCollageSettings);
+    const titled = collageLayout({ ...defaultCollageSettings, heading: "올해의 작품" });
+    expect(titled.cellWidth).toBe(plain.cellWidth);
+    expect(titled.height).toBeGreaterThan(plain.height);
+    expect(titled.width).toBe(plain.width);
+  });
+
+  test("보통 판 → 포스터를 500px로 그림", () => {
+    const layout = collageLayout(defaultCollageSettings);
+    expect(layout.cellWidth * exportScale(layout)).toBe(500);
+  });
+
+  test("아주 큰 판 → iOS 캔버스 한도 안으로 화질만 낮춤", () => {
+    const huge = collageLayout({ ...defaultCollageSettings, columns: 10, rows: 10, padding: 80, titles: "below" });
+    const scale = exportScale(huge);
+    expect(scale).toBeLessThan(5);
+    expect(huge.width * scale * huge.height * scale).toBeLessThan(16_777_216);
+  });
+
+  test("밝은 배경 → 어두운 글자, 어두운 배경 → 밝은 글자", () => {
+    expect(textColorOn("#f4f1e8")).toBe("#111111");
+    expect(textColorOn("#111111")).toBe("#ffffff");
+  });
+});

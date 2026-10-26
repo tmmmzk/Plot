@@ -1,0 +1,125 @@
+import { getStatusLabel, mediaTypes, statusOrder, workKey } from "../../lib/mediaDefinitions";
+import type { LibraryItem, LibraryRecord } from "../../types/library";
+import type { MediaListItem } from "../../types/lists";
+import type { MediaType, SearchResult } from "../../types/media";
+
+/** A work placed on a board: only what the image draws, so a search result needs no saving. */
+export type BoardWork = { key: string; title: string; posterUrl: string };
+
+export type CollageTitles = "none" | "below";
+export type HeadingAlign = "left" | "center" | "right";
+/**
+ * Sizes are in board units, where a poster is always `collagePosterWidth` wide; the board on screen and the image
+ * are the same drawing at different scales.
+ */
+export type CollageSettings = {
+  columns: number;
+  rows: number;
+  posterRadius: number;
+  gap: number;
+  padding: number;
+  background: string;
+  backgroundRadius: number;
+  titles: CollageTitles;
+  heading: string;
+  headingSize: number;
+  headingAlign: HeadingAlign;
+};
+
+type Range = { min: number; max: number; step: number };
+export const collageRanges = {
+  grid: { min: 1, max: 10, step: 1 },
+  posterRadius: { min: 0, max: 24, step: 1 },
+  gap: { min: 0, max: 40, step: 1 },
+  padding: { min: 0, max: 80, step: 2 },
+  backgroundRadius: { min: 0, max: 48, step: 1 },
+  headingSize: { min: 12, max: 64, step: 1 }
+} satisfies Record<string, Range>;
+export const collagePosterWidth = 100;
+const maxCollageCells = collageRanges.grid.max ** 2;
+export const defaultCollageSettings: CollageSettings = {
+  columns: 4, rows: 4, posterRadius: 8, gap: 8, padding: 20, background: "#111111", backgroundRadius: 0,
+  titles: "none", heading: "", headingSize: 24, headingAlign: "left"
+};
+
+/** A board always holds the largest grid's cells, so shrinking it hides works instead of losing them. */
+export type CollageCells = Array<BoardWork | null>;
+export const emptyCollageCells = (): CollageCells => Array.from({ length: maxCollageCells }, () => null);
+
+export function boardWorkFromLibrary(item: LibraryItem | MediaListItem): BoardWork {
+  return {
+    key: workKey(item),
+    title: item.title,
+    posterUrl: item.images.poster.url
+  };
+}
+
+export function boardWorkFromSearch(result: SearchResult): BoardWork {
+  return {
+    key: workKey(result),
+    title: result.title,
+    posterUrl: result.images.poster.url
+  };
+}
+
+/** Puts works into the empty visible cells in order, skipping ones already on the board; the rest are left out. */
+export function fillCells(cells: CollageCells, visible: number, works: BoardWork[]) {
+  const next = [...cells];
+  const placed = new Set(cells.flatMap((cell) => cell ? [cell.key] : []));
+  const queue = works.filter((work) => {
+    if (placed.has(work.key)) return false;
+    placed.add(work.key);
+    return true;
+  });
+  let added = 0;
+  for (let index = 0; index < visible && added < queue.length; index += 1) {
+    if (!next[index]) next[index] = queue[added++];
+  }
+  return { cells: next, added, leftOver: queue.length - added };
+}
+
+/** Puts a work into a cell, replacing what was there and taking it from any other cell. */
+export function placeWork(cells: CollageCells, index: number, work: BoardWork) {
+  return cells.map((cell, cellIndex) => cellIndex === index ? work : cell?.key === work.key ? null : cell);
+}
+
+export function clearCell(cells: CollageCells, index: number) {
+  return cells.map((cell, cellIndex) => cellIndex === index ? null : cell);
+}
+
+/** Takes a work off the board wherever it is. */
+export function removeWork(cells: CollageCells, key: string) {
+  return cells.map((cell) => cell?.key === key ? null : cell);
+}
+
+export function swapCells(cells: CollageCells, from: number, to: number) {
+  const next = [...cells];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
+}
+
+export type LibraryFillSort = "score" | "recent";
+export type ShelfGrouping = "status" | "type";
+export type ShelfGroup = { key: string; label: string; works: BoardWork[] };
+
+function sortLibrary(library: LibraryRecord[], sort: LibraryFillSort) {
+  const score = (row: LibraryRecord) => row.score ?? row.last_score;
+  return [...library].sort((a, b) => sort === "score"
+    ? (score(b) ?? -1) - (score(a) ?? -1) || b.updated_at.localeCompare(a.updated_at)
+    : b.updated_at.localeCompare(a.updated_at));
+}
+
+/** Library works of one type, best rated or most recently recorded first. */
+export function libraryWorks(library: LibraryRecord[], mediaType: MediaType, sort: LibraryFillSort): BoardWork[] {
+  return sortLibrary(library, sort).filter((row) => row.item.classification.effective === mediaType).map((row) => boardWorkFromLibrary(row.item));
+}
+
+/** The library split by status or by type, in the order the library screens use, leaving out empty groups. */
+export function libraryShelfGroups(library: LibraryRecord[], grouping: ShelfGrouping, sort: LibraryFillSort, query: string): ShelfGroup[] {
+  const normalized = query.trim().toLocaleLowerCase();
+  const rows = sortLibrary(library, sort).filter((row) => !normalized || `${row.item.title} ${row.item.release_year ?? ""}`.toLocaleLowerCase().includes(normalized));
+  const groups = grouping === "status"
+    ? statusOrder.map((status) => ({ key: status, label: getStatusLabel(status), rows: rows.filter((row) => row.status === status) }))
+    : mediaTypes.map((type) => ({ key: type.value, label: type.label, rows: rows.filter((row) => row.item.classification.effective === type.value) }));
+  return groups.filter((group) => group.rows.length).map(({ key, label, rows: groupRows }) => ({ key, label, works: groupRows.map((row) => boardWorkFromLibrary(row.item)) }));
+}
