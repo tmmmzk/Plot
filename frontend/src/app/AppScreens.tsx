@@ -24,6 +24,7 @@ const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").
 const StatsScreen = lazy(() => import("../features/stats/StatsScreen").then((module) => ({ default: module.StatsScreen })));
 const ReplayScreen = lazy(() => import("../features/stats/ReplayScreen").then((module) => ({ default: module.ReplayScreen })));
 const ToolsScreen = lazy(() => import("../features/tools/ToolsScreen").then((module) => ({ default: module.ToolsScreen })));
+const CollageScreen = lazy(() => import("../features/tools/CollageScreen").then((module) => ({ default: module.CollageScreen })));
 const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").then((module) => ({ default: module.NotFoundScreen })));
 
 type AppScreensProps = {
@@ -185,6 +186,9 @@ export function AppScreens({
         <StatsScreen entriesById={model.entriesById} onOpenReplay={() => navigate({ kind: "replay" })} preferences={preferences} />
       )}
       {screen.kind === "tools" && !screen.tool && <ToolsScreen onOpenTool={(tool) => navigate({ kind: "tools", tool })} />}
+      {screen.kind === "tools" && screen.tool === "collage" && (
+        <CollageScreen library={model.library} loadingLibrary={libraryLoading} preferences={preferences} />
+      )}
       {screen.kind === "replay" && (
         <ReplayScreen
           entriesById={model.entriesById}

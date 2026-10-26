@@ -203,7 +203,8 @@
     width: 100%;
     height: 285px;
     overflow: hidden;
-    border-radius: 17px;
+    /* A grid of small cards sets --poster-artwork-radius. */
+    border-radius: var(--poster-artwork-radius, 17px);
     background: var(--media-placeholder);
     transition: box-shadow var(--motion-control) var(--ease-ui);
   }
