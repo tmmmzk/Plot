@@ -700,7 +700,18 @@
   display: grid;
   gap: 12px;
 }
-.totpSetup code {
+.totpSecret {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* The copy button keeps its full target but overhangs the line, so the key's row stays a line of text tall. */
+.totpSecret > button {
+  flex-shrink: 0;
+  margin-block: -9px;
+}
+.totpSecret code {
+  min-width: 0;
   overflow-wrap: anywhere;
   color: var(--text);
   font-size: 12px;

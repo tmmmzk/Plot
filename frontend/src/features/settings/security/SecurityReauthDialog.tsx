@@ -4,7 +4,7 @@ import { type FormEvent, useState } from "react";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { enterSecuritySudo, enterSecuritySudoWithPasskey, getSecurityStatus } from "../../../api/security";
 import type { SecurityStatus } from "../../../types/auth";
-import { ActionButton, FormError, FormField, Notice, SegmentedControl, TextInput } from "../../../components/ui";
+import { ActionButton, FormError, FormField, Notice, PasswordField, SegmentedControl, TextInput } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryKeys";
 import settingsStyles from "../settings.module.css";
 
@@ -75,7 +75,7 @@ export function SecurityReauthDialog({
             <div className={settingsStyles.securityReauthMethodStage}>
               <div aria-hidden={method !== "credentials"} className={settingsStyles.securityReauthMethodPane}>
                 <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={username} />
-                <FormField label="현재 비밀번호">{(controlId) => <TextInput autoComplete="current-password" autoFocus disabled={method !== "credentials"} id={controlId} name="password" onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />}</FormField>
+                <PasswordField autoComplete="current-password" autoFocus disabled={method !== "credentials"} label="현재 비밀번호" name="password" onChange={setPassword} value={password} />
                 {status?.totp_enabled && (
                   <FormField label="인증 앱 또는 복구 코드">{(controlId) => <TextInput autoComplete="one-time-code" disabled={method !== "credentials"} id={controlId} name="one-time-code" onChange={(event) => setCode(event.target.value)} required value={code} />}</FormField>
                 )}

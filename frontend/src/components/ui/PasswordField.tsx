@@ -8,6 +8,8 @@ import styles from "./password-field.module.css";
 
 export function PasswordField({
   autoComplete,
+  autoFocus = false,
+  className,
   disabled = false,
   invalid = false,
   label,
@@ -17,6 +19,8 @@ export function PasswordField({
   value
 }: {
   autoComplete: string;
+  autoFocus?: boolean;
+  className?: string;
   disabled?: boolean;
   /** Draws the field as the one an error below the form is about. */
   invalid?: boolean;
@@ -28,11 +32,12 @@ export function PasswordField({
 }) {
   const [visible, setVisible] = useState(false);
   return (
-    <FormField label={label}>{(controlId) =>
+    <FormField className={className} label={label}>{(controlId) =>
       <span className={styles.input}>
         <TextInput
           aria-invalid={invalid || undefined}
           autoComplete={autoComplete}
+          autoFocus={autoFocus}
           disabled={disabled}
           id={controlId}
           maxLength={maxLength}
