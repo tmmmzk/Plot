@@ -319,10 +319,9 @@ function ProviderSettingsRow({
           <Reveal id={detailsId} open={expanded}>
             <form className={providerStyles.details} onSubmit={submitConfiguration}>
               <div className={providerStyles.credentials}>
-                <div className={providerStyles.credentialHeading}>
-                  <strong>인증 정보</strong>
-                  {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
-                </div>
+                {configuration?.credentialDescription && (
+                  <p className={providerStyles.credentialDescription}>{configuration.credentialDescription}</p>
+                )}
                 <div className={providerStyles.credentialFields}>
                   {credentialFields.map((field, index) => (
                     <FormField key={field.key} label={field.label}>
