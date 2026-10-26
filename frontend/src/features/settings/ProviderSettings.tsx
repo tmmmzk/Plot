@@ -71,7 +71,7 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
     }
   },
   myanimelist: {
-    credentialDescription: "지금은 애니메이션과 만화 평점에만 씁니다. Client Secret은 필요 없습니다.",
+    credentialDescription: "애니메이션과 만화 평점을 가져오는 데 사용합니다. Client ID만 입력하면 됩니다.",
     credentialFields: [{ key: "client_id", label: "Client ID" }],
     helpLink: {
       href: "https://myanimelist.net/apiconfig",
