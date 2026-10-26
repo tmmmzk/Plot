@@ -44,6 +44,17 @@ describe("창 틀", () => {
     window.removeEventListener("error", quiet);
   });
 
+  test("autoFocus 입력칸 → 열릴 때 포커스가 창이 아니라 그 칸에 남음", () => {
+    render(
+      <DialogPresence>
+        <DialogFrame onClose={onClose} title="보안 인증">
+          <input aria-label="현재 비밀번호" autoFocus />
+        </DialogFrame>
+      </DialogPresence>
+    );
+    expect(screen.getByLabelText("현재 비밀번호")).toHaveFocus();
+  });
+
   test("제목만 바뀜 → 단계 전환 모션 없음, 단계가 바뀜 → 모션", () => {
     const view = open({ stage: "details", title: "인물" });
     expect(panel()).not.toHaveClass("stageTransitioning");

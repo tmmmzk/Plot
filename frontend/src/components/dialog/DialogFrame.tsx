@@ -21,6 +21,10 @@ type DiscardState = "idle" | "asking" | "discarded";
  * keyboard on a phone, so only a dialog that exists to type one value marks its field.
  */
 function focusDialogStart(panel: HTMLElement) {
+  // A field that took focus as it mounted, through React's `autoFocus`, keeps it; React leaves no
+  // `autofocus` attribute behind to find.
+  const active = document.activeElement;
+  if (active !== panel && panel.contains(active)) return;
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
   const target = preferred && isVisibleOverlayElement(preferred) ? preferred : panel;
   target.focus({ preventScroll: true });
