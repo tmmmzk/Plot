@@ -1003,11 +1003,6 @@
   gap: 18px;
 }
 
-.authPosterSourceSwitch {
-  flex: 0 0 auto;
-  width: min(260px, 100%);
-}
-
 .authPosterDialogBody {
   display: flex;
   flex: 1;
@@ -1383,10 +1378,6 @@
 
   .authPosterSelectedGrid {
     grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  }
-
-  .authPosterSourceSwitch {
-    width: 100%;
   }
 
   .authPosterManageToggle {

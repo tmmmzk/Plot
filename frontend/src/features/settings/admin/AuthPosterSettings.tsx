@@ -14,12 +14,11 @@ import { useToast } from "../../../components/feedback/Toast";
 import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import type { AuthPoster } from "../../../types/auth";
-import { ActionButton, Notice, OverflowText, Reveal, SegmentedControl, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
+import { ActionButton, Notice, OverflowText, Reveal, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
 import { cx } from "../../../lib/cx";
 import settingsStyles from "../settings.module.css";
 
 const MAX_AUTH_POSTERS = 30;
-type PosterSource = "search" | "popular";
 
 function posterKey(poster: Pick<AuthPoster, "media_type" | "tmdb_id">) {
   return `${poster.media_type}:${poster.tmdb_id}`;
@@ -205,15 +204,15 @@ function AddPosterDialog({
   onClose: () => void;
   selected: AuthPoster[];
 }) {
-  const [source, setSource] = useState<PosterSource>("search");
   const [query, setQuery] = useState("");
   const [searchMediaType, setSearchMediaType] = useState<"movie" | "tv" | "">("");
   const [selection, setSelection] = useState<AuthPoster[]>(selected);
   const searchMutation = useMutation({ mutationFn: () => searchAuthPosters(query.trim(), searchMediaType) });
+  // The popular ranking sits under the search box until a search takes its place.
+  const searching = !searchMutation.isIdle;
   const rankingQuery = useQuery({
     queryKey: queryKeys.authPosters.ranking("mixed"),
     queryFn: listRankedAuthPosters,
-    enabled: source === "popular",
     retry: false,
     staleTime: AUTH_POSTER_RANKING_CACHE_TTL_MS,
     gcTime: AUTH_POSTER_RANKING_CACHE_TTL_MS
@@ -226,13 +225,14 @@ function AddPosterDialog({
   const selectionChanged = !samePosterList(selection, selected);
   const allPopularSelectionChanged = !samePosterList(allPopularPosters, selected);
 
-  const changeSource = (nextSource: PosterSource) => {
-    setSource(nextSource);
-  };
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
     if (!query.trim()) return;
     searchMutation.mutate();
+  };
+  const changeQuery = (nextQuery: string) => {
+    setQuery(nextQuery);
+    if (!nextQuery.trim()) searchMutation.reset();
   };
   const togglePoster = (poster: AuthPoster) => {
     setSelection((current) => {
@@ -249,43 +249,37 @@ function AddPosterDialog({
 
   return (
     <DialogFrame className={settingsStyles.authPosterPickerDialog} onClose={onClose} title="포스터 선택">
-      <SegmentedControl
-        ariaLabel="포스터 선택 방식"
-        className={settingsStyles.authPosterSourceSwitch}
-        onChange={changeSource}
-        options={[
-          { label: "검색", value: "search" },
-          { label: "인기 순위", value: "popular" }
-        ]}
-        value={source}
-      />
-
       <div className={settingsStyles.authPosterDialogBody}>
-        {source === "search" && (
-          <>
-            <form aria-busy={searchMutation.isPending} className={settingsStyles.authPosterSearchForm} onSubmit={submitSearch}>
-              <TextInput
-                aria-label="작품 제목"
-                enterKeyHint="search"
-                inputMode="search"
-                maxLength={200}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="영화 또는 TV 제목"
-                type="search"
-                value={query}
-              />
-              <Select
-                aria-label="검색 분류"
-                className={settingsStyles.authPosterSearchScope}
-                onChange={(event) => setSearchMediaType(event.target.value as "movie" | "tv" | "")}
-                value={searchMediaType}
-              >
-                <option value="">전체</option>
-                <option value="movie">영화</option>
-                <option value="tv">TV</option>
-              </Select>
-            </form>
+        <form aria-busy={searchMutation.isPending} className={settingsStyles.authPosterSearchForm} onSubmit={submitSearch}>
+          <TextInput
+            aria-label="작품 제목"
+            enterKeyHint="search"
+            inputMode="search"
+            maxLength={200}
+            onChange={(event) => changeQuery(event.target.value)}
+            placeholder="영화 또는 TV 제목"
+            type="search"
+            value={query}
+          />
+          <Select
+            aria-label="검색 분류"
+            className={settingsStyles.authPosterSearchScope}
+            onChange={(event) => setSearchMediaType(event.target.value as "movie" | "tv" | "")}
+            value={searchMediaType}
+          >
+            <option value="">전체</option>
+            <option value="movie">영화</option>
+            <option value="tv">TV</option>
+          </Select>
+        </form>
 
+        {searching ? (
+          <>
+            {searchMutation.isPending && (
+              <PosterPickerScroll itemCount={12} label="포스터 검색 중">
+                <AuthPosterPickerSkeleton />
+              </PosterPickerScroll>
+            )}
             {searchMutation.error && <Notice state="error">{searchMutation.error.message}</Notice>}
             {searchMutation.data && !searchMutation.data.length && <p className={settingsStyles.authPosterEmpty}>포스터가 있는 검색 결과가 없습니다.</p>}
             {!!searchMutation.data?.length && (
@@ -298,9 +292,7 @@ function AddPosterDialog({
               </PosterPickerScroll>
             )}
           </>
-        )}
-
-        {source === "popular" && (
+        ) : (
           <>
             {rankingQuery.isLoading && (
               <PosterPickerScroll itemCount={12} label="인기 포스터 불러오는 중">
@@ -315,6 +307,10 @@ function AddPosterDialog({
             )}
             {!!ranked?.length && (
               <PosterPickerScroll itemCount={ranked.length} label="인기 포스터 목록">
+                <div className={settingsStyles.authPosterResultHeading}>
+                  <strong>인기 순위</strong>
+                  <span>{ranked.length}개</span>
+                </div>
                 <PosterPickerGrid onToggle={togglePoster} posters={ranked} selected={selection} />
               </PosterPickerScroll>
             )}
@@ -327,7 +323,7 @@ function AddPosterDialog({
         <div className={settingsStyles.authPosterCommitRow}>
           <span className={settingsStyles.authPosterSelectionCount}>{selection.length} / {MAX_AUTH_POSTERS}</span>
           <div className={settingsStyles.authPosterCommitButtons}>
-            {source === "popular" && !!ranked?.length && (
+            {!searching && !!ranked?.length && (
               <ActionButton disabled={!allPopularSelectionChanged} onClick={() => applyAndClose(allPopularPosters)} size="compact">전체 선택</ActionButton>
             )}
             <ActionButton
