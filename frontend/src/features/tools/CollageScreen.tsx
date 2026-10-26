@@ -1,5 +1,5 @@
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, type DragStartEvent, useSensor, useSensors } from "@dnd-kit/core";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
@@ -11,11 +11,12 @@ import { BackgroundPicker } from "./BackgroundPicker";
 import { CellPoster, CollageBoard } from "./CollageBoard";
 import { CollageExportDialog } from "./CollageExportDialog";
 import { CollageFillDialog } from "./CollageFillDialog";
+import { loadCollageDraft, saveCollageDraft } from "./collageDraft";
 import { FoldSection } from "./FoldSection";
 import { collageLayout } from "./collageImage";
 import {
   type BoardWork, type CollageCells, type CollageSettings, type CollageTitles, type HeadingAlign,
-  clearCell, collageRanges, defaultCollageSettings, emptyCollageCells, fillCells, placeWork, removeWork, swapCells
+  clearCell, collageRanges, emptyCollageCells, fillCells, placeWork, removeWork, swapCells
 } from "./collageModel";
 import { shelfDropId, WorkShelf } from "./WorkShelf";
 import styles from "./tools.module.css";
@@ -29,12 +30,14 @@ const gridSizes = Array.from({ length: collageRanges.grid.max - collageRanges.gr
 
 export function CollageScreen({ library, loadingLibrary, preferences }: { library: LibraryRecord[]; loadingLibrary: boolean; preferences: UserPreferences }) {
   const { showToast } = useToast();
-  const [settings, setSettings] = useState<CollageSettings>(defaultCollageSettings);
-  const [cells, setCells] = useState<CollageCells>(emptyCollageCells);
+  const [draft] = useState(loadCollageDraft);
+  const [settings, setSettings] = useState<CollageSettings>(draft.settings);
+  const [cells, setCells] = useState<CollageCells>(draft.cells);
   const [dialog, setDialog] = useState<CollageDialog>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [sidePanel, setSidePanel] = useState<SidePanel>("works");
   const [dragging, setDragging] = useState<BoardWork | null>(null);
+  useEffect(() => saveCollageDraft({ settings, cells }), [cells, settings]);
   const visible = settings.columns * settings.rows;
   const visibleCells = useMemo(() => cells.slice(0, visible), [cells, visible]);
   const placedKeys = useMemo(() => new Set(cells.flatMap((cell) => cell ? [cell.key] : [])), [cells]);

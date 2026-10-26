@@ -1,5 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 
+import { loadCollageDraft, saveCollageDraft } from "../src/features/tools/collageDraft";
 import { collageLayout, exportScale, textColorOn, wrapTitle } from "../src/features/tools/collageImage";
 import {
   type BoardWork, boardWorkFromLibrary, boardWorkFromSearch, defaultCollageSettings, emptyCollageCells, fillCells, libraryShelfGroups, libraryWorks, placeWork, swapCells
@@ -115,5 +116,30 @@ describe("콜라주 이미지", () => {
   test("밝은 배경 → 어두운 글자, 어두운 배경 → 밝은 글자", () => {
     expect(textColorOn("#f4f1e8")).toBe("#111111");
     expect(textColorOn("#111111")).toBe("#ffffff");
+  });
+});
+
+describe("만들던 판 보관", () => {
+  afterEach(() => sessionStorage.clear());
+
+  test("저장한 판 → 다시 열면 그대로", () => {
+    const cells = placeWork(emptyCollageCells(), 2, work("봄의 정원"));
+    saveCollageDraft({ settings: { ...defaultCollageSettings, columns: 6, heading: "올해의 작품" }, cells });
+    const draft = loadCollageDraft();
+    expect(draft.settings.columns).toBe(6);
+    expect(draft.settings.heading).toBe("올해의 작품");
+    expect(draft.cells[2]?.title).toBe("봄의 정원");
+  });
+
+  test("없어진 설정과 모르는 값 → 기본값", () => {
+    sessionStorage.setItem("plot-collage-draft", JSON.stringify({ settings: { columns: "많이", quality: "high" }, cells: [] }));
+    const draft = loadCollageDraft();
+    expect(draft.settings).toEqual(defaultCollageSettings);
+    expect(draft.cells).toEqual(emptyCollageCells());
+  });
+
+  test("깨진 기록 → 빈 판", () => {
+    sessionStorage.setItem("plot-collage-draft", "{");
+    expect(loadCollageDraft().cells.every((cell) => cell === null)).toBe(true);
   });
 });

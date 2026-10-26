@@ -12,6 +12,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe("로그인/로그아웃 뒤", () => {
@@ -19,6 +20,12 @@ describe("로그인/로그아웃 뒤", () => {
     completeAuthTransition("/login");
     expect(localStorage.getItem("plot-auth-session")).toBeTruthy();
     expect(location.replace).toHaveBeenCalledExactlyOnceWith("/login");
+  });
+
+  test("탭에 남긴 작업 → 다음 계정에 남기지 않음", () => {
+    sessionStorage.setItem("plot-collage-draft", "{}");
+    completeAuthTransition("/");
+    expect(sessionStorage.length).toBe(0);
   });
 
   test("저장소가 막힘 → 그래도 새 문서로 이동", () => {
@@ -34,8 +41,10 @@ describe("다른 탭과 되살린 문서", () => {
   const storage = (key: string) => window.dispatchEvent(new StorageEvent("storage", { key }));
   const pageshow = (persisted: boolean) => window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
 
-  test("다른 탭의 로그인 표식 → 새로고침, 다시 알리지 않음", () => {
+  test("다른 탭의 로그인 표식 → 탭에 남긴 작업을 지우고 새로고침, 다시 알리지 않음", () => {
+    sessionStorage.setItem("plot-collage-draft", "{}");
     storage("plot-auth-session");
+    expect(sessionStorage.length).toBe(0);
     expect(location.reload).toHaveBeenCalledOnce();
     expect(localStorage.getItem("plot-auth-session")).toBeNull();
   });
