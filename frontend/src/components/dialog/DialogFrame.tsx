@@ -138,7 +138,8 @@ export function DialogFrame({
     if (!leaving) presence.setBackdropClassName(backdropClassName);
   }, [backdropClassName, leaving, presence]);
 
-  useEffect(() => {
+  // Registered before paint, so a backdrop click never meets the previous screen's rules.
+  useLayoutEffect(() => {
     if (leaving) return;
     presence.setBackdropRequest(requestDismiss);
     return () => presence.setBackdropRequest(null);
