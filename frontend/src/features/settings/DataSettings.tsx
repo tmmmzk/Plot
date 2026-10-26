@@ -8,14 +8,14 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, Notice, SettingsSection } from "../../components/ui";
+import { ActionButton, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { clearClientImageCaches } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import settingsStyles from "./settings.module.css";
 
-export function AdvancedSettings() {
+export function DataSettings({ isStaff }: { isStaff: boolean }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [cacheDeleteConfirmOpen, setCacheDeleteConfirmOpen] = useState(false);
@@ -34,6 +34,7 @@ export function AdvancedSettings() {
       ])
         queryClient.removeQueries({ queryKey });
       setCacheDeleteConfirmOpen(false);
+      showToast("캐시를 삭제했습니다");
     }
   });
   const dataExportMutation = useMutation({
@@ -48,7 +49,8 @@ export function AdvancedSettings() {
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 0);
       showToast("데이터 백업 파일을 만들었습니다");
-    }
+    },
+    onError: (error) => showToast(error.message, "error")
   });
   const dataImportMutation = useMutation({
     mutationFn: importUserData,
@@ -58,7 +60,8 @@ export function AdvancedSettings() {
         queryClient.invalidateQueries({ queryKey: queryKeys.preferences })
       ]);
       showToast(`작품 ${result.media_count}개와 기록 ${result.tracking_count}개를 불러왔습니다`);
-    }
+    },
+    onError: (error) => showToast(error.message, "error")
   });
   const selectDataImport = (file?: File) => {
     if (!file) return;
@@ -108,8 +111,6 @@ export function AdvancedSettings() {
               {dataImportMutation.isPending ? "불러오는 중" : "데이터 불러오기"}
             </ActionButton>
           </div>
-          {dataExportMutation.error && <Notice state="error">{dataExportMutation.error.message}</Notice>}
-          {dataImportMutation.error && <Notice state="error">{dataImportMutation.error.message}</Notice>}
         </SettingsSection>
         <SettingsSection title="캐시">
           <div className={settingsStyles.cacheSettingsCopy}>
@@ -118,8 +119,8 @@ export function AdvancedSettings() {
               저장됩니다.
             </p>
             <p>
-              삭제해도 라이브러리 작품용으로 서버에 보관된 이미지는 유지됩니다. 서버의 공용 임시 이미지 캐시는 관리자
-              계정에서만 함께 삭제됩니다.
+              삭제해도 라이브러리 작품용으로 서버에 보관된 이미지는 유지됩니다.
+              {isStaff && " 관리자 계정에서는 서버의 공용 임시 이미지 캐시도 함께 삭제됩니다."}
             </p>
           </div>
           <ActionButton
@@ -133,8 +134,6 @@ export function AdvancedSettings() {
             <FontAwesomeIcon icon={faTrashCan} />
             {cacheClearMutation.isPending ? "삭제 중" : "캐시 삭제"}
           </ActionButton>
-          {cacheClearMutation.error && <Notice state="error">{cacheClearMutation.error.message}</Notice>}
-          {cacheClearMutation.isSuccess && <Notice state="success">캐시를 삭제했습니다</Notice>}
         </SettingsSection>
       </div>
       <DialogPresence>{cacheDeleteConfirmOpen && (

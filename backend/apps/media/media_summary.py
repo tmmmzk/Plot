@@ -16,7 +16,8 @@ from apps.providers.cache_policy import metadata_refresh_ttl, release_state
 from apps.providers.classification import classify
 from apps.providers.contributors import contributor_names
 from apps.providers.identity import supports_details
-from apps.providers.normalization import ANILIST_GENRE_LABELS_KO, PROGRESS_UNITS, SCORE_SCALES, first_float, first_int, normalize_metadata
+from apps.providers.genres import genre_keys
+from apps.providers.normalization import PROGRESS_UNITS, SCORE_SCALES, first_float, first_int, normalize_metadata
 
 SUMMARY_FIELDS = (
     "library_category",
@@ -44,47 +45,6 @@ MAX_RETRY_DELAY = timedelta(days=1)
 # Book formats are free text (Open Library) or page dimensions (YES24), which make no usable filter.
 FORMAT_PROVIDERS = {"anilist", "tmdb", "igdb"}
 
-# TMDB TV genres arrive untranslated and combine two genres.
-GENRE_ALIASES = {
-    "Action & Adventure": ("액션", "모험"),
-    "액션 & 어드벤처": ("액션", "모험"),
-    "Sci-Fi & Fantasy": ("SF", "판타지"),
-    "SF & 판타지": ("SF", "판타지"),
-    "War & Politics": ("전쟁", "정치"),
-    "전쟁 & 정치": ("전쟁", "정치"),
-    "어드벤처": ("모험",),
-    "Kids": ("키즈",),
-    "News": ("뉴스",),
-    "Reality": ("리얼리티",),
-    "Soap": ("연속극",),
-    "Talk": ("토크",),
-    "Documentary": ("다큐멘터리",),
-}
-IGDB_GENRE_LABELS_KO = {
-    "Adventure": "모험",
-    "Arcade": "아케이드",
-    "Card & Board Game": "카드·보드",
-    "Fighting": "격투",
-    "Hack and slash/Beat 'em up": "핵 앤 슬래시",
-    "Indie": "인디",
-    "MOBA": "MOBA",
-    "Music": "음악",
-    "Pinball": "핀볼",
-    "Platform": "플랫포머",
-    "Point-and-click": "포인트 앤 클릭",
-    "Puzzle": "퍼즐",
-    "Quiz/Trivia": "퀴즈",
-    "Racing": "레이싱",
-    "Real Time Strategy (RTS)": "실시간 전략",
-    "Role-playing (RPG)": "RPG",
-    "Shooter": "슈팅",
-    "Simulator": "시뮬레이션",
-    "Sport": "스포츠",
-    "Strategy": "전략",
-    "Tactical": "전술",
-    "Turn-based strategy (TBS)": "턴제 전략",
-    "Visual Novel": "비주얼 노벨",
-}
 # Free-form subject headings are too noisy to offer as genres.
 GENRE_PROVIDERS = {"anilist", "tmdb", "igdb"}
 
@@ -129,7 +89,7 @@ def _fact_fields(provider_key: str, media_type: str, details: dict, publication:
             fields["backdrop_url"] = overview["backdrop_url"] or ""
         if "genres" in received:
             genres = overview["genres"]
-            # The provider's names; genre_names gives the filter's names.
+            # The provider's names; genre_keys gives the filter's keys.
             fields["genres"] = genres
         if "source_material" in received:
             fields["source"] = overview["source_material"] or ""
@@ -184,24 +144,10 @@ def _release_status(metadata: dict[str, Any]) -> str:
     return status.get("code") or ""
 
 
-def genre_names(provider_key: str, genres: list) -> list[str]:
-    """The names the library shows and filters genres by: AniList's and IGDB's in Korean, TMDB's
-    combined genres apart."""
-    labels: list[str] = []
-    for genre in genres:
-        name = str(genre).strip()
-        if provider_key == "anilist":
-            name = ANILIST_GENRE_LABELS_KO.get(name, name)
-        elif provider_key == "igdb":
-            name = IGDB_GENRE_LABELS_KO.get(name, name)
-        labels.extend(GENRE_ALIASES.get(name, (name,)))
-    return list(dict.fromkeys(labels))
-
-
 def _genres(provider_key: str, genres: Any) -> list[str]:
     if provider_key not in GENRE_PROVIDERS or not isinstance(genres, list):
         return []
-    return genre_names(provider_key, genres)
+    return genre_keys(provider_key, genres)
 
 
 def _labels(values: Any) -> list[str]:

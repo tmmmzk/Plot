@@ -114,6 +114,7 @@ describe("조건 요약", () => {
     [{ field: "added_on", min: null, max: "2026-03-01" }, "추가한 날짜: 2026.03.01까지"],
     [{ field: "format", values: ["TV", "Main Game", "Unknown"] }, "포맷: TV 시리즈, 본편, Unknown"],
     [{ field: "format", values: ["MOVIE", "Mod"] }, "포맷: 영화·극장판, 모드"],
+    [{ field: "genre", values: ["sci_fi", "slice_of_life", "Avant Garde"] }, "장르: SF, 일상, Avant Garde"],
     [{ field: "duration", min: null, max: 30 }, "편당 러닝타임: 30분 이하"],
     [{ field: "finished_on", period: "this_year" }, "종료 날짜: 올해"],
     [{ field: "added_on", period: "last_days", days: 30 }, "추가한 날짜: 최근 30일"],

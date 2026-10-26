@@ -34,7 +34,7 @@
   position: sticky;
   top: 88px;
   display: grid;
-  gap: 4px;
+  gap: 16px;
   padding: 4px;
   border-radius: 18px;
   background: transparent;
@@ -61,6 +61,11 @@
   background: var(--panel);
   color: var(--text);
   font-weight: 600;
+}
+
+.tabGroup {
+  display: grid;
+  gap: 4px;
 }
 
 .content,
@@ -244,6 +249,8 @@
 }
 
 .passwordChangeForm {
+  --form-error-pull: 4px;
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -409,6 +416,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   align-items: end;
   gap: 12px;
+}
+
+.profileError {
+  --form-error-pull: 4px;
+
+  grid-column: 1 / -1;
 }
 
 .profileActions {
@@ -1474,7 +1487,7 @@
     grid-template-columns: none;
     width: auto;
     margin: 0 calc(var(--mobile-page-gutter) * -1);
-    gap: 6px;
+    gap: 18px;
     overflow-x: auto;
     padding: 8px var(--mobile-page-gutter);
     border-radius: 0;
@@ -1503,17 +1516,23 @@
     background: var(--panel);
   }
 
+  .tabGroup {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+
   .content {
     margin-top: 18px;
   }
 
-  .displaySettingsSection {
+  .selectSettingsSection {
     --settings-rows-gap: 14px;
     --settings-row-gap: 6px;
     --settings-row-min-height: 0;
   }
 
-  .displaySettingsSection .toggleSettingsRow {
+  .selectSettingsSection .toggleSettingsRow {
     margin-top: 12px;
   }
 }

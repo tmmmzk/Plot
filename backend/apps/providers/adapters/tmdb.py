@@ -5,10 +5,12 @@ from typing import Any
 from apps.providers.titles import original_title as source_original_title
 
 import httpx
+from django.conf import settings
 
 from apps.providers.types import ProviderSearchError, ProviderSearchResult
 
 from .. import http_client, parsing, types
+from ..catalog_settings import TMDB_FALLBACK_LOCALE, metadata_country, tmdb_locale
 from ..models import ProviderConfig
 from ..normalization import clean_localized_title
 
@@ -24,7 +26,7 @@ def search_tmdb(
     api_key, access_token = _tmdb_credentials(provider)
 
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
-    locale = str(provider.settings.get("locale", "ko-KR"))
+    locale = tmdb_locale()
     results: list[ProviderSearchResult] = []
     has_more = False
     pagination = []
@@ -128,7 +130,7 @@ def popular_tmdb(
     limit = max(1, min(int(limit), 30))
     api_key, access_token = _tmdb_credentials(provider)
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
-    locale = str(provider.settings.get("locale", "ko-KR"))
+    locale = tmdb_locale()
     base_quota, remainder = divmod(limit, len(requested_types))
     quotas = {
         media_type: base_quota + (1 if index < remainder else 0) for index, media_type in enumerate(requested_types)
@@ -196,15 +198,15 @@ def discover_tmdb_section(
     api_key, access_token = _tmdb_credentials(provider)
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
     params: dict[str, Any] = {
-        "language": str(provider.settings.get("locale", "ko-KR")),
+        "language": tmdb_locale(),
         "page": 1,
     }
     if api_key:
         params["api_key"] = api_key
     if media_type == "movie" and section_key in {"now_playing", "upcoming"}:
-        params["region"] = str(provider.settings.get("region", "KR"))
+        params["region"] = metadata_country()
     if media_type == "tv" and section_key == "on_the_air":
-        params["timezone"] = str(provider.settings.get("timezone", "Asia/Seoul"))
+        params["timezone"] = settings.TIME_ZONE
 
     with http_client.client(provider) as http:
         response = tmdb_get(
@@ -247,7 +249,7 @@ def fetch_tmdb_detail(provider: ProviderConfig, provider_id: str, media_type: st
     if media_type not in {"movie", "tv"} or not provider_id.isdigit():
         return {}
     headers, auth_params = tmdb_auth(provider)
-    locale = str(provider.settings.get("locale", "ko-KR"))
+    locale = tmdb_locale()
     params = {
         **auth_params,
         "language": locale,
@@ -257,11 +259,10 @@ def fetch_tmdb_detail(provider: ProviderConfig, provider_id: str, media_type: st
         response = http.get(f"https://api.themoviedb.org/3/{media_type}/{provider_id}", params=params, headers=headers)
         response.raise_for_status()
         detail = response.json()
-        fallback_locale = str(provider.settings.get("fallback_locale", "en-US"))
-        if fallback_locale and fallback_locale != locale and not detail.get("overview"):
+        if TMDB_FALLBACK_LOCALE != locale and not detail.get("overview"):
             fallback_response = http.get(
                 f"https://api.themoviedb.org/3/{media_type}/{provider_id}",
-                params={**auth_params, "language": fallback_locale},
+                params={**auth_params, "language": TMDB_FALLBACK_LOCALE},
                 headers=headers,
             )
             fallback_response.raise_for_status()

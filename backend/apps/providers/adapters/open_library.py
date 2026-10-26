@@ -8,6 +8,7 @@ import httpx
 from apps.providers.types import ProviderSearchResult
 
 from .. import http_client, parsing, types
+from ..catalog_settings import metadata_language, open_library_language
 from ..models import ProviderConfig
 
 
@@ -28,8 +29,9 @@ def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) 
             "first_sentence",
         )
     )
-    locale = str(provider.settings.get("locale", "en")).split("-", 1)[0]
-    params = {"q": query, "limit": parsing.max_results(provider), "fields": fields, "lang": locale, "page": page}
+    params = {
+        "q": query, "limit": parsing.max_results(provider), "fields": fields, "lang": metadata_language(), "page": page,
+    }
     with http_client.client(provider) as http:
         response = http.get("https://openlibrary.org/search.json", params=params)
         response.raise_for_status()
@@ -97,9 +99,7 @@ def fetch_open_library_detail(provider: ProviderConfig, provider_id: str) -> dic
         editions_response.raise_for_status()
         editions = editions_response.json().get("entries", [])
 
-    preferred = str(provider.settings.get("locale", "en")).split("-", 1)[0]
-    language_codes = {"en": "eng", "ko": "kor", "ja": "jpn"}
-    preferred_code = language_codes.get(preferred, preferred)
+    preferred_code = open_library_language()
 
     def edition_rank(edition: dict[str, Any]) -> tuple[int, int, int]:
         languages = edition.get("languages") if isinstance(edition.get("languages"), list) else []

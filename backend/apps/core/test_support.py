@@ -15,6 +15,11 @@ def make_image_bytes(image_format: str = "PNG", size: tuple[int, int] = (480, 32
     return output.getvalue()
 
 
+def refused_field(response) -> tuple[int, str]:
+    """The status of a refused request and the one field it names."""
+    return response.status_code, response.json()["detail"][0]["loc"][-1]
+
+
 class SettingsApiTestCase(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

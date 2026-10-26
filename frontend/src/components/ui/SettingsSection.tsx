@@ -36,22 +36,35 @@ export function SettingsRows({ children, className = "" }: { children: ReactNode
 }
 
 /** A label on the left and its control on the right; on a phone the control drops below. */
-export function SettingsRow({ as: Element = "div", children, className = "", label }: { as?: "div" | "label"; children: ReactNode; className?: string; label: string }) {
+export function SettingsRow({ as: Element = "div", children, className = "", description, label }: {
+  as?: "div" | "label";
+  children: ReactNode;
+  className?: string;
+  description?: ReactNode;
+  label: string;
+}) {
   return (
     <Element className={cx(styles.row, className)}>
-      <strong className={styles.rowLabel}>{label}</strong>
+      {description ? (
+        <span className={styles.rowCopy}>
+          <strong className={styles.rowLabel}>{label}</strong>
+          <Description as="span">{description}</Description>
+        </span>
+      ) : <strong className={styles.rowLabel}>{label}</strong>}
       {children}
     </Element>
   );
 }
 
 export function SettingsSelectRow({
+  description,
   disabled,
   label,
   onChange,
   options,
   value
 }: {
+  description?: ReactNode;
   disabled?: boolean;
   label: string;
   onChange: (value: string) => void;
@@ -59,7 +72,7 @@ export function SettingsSelectRow({
   value: string;
 }) {
   return (
-    <SettingsRow as="label" label={label}>
+    <SettingsRow as="label" description={description} label={label}>
       <Select className={styles.select} disabled={disabled} onChange={(event) => onChange(event.target.value)} value={value}>
         {options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}
       </Select>

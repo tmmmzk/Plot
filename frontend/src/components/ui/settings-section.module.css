@@ -59,6 +59,12 @@
     min-height: var(--settings-row-min-height, 58px);
   }
 
+  .rowCopy {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
   .rowLabel {
     color: var(--text);
     font-size: 14px;

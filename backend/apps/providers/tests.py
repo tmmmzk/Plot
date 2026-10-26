@@ -58,7 +58,7 @@ from .discover import (
     discover_media_type,
     discover_section_cached,
 )
-from .models import ProviderConfig
+from .models import CatalogSettings, MetadataLanguage, ProviderConfig
 from .normalization import (
     canonical_total,
     clean_localized_title,
@@ -554,12 +554,20 @@ class SearchCacheTests(CacheTestCase):
         search_provider.assert_called_once_with(self.provider, "FOO bar", ["book"], page=1)
 
     @patch("apps.providers.search.search_provider", return_value=ProviderSearchResults([found("Cached")]))
-    def test_other_media_types_or_locale_are_asked_again(self, search_provider):
+    def test_other_media_types_are_asked_again(self, search_provider):
         search_provider_cached(self.provider, "foo bar", ["book"])
         search_provider_cached(self.provider, "foo bar", ["movie"])
-        self.provider.settings = {"locale": "ja-JP"}
-        search_provider_cached(self.provider, "foo bar", ["book"])
-        self.assertEqual(search_provider.call_count, 3)
+        self.assertEqual(search_provider.call_count, 2)
+
+    @patch("apps.providers.search.search_provider", return_value=ProviderSearchResults([found("Cached")]))
+    def test_another_metadata_language_asks_only_providers_that_use_it(self, search_provider):
+        open_library = ProviderConfig.objects.get(provider_key="open-library")
+        for provider in (self.provider, open_library):
+            search_provider_cached(provider, "foo bar", ["book"])
+        CatalogSettings.objects.update_or_create(pk=1, defaults={"metadata_language": MetadataLanguage.JAPANESE})
+        for provider in (self.provider, open_library):
+            search_provider_cached(provider, "foo bar", ["book"])
+        self.assertEqual([call.args[0] for call in search_provider.call_args_list], [self.provider, open_library, open_library])
 
     def test_users_who_never_refreshed_share_one_namespace(self):
         self.assertEqual(search_cache_namespace(101), search_cache_namespace(202))
@@ -740,7 +748,6 @@ class AdapterTestCase(TestCase):
                 "enabled": True,
                 "media_types": media_types,
                 "capabilities": ["search", "details"],
-                "settings": {"locale": "ko-KR", "fallback_locale": "en-US"},
             },
         )
         if credentials is not None:
@@ -1597,6 +1604,33 @@ class ProviderApiSecurityTests(TestCase):
     def patch_provider(self, client, payload, **headers):
         return client.patch("/api/providers/open-library", data=json.dumps(payload), content_type="application/json", **headers)
 
+    def put_catalog_settings(self, client, language: str, country: str = "KR", **headers):
+        payload = {"metadata_language": language, "metadata_country": country}
+        return client.put("/api/providers/catalog-settings", data=json.dumps(payload), content_type="application/json", **headers)
+
+    def test_catalog_settings_are_staff_only(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        client.get("/api/auth/csrf")
+        csrf = client.cookies["csrftoken"].value
+        self.assertEqual(client.get("/api/providers/catalog-settings").status_code, 403)
+        self.assertEqual(self.put_catalog_settings(client, "en", HTTP_X_CSRFTOKEN=csrf).status_code, 403)
+
+    def test_catalog_settings_keep_language_and_country_apart(self):
+        client, csrf = self.staff_client()
+        self.assertEqual(client.get("/api/providers/catalog-settings").json(), {"metadata_language": "ko", "metadata_country": "KR"})
+
+        response = self.put_catalog_settings(client, "en", "KR", HTTP_X_CSRFTOKEN=csrf)
+
+        self.assertEqual(response.json(), {"metadata_language": "en", "metadata_country": "KR"})
+        self.assertEqual(client.get("/api/providers/catalog-settings").json(), response.json())
+
+    def test_catalog_settings_outside_the_lists_or_without_csrf_are_refused(self):
+        client, csrf = self.staff_client()
+        self.assertEqual(self.put_catalog_settings(client, "fr", HTTP_X_CSRFTOKEN=csrf).status_code, 422)
+        self.assertEqual(self.put_catalog_settings(client, "ko", "FR", HTTP_X_CSRFTOKEN=csrf).status_code, 422)
+        self.assertEqual(self.put_catalog_settings(client, "en").status_code, 403)
+
     def test_provider_settings_are_staff_only(self):
         client = Client()
         client.force_login(self.user)
@@ -1608,7 +1642,7 @@ class ProviderApiSecurityTests(TestCase):
     def test_update_without_csrf_is_refused(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.staff)
-        self.assertEqual(self.patch_provider(client, {"settings": {"locale": "en"}}).status_code, 403)
+        self.assertEqual(self.patch_provider(client, {"settings": {"max_results": 10}}).status_code, 403)
 
     def test_oversized_settings_are_refused(self):
         client, csrf = self.staff_client()

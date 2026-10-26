@@ -486,22 +486,39 @@ class SmartListMediaConditionTests(TestCase):
             ("TV", "finished", "MANGA", "SPRING", 8.6),
         )
         facets = lambda media: set(media.facets.values_list("kind", "key"))
-        self.assertEqual(facets(self.anime), {("genre", "드라마"), ("genre", "SF"), ("studio", "Studio Lumen")})
-        self.assertEqual(facets(self.show), {("genre", "SF"), ("genre", "판타지"), ("genre", "드라마"), ("language", "en")})
+        self.assertEqual(facets(self.anime), {("genre", "drama"), ("genre", "sci_fi"), ("studio", "Studio Lumen")})
+        self.assertEqual(facets(self.show), {("genre", "sci_fi"), ("genre", "fantasy"), ("genre", "drama"), ("language", "en")})
         self.assertEqual(facets(self.game), {
-            ("genre", "슈팅"),
+            ("genre", "shooter"),
             ("platform", "PlayStation 5"),
             ("publisher", "Sony Interactive Entertainment"),
         })
 
         self.anime.metadata = ingest_details(self.anime.metadata, "anilist", "anime", {"genres": ["Romance"]})
         self.anime.save(update_fields=["metadata"])
-        self.assertEqual(set(self.anime.facets.filter(kind="genre").values_list("key", flat=True)), {"로맨스"})
+        self.assertEqual(set(self.anime.facets.filter(kind="genre").values_list("key", flat=True)), {"romance"})
+
+    def test_genre_rules_saved_before_keys_still_match(self):
+        # The library's Korean names, and TMDB's English or Japanese ones from a server that fetched TMDB in them.
+        for values in (["SF"], ["Science Fiction"], ["Sci-Fi & Fantasy"], ["サイエンスフィクション"]):
+            with self.subTest(values=values):
+                saved = {"sort": "title", "conditions": [{"field": "genre", "values": values}]}
+                media_ids = smart_list_media_ids(self.user, saved)
+                self.assertEqual({MediaItem.objects.get(pk=media_id).primary_provider for media_id in media_ids}, {"anilist", "tmdb"})
+        self.assertEqual(validate_rules(rules({"field": "genre", "values": ["SF", "드라마", "sci_fi"]}))["conditions"][0]["values"], ["sci_fi", "drama"])
+
+    def test_saved_genre_rules_reach_the_screen_as_keys(self):
+        media_list = MediaList.objects.create(
+            user=self.user, title="Earlier", kind=MediaList.Kind.SMART,
+            rules={"sort": "title", "conditions": [{"field": "genre", "values": ["드라마", "Sci-Fi & Fantasy"]}]},
+        )
+        response = self.client.get(f"/api/media/lists/{media_list.id}")
+        self.assertEqual(response.json()["rules"]["conditions"][0]["values"], ["drama", "sci_fi", "fantasy"])
 
     def test_filters_media_conditions(self):
-        self.assertEqual(self.titles({"field": "genre", "values": ["SF"]}), ["anilist", "tmdb"])
-        self.assertEqual(self.titles({"field": "genre", "values": [" SF ", "SF"]}), ["anilist", "tmdb"])
-        self.assertEqual(self.titles({"field": "genre", "values": ["슈팅", "판타지"]}), ["igdb", "tmdb"])
+        self.assertEqual(self.titles({"field": "genre", "values": ["sci_fi"]}), ["anilist", "tmdb"])
+        self.assertEqual(self.titles({"field": "genre", "values": [" sci_fi ", "sci_fi"]}), ["anilist", "tmdb"])
+        self.assertEqual(self.titles({"field": "genre", "values": ["shooter", "fantasy"]}), ["igdb", "tmdb"])
         self.assertEqual(self.titles({"field": "release_status", "values": ["ongoing"]}), ["tmdb"])
         self.assertEqual(self.titles({"field": "format", "values": ["TV"]}, {"field": "season", "values": ["SPRING"]}), ["anilist"])
         self.assertEqual(self.titles({"field": "average_score", "min": 8}), ["anilist", "igdb"])
@@ -523,7 +540,7 @@ class SmartListMediaConditionTests(TestCase):
         media = MediaItem.objects.create(media_type="movie", title="Other", metadata={"raw": {}})
         TrackingEntry.objects.create(user=other, media=media)
         options = self.client.get("/api/media/lists/smart-options").json()
-        self.assertEqual(options["genre"][:2], [{"value": "SF", "count": 2}, {"value": "드라마", "count": 2}])
+        self.assertEqual(options["genre"][:2], [{"value": "drama", "count": 2}, {"value": "sci_fi", "count": 2}])
         self.assertIn({"value": "TV", "count": 2}, options["format"])
         self.assertEqual(options["platform"], [{"value": "PlayStation 5", "count": 1}])
         self.assertEqual(options["publisher"], [{"value": "Sony Interactive Entertainment", "count": 1}])

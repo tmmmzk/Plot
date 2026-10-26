@@ -25,4 +25,10 @@
   .warning {
     color: var(--notice-color, var(--warning-text));
   }
+
+  /* Half a line into each side by default, so between grid or flex gaps the line costs one gap. */
+  .formError {
+    min-height: calc(14px * 1.4);
+    margin-block: calc(var(--form-error-pull, 14px * 0.7) * -1);
+  }
 }

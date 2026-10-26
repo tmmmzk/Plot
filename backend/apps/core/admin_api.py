@@ -32,6 +32,7 @@ from apps.providers.types import ProviderSearchError
 
 from .api_common import email_is_taken, normalize_email
 from .csrf import require_csrf
+from .field_errors import FieldError
 from .login_service import (
     clear_failed_logins,
     login_is_limited,
@@ -136,7 +137,7 @@ def require_admin_password(request, user, password: str) -> None:
         raise HttpError(429, "확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
     if not user.check_password(password):
         record_failed_login(key)
-        raise HttpError(400, "현재 관리자 비밀번호가 올바르지 않습니다")
+        raise FieldError(400, "현재 관리자 비밀번호가 올바르지 않습니다", "current_password")
     clear_failed_logins(key)
 
 
@@ -163,19 +164,19 @@ def locked_target(actor, user_id: int):
 def validate_username(username: str) -> str:
     normalized = username.strip()
     if not normalized:
-        raise HttpError(400, "사용자 이름을 입력해 주세요")
+        raise FieldError(400, "사용자 이름을 입력해 주세요", "username")
     try:
         User._meta.get_field("username").run_validators(normalized)
     except ValidationError as exc:
-        raise HttpError(400, " ".join(exc.messages)) from exc
+        raise FieldError(400, " ".join(exc.messages), "username") from exc
     return normalized
 
 
-def validate_new_password(password: str, user) -> None:
+def validate_new_password(password: str, user, field: str) -> None:
     try:
         validate_password(password, user=user)
     except ValidationError as exc:
-        raise HttpError(400, "\n".join(exc.messages)) from exc
+        raise FieldError(400, "\n".join(exc.messages), field) from exc
 
 
 def auth_poster_payload(poster: AuthPoster | AuthPosterSelectionIn) -> dict[str, Any]:
@@ -379,7 +380,7 @@ def create_managed_user(request, payload: ManagedUserCreateIn):
         raise HttpError(400, "선택할 수 없는 역할입니다")
 
     candidate = User(username=username, email=email)
-    validate_new_password(payload.password, candidate)
+    validate_new_password(payload.password, candidate, "password")
 
     try:
         with transaction.atomic():
@@ -387,9 +388,9 @@ def create_managed_user(request, payload: ManagedUserCreateIn):
             if payload.role == "admin" and not actor.is_superuser:
                 raise HttpError(403, "관리자 지정은 소유자만 할 수 있습니다")
             if User.objects.filter(username__iexact=username).exists():
-                raise HttpError(409, "이미 사용 중인 사용자 이름입니다")
+                raise FieldError(409, "이미 사용 중인 사용자 이름입니다", "username")
             if email_is_taken(email):
-                raise HttpError(409, "이미 등록된 이메일입니다")
+                raise FieldError(409, "이미 등록된 이메일입니다", "email")
             user = User.objects.create_user(
                 username=username,
                 email=email,
@@ -455,7 +456,7 @@ def reset_managed_user_password(request, user_id: int, payload: ManagedUserPassw
     with transaction.atomic():
         actor = locked_actor(request, payload.current_password)
         target = locked_target(actor, user_id)
-        validate_new_password(payload.new_password, target)
+        validate_new_password(payload.new_password, target, "new_password")
         target.set_password(payload.new_password)
         target.save(update_fields=["password"])
 

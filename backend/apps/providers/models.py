@@ -30,3 +30,32 @@ class ProviderConfig(models.Model):
 
     def get_credentials(self) -> dict:
         return decrypt_json(self.encrypted_credentials)
+
+
+class MetadataLanguage(models.TextChoices):
+    KOREAN = "ko", "한국어"
+    ENGLISH = "en", "영어"
+    JAPANESE = "ja", "일본어"
+
+
+class MetadataCountry(models.TextChoices):
+    KOREA = "KR", "한국"
+    UNITED_STATES = "US", "미국"
+    JAPAN = "JP", "일본"
+
+
+class CatalogSettings(models.Model):
+    """Server-wide settings for the works fetched from providers, kept in a single row."""
+
+    metadata_language = models.CharField(
+        max_length=2, choices=MetadataLanguage.choices, default=MetadataLanguage.KOREAN
+    )
+    # Whose release dates and showings TMDB gives.
+    metadata_country = models.CharField(
+        max_length=2, choices=MetadataCountry.choices, default=MetadataCountry.KOREA
+    )
+
+    @classmethod
+    def load(cls) -> "CatalogSettings":
+        settings, _ = cls.objects.get_or_create(pk=1)
+        return settings

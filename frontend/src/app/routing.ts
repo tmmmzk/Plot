@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { emptyPreview, unloadedCatalogFacts } from "../lib/mediaDefinitions";
 import type { MediaType, SearchResult } from "../types/media";
 import type { LibraryRecord } from "../types/library";
+import { settingsTabFromPath, type SettingsTab } from "./settingsTabs";
 
-export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
 export type CalendarView = "grid" | "list";
 export type NavigationOptions = { preserveScroll?: boolean };
 
@@ -28,7 +28,6 @@ export type Screen =
   | { kind: "settings"; tab: SettingsTab };
 
 const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book"]);
-const settingsTabs = new Set<SettingsTab>(["account", "general", "notifications", "users", "providers", "advanced", "info"]);
 
 function mediaType(value: string | undefined): MediaType | "" {
   return value && mediaTypes.has(value as MediaType) ? value as MediaType : "";
@@ -218,7 +217,8 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   if (parts[0] === "timeline" && parts.length === 1) return { kind: "timeline" };
   if (parts[0] === "settings" && parts.length <= 2) {
     if (parts.length === 1) return { kind: "settings", tab: "account" };
-    if (settingsTabs.has(parts[1] as SettingsTab)) return { kind: "settings", tab: parts[1] as SettingsTab };
+    const tab = settingsTabFromPath(parts[1]);
+    if (tab) return { kind: "settings", tab };
   }
   return { kind: "not-found" };
 }

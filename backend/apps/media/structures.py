@@ -6,7 +6,9 @@ from django.db import transaction
 
 from apps.providers.structure import empty_structure, fetch_provider_structure
 
-from .models import MediaItem, MediaStructureSnapshot
+from .models import MediaItem, MediaStructureSnapshot, TrackingEntry
+from .tracking_state import first_int
+from .tv_tracking import season_groups
 
 
 # The shape of stored structures. A snapshot written in another shape, such as one an older process saved
@@ -62,7 +64,18 @@ def store_structure_snapshot(
     )
     if clear_group_snapshots and not group_key:
         MediaStructureSnapshot.objects.filter(media=media).exclude(group_key="").delete()
+    if not group_key:
+        _follow_season_titles(media, structure)
     return structure
+
+
+def _follow_season_titles(media: MediaItem, structure: dict[str, Any]) -> None:
+    """Season records keep the title their season had when added; a structure fetched again, as after a refresh in
+    another metadata language, brings them the current one."""
+    for group in season_groups(structure):
+        number = first_int(group.get("number"))
+        title = str(group.get("title") or f"시즌 {number}")[:255]
+        TrackingEntry.objects.filter(media=media, season_number=number).exclude(season_title=title).update(season_title=title)
 
 
 def refresh_structure_snapshot(

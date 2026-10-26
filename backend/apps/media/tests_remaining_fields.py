@@ -99,11 +99,11 @@ class RemainingFieldConversionTests(SimpleTestCase):
         # The backdrop is the work's image, not a fact.
         self.assertNotIn("backdrop_url", catalog["overview"])
         # Genres read as the library's genre filter names them.
-        self.assertEqual(catalog["overview"]["genres"], ["액션", "모험", "드라마"])
+        self.assertEqual(catalog["overview"]["genres"], ["action", "adventure", "drama"])
         igdb = public_catalog("igdb", response_details("igdb", "game", {"genres": [{"name": "Role-playing (RPG)"}, {"name": "Indie"}]}))
-        self.assertEqual((igdb["overview"]["genres"], "received" in igdb["game"]), (["RPG", "인디"], False))
+        self.assertEqual((igdb["overview"]["genres"], "received" in igdb["game"]), (["rpg", "indie"], False))
         anilist = public_catalog("anilist", response_details("anilist", "anime", {"genres": ["Slice of Life"]}))
-        self.assertEqual(anilist["overview"]["genres"], ["일상"])
+        self.assertEqual(anilist["overview"]["genres"], ["slice_of_life"])
 
     def test_stored_structures_move_to_the_response_shape_and_back(self):
         migration = import_module("apps.media.migrations.0046_structure_values")
@@ -184,7 +184,7 @@ class RemainingFieldStorageTests(TestCase):
         self.assertEqual((flat["media_status"], flat["media_format"], flat["season"], flat["season_year"]), ("RELEASING", "TV", "SPRING", 2024))
         # The flat field keeps AniList's names; the genre filter names them once, in Korean.
         self.assertEqual((flat["genres"], flat["average_score"], flat["score_scale"]), (["Romance", "Drama"], 78.0, 100))
-        self.assertEqual({key for kind, key in derived_values("anilist", "1", "anime", metadata)[1] if kind == "genre"}, {"로맨스", "드라마"})
+        self.assertEqual({key for kind, key in derived_values("anilist", "1", "anime", metadata)[1] if kind == "genre"}, {"romance", "drama"})
         self.assertEqual((flat["release_date"], flat["end_date"], flat["episode_count"]), ("2024-04-05", "", 12))
         tv = ingest_details({}, "tmdb", "tv", {"status": "Ended", "first_air_date": "2008-01-20", "last_air_date": "2013-09-29"})
         self.assertEqual(normalized_metadata("tmdb", "tv", tv)["media_format"], "TV")
@@ -242,7 +242,7 @@ class RemainingFieldStorageTests(TestCase):
         migrated = migrate_details("anilist", "anime", {"normalized": {"genres": ["드라마", "직접 붙인 장르"]}})
         self.assertEqual(migrated["catalog"]["overview"]["genres"], ["Drama", "직접 붙인 장르"])
         self.assertEqual(normalized_metadata("anilist", "anime", migrated)["genres"], ["Drama", "직접 붙인 장르"])
-        self.assertEqual({key for kind, key in derived_values("anilist", "1", "anime", migrated)[1] if kind == "genre"}, {"드라마", "직접 붙인 장르"})
+        self.assertEqual({key for kind, key in derived_values("anilist", "1", "anime", migrated)[1] if kind == "genre"}, {"drama", "직접 붙인 장르"})
 
     def test_old_flat_fields_show_only_once_converted_into_facts(self):
         old = {"normalized": {"description": "옛 소개", "backdrop_url": "https://images.example.com/old.jpg"}}

@@ -12,7 +12,7 @@ import { mediaItem } from "./factories";
 
 vi.mock("../src/api/providers", async (original) => ({
   ...await original<typeof import("../src/api/providers")>(),
-  listProviders: vi.fn(), updateProvider: vi.fn()
+  getSearchSourceOptions: vi.fn(async () => []), listProviders: vi.fn(), updateProvider: vi.fn()
 }));
 
 // A rating-only provider with its key, switched off.
@@ -20,7 +20,7 @@ const ratingProvider: Provider = {
   provider_key: "myanimelist", display_name: "평점 제공처", enabled: false, media_types: ["anime"], settings: {}, credentials_configured: true
 };
 
-test("제공처 켬 → 열어 둔 작품 상세도 다시 받음", async () => {
+test("제공처 스위치 켬 → 바로 저장하고 열어 둔 작품 상세도 다시 받음", async () => {
   vi.mocked(listProviders).mockResolvedValue([ratingProvider]);
   vi.mocked(updateProvider).mockResolvedValue({ ...ratingProvider, enabled: true });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -28,7 +28,6 @@ test("제공처 켬 → 열어 둔 작품 상세도 다시 받음", async () => 
   render(<QueryClientProvider client={client}><ToastProvider><ProviderSettings /></ToastProvider></QueryClientProvider>);
 
   await userEvent.click(await screen.findByRole("switch", { name: "평점 제공처 활성화" }));
-  await userEvent.click(screen.getByRole("button", { name: "변경 저장" }));
 
   await waitFor(() => expect(client.getQueryState(queryKeys.library.item(1))?.isInvalidated).toBe(true));
 });

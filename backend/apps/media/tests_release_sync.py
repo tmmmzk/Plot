@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.providers.models import ProviderConfig
+from apps.providers.models import CatalogSettings, MetadataCountry, MetadataLanguage, ProviderConfig
 
 from .models import MediaItem, ReleaseEvent, ReleaseScheduleSync, TrackingEntry
 from .publication import set_publication
@@ -170,7 +170,6 @@ class TmdbScheduleSyncTests(ReleaseSyncTestCase):
                 "enabled": True,
                 "media_types": ["movie", "tv"],
                 "capabilities": ["search", "details"],
-                "settings": {"locale": "ko-KR"},
             },
         )
         provider.set_credentials({"api_key": "tmdb-key"})
@@ -209,6 +208,42 @@ class TmdbScheduleSyncTests(ReleaseSyncTestCase):
         self.assertEqual(result.event_count, 1)
 
     @patch("apps.media.release_providers.tmdb.client")
+    def test_a_movie_uses_the_release_of_the_metadata_country(self, provider_client):
+        CatalogSettings.objects.update_or_create(
+            pk=1, defaults={"metadata_language": MetadataLanguage.ENGLISH, "metadata_country": MetadataCountry.JAPAN},
+        )
+        provider, _created = ProviderConfig.objects.update_or_create(
+            provider_key="tmdb", defaults={"display_name": "TMDB", "enabled": True},
+        )
+        provider.set_credentials({"api_key": "tmdb-key"})
+        provider.save()
+        movie = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.MOVIE,
+            title="Calendar Movie",
+            primary_provider="tmdb",
+            primary_provider_id="550",
+        )
+        response = MagicMock()
+        response.json.return_value = {
+            "release_date": "2027-02-01",
+            "release_dates": {
+                "results": [
+                    {"iso_3166_1": "KR", "release_dates": [{"type": 3, "release_date": "2027-02-12T00:00:00.000Z"}]},
+                    {"iso_3166_1": "JP", "release_dates": [{"type": 3, "release_date": "2027-03-05T00:00:00.000Z"}]},
+                ]
+            },
+        }
+        get = provider_client.return_value.__enter__.return_value.get
+        get.return_value = response
+
+        sync_tmdb_release_events([movie])
+
+        event = ReleaseEvent.objects.get(media=movie)
+        self.assertEqual(get.call_args.kwargs["params"]["language"], "en-US")
+        self.assertEqual(event.label, "일본 극장 개봉")
+        self.assertEqual(timezone.localtime(event.airs_at).date(), date(2027, 3, 5))
+
+    @patch("apps.media.release_providers.tmdb.client")
     def test_a_series_saves_the_dated_episodes_of_its_next_season(self, provider_client):
         provider, _created = ProviderConfig.objects.update_or_create(
             provider_key="tmdb",
@@ -217,7 +252,6 @@ class TmdbScheduleSyncTests(ReleaseSyncTestCase):
                 "enabled": True,
                 "media_types": ["movie", "tv"],
                 "capabilities": ["search", "details"],
-                "settings": {"locale": "ko-KR"},
             },
         )
         provider.set_credentials({"api_key": "tmdb-key"})

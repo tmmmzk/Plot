@@ -84,7 +84,9 @@ describe("주소 바꾸기", () => {
   test.each<[string, Parameters<typeof appRedirect>[0], Screen]>([
     ["처음 설정 전", { ...signedIn, pathname: "/login", screen: providers, setupCompleted: false }, { kind: "setup" }],
     ["로그인한 채 로그인 주소", { ...signedIn, pathname: "/login", screen: { kind: "home" } }, { kind: "home" }],
-    ["관리자 아닌데 제공자 설정", { ...signedIn, pathname: "/settings/providers", screen: providers }, { kind: "settings", tab: "account" }]
+    ["관리자 아닌데 제공자 설정", { ...signedIn, pathname: "/settings/providers", screen: providers }, { kind: "settings", tab: "account" }],
+    ["관리자 아닌데 로그인 화면 설정", { ...signedIn, pathname: "/settings/login-screen", screen: { kind: "settings", tab: "login-screen" } }, { kind: "settings", tab: "account" }],
+    ["옛 고급 설정 주소", { ...signedIn, pathname: "/settings/advanced", screen: { kind: "settings", tab: "data" } }, { kind: "settings", tab: "data" }]
   ])("%s → %o", (_, context, target) => {
     expect(appRedirect(context)).toEqual(target);
   });

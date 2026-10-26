@@ -23,7 +23,7 @@ function open() {
       <DialogPresence>
         <ManagedUserDialog
           currentUser={admin} onClose={onClose} onOpenPassword={() => {}} onResetPassword={onResetPassword} onUpdate={onUpdate}
-          passwordError="" passwordPending={false} target={target} updateError="" updatePending={false}
+          passwordError={null} passwordPending={false} target={target} updateError={null} updatePending={false}
         />
       </DialogPresence>
     );

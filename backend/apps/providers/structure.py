@@ -17,6 +17,7 @@ from apps.providers.types import ProviderSearchError, StructureKind, item_summar
 from .detail_types import MAX_RUNTIME_MINUTES
 from .adapters.anilist import ANILIST_TYPES, anilist_payload
 from .cache_policy import structure_cache_ttl
+from .catalog_settings import TMDB_FALLBACK_LOCALE, provider_language, tmdb_locale
 from .models import ProviderConfig
 from .relation_types import ANILIST_RELATIONS, RelationCode
 
@@ -64,6 +65,7 @@ def fetch_provider_structure(
         "v12",
         provider.provider_key,
         provider.updated_at.isoformat(),
+        provider_language(provider.provider_key),
         provider_id,
         media_type,
         group,
@@ -111,7 +113,7 @@ def fetch_tmdb_structure(
         return empty_structure(provider.provider_key)
 
     headers, auth_params = tmdb_auth(provider)
-    locale = str(provider.settings.get("locale", "ko-KR"))
+    locale = tmdb_locale()
     if media_type == "movie":
         collection = detail.get("belongs_to_collection")
         with client(provider) as http:
@@ -176,11 +178,10 @@ def fetch_tmdb_structure(
                 or detail.get("overview")
                 or ""
             )
-            fallback_locale = str(provider.settings.get("fallback_locale", "en-US"))
-            if fallback_locale and fallback_locale != locale and not localized_overview:
+            if TMDB_FALLBACK_LOCALE != locale and not localized_overview:
                 fallback_response = http.get(
                     f"https://api.themoviedb.org/3/tv/{provider_id}/season/{selected}",
-                    params={**auth_params, "language": fallback_locale},
+                    params={**auth_params, "language": TMDB_FALLBACK_LOCALE},
                     headers=headers,
                 )
                 fallback_response.raise_for_status()

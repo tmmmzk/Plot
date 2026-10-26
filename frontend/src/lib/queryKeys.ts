@@ -52,6 +52,7 @@ export const queryKeys = {
   },
   providers: {
     all: ["providers"] as const,
+    catalogSettings: ["catalog-settings"] as const,
     search: ["search"] as const,
     catalog: ["catalog"] as const,
     catalogDetail: (providerKey: string, providerId: string, mediaType: string, posterUrl: string) =>
@@ -73,8 +74,9 @@ export const queryKeys = {
       page: number
     ) => ["search", "numbered", query, mediaType, sources, page] as const
   },
-  discover: (mediaType: string) => ["discover", mediaType] as const,
+  discover: (mediaType?: string) => mediaType === undefined ? ["discover"] as const : ["discover", mediaType] as const,
   characters: {
+    all: ["character-detail"] as const,
     detail: (provider: string, entityType: string, entityId: string) => ["character-detail", provider, entityType, entityId] as const
   },
   sharedLists: {
@@ -83,7 +85,7 @@ export const queryKeys = {
   authPosters: {
     public: ["auth-posters", "public"] as const,
     admin: ["auth-posters", "admin"] as const,
-    ranking: (mode: string) => ["auth-posters", "ranking", mode] as const
+    ranking: (mode?: string) => mode === undefined ? ["auth-posters", "ranking"] as const : ["auth-posters", "ranking", mode] as const
   },
   security: ["security"] as const,
   managedUsers: ["managed-users"] as const,
