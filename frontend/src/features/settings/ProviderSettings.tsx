@@ -338,7 +338,7 @@ function ProviderSettingsRow({
                               [field.key]: event.target.value
                             }));
                           }}
-                          placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
+                          placeholder={provider.credentials_configured ? "••••••••" : ""}
                           type="password"
                           value={credentials[field.key] ?? ""}
                         />
