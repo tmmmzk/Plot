@@ -2,6 +2,19 @@
 
 @layer base, components;
 
+/* Registered as colors so a rail over the home artwork fades its edges in and out like the other rails' edges. */
+@property --home-rail-left-edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #000;
+}
+
+@property --home-rail-right-edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #000;
+}
+
 @layer components {
   /* Its edge fades sit over the cards; isolated, they rise only within the rail, never over a popover from above it. */
   .frame {
@@ -126,6 +139,7 @@
   .frame.overArtwork > .rail {
     -webkit-mask-image: linear-gradient(to right, var(--home-rail-left-edge), #000 24px, #000 calc(100% - 24px), var(--home-rail-right-edge));
     mask-image: linear-gradient(to right, var(--home-rail-left-edge), #000 24px, #000 calc(100% - 24px), var(--home-rail-right-edge));
+    transition: --home-rail-left-edge var(--motion-hover) var(--ease-ui), --home-rail-right-edge var(--motion-hover) var(--ease-ui);
   }
 
   .rail {
