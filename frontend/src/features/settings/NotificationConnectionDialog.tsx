@@ -13,6 +13,7 @@ import {
   type ChannelDraft
 } from "./notificationConfig";
 import { cx } from "../../lib/cx";
+import { passwordManagerIgnore } from "../../lib/passwordManagers";
 import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 
@@ -34,8 +35,9 @@ function ConnectionFields({ draft, provider, setDraft }: {
           {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
         : <TextInput
-          autoComplete={field.autoComplete ?? (field.type === "password" ? "new-password" : undefined)}
+          autoComplete={field.type === "password" ? "off" : undefined}
           id={controlId}
+          {...(field.type === "password" ? passwordManagerIgnore : {})}
           max={field.max}
           min={field.min}
           onChange={change(field.key)}

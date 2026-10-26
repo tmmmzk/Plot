@@ -11,6 +11,7 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, Notice, OverflowText, Reveal, SettingsSection, Switch, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { passwordManagerIgnore } from "../../lib/passwordManagers";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
 import { cx } from "../../lib/cx";
@@ -327,8 +328,9 @@ function ProviderSettingsRow({
                     <FormField key={field.key} label={field.label}>
                       {(controlId) => (
                         <TextInput
-                          autoComplete="new-password"
+                          autoComplete="off"
                           disabled={updatesDisabled}
+                          {...passwordManagerIgnore}
                           id={controlId}
                           ref={index === 0 ? firstCredentialRef : undefined}
                           onChange={(event) => {

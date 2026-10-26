@@ -8,7 +8,6 @@ export type ConnectionField = {
   label: string;
   placeholder?: string;
   type?: "text" | "url" | "password" | "email" | "number";
-  autoComplete?: string;
   min?: number;
   max?: number;
   optional?: boolean;
@@ -98,7 +97,7 @@ export const providerConnectionConfigurations: Record<NotificationProvider, Prov
       { key: "security", label: "보안", options: [["starttls", "STARTTLS"], ["ssl", "SSL/TLS"], ["none", "사용 안 함"]] }
     ],
     [
-      { key: "username", label: "사용자 이름", autoComplete: "username", optional: true },
+      { key: "username", label: "사용자 이름", optional: true },
       { key: "password", label: "비밀번호", type: "password", optional: true }
     ],
     [{ key: "from_email", label: "보내는 이메일", type: "email" }, { key: "to_email", label: "받는 이메일", type: "email" }]

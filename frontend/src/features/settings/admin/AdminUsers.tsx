@@ -241,8 +241,8 @@ function ManagedUserCreateDialog({
         <div className={settingsStyles.managedUserFormGrid}>
           <FormField label="사용자 이름">{(controlId) => <TextInput aria-invalid={isFieldError(serverError, "username") || undefined} autoComplete="off" id={controlId} onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
           <FormField label="이메일">{(controlId) => <TextInput aria-invalid={isFieldError(serverError, "email") || undefined} autoComplete="off" id={controlId} onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
-          <PasswordField autoComplete="new-password" invalid={isFieldError(serverError, "password")} label="초기 비밀번호" name="new-password" onChange={(value) => { setPassword(value); setMismatch(false); }} value={password} />
-          <PasswordField autoComplete="new-password" invalid={mismatch} label="초기 비밀번호 확인" name="new-password-confirmation" onChange={(value) => { setPasswordConfirmation(value); setMismatch(false); }} value={passwordConfirmation} />
+          <PasswordField autoComplete="new-password" ignorePasswordManagers invalid={isFieldError(serverError, "password")} label="초기 비밀번호" name="new-password" onChange={(value) => { setPassword(value); setMismatch(false); }} value={password} />
+          <PasswordField autoComplete="new-password" ignorePasswordManagers invalid={mismatch} label="초기 비밀번호 확인" name="new-password-confirmation" onChange={(value) => { setPasswordConfirmation(value); setMismatch(false); }} value={passwordConfirmation} />
           {currentUser.is_superuser && (
             <FormField label="역할">{(controlId) => (
               <>
@@ -516,8 +516,8 @@ function ManagedUserPasswordForm({
       <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
       <p className={settingsStyles.managedUserPasswordDescription}>새 비밀번호를 설정하면 이 사용자의 기존 로그인 세션이 모두 만료됩니다.</p>
       <div className={settingsStyles.managedUserFormGrid}>
-        <PasswordField autoComplete="new-password" invalid={isFieldError(serverError, "new_password")} label="새 비밀번호" name="new-password" onChange={setNewPassword} value={newPassword} />
-        <PasswordField autoComplete="new-password" invalid={mismatch} label="새 비밀번호 확인" name="new-password-confirmation" onChange={setNewPasswordConfirmation} value={newPasswordConfirmation} />
+        <PasswordField autoComplete="new-password" ignorePasswordManagers invalid={isFieldError(serverError, "new_password")} label="새 비밀번호" name="new-password" onChange={setNewPassword} value={newPassword} />
+        <PasswordField autoComplete="new-password" ignorePasswordManagers invalid={mismatch} label="새 비밀번호 확인" name="new-password-confirmation" onChange={setNewPasswordConfirmation} value={newPasswordConfirmation} />
       </div>
 
       <div className={settingsStyles.managedUserSettingRow}>
