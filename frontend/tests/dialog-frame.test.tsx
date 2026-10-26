@@ -112,6 +112,16 @@ describe("닫기 요청", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  test("직접 닫지 않는 창 → 닫기 버튼 없음, Esc와 배경 클릭 무시, data-dialog-close 버튼만 닫음", () => {
+    open({ dismissible: false });
+    expect(document.querySelector("[role=dialog] [aria-label='닫기']")).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText("제목"), { key: "Escape" });
+    fireEvent.mouseDown(document.querySelector("[role=presentation]")!);
+    expect(onClose).not.toHaveBeenCalled();
+    press("취소");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   test("저장 중 → 닫기 무시", () => {
     open({ dirty: true, closeDisabled: true });
     pressClose();
