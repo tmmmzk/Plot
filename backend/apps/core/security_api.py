@@ -22,6 +22,7 @@ from webauthn import (
     verify_authentication_response,
     verify_registration_response,
 )
+from webauthn.helpers import bytes_to_base64url
 from webauthn.helpers.exceptions import InvalidAuthenticationResponse, InvalidRegistrationResponse
 from webauthn.helpers.structs import (
     AuthenticatorSelectionCriteria,
@@ -80,12 +81,20 @@ class PasskeyRegistrationIn(Schema):
     credential: dict[str, Any]
 
 
+class UnknownPasskey(HttpError):
+    """A passkey Plot holds no record of, such as one deleted here but still kept by a password manager."""
+
+    def __init__(self) -> None:
+        super().__init__(401, "등록된 패스키를 찾을 수 없습니다")
+
+
 class PasskeyAuthenticationIn(Schema):
     credential: dict[str, Any]
 
 
 class PasskeyOut(Schema):
     id: int
+    credential_id: str
     name: str
     created_at: datetime
     last_used_at: datetime | None
@@ -96,12 +105,15 @@ class SecurityStatusOut(Schema):
     totp_enabled: bool
     recovery_codes_remaining: int
     passkeys: list[PasskeyOut]
+    passkey_rp_id: str | None
+    passkey_user_id: str | None
     sudo_mode_expires_at: datetime | None
 
 
 def passkey_payload(passkey: PasskeyCredential) -> dict[str, Any]:
     return {
         "id": passkey.id,
+        "credential_id": bytes_to_base64url(bytes(passkey.credential_id)),
         "name": passkey.name,
         "created_at": passkey.created_at,
         "last_used_at": passkey.last_used_at,
@@ -112,10 +124,17 @@ def passkey_payload(passkey: PasskeyCredential) -> dict[str, Any]:
 def security_payload(request) -> dict[str, Any]:
     user = request.user
     security = UserSecurity.objects.filter(user=user).first()
+    # What the browser needs to tell a password manager which of this user's passkeys still count.
+    try:
+        rp_id, _ = webauthn_context(request)
+    except HttpError:
+        rp_id = None
     return {
         "totp_enabled": bool(security and security.totp_enabled),
         "recovery_codes_remaining": len(security.recovery_code_hashes) if security and security.totp_enabled else 0,
         "passkeys": [passkey_payload(passkey) for passkey in user.plot_passkeys.all()],
+        "passkey_rp_id": rp_id,
+        "passkey_user_id": bytes_to_base64url(bytes.fromhex(security.webauthn_user_handle)) if security else None,
         "sudo_mode_expires_at": security_sudo_expires_at(request),
     }
 
@@ -463,7 +482,9 @@ def passkey_login(request, payload: PasskeyAuthenticationIn):
             .filter(credential_id=credential_id)
             .first()
         )
-        if passkey is None or not passkey.user.is_active:
+        if passkey is None:
+            raise UnknownPasskey()
+        if not passkey.user.is_active:
             raise HttpError(401, "등록된 패스키를 찾을 수 없습니다")
         try:
             verification = verify_authentication_response(

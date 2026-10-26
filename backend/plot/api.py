@@ -4,7 +4,7 @@ from apps.core.api import router as core_router
 from apps.core.api_schemas import PreferencesOut, UserOut
 from apps.core.field_errors import FieldError
 from apps.core.models import get_user_preferences
-from apps.core.security_api import router as security_router
+from apps.core.security_api import UnknownPasskey, router as security_router
 from apps.media.api import router as media_router
 from apps.media.api_schemas import LibraryRecordOut
 from apps.media.contract import CatalogContractMismatch, catalog_auth
@@ -26,6 +26,12 @@ def field_error(request, exc):
 @api.exception_handler(CatalogContractMismatch)
 def catalog_contract_mismatch(request, exc):
     return JsonResponse({"code": "contract_mismatch", "detail": "새 버전이 배포되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요."}, status=409)
+
+
+# The code lets the browser tell the password manager to drop the passkey.
+@api.exception_handler(UnknownPasskey)
+def unknown_passkey(request, exc):
+    return JsonResponse({"code": "unknown_passkey", "detail": str(exc)}, status=exc.status_code)
 
 
 api.add_router("", core_router)

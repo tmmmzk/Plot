@@ -94,3 +94,23 @@ export async function authenticateWithPasskey(options: JsonObject, signal?: Abor
     }
   };
 }
+
+// The WebAuthn Signal API keeps a password manager's passkeys in step with the ones Plot accepts.
+type PasskeySignals = {
+  signalAllAcceptedCredentials?: (options: { rpId: string; userId: string; allAcceptedCredentialIds: string[] }) => Promise<void>;
+  signalUnknownCredential?: (options: { rpId: string; credentialId: string }) => Promise<void>;
+};
+
+function passkeySignals() {
+  return window.PublicKeyCredential as unknown as PasskeySignals | undefined;
+}
+
+/** Names every passkey of the signed-in user that Plot still accepts; the manager hides the others. */
+export function signalAcceptedPasskeys(rpId: string, userId: string, credentialIds: string[]) {
+  void passkeySignals()?.signalAllAcceptedCredentials?.({ rpId, userId, allAcceptedCredentialIds: credentialIds }).catch(() => {});
+}
+
+/** Names one passkey Plot has no record of, after a sign-in with it was refused. */
+export function signalUnknownPasskey(rpId: string, credentialId: string) {
+  void passkeySignals()?.signalUnknownCredential?.({ rpId, credentialId }).catch(() => {});
+}

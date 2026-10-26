@@ -2,7 +2,7 @@ import { PasskeyListSkeleton, SecuritySummarySkeleton } from "../SettingsSkeleto
 import { faCopy, faDownload, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { ApiError, isFieldError } from "../../../api/client";
 import {
@@ -21,6 +21,7 @@ import { useToast } from "../../../components/feedback/Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
 import { ActionButton, CopyButton, FormError, FormField, IconButton, Notice, SettingsSection, TextInput } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
+import { signalAcceptedPasskeys } from "../../../lib/passkeys";
 import { queryKeys } from "../../../lib/queryKeys";
 import type { UserPreferences } from "../../../types/preferences";
 import settingsStyles from "../settings.module.css";
@@ -205,6 +206,11 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
   };
 
   const status = securityQuery.data;
+
+  useEffect(() => {
+    if (!status?.passkey_rp_id || !status.passkey_user_id) return;
+    signalAcceptedPasskeys(status.passkey_rp_id, status.passkey_user_id, status.passkeys.map((passkey) => passkey.credential_id));
+  }, [status]);
 
   return (
     <>

@@ -14,6 +14,7 @@ from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 from plot.test_client import CatalogClient as Client
 from django.utils import timezone
+from webauthn.helpers import bytes_to_base64url
 
 from .login_service import client_address, reserve_login_attempt
 from .models import PasskeyCredential, UserSecurity, get_user_preferences
@@ -408,6 +409,30 @@ class PasskeyApiTests(AccountSecurityApiTestCase):
         deleted = self.client.delete(f"/api/auth/security/passkeys/{passkey.id}", HTTP_X_CSRFTOKEN=self.csrf)
         self.assertEqual(deleted.status_code, 200)
         self.assertEqual(deleted.json()["passkeys"], [])
+
+    def test_the_security_status_names_what_a_password_manager_needs_to_match_passkeys(self):
+        self.register_passkey()
+        status = self.client.get("/api/auth/security").json()
+        security = UserSecurity.objects.get(user=self.user)
+
+        self.assertEqual(status["passkeys"][0]["credential_id"], self.encoded_id)
+        self.assertEqual(status["passkey_rp_id"], "testserver")
+        self.assertEqual(status["passkey_user_id"], bytes_to_base64url(bytes.fromhex(security.webauthn_user_handle)))
+
+    def test_signing_in_with_a_deleted_passkey_says_it_is_unknown(self):
+        login_client = Client(enforce_csrf_checks=True)
+        login_client.get("/api/auth/csrf")
+        csrf = login_client.cookies["csrftoken"].value
+        login_client.post("/api/auth/passkeys/login/options", data="{}", content_type="application/json", HTTP_X_CSRFTOKEN=csrf)
+        refused = login_client.post(
+            "/api/auth/passkeys/login",
+            data=json.dumps({"credential": {"id": self.encoded_id, "rawId": self.encoded_id}}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+
+        self.assertEqual(refused.status_code, 401)
+        self.assertEqual(refused.json()["code"], "unknown_passkey")
 
 
 class TotpVerificationTests(TestCase):
