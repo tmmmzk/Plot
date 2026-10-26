@@ -241,12 +241,12 @@ export function AuthScreen() {
           ) : <>
           {activeMode === "register" && (
             <FormField label="사용자 이름">{(controlId) =>
-              <TextInput autoComplete="username" id={controlId} maxLength={USERNAME_MAX_LENGTH} name="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
+              <TextInput autoComplete="nickname" id={controlId} maxLength={USERNAME_MAX_LENGTH} name="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
             }
             </FormField>
           )}
           <FormField label="이메일">{(controlId) =>
-            <TextInput autoComplete={activeMode === "login" ? "username webauthn" : "email"} id={controlId} inputMode="email" maxLength={EMAIL_MAX_LENGTH} name={activeMode === "login" ? "username" : "email"} required type={activeMode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
+            <TextInput autoComplete={activeMode === "login" ? "username webauthn" : "username"} id={controlId} inputMode="email" maxLength={EMAIL_MAX_LENGTH} name={activeMode === "login" ? "username" : "email"} required type={activeMode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
           }
           </FormField>
           <PasswordField
