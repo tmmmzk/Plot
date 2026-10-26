@@ -49,7 +49,9 @@ export function CatalogSettingsSection({ embedded = false }: { embedded?: boolea
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalog }),
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalogStructure }),
         queryClient.invalidateQueries({ queryKey: queryKeys.discover() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.characters.all })
+        queryClient.invalidateQueries({ queryKey: queryKeys.characters.all }),
+        // The login screen's poster picker lists TMDB titles in the metadata language.
+        queryClient.invalidateQueries({ queryKey: queryKeys.authPosters.ranking() })
       ]);
     }
   });

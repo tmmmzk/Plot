@@ -85,7 +85,7 @@ export const queryKeys = {
   authPosters: {
     public: ["auth-posters", "public"] as const,
     admin: ["auth-posters", "admin"] as const,
-    ranking: (mode: string) => ["auth-posters", "ranking", mode] as const
+    ranking: (mode?: string) => mode === undefined ? ["auth-posters", "ranking"] as const : ["auth-posters", "ranking", mode] as const
   },
   security: ["security"] as const,
   managedUsers: ["managed-users"] as const,
