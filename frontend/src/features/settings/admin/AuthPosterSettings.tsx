@@ -13,6 +13,7 @@ import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { useToast } from "../../../components/feedback/Toast";
 import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
+import scrollStyles from "../../../components/scroll/scroll.module.css";
 import type { AuthPoster } from "../../../types/auth";
 import { ActionButton, Notice, OverflowText, Reveal, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
 import { cx } from "../../../lib/cx";
@@ -148,7 +149,7 @@ export function AuthPosterSelectionPile({ posters, onRemove }: {
   }, [posters.length, rendered.length]);
 
   return (
-    <div className={cx(settingsStyles.authPosterPileFrame, edges.left ? settingsStyles.hasLeft : "", edges.right ? settingsStyles.hasRight : "")}>
+    <div className={cx(scrollStyles.frame, settingsStyles.authPosterPileFrame, edges.left && scrollStyles.canScrollLeft, edges.right && scrollStyles.canScrollRight)}>
       <ul
         {...dragProps}
         aria-label="담은 포스터"
