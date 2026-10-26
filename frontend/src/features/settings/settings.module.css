@@ -688,7 +688,12 @@
   gap: 20px;
   align-items: center;
 }
-.totpSetup > img {
+.totpQr {
+  display: block;
+  width: 180px;
+  border-radius: 16px;
+}
+.totpQr > img {
   display: block;
   width: 180px;
   height: 180px;
@@ -1454,8 +1459,12 @@
     grid-template-columns: 1fr;
   }
 
-  .totpSetup > img {
+  .totpQr,
+  .totpQr > img {
     width: 160px;
+  }
+
+  .totpQr > img {
     height: 160px;
   }
 

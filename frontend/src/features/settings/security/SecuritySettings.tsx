@@ -277,7 +277,10 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
                 <Notice state={startMutation.error ? "error" : "loading"}>{startMutation.error?.message ?? "인증 앱 설정을 준비하는 중입니다"}</Notice>
               ) : (
                 <form className={settingsStyles.totpSetup} onSubmit={(event) => { event.preventDefault(); if (setupCode) confirmMutation.mutate(); }}>
-                  <img alt="인증 앱 등록용 QR 코드" src={setup.qr_code_data_url} />
+                  {/* On a phone the code cannot be scanned from its own screen; the link hands it to an authenticator app. */}
+                  <a className={settingsStyles.totpQr} href={setup.provisioning_uri} title="인증 앱에서 열기">
+                    <img alt="인증 앱 등록용 QR 코드" src={setup.qr_code_data_url} />
+                  </a>
                   <div>
                     <p>QR 코드를 인증 앱으로 스캔한 뒤 표시되는 6자리 코드를 입력하세요.</p>
                     <div className={settingsStyles.totpSecret}>
