@@ -1,0 +1,57 @@
+/* The tools page. */
+
+.toolGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+
+.toolCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px;
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.toolIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.toolText {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.toolText strong {
+  font-size: var(--font-size-card-title);
+}
+
+.toolText span {
+  color: var(--muted);
+  font-size: var(--font-size-body);
+}
+
+.toolChevron {
+  color: var(--icon-muted);
+  transition: color var(--motion-hover) var(--ease-ui);
+}
+
+.toolCard:hover .toolChevron {
+  color: var(--text);
+}

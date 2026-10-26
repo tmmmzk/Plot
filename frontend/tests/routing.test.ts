@@ -86,7 +86,8 @@ describe("화면 주소", () => {
   test.each<[string, Screen]>([
     ["/lists", { kind: "lists" }], ["/lists/42", { kind: "lists", listId: 42 }], ["/timeline", { kind: "timeline" }], ["/setup", { kind: "setup" }],
     ["/discover", { kind: "discover", mediaType: "movie" }], ["/discover/anime", { kind: "discover", mediaType: "anime" }],
-    ["/stats/replay", { kind: "replay" }], ["/settings/login-screen", { kind: "settings", tab: "login-screen" }]
+    ["/stats/replay", { kind: "replay" }], ["/tools", { kind: "tools" }], ["/tools/collage", { kind: "tools", tool: "collage" }],
+    ["/settings/login-screen", { kind: "settings", tab: "login-screen" }]
   ])("%s ↔ 화면", (path, screen) => {
     expect(visit(path)).toEqual(screen);
     expect(screenPath(screen)).toBe(path);
@@ -103,7 +104,7 @@ describe("화면 주소", () => {
   });
 
   test.each([
-    "/lists/0", "/lists/-1", "/lists/1e2", "/lists/abc", "/discover/invalid", "/missing", "/movie/example/extra", "/settings/unknown",
+    "/lists/0", "/lists/-1", "/lists/1e2", "/lists/abc", "/discover/invalid", "/tools/unknown", "/missing", "/movie/example/extra", "/settings/unknown",
     "/tv/example/season", "/library/entry/1e2", "/movie/%E0%A4%A", "/catalog/movie/tmdb/42/%E0%A4%A"
   ])("모르는/잘못된 주소 %s → 찾을 수 없음", (path) => {
     expect(visit(path).kind).toBe("not-found");
