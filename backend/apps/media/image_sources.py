@@ -22,7 +22,7 @@ IMAGE_PROXY_PREFIX = "/images/proxy/"
 AUTH_POSTER_PREFIX = "/images/auth-posters/"
 HOME_BACKGROUND_PREFIX = "/images/home-background/"
 LIST_COVER_PREFIX = "/images/lists/"
-TMDB_AUTH_POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
+TMDB_AUTH_POSTER_BASE_URL = "https://image.tmdb.org/t/p/w342"
 TMDB_POSTER_PATH_PATTERN = re.compile(r"^/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$", re.IGNORECASE)
 IMAGE_URL_FIELDS = {
     "backdrop_url",
