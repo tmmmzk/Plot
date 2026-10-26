@@ -78,11 +78,12 @@
     transition: opacity var(--motion-hover) var(--ease-ui);
   }
 
+  /* The edges fade into the page; a rail on another surface sets --rail-edge-color to that surface's color. */
   .frame::before {
     left: 0;
     background: linear-gradient(
       to right,
-      var(--background),
+      var(--rail-edge-color, var(--background)),
       transparent
     );
   }
@@ -90,7 +91,7 @@
     right: 0;
     background: linear-gradient(
       to left,
-      var(--background),
+      var(--rail-edge-color, var(--background)),
       transparent
     );
   }

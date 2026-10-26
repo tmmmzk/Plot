@@ -1003,11 +1003,6 @@
   gap: 18px;
 }
 
-.authPosterSourceSwitch {
-  flex: 0 0 auto;
-  width: min(260px, 100%);
-}
-
 .authPosterDialogBody {
   display: flex;
   flex: 1;
@@ -1162,22 +1157,24 @@
   gap: 8px;
 }
 
+/* The shared rail edges (scroll.module.css .frame), faded into the dialog's surface. */
 .authPosterPileFrame {
-  position: relative;
   flex: 0 0 auto;
-  min-width: 0;
-  isolation: isolate;
+  --rail-edge-color: var(--panel);
 }
 
-.authPosterPileFrame.hasLeft { --pile-fade-left: min(68px, 35%); }
-.authPosterPileFrame.hasRight { --pile-fade-right: min(68px, 35%); }
+/* Tilted cards reach the pile's bottom edge, so the fades run its full height. */
+.authPosterPileFrame::before,
+.authPosterPileFrame::after {
+  bottom: 0;
+}
 
 .authPosterSelectionPile {
   position: relative;
   cursor: grab;
   user-select: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--pile-fade-left, 0px), #000 calc(100% - var(--pile-fade-right, 0px)), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 var(--pile-fade-left, 0px), #000 calc(100% - var(--pile-fade-right, 0px)), transparent 100%);
+  /* The stacked cards stay below the frame's edge fades. */
+  isolation: isolate;
   min-width: 0;
   height: 142px;
   overflow-x: auto;
@@ -1207,13 +1204,13 @@
   height: 126px;
   z-index: var(--poster-slot);
   transform: translateX(calc(var(--poster-slot) * 70px));
-  transition: transform 180ms cubic-bezier(.22, .61, .36, 1);
-  animation: authPosterFadeIn 160ms ease-out both;
+  transition: transform var(--motion-control) var(--ease-ui);
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
 .authPosterSelectionPile li.isLeaving {
   pointer-events: none;
-  animation: authPosterFadeOut 120ms ease-out both;
+  animation: global(contentDismiss) var(--motion-control) var(--ease-exit) both;
 }
 
 .authPosterSelectionPile button {
@@ -1265,16 +1262,6 @@
 .authPosterCommitButtons > * {
   flex: 0 0 auto;
   white-space: nowrap;
-}
-
-@keyframes authPosterFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes authPosterFadeOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1354,14 +1341,6 @@
     height: 114px;
   }
 
-  .authPosterPickerDialog .authPosterPileFrame.hasLeft {
-    --pile-fade-left: min(26px, 15%);
-  }
-
-  .authPosterPickerDialog .authPosterPileFrame.hasRight {
-    --pile-fade-right: min(26px, 15%);
-  }
-
   .authPosterSelectionSummary {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -1383,10 +1362,6 @@
 
   .authPosterSelectedGrid {
     grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  }
-
-  .authPosterSourceSwitch {
-    width: 100%;
   }
 
   .authPosterManageToggle {
