@@ -29,12 +29,16 @@ function isBoardWork(value: unknown): value is BoardWork {
   return typeof work?.key === "string" && typeof work.title === "string" && typeof work.posterUrl === "string";
 }
 
-/** The tab's saved board; a setting that is missing or no longer allowed, as after a change of the settings, takes its default. */
-export function loadCollageDraft(): CollageDraft {
+/**
+ * The tab's saved board, if `owner`'s account saved it: a tab restored from the back/forward cache can miss the
+ * sign-out that clears it, so another account's board is never taken. A setting that is missing or no longer allowed,
+ * as after a change of the settings, takes its default.
+ */
+export function loadCollageDraft(owner: number): CollageDraft {
   const fresh = { settings: defaultCollageSettings, cells: emptyCollageCells() };
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(draftKey) ?? "null") as Partial<Record<keyof CollageDraft, unknown>> | null;
-    if (!saved) return fresh;
+    const saved = JSON.parse(window.sessionStorage.getItem(draftKey) ?? "null") as Partial<Record<keyof CollageDraft | "owner", unknown>> | null;
+    if (!saved || saved.owner !== owner) return fresh;
     const savedSettings = (saved.settings ?? {}) as Record<string, unknown>;
     const settings = Object.fromEntries(Object.entries(defaultCollageSettings).map(([key, value]) => (
       [key, validSetting(key as keyof CollageSettings, savedSettings[key]) ? savedSettings[key] : value]
@@ -48,9 +52,9 @@ export function loadCollageDraft(): CollageDraft {
   }
 }
 
-export function saveCollageDraft(draft: CollageDraft) {
+export function saveCollageDraft(owner: number, draft: CollageDraft) {
   try {
-    window.sessionStorage.setItem(draftKey, JSON.stringify(draft));
+    window.sessionStorage.setItem(draftKey, JSON.stringify({ owner, ...draft }));
   } catch {
     // Without storage the board still works; it is only lost on leaving.
   }

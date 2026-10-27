@@ -170,23 +170,28 @@ describe("만들던 판 보관", () => {
 
   test("저장한 판 → 다시 열면 그대로", () => {
     const cells = placeWork(emptyCollageCells(), 2, work("봄의 정원"));
-    saveCollageDraft({ settings: { ...defaultCollageSettings, columns: 6, heading: "올해의 작품" }, cells });
-    const draft = loadCollageDraft();
+    saveCollageDraft(1, { settings: { ...defaultCollageSettings, columns: 6, heading: "올해의 작품" }, cells });
+    const draft = loadCollageDraft(1);
     expect(draft.settings.columns).toBe(6);
     expect(draft.settings.heading).toBe("올해의 작품");
     expect(draft.cells[2]?.title).toBe("봄의 정원");
   });
 
+  test("다른 계정이 저장한 판 → 빈 판", () => {
+    saveCollageDraft(1, { settings: { ...defaultCollageSettings, heading: "남의 판" }, cells: placeWork(emptyCollageCells(), 0, work("남의 작품")) });
+    expect(loadCollageDraft(2)).toEqual({ settings: defaultCollageSettings, cells: emptyCollageCells() });
+  });
+
   test("없어진 설정과 모르는 값 → 기본값", () => {
-    sessionStorage.setItem("plot-collage-draft", JSON.stringify({ settings: { columns: "많이", quality: "high", titles: "below" }, cells: [] }));
-    const draft = loadCollageDraft();
+    sessionStorage.setItem("plot-collage-draft", JSON.stringify({ owner: 1, settings: { columns: "많이", quality: "high", titles: "below" }, cells: [] }));
+    const draft = loadCollageDraft(1);
     expect(draft.settings).toEqual(defaultCollageSettings);
     expect(draft.cells).toEqual(emptyCollageCells());
   });
 
   test("깨진 기록 → 빈 판", () => {
     sessionStorage.setItem("plot-collage-draft", "{");
-    expect(loadCollageDraft().cells.every((cell) => cell === null)).toBe(true);
+    expect(loadCollageDraft(1).cells.every((cell) => cell === null)).toBe(true);
   });
 
   test.each([
@@ -196,7 +201,7 @@ describe("만들던 판 보관", () => {
     { headingAlign: "justify" }
   ])("허용 범위를 벗어난 설정 %j → 해당 항목만 기본값으로 복구", (invalid) => {
     const cells = placeWork(emptyCollageCells(), 0, work("보관할 작품"));
-    sessionStorage.setItem("plot-collage-draft", JSON.stringify({ settings: { ...invalid, titles: "record" }, cells }));
-    expect(loadCollageDraft()).toEqual({ settings: { ...defaultCollageSettings, titles: "record" }, cells });
+    sessionStorage.setItem("plot-collage-draft", JSON.stringify({ owner: 1, settings: { ...invalid, titles: "record" }, cells }));
+    expect(loadCollageDraft(1)).toEqual({ settings: { ...defaultCollageSettings, titles: "record" }, cells });
   });
 });

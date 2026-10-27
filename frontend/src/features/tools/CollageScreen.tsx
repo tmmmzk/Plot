@@ -29,16 +29,16 @@ type RangeKey = Exclude<keyof typeof collageRanges, "grid">;
 
 const gridSizes = Array.from({ length: collageRanges.grid.max - collageRanges.grid.min + 1 }, (_, index) => collageRanges.grid.min + index);
 
-export function CollageScreen({ library, loadingLibrary }: { library: LibraryRecord[]; loadingLibrary: boolean }) {
+export function CollageScreen({ library, loadingLibrary, userId }: { library: LibraryRecord[]; loadingLibrary: boolean; userId: number }) {
   const { showToast } = useToast();
-  const [draft] = useState(loadCollageDraft);
+  const [draft] = useState(() => loadCollageDraft(userId));
   const [settings, setSettings] = useState<CollageSettings>(draft.settings);
   const [cells, setCells] = useState<CollageCells>(draft.cells);
   const [dialog, setDialog] = useState<CollageDialog>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [sidePanel, setSidePanel] = useState<SidePanel>("works");
   const [dragging, setDragging] = useState<BoardWork | null>(null);
-  useEffect(() => saveCollageDraft({ settings, cells }), [cells, settings]);
+  useEffect(() => saveCollageDraft(userId, { settings, cells }), [cells, settings, userId]);
   const visible = settings.columns * settings.rows;
   const visibleCells = useMemo(() => cells.slice(0, visible), [cells, visible]);
   const placedKeys = useMemo(() => new Set(visibleCells.flatMap((cell) => cell ? [cell.key] : [])), [visibleCells]);
