@@ -493,7 +493,7 @@
     .grid .artwork {
       height: auto;
       aspect-ratio: 2 / 3;
-      border-radius: 15px;
+      border-radius: var(--poster-artwork-radius, 15px);
     }
 
     .card:hover .artwork {
