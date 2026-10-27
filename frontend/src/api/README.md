@@ -43,9 +43,8 @@ detail screen asks each source in `source.rating_sources` on its own, only when 
 work gets the list from its details, which return only that field under `source`); the server keeps each answer
 for a day, so a work costs a source at most one request a day.
 
-`GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
-screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only
-as an old link that turns into that address.
+A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only as an
+old link that turns into that address.
 
 Records group their fields: `scope` (playthrough, season, parent record and, for a TV series, the
 season it shows), `progress` (value, total, unit) and `dates` (each `null`, `{date}` or
