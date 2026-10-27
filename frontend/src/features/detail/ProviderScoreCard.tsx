@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { getRating } from "../../api/catalog";
 import { ApiError } from "../../api/client";
 import { HoverShareBar } from "../../components/charts/HoverShareBar";
-import { LoadingSpinner, Reveal } from "../../components/ui";
+import { LoadingSpinner, Popover, type PopoverPanel, Reveal, usePopover } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
 import { normalizeCommunityScore } from "../../lib/format";
@@ -14,7 +14,6 @@ import { queryKeys } from "../../lib/queryKeys";
 import type { MediaItem } from "../../types/library";
 import type { Rating } from "../../types/media";
 import heroStyles from "./detail-hero.module.css";
-import { HeroPopover, type HeroPopoverPanel, useHeroPopover } from "./HeroPopover";
 
 // Both catalog and library works name their rating sources the same way.
 export type ProviderScoreWork = Pick<MediaItem, "media_type"> & {
@@ -36,7 +35,7 @@ const siteLogos: Record<Rating["source"], string> = {
 /** The provider's score card in the hero; for a work with rating sources, it opens what they tell of it. */
 export function ProviderScoreCard({ item, score }: { item: ProviderScoreWork; score: number | null }) {
   const source = getProviderName(item.source.provider);
-  const popover = useHeroPopover();
+  const popover = usePopover();
   const value = <>
     <em>{source} 평점</em>
     <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{score === null ? "-" : score.toFixed(1)}</strong><small>/ 10</small></span>
@@ -53,7 +52,7 @@ export function ProviderScoreCard({ item, score }: { item: ProviderScoreWork; sc
   );
 }
 
-function RatingPopover({ item, panel, source }: { item: ProviderScoreWork; panel: HeroPopoverPanel; source: string }) {
+function RatingPopover({ item, panel, source }: { item: ProviderScoreWork; panel: PopoverPanel; source: string }) {
   const panelRef = useRef<HTMLDivElement>(null);
   // One site's details open at a time; the popover opens on the sites' summaries.
   const [openSite, setOpenSite] = useState<Rating["source"] | null>(null);
@@ -72,7 +71,7 @@ function RatingPopover({ item, panel, source }: { item: ProviderScoreWork; panel
   }, [panel.open]);
 
   return (
-    <HeroPopover busy={queries.some((query) => query.isPending)} className={heroStyles.ratingPopover} label={`${source} 평점 상세`} panel={panel} panelRef={panelRef} tabIndex={-1}>
+    <Popover busy={queries.some((query) => query.isPending)} className={cx(heroStyles.scorePopover, heroStyles.ratingPopover)} label={`${source} 평점 상세`} panel={panel} panelRef={panelRef} tabIndex={-1}>
       {/* A row keeps its place while its source answers, so the rows do not jump as answers come. */}
       <ul aria-label="평점 사이트" className={heroStyles.ratingSites}>
         {queries.map((query, index) => {
@@ -85,7 +84,7 @@ function RatingPopover({ item, panel, source }: { item: ProviderScoreWork; panel
         })}
       </ul>
       {queries.every((query) => query.error && notFound(query.error)) && <span className={heroStyles.ratingNote}>평점 사이트에 이 작품의 평점이 없어요</span>}
-    </HeroPopover>
+    </Popover>
   );
 }
 

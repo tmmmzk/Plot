@@ -285,30 +285,10 @@ button.scoreCard[aria-expanded="true"] {
 }
 
 .scorePopover {
-  position: absolute;
   top: calc(100% + var(--space-1));
   left: 0;
-  z-index: 10;
-  display: grid;
   gap: var(--space-1);
   padding: 10px 10px 10px 14px;
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-float);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-4px) scale(0.975);
-  transform-origin: left top;
-  transition:
-    opacity var(--motion-control) var(--ease-ui),
-    transform var(--motion-surface) var(--ease-spring-smooth);
-  will-change: opacity, transform;
-}
-
-.scorePopover.open {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
 }
 
 .scorePopoverRow {

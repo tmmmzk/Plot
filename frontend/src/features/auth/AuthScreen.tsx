@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faKey } from "@fortawesome/free-solid-svg-icons";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import {
@@ -14,8 +14,8 @@ import { AUTH_POSTER_MANIFEST_CACHE_TTL_MS } from "../../lib/cache";
 import { authModeFromLocation, navigateToAuth } from "../../app/routing";
 import { completeAuthTransition } from "../../lib/authSession";
 import { queryKeys } from "../../lib/queryKeys";
+import { PosterWall } from "../../components/poster/PosterWall";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, TextInput } from "../../components/ui";
-import { cx } from "../../lib/cx";
 import styles from "./AuthScreen.module.css";
 
 export function BootScreen() {
@@ -37,84 +37,12 @@ export function ServiceErrorScreen({ message, onRetry }: { message: string; onRe
   );
 }
 
-const AUTH_POSTER_COLUMN_COUNT = 10;
-const AUTH_POSTER_ROWS_PER_COLUMN = 6;
-const AUTH_POSTER_HEIGHT_RATIO = 1.5;
 const EMPTY_AUTH_POSTERS: string[] = [];
 const USERNAME_MAX_LENGTH = 150;
 const EMAIL_MAX_LENGTH = 254;
 const PASSWORD_MAX_LENGTH = 128;
 const SECURITY_CODE_MAX_LENGTH = 32;
 const PASSKEY_TIMEOUT_MS = 60_000;
-
-// Choose the row offset that keeps repeated posters as far apart as possible in the wall.
-function posterRowStride(sourceCount: number) {
-  if (sourceCount <= 1) return 1;
-
-  let bestStride = 1;
-  let bestNearestDistance = -1;
-  for (let stride = 1; stride < sourceCount; stride += 1) {
-    let nearestDistance = Number.POSITIVE_INFINITY;
-    for (let rowOffset = -(AUTH_POSTER_ROWS_PER_COLUMN - 1); rowOffset < AUTH_POSTER_ROWS_PER_COLUMN; rowOffset += 1) {
-      for (let columnOffset = -(AUTH_POSTER_COLUMN_COUNT - 1); columnOffset < AUTH_POSTER_COLUMN_COUNT; columnOffset += 1) {
-        if ((!rowOffset && !columnOffset) || (columnOffset + rowOffset * stride) % sourceCount !== 0) continue;
-        const distance = columnOffset ** 2 + (rowOffset * AUTH_POSTER_HEIGHT_RATIO) ** 2;
-        nearestDistance = Math.min(nearestDistance, distance);
-      }
-    }
-    if (nearestDistance > bestNearestDistance) {
-      bestNearestDistance = nearestDistance;
-      bestStride = stride;
-    }
-  }
-  return bestStride;
-}
-
-function AuthPosterWall({ sources }: { sources: string[] }) {
-  const uniqueSources = useMemo(() => [...new Set(sources)], [sources]);
-  const columns = useMemo(() => {
-    if (!uniqueSources.length) return [];
-    const shuffled = [...uniqueSources];
-    for (let index = shuffled.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(Math.random() * (index + 1));
-      [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-    }
-    const rowStride = posterRowStride(shuffled.length);
-    return Array.from({ length: AUTH_POSTER_COLUMN_COUNT }, (_, columnIndex) =>
-      Array.from({ length: AUTH_POSTER_ROWS_PER_COLUMN }, (_, rowIndex) => {
-        const src = shuffled[(columnIndex + rowIndex * rowStride) % shuffled.length];
-        const eager = rowIndex === 0 && columnIndex < 6;
-        return { eager, src };
-      })
-    );
-  }, [uniqueSources]);
-
-  return (
-    <div
-      aria-hidden="true"
-      className={cx(styles.posterWall, !columns.length && styles.isEmpty, uniqueSources.length > 0 && uniqueSources.length < AUTH_POSTER_ROWS_PER_COLUMN && styles.isSparse)}
-    >
-      {columns.map((posters, columnIndex) => (
-        <div className={styles.posterColumn} key={columnIndex}>
-          <div className={styles.posterSet}>
-            {posters.map(({ eager, src }, posterIndex) => (
-              <span className={styles.posterTile} key={posterIndex}>
-                <img
-                  alt=""
-                  decoding="async"
-                  fetchPriority={eager ? "high" : "auto"}
-                  loading={eager ? "eager" : "lazy"}
-                  onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
-                  src={src}
-                />
-              </span>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function AuthScreen() {
   const authPostersQuery = useQuery({
@@ -224,7 +152,7 @@ export function AuthScreen() {
   return (
     <main className={styles.screen}>
       <div aria-hidden="true" className={styles.backdrop}>
-        <AuthPosterWall sources={authPostersQuery.data?.posters ?? EMPTY_AUTH_POSTERS} />
+        <PosterWall className={styles.posterWall} columnCount={10} eagerCount={6} rowCount={6} sources={authPostersQuery.data?.posters ?? EMPTY_AUTH_POSTERS} />
       </div>
       <section className={styles.panel}>
         <div className={styles.title}>
