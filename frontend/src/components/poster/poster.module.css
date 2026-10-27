@@ -46,7 +46,7 @@
   .cardSlot {
     position: relative;
     display: grid;
-    flex: 0 0 190px;
+    flex: 0 0 var(--poster-card-width, 190px);
     min-width: 0;
   }
 
@@ -193,6 +193,7 @@
     background: transparent;
     color: var(--text);
     text-align: center;
+    text-decoration: none;
   }
 
   /* The status row rises over the picture only, not over anything laid over the card. */
@@ -201,7 +202,7 @@
     isolation: isolate;
     display: block;
     width: 100%;
-    height: 285px;
+    height: var(--poster-artwork-height, 285px);
     overflow: hidden;
     /* A grid of small cards sets --poster-artwork-radius. */
     border-radius: var(--poster-artwork-radius, 17px);
@@ -495,7 +496,7 @@
 
   @media (max-width: 720px) {
     .cardSlot {
-      flex-basis: 158px;
+      flex-basis: var(--poster-card-width, 158px);
     }
 
     .artwork {
