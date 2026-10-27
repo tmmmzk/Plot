@@ -27,7 +27,6 @@ export type StructureGroup = Schemas["StructureGroupOut"];
 export type StructureItem = Schemas["StructureItemOut"];
 export type EpisodeWatch = Schemas["EpisodeWatchOut"];
 export type MediaStructure = { kind: Schemas["MediaStructureOut"]["kind"]; provider: string; selected_group: string; groups: StructureGroup[]; items: StructureItem[]; related: RelatedMedia[] };
-export type ItemStructuresResponse = { results: Array<{ media_id: number; structure?: MediaStructure | null; error: string }> };
 // Omitted fields keep their saved value; inside dates, null clears one.
 export type RecordDateInput = { date: string } | { unknown: true } | null;
 export type TrackingInput = {
