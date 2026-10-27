@@ -1696,6 +1696,7 @@ export interface components {
              * @default []
              */
             publishers: string[];
+            rating?: components["schemas"]["Rating"] | null;
             released_at?: components["schemas"]["PartialDate"] | null;
             /** Season Number */
             season_number?: number | null;

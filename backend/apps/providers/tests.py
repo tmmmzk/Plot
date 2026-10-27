@@ -1457,6 +1457,7 @@ class StructureTests(AdapterTestCase):
                         "air_date": "2024-01-01",
                         "runtime": 52,
                         "still_path": "/still.jpg",
+                        "vote_average": 7.6,
                     }
                 ]
             },
@@ -1466,6 +1467,7 @@ class StructureTests(AdapterTestCase):
         self.assertEqual(structure["selected_group"], "1")
         self.assertEqual(structure["items"][0]["title"], "Pilot")
         self.assertEqual((structure["items"][0]["season_number"], structure["items"][0]["number"]), (1, 1))
+        self.assertEqual(structure["items"][0]["rating"], {"value": 7.6, "scale": 10})
         selected = next(group for group in structure["groups"] if group["id"] == "1")
         self.assertEqual(selected["title"], "두 번째 시즌")
         self.assertEqual(selected["description"], "한국어 시리즈 줄거리")

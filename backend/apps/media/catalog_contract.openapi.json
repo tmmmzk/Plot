@@ -5666,6 +5666,16 @@
             "title": "Publishers",
             "type": "array"
           },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rating"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "released_at": {
             "anyOf": [
               {

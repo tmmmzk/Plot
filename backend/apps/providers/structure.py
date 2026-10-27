@@ -61,8 +61,9 @@ def fetch_provider_structure(
     key = cache_key(
         "provider-structure",
         # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles;
-        # v11: related works are work summaries; v12: a season's runtime only when its episodes agree.
-        "v12",
+        # v11: related works are work summaries; v12: a season's runtime only when its episodes agree;
+        # v13: TV episodes carry their rating.
+        "v13",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_language(provider.provider_key),
@@ -207,6 +208,7 @@ def fetch_tmdb_structure(
                         else ""
                     ),
                     "duration_minutes": _int_or_none(episode.get("runtime")),
+                    "rating": _rating(episode.get("vote_average")),
                 }
             )
 
