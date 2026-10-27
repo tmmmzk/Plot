@@ -5,7 +5,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, ButtonRow, FormField, FormFieldGroup, Notice, PageHeading, PageScreen, SegmentedControl, Select, Slider, TextInput } from "../../components/ui";
+import { ActionButton, ButtonRow, Description, FormField, FormFieldGroup, Notice, PageHeading, PageScreen, SegmentedControl, Select, Slider, TextInput } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -18,7 +18,7 @@ import { FoldSection } from "./FoldSection";
 import { collageLayout } from "./collageImage";
 import {
   type BoardWork, type CollageCells, type CollageSettings, type CollageTitles, type HeadingAlign,
-  clearCell, collageRanges, emptyCollageCells, fillCells, placeWork, removeWork, swapCells
+  cellRecords, clearCell, collageRanges, emptyCollageCells, fillCells, placeWork, removeWork, swapCells
 } from "./collageModel";
 import { shelfDropId, WorkShelf } from "./WorkShelf";
 import styles from "./tools.module.css";
@@ -46,6 +46,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
   const visibleCount = visibleCells.filter(Boolean).length;
   const hiddenCount = placedKeys.size - visibleCount;
   const layout = collageLayout(settings);
+  const records = useMemo(() => cellRecords(library), [library]);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),
@@ -126,6 +127,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
             layout={layout}
             onRemove={(index) => setCells((current) => clearCell(current, index))}
             onSelect={(index) => setSelected((current) => current === index ? null : index)}
+            records={records}
             selected={selected}
             settings={settings}
           />
@@ -137,21 +139,15 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
               </div>
               {hiddenCount > 0 && <Notice>판 밖에 작품 {hiddenCount}개가 있습니다. 판을 키우면 다시 보입니다.</Notice>}
               {slider("gap", "간격")}
-            </FoldSection>
-            <FoldSection title="포스터">
-              {slider("posterRadius", "모서리")}
-              <FormFieldGroup label="작품 제목">
-                <SegmentedControl<CollageTitles> ariaLabel="작품 제목" options={[{ label: "숨기기", value: "none" }, { label: "포스터 아래", value: "below" }]} value={settings.titles} onChange={(value) => update("titles", value)} />
-              </FormFieldGroup>
-            </FoldSection>
-            <FoldSection title="배경">
-              <BackgroundPicker value={settings.background} onChange={(value) => update("background", value)} />
               {slider("padding", "여백")}
-              {slider("backgroundRadius", "모서리")}
+              <BackgroundPicker value={settings.background} onChange={(value) => update("background", value)} />
+            </FoldSection>
+            <FoldSection title="포스터 아래">
+              <SegmentedControl<CollageTitles> ariaLabel="포스터 아래" options={[{ label: "숨기기", value: "none" }, { label: "제목", value: "title" }, { label: "제목+기록", value: "record" }]} value={settings.titles} onChange={(value) => update("titles", value)} />
+              {settings.titles === "record" && <Description>라이브러리에 있는 작품만 상태와 내 점수가 나옵니다.</Description>}
             </FoldSection>
             <FoldSection title="제목">
               <TextInput aria-label="제목" maxLength={60} placeholder="예: 올해의 애니" value={settings.heading} onChange={(event) => update("heading", event.target.value)} />
-              {slider("headingSize", "글자 크기")}
               <FormFieldGroup label="정렬">
                 <SegmentedControl<HeadingAlign> ariaLabel="제목 정렬" options={[{ label: "왼쪽", value: "left" }, { label: "가운데", value: "center" }, { label: "오른쪽", value: "right" }]} value={settings.headingAlign} onChange={(value) => update("headingAlign", value)} />
               </FormFieldGroup>
@@ -171,7 +167,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
             setCells(result.cells);
             return result;
           }}
-        /> : dialog?.kind === "export" ? <CollageExportDialog cells={visibleCells} onClose={() => setDialog(null)} settings={settings} />
+        /> : dialog?.kind === "export" ? <CollageExportDialog cells={visibleCells} onClose={() => setDialog(null)} records={records} settings={settings} />
           : dialog?.kind === "clear" ? (
             <DialogFrame onClose={() => setDialog(null)} size="compact" title="비우기">
               <DestructiveActionConfirm

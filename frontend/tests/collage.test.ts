@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { loadCollageDraft, saveCollageDraft } from "../src/features/tools/collageDraft";
 import { collageLayout, exportScale, textColorOn, wrapTitle } from "../src/features/tools/collageImage";
 import {
-  type BoardWork, boardWorkFromLibrary, boardWorkFromSearch, defaultCollageSettings, emptyCollageCells, fillCells, libraryShelfGroups, libraryWorks, placeWork, swapCells
+  type BoardWork, boardWorkFromLibrary, boardWorkFromSearch, cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, libraryShelfGroups, libraryWorks, placeWork, swapCells
 } from "../src/features/tools/collageModel";
 import { libraryItem, libraryRecord, searchResult } from "./factories";
 
@@ -75,6 +75,21 @@ describe("작품 목록", () => {
   test("종류별과 제목 검색", () => {
     expect(summary(libraryShelfGroups(library, "type", "score", "항구"))).toEqual([["애니메이션", ["밤의 항구"]]]);
   });
+
+  test("칸의 기록 → 라이브러리 카드 문구와 마지막 점수, 진행 중은 상태를 앞에, 같은 작품은 최근 기록", () => {
+    const item = { id: 4, title: "겨울 정원", media_type: "anime" as const, source: { provider: "anilist", id: "4", url: "" } };
+    const records = cellRecords([
+      libraryRecord({ status: "completed", last_score: 6, updated_at: "2026-01-01T00:00:00Z", item }),
+      libraryRecord({ status: "completed", last_score: 9, updated_at: "2026-05-01T00:00:00Z", item }),
+      libraryRecord({ status: "planned", last_score: null, item: { ...item, id: 5, title: "가을 편지", source: { provider: "anilist", id: "5", url: "" } } }),
+      libraryRecord({ status: "in_progress", progress: { value: 3, total: 12, unit: "episode" }, item: { ...item, id: 6, title: "봄 소풍", source: { provider: "anilist", id: "6", url: "" } } }),
+      libraryRecord({ status: "in_progress", progress: { value: 0, total: 12, unit: "episode" }, item: { ...item, id: 7, title: "여름 바다", source: { provider: "anilist", id: "7", url: "" } } })
+    ]);
+    expect(records.get("anilist:anime:4")).toEqual({ summary: "완료", score: 9 });
+    expect(records.get("anilist:anime:5")?.score).toBeNull();
+    expect(records.get("anilist:anime:6")?.summary).toMatch(/^진행 중 · .*3/);
+    expect(records.get("anilist:anime:7")?.summary).toBe("진행 중");
+  });
 });
 
 describe("콜라주 이미지", () => {
@@ -101,13 +116,21 @@ describe("콜라주 이미지", () => {
     expect(titled.width).toBe(plain.width);
   });
 
+  test("포스터 아래 글자 → 숨기기, 제목, 제목과 기록 순으로 줄이 길어지고 모서리는 앱 카드 비율", () => {
+    const [none, title, record] = (["none", "title", "record"] as const).map((titles) => collageLayout({ ...defaultCollageSettings, titles }));
+    expect(none.rowHeight).toBe(none.cellHeight);
+    expect(title.rowHeight).toBeGreaterThan(none.rowHeight);
+    expect(record.rowHeight).toBeGreaterThan(title.rowHeight);
+    expect(none.posterRadius / none.cellWidth).toBeCloseTo(17 / 190);
+  });
+
   test("보통 판 → 포스터를 500px로 그림", () => {
     const layout = collageLayout(defaultCollageSettings);
     expect(layout.cellWidth * exportScale(layout)).toBe(500);
   });
 
   test("아주 큰 판 → iOS 캔버스 한도 안으로 화질만 낮춤", () => {
-    const huge = collageLayout({ ...defaultCollageSettings, columns: 10, rows: 10, padding: 80, titles: "below" });
+    const huge = collageLayout({ ...defaultCollageSettings, columns: 10, rows: 10, padding: 80, titles: "record" });
     const scale = exportScale(huge);
     expect(scale).toBeLessThan(5);
     expect(huge.width * scale * huge.height * scale).toBeLessThan(16_777_216);
@@ -132,7 +155,7 @@ describe("만들던 판 보관", () => {
   });
 
   test("없어진 설정과 모르는 값 → 기본값", () => {
-    sessionStorage.setItem("plot-collage-draft", JSON.stringify({ settings: { columns: "많이", quality: "high" }, cells: [] }));
+    sessionStorage.setItem("plot-collage-draft", JSON.stringify({ settings: { columns: "많이", quality: "high", titles: "below" }, cells: [] }));
     const draft = loadCollageDraft();
     expect(draft.settings).toEqual(defaultCollageSettings);
     expect(draft.cells).toEqual(emptyCollageCells());

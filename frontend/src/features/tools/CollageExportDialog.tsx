@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { DialogActions } from "../../components/dialog/DialogActions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, LoadingState, Notice } from "../../components/ui";
-import type { BoardWork, CollageSettings } from "./collageModel";
+import type { BoardWork, CellRecord, CollageSettings } from "./collageModel";
 import { renderCollage, saveImage } from "./collageImage";
 import styles from "./tools.module.css";
 
@@ -18,12 +18,17 @@ function imageFilename(now: Date, type: string) {
  * Draws the image when it opens and saves it on a press of its own, so the share sheet still has the tap it
  * needs once drawing is done.
  */
-export function CollageExportDialog({ cells, onClose, settings }: { cells: Array<BoardWork | null>; onClose: () => void; settings: CollageSettings }) {
+export function CollageExportDialog({ cells, onClose, records, settings }: {
+  cells: Array<BoardWork | null>;
+  onClose: () => void;
+  records: Map<string, CellRecord>;
+  settings: CollageSettings;
+}) {
   const [rendered, setRendered] = useState<Rendered>(null);
   useEffect(() => {
     let cancelled = false;
     let url = "";
-    renderCollage(settings, cells)
+    renderCollage(settings, cells, records)
       .then((blob) => {
         if (cancelled) return;
         url = URL.createObjectURL(blob);
@@ -36,7 +41,7 @@ export function CollageExportDialog({ cells, onClose, settings }: { cells: Array
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [cells, settings]);
+  }, [cells, records, settings]);
 
   return (
     <DialogFrame className={styles.exportDialog} onClose={onClose} title="이미지 만들기">

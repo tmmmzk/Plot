@@ -168,12 +168,10 @@
   overflow: hidden;
 }
 
-/* On screen only, a faint line shows where the board ends when its colour is close to the page's. */
 .board {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  outline: calc(1px / var(--board-scale)) solid color-mix(in srgb, var(--text) 14%, transparent);
   transform-origin: 0 0;
 }
 
@@ -283,13 +281,35 @@
   }
 }
 
-.cellTitle {
-  display: -webkit-box;
+/* Under the poster as the app's poster card has it: the title on one line, the record muted under it. */
+.cellTitle,
+.cellRecord {
   overflow: hidden;
-  overflow-wrap: anywhere;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cellTitle {
   font-weight: 600;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+}
+
+.cellRecord {
+  display: flex;
+  justify-content: center;
+  opacity: 0.62;
+  font-weight: 500;
+}
+
+.cellRecordSummary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cellRecordScore {
+  flex-shrink: 0;
+  white-space: pre;
 }
 
 .dragPoster {

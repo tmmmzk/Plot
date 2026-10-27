@@ -1,3 +1,4 @@
+import { getPosterSummaryText } from "../../lib/librarySelectors";
 import { getStatusLabel, mediaTypes, statusOrder, workKey } from "../../lib/mediaDefinitions";
 import type { LibraryItem, LibraryRecord } from "../../types/library";
 import type { MediaListItem } from "../../types/lists";
@@ -6,8 +7,11 @@ import type { MediaType, SearchResult } from "../../types/media";
 /** A work placed on a board: only what the image draws, so a search result needs no saving. */
 export type BoardWork = { key: string; title: string; posterUrl: string };
 
-export type CollageTitles = "none" | "below";
-export type HeadingAlign = "left" | "center" | "right";
+/** What a cell shows under its poster: nothing, the title, or the title over the record, as a library card has them. */
+export const collageTitleOptions = ["none", "title", "record"] as const;
+export type CollageTitles = typeof collageTitleOptions[number];
+export const headingAlignOptions = ["left", "center", "right"] as const;
+export type HeadingAlign = typeof headingAlignOptions[number];
 /**
  * Sizes are in board units, where a poster is always `collagePosterWidth` wide; the board on screen and the image
  * are the same drawing at different scales.
@@ -15,32 +19,46 @@ export type HeadingAlign = "left" | "center" | "right";
 export type CollageSettings = {
   columns: number;
   rows: number;
-  posterRadius: number;
   gap: number;
   padding: number;
   background: string;
-  backgroundRadius: number;
   titles: CollageTitles;
   heading: string;
-  headingSize: number;
   headingAlign: HeadingAlign;
 };
 
 type Range = { min: number; max: number; step: number };
 export const collageRanges = {
   grid: { min: 1, max: 10, step: 1 },
-  posterRadius: { min: 0, max: 24, step: 1 },
   gap: { min: 0, max: 40, step: 1 },
-  padding: { min: 0, max: 80, step: 2 },
-  backgroundRadius: { min: 0, max: 48, step: 1 },
-  headingSize: { min: 12, max: 64, step: 1 }
+  padding: { min: 0, max: 80, step: 2 }
 } satisfies Record<string, Range>;
 export const collagePosterWidth = 100;
 const maxCollageCells = collageRanges.grid.max ** 2;
 export const defaultCollageSettings: CollageSettings = {
-  columns: 4, rows: 4, posterRadius: 8, gap: 8, padding: 20, background: "#111111", backgroundRadius: 0,
-  titles: "none", heading: "", headingSize: 24, headingAlign: "left"
+  columns: 4, rows: 4, gap: 8, padding: 20, background: "#111111", titles: "none", heading: "", headingAlign: "left"
 };
+
+/**
+ * A library work's record as its card sums it up, and the last score. The card shows only the progress of a work in
+ * progress, as its shelf names the status; a board has no shelves, so the status leads that progress.
+ */
+export type CellRecord = { summary: string; score: number | null };
+
+/**
+ * Each library work's record by work, the most recently updated when a work has several. A cell looks its work up
+ * here when it is drawn, so a work placed from a list or a search shows the record too, and an edit shows at once.
+ */
+export function cellRecords(library: LibraryRecord[]) {
+  const records = new Map<string, CellRecord>();
+  for (const row of sortLibrary(library, "recent")) {
+    const key = workKey(row.item);
+    if (records.has(key)) continue;
+    const summary = [row.status === "in_progress" && row.progress.value > 0 && getStatusLabel(row.status), getPosterSummaryText(row, undefined, { includeScore: false })].filter(Boolean).join(" · ");
+    records.set(key, { summary, score: row.last_score });
+  }
+  return records;
+}
 
 /** A board always holds the largest grid's cells, so shrinking it hides works instead of losing them. */
 export type CollageCells = Array<BoardWork | null>;
