@@ -13,8 +13,8 @@ const cellDragId = (index: number) => `cell:${index}`;
 const cellDropId = (index: number) => `cell-drop:${index}`;
 
 /**
- * The whole board, scaled down to fit its area and never enlarged, as collage makers such as Topsters show it. It is
- * laid out in board units, so it looks the same as the image at any scale.
+ * The whole board, scaled to fill its area. It is laid out in board units, so it looks the same as the image at any
+ * scale; the controls on it divide by the scale to keep their screen size.
  */
 export function CollageBoard({ cells, layout, onRemove, onSelect, records, selected, settings }: {
   cells: Array<BoardWork | null>;
@@ -37,7 +37,7 @@ export function CollageBoard({ cells, layout, onRemove, onSelect, records, selec
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const scale = area.width && area.height ? Math.min(1, area.width / layout.width, area.height / layout.height) : 0;
+  const scale = area.width && area.height ? Math.min(area.width / layout.width, area.height / layout.height) : 0;
 
   const heading = settings.heading.trim();
   const boardStyle = {
