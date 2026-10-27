@@ -5,9 +5,10 @@ import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
-import { type CollageLayout, recordText, textColorOn } from "./collageImage";
-import type { BoardWork, CellRecord, CollageSettings, CollageTitles } from "./collageModel";
-import styles from "./tools.module.css";
+import { type CollageLayout, textColorOn } from "./collageLayout";
+import { type CellRecord, type CollageSettings, type CollageTitles, recordText } from "./collageModel";
+import type { BoardWork } from "./workShelfModel";
+import styles from "./collage.module.css";
 
 const cellDragId = (index: number) => `cell:${index}`;
 const cellDropId = (index: number) => `cell-drop:${index}`;

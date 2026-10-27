@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "vitest";
 
 import { loadCollageDraft, saveCollageDraft } from "../src/features/tools/collageDraft";
-import { collageLayout, exportScale, textColorOn, wrapTitle } from "../src/features/tools/collageImage";
-import {
-  type BoardWork, cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, libraryShelfGroups, listShelfGroup, placeWork, swapCells
-} from "../src/features/tools/collageModel";
+import { exportScale, wrapTitle } from "../src/features/tools/collageImage";
+import { collageLayout, textColorOn } from "../src/features/tools/collageLayout";
+import { cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, placeWork, swapCells } from "../src/features/tools/collageModel";
+import { type BoardWork, libraryShelfGroups, listShelfGroup } from "../src/features/tools/workShelfModel";
 import type { MediaListItem } from "../src/types/lists";
 import { libraryRecord } from "./factories";
 

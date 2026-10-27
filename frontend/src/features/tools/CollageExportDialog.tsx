@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { DialogActions } from "../../components/dialog/DialogActions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, LoadingState, Notice } from "../../components/ui";
-import type { BoardWork, CellRecord, CollageSettings } from "./collageModel";
 import { renderCollage, saveImage } from "./collageImage";
-import styles from "./tools.module.css";
+import type { CellRecord, CollageSettings } from "./collageModel";
+import type { BoardWork } from "./workShelfModel";
+import styles from "./collage.module.css";
 
 type RenderResult = { blob: Blob; url: string } | { error: string };
 type Rendered = {

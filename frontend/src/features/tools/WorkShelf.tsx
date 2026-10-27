@@ -11,9 +11,9 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryRecord } from "../../types/library";
-import { type BoardWork, libraryShelfGroups, listShelfGroup, type ShelfGrouping, type ShelfSort } from "./collageModel";
+import { type BoardWork, libraryShelfGroups, listShelfGroup, type ShelfGrouping, type ShelfSort } from "./workShelfModel";
 import { FoldSection } from "./FoldSection";
-import styles from "./tools.module.css";
+import styles from "./collage.module.css";
 
 /** The drop target that takes a work off the board. */
 export const shelfDropId = "shelf";

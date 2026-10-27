@@ -3,7 +3,7 @@ import { type ReactNode, useId, useState } from "react";
 
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
-import styles from "./tools.module.css";
+import styles from "./collage.module.css";
 
 /**
  * A titled block that starts open and folds away, used for the works list's groups and the settings. It opens and
@@ -14,7 +14,7 @@ export function FoldSection({ action, children, count, title }: { action?: React
   const [open, setOpen] = useState(true);
   const bodyId = useId();
   return (
-    <section className={styles.fold}>
+    <section>
       <div className={styles.foldHeading}>
         <button aria-controls={bodyId} aria-expanded={open} className={styles.foldToggle} onClick={() => setOpen((current) => !current)} type="button">
           {title}{count !== undefined && <span className={styles.foldCount}>{count}</span>}

@@ -5,7 +5,7 @@ import { HexColorPicker } from "react-colorful";
 import { Popover, TextInput, usePopover } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
-import styles from "./tools.module.css";
+import styles from "./collage.module.css";
 
 const swatches = [
   { label: "검정", value: "#111111" },

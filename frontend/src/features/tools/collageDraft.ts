@@ -1,6 +1,7 @@
 import {
-  type BoardWork, type CollageCells, type CollageSettings, collageRanges, collageTitleOptions, defaultCollageSettings, emptyCollageCells, headingAlignOptions
+  type CollageCells, type CollageSettings, collageRanges, collageTitleOptions, defaultCollageSettings, emptyCollageCells, headingAlignOptions
 } from "./collageModel";
+import type { BoardWork } from "./workShelfModel";
 
 const draftKey = "plot-collage-draft";
 function validSetting(key: keyof CollageSettings, value: unknown) {

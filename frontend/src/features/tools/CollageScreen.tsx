@@ -13,13 +13,14 @@ import { CellPoster, CollageBoard } from "./CollageBoard";
 import { CollageExportDialog } from "./CollageExportDialog";
 import { loadCollageDraft, saveCollageDraft } from "./collageDraft";
 import { FoldSection } from "./FoldSection";
-import { collageLayout } from "./collageImage";
+import { collageLayout } from "./collageLayout";
 import {
-  type BoardWork, type CollageCells, type CollageSettings, type CollageTitles, type HeadingAlign,
+  type CollageCells, type CollageSettings, type CollageTitles, type HeadingAlign,
   cellRecords, clearCell, collageRanges, emptyCollageCells, fillCells, placeWork, removeWork, swapCells
 } from "./collageModel";
 import { shelfDropId, WorkShelf } from "./WorkShelf";
-import styles from "./tools.module.css";
+import type { BoardWork } from "./workShelfModel";
+import styles from "./collage.module.css";
 
 type CollageDialog = { kind: "export" } | { kind: "clear" } | null;
 type SidePanel = "works" | "settings";
