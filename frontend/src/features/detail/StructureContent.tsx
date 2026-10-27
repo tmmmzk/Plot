@@ -27,7 +27,7 @@ export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary }: 
           const groupSummary = summary?.(group) ?? (group.item_count !== null ? `${group.item_count}개 에피소드` : group.released_at ? formatPartialDate(group.released_at, preferences) : "기록 없음");
           return (
             <PosterCardSlot inRail key={group.id}>
-              <PosterButton label={group.title} onOpen={() => onOpen(group.id)} placeholder="TV" posterUrl={group.poster_url || posterUrl} title={group.title} />
+              <PosterButton label={`${group.title}: ${groupSummary}`} onOpen={() => onOpen(group.id)} placeholder="TV" posterUrl={group.poster_url || posterUrl} title={group.title} />
               <PosterMetaRow><PosterSummary textOnly tooltip={groupSummary}>{groupSummary}</PosterSummary></PosterMetaRow>
             </PosterCardSlot>
           );

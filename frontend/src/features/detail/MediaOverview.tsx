@@ -274,7 +274,7 @@ export function RelatedMediaRail({
             <PosterCardSlot inRail key={`${item.media_type}:${item.source.id}`}>
               <PosterButton
                 href={external ? item.source.url || undefined : undefined}
-                label={item.title}
+                label={meta ? `${item.title}: ${meta}` : item.title}
                 onOpen={() => onOpenRelated(item)}
                 placeholder={getMediaTypeLabel(item.media_type).slice(0, 2)}
                 posterUrl={item.images.poster.url}
