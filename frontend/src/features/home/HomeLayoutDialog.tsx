@@ -16,7 +16,7 @@ import { clampNumber } from "../../lib/format";
 import { getHomeSectionLabel, homeSectionOptions } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { HomeSectionPreference } from "../../types/preferences";
-import { ActionButton, Description, IconButton, Notice } from "../../components/ui";
+import { ActionButton, Description, FormField, IconButton, Notice, Select } from "../../components/ui";
 import { SmartListMark } from "../lists/SmartListMark";
 import { canAddHomeSection, homeSectionId, isListSection, listSectionId, MAX_HOME_SECTIONS, newHomeSection, sameHomeSections } from "./homeSections";
 import { cx } from "../../lib/cx";
@@ -198,7 +198,7 @@ export default function HomeLayoutDialog({
               </SortableContext>
             </DndContext>
             <div className={dialogStyles.layoutAdd}>
-              <label><span>새 섹션</span><select aria-label="추가할 홈 섹션" disabled={busy || full || !available.length} onChange={(event) => setChosenId(event.target.value)} value={nextId}>
+              <FormField label="새 섹션">{(id) => <Select aria-label="추가할 홈 섹션" disabled={busy || full || !available.length} id={id} onChange={(event) => setChosenId(event.target.value)} value={nextId}>
                 {!available.length && <option>추가할 섹션 없음</option>}
                 {availableBuiltins.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
                 {listGroups.map((group) => (
@@ -206,7 +206,7 @@ export default function HomeLayoutDialog({
                     {group.lists.map((list) => <option key={list.id} value={listSectionId(list.id)}>{list.title}</option>)}
                   </optgroup>
                 ))}
-              </select></label>
+              </Select>}</FormField>
               <ActionButton disabled={busy || full || !nextId} onClick={() => nextId && setSections((current) => [...current, newHomeSection(nextId)])} type="button"><FontAwesomeIcon icon={faPlus} />추가</ActionButton>
             </div>
             {full && <Notice>홈 섹션은 {MAX_HOME_SECTIONS}개까지 둘 수 있습니다. 새로 추가하려면 하나를 지워 주세요.</Notice>}
