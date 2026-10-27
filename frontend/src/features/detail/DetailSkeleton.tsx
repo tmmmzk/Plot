@@ -1,3 +1,4 @@
+import { PosterCardSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { DetailSection } from "../../components/ui/DetailSection";
 import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
@@ -119,13 +120,7 @@ function CompactPosterRailSkeleton({
             </>}
         className={cx(detailStyles.relatedMediaRail, detailStyles.relatedMediaSkeletonRail)}
       >
-            {Array.from({ length: count }, (_, index) => (
-              <div aria-hidden="true" className={cx(detailStyles.relatedMediaCard, detailStyles.relatedMediaSkeletonCard)} key={index}>
-                <SkeletonBlock />
-                <strong><SkeletonBlock className={detailStyles.relatedMediaSkeletonTitle} /></strong>
-                <em><SkeletonBlock className={detailStyles.relatedMediaSkeletonMeta} /></em>
-              </div>
-            ))}
+            {Array.from({ length: count }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
           </DragScrollRailSkeleton>
     </div>
   );

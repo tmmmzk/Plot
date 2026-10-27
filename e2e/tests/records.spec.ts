@@ -122,7 +122,7 @@ test.describe("adding a playthrough", () => {
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
-    await expect(page.getByRole("region", { name: "시즌" }).getByRole("button", { name: /^TV 시즌 2 진행 중/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: "시즌" }).getByRole("button", { name: /^시즌 2: 진행 중/ })).toBeVisible();
     await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^TV 시리즈/ }).click();
     await expect(page.getByRole("heading", { name: "TV 시리즈", level: 1 })).toBeVisible();
     // Season 2 was the only season without a record, so its card leaves that group for the watched ones.
