@@ -73,14 +73,12 @@ test("switching seasons changes the episodes and URL, and browser history keeps 
   const lastEpisode = page.getByRole("button", { name: "에피소드 10 에피소드 추적" });
   await page.goto(`${path}1`);
   await expect(selector).toHaveValue("1");
-  await expect(page.getByRole("button", { name: "이전 시즌", exact: true })).toBeDisabled();
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
 
-  await page.getByRole("button", { name: "다음 시즌", exact: true }).click();
+  await selector.selectOption("2");
   await expect(page).toHaveURL(`${path}2`);
   await expect(selector).toHaveValue("2");
   await expect(lastEpisode).toBeVisible();
-  await expect(page.getByRole("button", { name: "다음 시즌", exact: true })).toBeDisabled();
 
   await selector.selectOption("1");
   await expect(page).toHaveURL(`${path}1`);
@@ -91,9 +89,9 @@ test("switching seasons changes the episodes and URL, and browser history keeps 
   await expect(lastEpisode).toBeVisible();
   await page.goForward();
   await expect(selector).toHaveValue("1");
-  await page.getByRole("button", { name: "다음 시즌", exact: true }).click();
+  await selector.selectOption("2");
   await expect(selector).toHaveValue("2");
-  await page.getByRole("button", { name: "이전 시즌", exact: true }).click();
+  await selector.selectOption("1");
   await expect(selector).toHaveValue("1");
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });

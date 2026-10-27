@@ -82,10 +82,12 @@ export function MediaHero({
         ) : <div data-hero-poster="" className={heroStyles.poster}><span>이미지 없음</span></div>}
         <div className={heroStyles.copy}>
           <div className={heroStyles.heading}>
-            <h1>{title}</h1>
+            <div className={heroStyles.headingRow}>
+              <h1>{title}</h1>
+              {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
+            </div>
             {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}
           </div>
-          {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
           {!!genres.length && (
             <div className={cx(heroStyles.genreList, genreStyle ? heroStyles.hasPointColor : "")} style={genreStyle}>
               {visibleGenres.map((genre) => <span className={heroStyles.genreBadge} key={genre}>{genre}</span>)}

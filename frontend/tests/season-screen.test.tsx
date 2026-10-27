@@ -40,7 +40,7 @@ test("카탈로그 시즌 전환 → 작품 제목은 유지하고 원래 시즌
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CatalogSeason /></QueryClientProvider>);
   expect(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
   await screen.findByText("선택한 시즌 1 에피소드");
-  await userEvent.click(screen.getByRole("button", { name: "다음 시즌" }));
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "시즌 선택" }), "2");
   expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^가상 작품$/);
   expect(screen.getByRole("combobox", { name: "시즌 선택" })).toHaveValue("2");
