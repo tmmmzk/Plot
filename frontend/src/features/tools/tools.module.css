@@ -512,7 +512,10 @@
   }
 }
 
-/* On a phone the page scrolls: the board on top, the panel under it. */
+/*
+ * On a phone the page scrolls under the board, which stays at the top as Topsters keeps it, so a work picked lower
+ * down shows landing on it.
+ */
 @media (max-width: 720px) {
   .collageScreen {
     height: auto;
@@ -532,15 +535,24 @@
     grid-template-areas: "board" "tabs" "side";
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    gap: 14px;
+    gap: 10px;
   }
 
+  /* Its padding and background cover the works scrolling under it. */
   .boardArea {
-    height: min(62dvh, 130vw);
+    position: sticky;
+    top: var(--mobile-topbar-height);
+    z-index: 2;
+    box-sizing: border-box;
+    height: 44dvh;
+    margin-block: -8px -2px;
+    padding-block: 8px;
+    background: var(--background);
   }
 
-  .shelf {
-    height: 70dvh;
+  .shelf > .shelfScroll {
+    flex: none;
+    overflow: visible;
   }
 
   .settingsPanel {
