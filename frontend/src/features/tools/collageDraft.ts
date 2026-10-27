@@ -1,5 +1,5 @@
 import {
-  type CollageCells, type CollageSettings, collageRanges, collageTitleOptions, defaultCollageSettings, emptyCollageCells, headingAlignOptions
+  type CollageCells, type CollageSettings, collageRanges, collageTitleOptions, defaultCollageSettings, emptyCollageCells, headingAlignOptions, trimCells
 } from "./collageModel";
 import type { BoardWork } from "./workShelfModel";
 
@@ -43,10 +43,11 @@ export function loadCollageDraft(owner: number): CollageDraft {
     const settings = Object.fromEntries(Object.entries(defaultCollageSettings).map(([key, value]) => (
       [key, validSetting(key as keyof CollageSettings, savedSettings[key]) ? savedSettings[key] : value]
     ))) as CollageSettings;
-    const cells = Array.isArray(saved.cells) && saved.cells.length === fresh.cells.length && saved.cells.every((cell) => cell === null || isBoardWork(cell))
+    const savedCells = Array.isArray(saved.cells) && saved.cells.length === fresh.cells.length && saved.cells.every((cell) => cell === null || isBoardWork(cell))
       ? saved.cells as CollageCells
       : fresh.cells;
-    return { settings, cells };
+    // A draft saved before shrinking took works off might still keep some past the grid.
+    return { settings, cells: trimCells(savedCells, settings.columns * settings.rows) };
   } catch {
     return fresh;
   }

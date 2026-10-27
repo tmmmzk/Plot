@@ -16,7 +16,7 @@ import { FoldSection } from "./FoldSection";
 import { collageLayout } from "./collageLayout";
 import {
   type CollageCells, type CollageSettings, type CollageTitles, type HeadingAlign,
-  cellRecords, clearCell, collageRanges, emptyCollageCells, fillCells, placeWork, removeWork, swapCells
+  cellRecords, clearCell, collageRanges, emptyCollageCells, fillCells, placeWork, removeWork, swapCells, trimCells
 } from "./collageModel";
 import { shelfDropId, WorkShelf } from "./WorkShelf";
 import type { BoardWork } from "./workShelfModel";
@@ -41,7 +41,7 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
   useEffect(() => saveCollageDraft(userId, { settings, cells }), [cells, settings, userId]);
   const visible = settings.columns * settings.rows;
   const visibleCells = useMemo(() => cells.slice(0, visible), [cells, visible]);
-  const placedKeys = useMemo(() => new Set(visibleCells.flatMap((cell) => cell ? [cell.key] : [])), [visibleCells]);
+  const placedKeys = useMemo(() => new Set(cells.flatMap((cell) => cell ? [cell.key] : [])), [cells]);
   const layout = collageLayout(settings);
   const records = useMemo(() => cellRecords(library), [library]);
   const sensors = useSensors(
@@ -53,15 +53,21 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
   const slider = (key: RangeKey, label: string) => (
     <Slider label={label} max={collageRanges[key].max} min={collageRanges[key].min} step={collageRanges[key].step} value={settings[key]} onChange={(value) => update(key, value)} />
   );
+  // A smaller grid takes the works past it off the board.
+  const resize = (key: "columns" | "rows", value: number) => {
+    const next = { ...settings, [key]: value };
+    setSettings(next);
+    setCells((current) => trimCells(current, next.columns * next.rows));
+  };
   const gridSelect = (key: "columns" | "rows", label: string) => (
     <FormField label={label}>
-      {(id) => <Select id={id} value={settings[key]} onChange={(event) => update(key, Number(event.target.value))}>
+      {(id) => <Select id={id} value={settings[key]} onChange={(event) => resize(key, Number(event.target.value))}>
         {gridSizes.map((size) => <option key={size} value={size}>{size}</option>)}
       </Select>}
     </FormField>
   );
 
-  // A work in view comes off the board; any other, a hidden one too, goes into the chosen empty cell or the first one.
+  // A work on the board comes off it; any other goes into the chosen empty cell or the first one.
   const toggle = (work: BoardWork) => {
     if (placedKeys.has(work.key)) {
       setCells((current) => removeWork(current, work.key));

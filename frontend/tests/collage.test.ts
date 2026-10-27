@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { loadCollageDraft, saveCollageDraft } from "../src/features/tools/collageDraft";
 import { exportScale, wrapTitle } from "../src/features/tools/collageImage";
 import { collageLayout, textColorOn } from "../src/features/tools/collageLayout";
-import { cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, placeWork, swapCells } from "../src/features/tools/collageModel";
+import { cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, placeWork, swapCells, trimCells } from "../src/features/tools/collageModel";
 import { type BoardWork, libraryShelfGroups, listShelfGroup } from "../src/features/tools/workShelfModel";
 import type { MediaListItem } from "../src/types/lists";
 import { libraryRecord } from "./factories";
@@ -19,13 +19,9 @@ describe("콜라주 판", () => {
     expect(result).toMatchObject({ added: 3, leftOver: 1 });
   });
 
-  test("판을 줄여 숨은 작품 → 채우면 보이는 칸으로 옮겨 오고 숨은 칸은 비움", () => {
-    const cells = emptyCollageCells();
-    cells[30] = work("harbor");
-    const result = fillCells(cells, 9, [work("harbor")]);
-    expect(result).toMatchObject({ added: 1, leftOver: 0 });
-    expect(result.cells.map((cell) => cell?.key ?? null).filter(Boolean)).toEqual(["harbor"]);
-    expect(result.cells[0]?.key).toBe("harbor");
+  test("판을 줄임 → 판 밖 칸의 작품은 빠짐", () => {
+    const cells = placeWork(placeWork(emptyCollageCells(), 3, work("harbor")), 12, work("lantern"));
+    expect(trimCells(cells, 9).flatMap((cell) => cell ? [cell.key] : [])).toEqual(["harbor"]);
   });
 
   test("끌어 놓은 두 칸 → 서로 바뀜, 빈 칸과도 바뀜", () => {
@@ -175,6 +171,12 @@ describe("만들던 판 보관", () => {
     expect(draft.settings.columns).toBe(6);
     expect(draft.settings.heading).toBe("올해의 작품");
     expect(draft.cells[2]?.title).toBe("봄의 정원");
+  });
+
+  test("판 밖 칸에 작품이 남은 예전 저장본 → 판 밖 작품은 빠짐", () => {
+    const cells = placeWork(placeWork(emptyCollageCells(), 0, work("봄의 정원")), 40, work("겨울 항구"));
+    saveCollageDraft(1, { settings: defaultCollageSettings, cells });
+    expect(loadCollageDraft(1).cells.flatMap((cell) => cell ? [cell.title] : [])).toEqual(["봄의 정원"]);
   });
 
   test("다른 계정이 저장한 판 → 빈 판", () => {
