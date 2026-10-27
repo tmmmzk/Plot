@@ -18,7 +18,7 @@ import {
   type CollageCells, type CollageSettings, type CollageTitles, type HeadingAlign,
   cellRecords, clearCell, collageRanges, emptyCollageCells, fillCells, placeWork, removeWork, swapCells, trimCells
 } from "./collageModel";
-import { shelfDropId, WorkShelf } from "./WorkShelf";
+import { WorkShelf } from "./WorkShelf";
 import type { BoardWork } from "./workShelfModel";
 import styles from "./collage.module.css";
 
@@ -92,10 +92,6 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
     const from = active.data.current as DragData | undefined;
     if (!from?.work || !over) return;
     const { index, work } = from;
-    if (over.id === shelfDropId) {
-      if (index !== undefined) setCells((current) => clearCell(current, index));
-      return;
-    }
     const to = (over.data.current as { index?: number } | undefined)?.index;
     if (to === undefined || to === index) return;
     setCells((current) => index !== undefined ? swapCells(current, index, to) : placeWork(current, to, work));

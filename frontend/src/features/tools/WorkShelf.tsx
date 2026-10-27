@@ -1,5 +1,5 @@
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
-import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { useDraggable } from "@dnd-kit/core";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 
@@ -15,14 +15,12 @@ import { type BoardWork, libraryShelfGroups, listShelfGroup, type ShelfGrouping,
 import { FoldSection } from "./FoldSection";
 import styles from "./collage.module.css";
 
-/** The drop target that takes a work off the board. */
-export const shelfDropId = "shelf";
 /** The library by status or type, or one of the user's lists. */
 type ShelfView = ShelfGrouping | `list:${number}`;
 
 /**
- * The library's or a list's works, filtered by title, to place on a board. Pressing a
- * work adds it or takes it off, dragging places it, and each group fills the empty cells in the order it shows.
+ * The library's or a list's works, filtered by title, to place on a board. Pressing a work adds it or takes it off,
+ * dragging places it, and each group fills the empty cells in the order it shows.
  */
 export function WorkShelf({ className, library, loadingLibrary, onFill, onToggle, placedKeys }: {
   className?: string;
@@ -35,7 +33,6 @@ export function WorkShelf({ className, library, loadingLibrary, onFill, onToggle
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ShelfView>("status");
   const [sort, setSort] = useState<ShelfSort>("score");
-  const { setNodeRef } = useDroppable({ id: shelfDropId });
   const listId = view.startsWith("list:") ? Number(view.slice(5)) : null;
   const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
   const listQuery = useQuery({ queryKey: queryKeys.lists.detail(listId ?? undefined), queryFn: ({ signal }) => getMediaList(listId!, signal), enabled: listId !== null });
@@ -52,7 +49,7 @@ export function WorkShelf({ className, library, loadingLibrary, onFill, onToggle
   const fillButton = (works: BoardWork[]) => <ActionButton onClick={() => onFill(works)} size="compact">채우기</ActionButton>;
 
   return (
-    <section aria-label="작품 목록" className={cx(styles.shelf, className)} ref={setNodeRef}>
+    <section aria-label="작품 목록" className={cx(styles.shelf, className)}>
       <TextInput aria-label="작품 검색" placeholder="제목 검색" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
       <div className={styles.shelfFilters}>
         <Select aria-label="묶기" value={view} onChange={(event) => setView(event.target.value as ShelfView)}>
