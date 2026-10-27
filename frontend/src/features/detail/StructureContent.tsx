@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
+import { faArrowUpRightFromSquare, faStar } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { OverflowText } from "../../components/ui";
-import { formatPartialDate } from "../../lib/format";
+import { formatPartialDate, normalizeCommunityScore } from "../../lib/format";
 import type { MediaStructure, StructureItem } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import detailStyles from "./detail.module.css";
@@ -37,11 +37,8 @@ export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary }: 
   );
 }
 
-// An episode's season and number ("S01E02"), or an edition's publishers and page count.
+// An edition's publishers and page count.
 function structureItemLabel(item: StructureItem) {
-  if (item.season_number != null && item.number != null) {
-    return `S${String(item.season_number).padStart(2, "0")}E${String(item.number).padStart(2, "0")}`;
-  }
   return [...(item.publishers ?? []).slice(0, 2), item.pages ? `${item.pages}페이지` : ""].filter(Boolean).join(" · ");
 }
 
@@ -68,6 +65,42 @@ export function StructureItemRow({ item, preferences, children, actions }: {
           {item.external_url && <a aria-label={`${item.title} 원본 열기`} className={structureStyles.iconButton} href={item.external_url} rel="noreferrer" target="_blank" title="원본 열기"><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
         </div>
       )}
+    </article>
+  );
+}
+
+/**
+ * A TV episode: its still, title, number with air date, runtime and provider rating, and synopsis. The watch buttons in
+ * `actions` sit by the title; the link to the provider's page stays small at the end of the facts. Wide screens set
+ * the still beside the copy, two cards to a row; a phone stacks them.
+ */
+export function EpisodeRow({ item, preferences, children, actions }: {
+  item: StructureItem;
+  preferences: UserPreferences;
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  const score = item.rating ? normalizeCommunityScore(item.rating.value, item.rating.scale)?.toFixed(1) : undefined;
+  return (
+    <article className={structureStyles.episode}>
+      {item.image_url
+        ? <img alt="" className={structureStyles.episodeStill} loading="lazy" src={item.image_url} />
+        : <span aria-hidden="true" className={structureStyles.episodeStill}>{item.number !== null ? `E${item.number}` : ""}</span>}
+      <div className={structureStyles.episodeCopy}>
+        <div className={structureStyles.episodeHead}>
+          <OverflowText as="strong" tooltip={item.title}>{item.title}</OverflowText>
+          {actions && <div className={structureStyles.episodeActions}>{actions}</div>}
+        </div>
+        <div className={structureStyles.episodeFacts}>
+          {item.number !== null && <span>에피소드 {item.number}</span>}
+          {item.released_at && <span>{formatPartialDate(item.released_at, preferences)}</span>}
+          {!!item.duration_minutes && <span>{item.duration_minutes}분</span>}
+          {score && <span title={`평점 ${score} / 10`}><FontAwesomeIcon icon={faStar} />{score}</span>}
+          {item.external_url && <a aria-label={`${item.title} 원본 열기`} href={item.external_url} rel="noreferrer" target="_blank" title="원본 열기"><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
+        </div>
+        {item.description && <p>{item.description}</p>}
+        {children}
+      </div>
     </article>
   );
 }

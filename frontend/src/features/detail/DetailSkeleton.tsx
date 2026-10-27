@@ -127,13 +127,32 @@ function CompactPosterRailSkeleton({
 }
 
 function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; rows: number }) {
-  const heading = kind === "episodes" ? "에피소드" : "판본";
+  if (kind === "episodes") return (
+    <div className={structureStyles.block}>
+      <div className={structureStyles.heading}><h2>에피소드</h2></div>
+      <div className={structureStyles.episodeList}>
+        {Array.from({ length: rows }, (_, index) => (
+          <article className={structureStyles.episode} key={index}>
+            <SkeletonBlock className={structureStyles.episodeStill} />
+            <div className={structureStyles.episodeCopy}>
+              <div className={structureStyles.episodeHead}>
+                <SkeletonBlock className={structureStyles.skeletonTitle} />
+                <div className={structureStyles.episodeActions}>
+                  <SkeletonBlock className={structureStyles.skeletonAction} />
+                  <SkeletonBlock className={structureStyles.skeletonAction} />
+                </div>
+              </div>
+              <SkeletonBlock className={structureStyles.skeletonMeta} />
+              <SkeletonBlock className={structureStyles.skeletonDescription} />
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
   return (
     <div className={structureStyles.block}>
-      <div className={structureStyles.heading}>
-        <h2>{heading}</h2>
-        {kind === "episodes" && <SkeletonBlock className={structureStyles.skeletonSelect} />}
-      </div>
+      <div className={structureStyles.heading}><h2>판본</h2></div>
       <div className={structureStyles.itemList}>
         {Array.from({ length: rows }, (_, index) => (
           <article className={structureStyles.item} key={index}>
@@ -145,9 +164,7 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
               <SkeletonBlock className={structureStyles.skeletonDescription} />
             </div>
             <div className={structureStyles.itemActions}>
-              {Array.from({ length: kind === "episodes" ? 2 : 1 }, (_, actionIndex) => (
-                <SkeletonBlock className={structureStyles.skeletonAction} key={actionIndex} />
-              ))}
+              <SkeletonBlock className={structureStyles.skeletonAction} />
             </div>
           </article>
         ))}

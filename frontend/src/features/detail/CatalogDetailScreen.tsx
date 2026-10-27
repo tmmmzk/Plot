@@ -1,5 +1,5 @@
 import { DetailSkeleton, StructureSkeleton } from "./DetailSkeleton";
-import { SeasonRail, StructureItemRow } from "./StructureContent";
+import { EpisodeRow, SeasonRail, StructureItemRow } from "./StructureContent";
 import { CharacterSection } from "./CharacterSection";
 import { hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -219,8 +219,8 @@ function CatalogStructureSection({
         <div className={structureStyles.block}>
           <div className={structureStyles.heading}><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
           {!visibleItems.length && <p className={structureStyles.empty}>아직 등록된 에피소드가 없습니다.</p>}
-          <div className={structureStyles.itemList}>
-            {visibleItems.map((item) => (
+          <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
+            {visibleItems.map((item) => structure.kind === "episodes" ? <EpisodeRow item={item} key={item.id} preferences={preferences} /> : (
               <div key={item.id}>
                 <StructureItemRow item={item} preferences={preferences} />
                 {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (

@@ -16,7 +16,7 @@ import type { ItemSummary } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { EpisodeWatchDialog, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
 import { RelatedMediaRail } from "./MediaOverview";
-import { SeasonRail, StructureItemRow } from "./StructureContent";
+import { EpisodeRow, SeasonRail, StructureItemRow } from "./StructureContent";
 import { cx } from "../../lib/cx";
 import structureStyles from "./detail-structure.module.css";
 
@@ -136,7 +136,7 @@ export function LibraryStructureSection({
               </Notice>
             )}
             {!!visibleItems.length && (
-              <div className={structureStyles.itemList}>
+              <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
                 {visibleItems.map((structureItem) => {
                   const watches =
                     structureItem.number === null
@@ -145,8 +145,9 @@ export function LibraryStructureSection({
                           (watch) => watch.episode_number === structureItem.number
                         );
                   const lastWatch = watches[0];
+                  const Row = structure.kind === "episodes" ? EpisodeRow : StructureItemRow;
                   return (
-                    <StructureItemRow
+                    <Row
                       actions={
                         canTrackEpisodes &&
                         structureItem.number !== null &&
@@ -208,7 +209,7 @@ export function LibraryStructureSection({
                           </OverflowText>
                         </button>
                       )}
-                    </StructureItemRow>
+                    </Row>
                   );
                 })}
               </div>
