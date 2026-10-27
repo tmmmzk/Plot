@@ -75,22 +75,8 @@
   touch-action: manipulation;
 }
 
-.shelfItemPlaced img {
-  opacity: 0.4;
-}
-
 .shelfItemDragging {
   opacity: 0.4;
-}
-
-.shelfCheck {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--text-inverse);
-  font-size: 22px;
-  filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.5));
 }
 
 /* The board, scaled down as a whole to fit what is left of the screen. */

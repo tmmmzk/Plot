@@ -346,6 +346,27 @@
     color: var(--danger-text);
   }
 
+  /* Hover and a disabled card (already in the list) keep the same fade, not a stronger or weaker one. */
+  .selected .artwork img,
+  .selected:hover .artwork img {
+    opacity: 0.55;
+  }
+
+  .selected:disabled {
+    opacity: 1;
+  }
+
+  .selectedMark {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-inverse);
+    font-size: 19px;
+    filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.5));
+    pointer-events: none;
+  }
+
   .statusIcon .statusGlyph {
     box-sizing: content-box;
     display: block;

@@ -1,4 +1,3 @@
-import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import { useDraggable } from "@dnd-kit/core";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
@@ -7,7 +6,6 @@ import { getMediaList, listMediaLists } from "../../api/lists";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterGridFrame } from "../../components/poster/PosterLayout";
 import { ActionButton, LoadingState, Notice, Select, TextInput } from "../../components/ui";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryRecord } from "../../types/library";
@@ -88,10 +86,8 @@ function ShelfItem({ onToggle, placed, work }: { onToggle: (work: BoardWork) => 
   const id = useId();
   const { isDragging, listeners, setNodeRef } = useDraggable({ id: `shelf:${id}`, data: { work }, disabled: placed });
   return (
-    <PosterCardSlot {...listeners} className={cx(styles.shelfItem, placed && styles.shelfItemPlaced, isDragging && styles.shelfItemDragging)} ref={setNodeRef}>
-      <PosterButton label={placed ? `${work.title} 빼기` : `${work.title} 담기`} onOpen={() => onToggle(work)} placeholder="작품" posterUrl={work.posterUrl} title={work.title}>
-        {placed && <span className={styles.shelfCheck}><FontAwesomeIcon icon={faCheck} /></span>}
-      </PosterButton>
+    <PosterCardSlot {...listeners} className={cx(styles.shelfItem, isDragging && styles.shelfItemDragging)} ref={setNodeRef}>
+      <PosterButton label={placed ? `${work.title} 빼기` : `${work.title} 담기`} onOpen={() => onToggle(work)} placeholder="작품" posterUrl={work.posterUrl} selected={placed} title={work.title} />
     </PosterCardSlot>
   );
 }
