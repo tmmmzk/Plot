@@ -429,13 +429,6 @@
     height: 15px;
   }
 
-  .skeletonBadge {
-    flex: 0 0 42px;
-    width: 42px;
-    height: 17px;
-    border-radius: var(--radius-pill);
-  }
-
   .skeletonMeta {
     width: 46%;
     height: 11px;

@@ -14,7 +14,6 @@ const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module
 const DiscoverScreen = lazy(() => import("../features/discover/DiscoverScreen").then((module) => ({ default: module.DiscoverScreen })));
 const CategoryScreen = lazy(() => import("../features/library/CategoryScreen").then((module) => ({ default: module.CategoryScreen })));
 const SearchScreen = lazy(() => import("../features/library/SearchScreen").then((module) => ({ default: module.SearchScreen })));
-const TVSeriesScreen = lazy(() => import("../features/library/TVSeriesScreen").then((module) => ({ default: module.TVSeriesScreen })));
 const CatalogDetailScreen = lazy(() => import("../features/detail/CatalogDetailScreen").then((module) => ({ default: module.CatalogDetailScreen })));
 const CalendarScreen = lazy(() => import("../features/calendar/CalendarScreen").then((module) => ({ default: module.CalendarScreen })));
 const TimelineScreen = lazy(() => import("../features/timeline/TimelineScreen").then((module) => ({ default: module.TimelineScreen })));
@@ -89,15 +88,6 @@ export function AppScreens({
           preferences={preferences}
           onOpenDiscover={() => navigate({ kind: "discover", mediaType: screen.mediaType })}
           onOpenDetail={onOpenDetail}
-        />
-      )}
-      {screen.kind === "tv-series" && (
-        <TVSeriesScreen
-          library={model.allEntries}
-          loading={libraryLoading}
-          preferences={preferences}
-          onOpenDiscover={() => navigate({ kind: "discover", mediaType: "tv" })}
-          onOpenSeason={(row, season) => navigate({ ...detailScreenForItem(row.item), season })}
         />
       )}
       {screen.kind === "search" && (

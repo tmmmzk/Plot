@@ -1,7 +1,7 @@
 import { faBars, faMagnifyingGlass, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { SidebarProfile, isNavigationActive, primaryNavigation, tvSeriesNavigation, utilityNavigation } from "./AppChrome";
+import { SidebarProfile, isNavigationActive, primaryNavigation, utilityNavigation } from "./AppChrome";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { mediaTypes } from "../../lib/mediaDefinitions";
 import type { Screen } from "../../app/routing";
@@ -324,18 +324,6 @@ export function MobileChrome({
                     <span>{type.label}</span>
                     <strong>{counts[type.value] ?? 0}</strong>
                   </button>
-                  {type.value === "tv" && (
-                    <button
-                      aria-current={isNavigationActive(tvSeriesNavigation.target, screen) ? "page" : undefined}
-                      className={styles.librarySubItem}
-                      onClick={() => navigate(tvSeriesNavigation.target)}
-                      type="button"
-                    >
-                      <span aria-hidden="true" className={styles.libraryBranch} />
-                      <span>{tvSeriesNavigation.label}</span>
-                      <strong>{counts.tv ?? 0}</strong>
-                    </button>
-                  )}
                 </div>
               ))}
             </nav>

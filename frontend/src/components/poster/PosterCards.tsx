@@ -135,7 +135,7 @@ export function PosterGrid({
  * the card is a link that opens the work's page elsewhere in a new tab instead of a button.
  */
 export function PosterButton({
-  title, posterUrl, placeholder, onOpen, label, badge, children, disabled = false, href, pressed, selected = false
+  title, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed, selected = false
 }: {
   title: string;
   posterUrl: string;
@@ -143,7 +143,6 @@ export function PosterButton({
   onOpen?: () => void;
   href?: string;
   label?: string;
-  badge?: string;
   children?: ReactNode;
   disabled?: boolean;
   pressed?: boolean;
@@ -155,7 +154,7 @@ export function PosterButton({
       {selected && <span className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
       {children}
     </span>
-    <PosterCardTitle badge={badge} title={title} />
+    <PosterCardTitle title={title} />
   </>;
   const className = cx(posterStyles.card, selected && posterStyles.selected);
   if (href) return <a aria-label={label ?? title} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
@@ -288,11 +287,10 @@ export function PosterCard({
   );
 }
 
-export function PosterCardTitle({ badge, title }: { badge?: string; title: string }) {
+export function PosterCardTitle({ title }: { title: string }) {
   return (
     <span className={posterStyles.cardTitle}>
       <OverflowText as="strong" focusParent tooltip={title}>{title}</OverflowText>
-      {badge && <span className={posterStyles.seasonBadge}>{badge}</span>}
     </span>
   );
 }

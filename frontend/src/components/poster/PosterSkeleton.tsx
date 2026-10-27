@@ -12,7 +12,6 @@ export const PosterShelfSkeleton = forwardRef<HTMLElement, {
   gridClassName?: string;
   layout?: "grid" | "rail";
   quickProgress?: boolean;
-  seasonBadge?: boolean;
   showAction?: boolean;
   showStatusMetadata?: boolean;
   title?: string;
@@ -24,7 +23,6 @@ export const PosterShelfSkeleton = forwardRef<HTMLElement, {
   gridClassName,
   layout = "grid",
   quickProgress = false,
-  seasonBadge = false,
   showAction = false,
   showStatusMetadata = false,
   title
@@ -35,7 +33,7 @@ export const PosterShelfSkeleton = forwardRef<HTMLElement, {
       {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
       <div className={cx(layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail, compact && posterStyles.compact, gridClassName)}>
         {Array.from({ length: count }, (_, index) => (
-          <PosterCardSkeleton inRail={layout === "rail"} key={index} quickProgress={quickProgress} seasonBadge={seasonBadge} showAction={showAction} showStatusMetadata={showStatusMetadata} />
+          <PosterCardSkeleton inRail={layout === "rail"} key={index} quickProgress={quickProgress} showAction={showAction} showStatusMetadata={showStatusMetadata} />
         ))}
       </div>
     </SkeletonRegion>
@@ -43,10 +41,9 @@ export const PosterShelfSkeleton = forwardRef<HTMLElement, {
 });
 
 /** One loading card in the shape of a poster card, for a rail or grid that is not a whole poster shelf. */
-export function PosterCardSkeleton({ inRail = false, quickProgress = false, seasonBadge = false, showAction = false, showStatusMetadata = false }: {
+export function PosterCardSkeleton({ inRail = false, quickProgress = false, showAction = false, showStatusMetadata = false }: {
   inRail?: boolean;
   quickProgress?: boolean;
-  seasonBadge?: boolean;
   showAction?: boolean;
   showStatusMetadata?: boolean;
 }) {
@@ -62,7 +59,6 @@ export function PosterCardSkeleton({ inRail = false, quickProgress = false, seas
       </SkeletonBlock>
       <div className={posterStyles.cardTitle}>
         <SkeletonBlock className={posterStyles.skeletonTitle} />
-        {seasonBadge && <SkeletonBlock className={posterStyles.skeletonBadge} />}
       </div>
       {quickProgress ? (
         <div className={cx(posterStyles.metaRow, posterStyles.hasQuickProgress, posterStyles.skeletonQuickMeta)}>

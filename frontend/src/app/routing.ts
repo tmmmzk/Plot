@@ -17,7 +17,6 @@ export type Screen =
   | { kind: "not-found" }
   | { kind: "discover"; mediaType: MediaType }
   | { kind: "category"; mediaType: MediaType }
-  | { kind: "tv-series" }
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
   | { kind: "catalog"; result: SearchResult; season?: string }
   | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
@@ -135,8 +134,9 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     const type = mediaType(parts[1]);
     if (parts.length === 1 || type) return { kind: "discover", mediaType: type || "movie" };
   }
+  // The season list that was here is gone; its address opens the TV tab rather than a work called "series".
   if (parts[0] === "tv" && parts[1] === "series" && parts.length === 2) {
-    return { kind: "tv-series" };
+    return { kind: "category", mediaType: "tv" };
   }
   if (parts[0] === "library" && parts[1] === "entry" && parts.length === 3) {
     const entryId = positiveInteger(parts[2]);
@@ -240,7 +240,6 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "not-found") return "/404";
   if (screen.kind === "discover") return screen.mediaType === "movie" ? "/discover" : `/discover/${screen.mediaType}`;
   if (screen.kind === "category") return `/${screen.mediaType}`;
-  if (screen.kind === "tv-series") return "/tv/series";
   if (screen.kind === "detail") {
     if (screen.mediaType && screen.slug) {
       if (screen.mediaType === "tv" && screen.season) {
