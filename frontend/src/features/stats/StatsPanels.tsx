@@ -3,7 +3,7 @@ import { useId, useMemo, useState } from "react";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
-import { OverflowText } from "../../components/ui";
+import { OverflowText, Select } from "../../components/ui";
 import { getTrackingNumber } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
 import type { StatsSummary } from "../../types/activity";
@@ -68,8 +68,9 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
         <h2 id={headingId}>최고 평점 작품</h2>
         <label className={statsStyles.filter} htmlFor={filterId}>
           <span className="srOnly">분야</span>
-          <select
+          <Select
             aria-label="분야"
+            className={statsStyles.filterSelect}
             disabled={!availableMediaTypes.length}
             id={filterId}
             onChange={(event) => setSelectedMediaType(event.target.value)}
@@ -79,7 +80,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
             {availableMediaTypes.map((type) => (
               <option key={type} value={type}>{getMediaTypeLabel(type)}</option>
             ))}
-          </select>
+          </Select>
         </label>
       </header>
 
