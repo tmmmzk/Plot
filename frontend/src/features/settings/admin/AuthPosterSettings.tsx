@@ -1,5 +1,5 @@
 import { AuthPosterPickerSkeleton, AuthPostersSkeleton } from "../SettingsSkeleton";
-import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,8 +15,10 @@ import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import scrollStyles from "../../../components/scroll/scroll.module.css";
 import type { AuthPoster } from "../../../types/auth";
-import { ActionButton, Notice, OverflowText, Reveal, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
+import { ActionButton, Notice, Reveal, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
 import { cx } from "../../../lib/cx";
+import { PosterButton } from "../../../components/poster/PosterCards";
+import { PosterCardSlot, PosterGridFrame, PosterMetaRow, PosterSummary } from "../../../components/poster/PosterLayout";
 import settingsStyles from "../settings.module.css";
 
 const MAX_AUTH_POSTERS = 30;
@@ -25,8 +27,12 @@ function posterKey(poster: Pick<AuthPoster, "media_type" | "tmdb_id">) {
   return `${poster.media_type}:${poster.tmdb_id}`;
 }
 
+function posterMeta(poster: AuthPoster) {
+  return `${poster.media_type === "movie" ? "영화" : "TV"}${poster.year ? ` · ${poster.year}` : ""}`;
+}
+
 function posterLabel(poster: AuthPoster) {
-  return `${poster.title} (${poster.media_type === "movie" ? "영화" : "TV"}${poster.year ? ` · ${poster.year}` : ""})`;
+  return `${poster.title} (${posterMeta(poster)})`;
 }
 
 function mergePosters(current: AuthPoster[], additions: AuthPoster[]) {
@@ -46,21 +52,6 @@ function samePosterList(left: AuthPoster[], right: AuthPoster[]) {
   return left.length === right.length && left.every((poster, index) => posterKey(poster) === posterKey(right[index]));
 }
 
-function PosterPreview({ poster, selected = false }: { poster: AuthPoster; selected?: boolean }) {
-  return (
-    <article className={settingsStyles.authPosterPreview}>
-      <span className={settingsStyles.authPosterArtwork}>
-        <img alt="" decoding="async" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
-        {selected && <span aria-hidden="true" className={settingsStyles.authPosterSelectionMark}><FontAwesomeIcon icon={faCheck} /></span>}
-      </span>
-      <span className={settingsStyles.authPosterPreviewCopy}>
-        <OverflowText as="strong" tooltip={poster.title}>{poster.title}</OverflowText>
-        <span>{poster.media_type === "movie" ? "영화" : "TV"}{poster.year ? ` · ${poster.year}` : ""}</span>
-      </span>
-    </article>
-  );
-}
-
 function PosterPickerScroll({ children, itemCount, label }: { children: ReactNode; itemCount: number; label: string }) {
   return <FadeScroll className={settingsStyles.authPosterPickerResults} contentKey={itemCount} frameClassName={settingsStyles.authPosterPickerFrame} label={label}>{children}</FadeScroll>;
 }
@@ -78,28 +69,28 @@ function PosterPickerGrid({
   const full = selected.length >= MAX_AUTH_POSTERS;
 
   return (
-    <div className={settingsStyles.authPosterPickerGrid}>
+    <PosterGridFrame className={settingsStyles.authPosterPickerGrid}>
       {posters.map((poster) => {
         const key = posterKey(poster);
         const active = selectedKeys.has(key);
         const disabled = !active && full;
-        const actionLabel = active ? "선택 해제" : "선택";
         return (
-          <button
-            aria-label={`${posterLabel(poster)} · ${actionLabel}`}
-            aria-pressed={active}
-            className={settingsStyles.authPosterPickerChoice}
-            disabled={disabled}
-            key={key}
-            onClick={() => onToggle(poster)}
-            title={actionLabel}
-            type="button"
-          >
-            <PosterPreview poster={poster} selected={active} />
-          </button>
+          <PosterCardSlot className={settingsStyles.authPosterPickerSlot} key={key}>
+            <PosterButton
+              disabled={disabled}
+              label={`${posterLabel(poster)} · ${active ? "선택 해제" : "선택"}`}
+              onOpen={() => onToggle(poster)}
+              placeholder={poster.media_type === "movie" ? "영화" : "TV"}
+              posterUrl={poster.image_url}
+              pressed={active}
+              selected={active}
+              title={poster.title}
+            />
+            <PosterMetaRow><PosterSummary textOnly tooltip={posterMeta(poster)}>{posterMeta(poster)}</PosterSummary></PosterMetaRow>
+          </PosterCardSlot>
         );
       })}
-    </div>
+    </PosterGridFrame>
   );
 }
 

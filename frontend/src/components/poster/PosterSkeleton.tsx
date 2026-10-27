@@ -8,6 +8,7 @@ export const PosterShelfSkeleton = forwardRef<HTMLElement, {
   announce?: boolean;
   className?: string;
   count?: number;
+  gridClassName?: string;
   layout?: "grid" | "rail";
   quickProgress?: boolean;
   seasonBadge?: boolean;
@@ -18,6 +19,7 @@ export const PosterShelfSkeleton = forwardRef<HTMLElement, {
   announce = true,
   className,
   count = 8,
+  gridClassName,
   layout = "grid",
   quickProgress = false,
   seasonBadge = false,
@@ -29,7 +31,7 @@ export const PosterShelfSkeleton = forwardRef<HTMLElement, {
     <SkeletonRegion aria-busy={announce || undefined} as="section" className={cx(posterStyles.shelf, className)} ref={ref}>
       {title && <h2>{title}</h2>}
       {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
-      <div className={layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail}>
+      <div className={cx(layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail, gridClassName)}>
         {Array.from({ length: count }, (_, index) => (
           <div className={cx(posterStyles.cardSlot, layout === "rail" && posterStyles.inRail, posterStyles.skeletonCard)} key={index}>
             <SkeletonBlock as="div" className={cx(posterStyles.artwork, posterStyles.skeletonArtwork)}>
