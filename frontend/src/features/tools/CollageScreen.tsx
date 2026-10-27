@@ -5,7 +5,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, ButtonRow, Description, FormField, FormFieldGroup, Notice, PageHeading, PageScreen, SegmentedControl, Select, Slider, TextInput } from "../../components/ui";
+import { ActionButton, ButtonRow, Description, FormField, FormFieldGroup, PageHeading, PageScreen, SegmentedControl, Select, Slider, TextInput } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -42,9 +42,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
   useEffect(() => saveCollageDraft({ settings, cells }), [cells, settings]);
   const visible = settings.columns * settings.rows;
   const visibleCells = useMemo(() => cells.slice(0, visible), [cells, visible]);
-  const placedKeys = useMemo(() => new Set(cells.flatMap((cell) => cell ? [cell.key] : [])), [cells]);
-  const visibleCount = visibleCells.filter(Boolean).length;
-  const hiddenCount = placedKeys.size - visibleCount;
+  const placedKeys = useMemo(() => new Set(visibleCells.flatMap((cell) => cell ? [cell.key] : [])), [visibleCells]);
   const layout = collageLayout(settings);
   const records = useMemo(() => cellRecords(library), [library]);
   const sensors = useSensors(
@@ -64,7 +62,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
     </FormField>
   );
 
-  // A work already on the board comes off it; any other goes into the chosen empty cell or the first one.
+  // A work in view comes off the board; any other, a hidden one too, goes into the chosen empty cell or the first one.
   const toggle = (work: BoardWork) => {
     if (placedKeys.has(work.key)) {
       setCells((current) => removeWork(current, work.key));
@@ -99,7 +97,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
           <ButtonRow className={styles.boardActions}>
             <ActionButton onClick={() => setDialog({ kind: "fill" })}>한 번에 채우기</ActionButton>
             <ActionButton disabled={!placedKeys.size} onClick={() => setDialog({ kind: "clear" })}>비우기</ActionButton>
-            <ActionButton disabled={!visibleCount} onClick={() => setDialog({ kind: "export" })} variant="primary">이미지 만들기</ActionButton>
+            <ActionButton disabled={!placedKeys.size} onClick={() => setDialog({ kind: "export" })} variant="primary">이미지 만들기</ActionButton>
           </ButtonRow>
         )}
         className={styles.collageHeading}
@@ -137,7 +135,6 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
                 {gridSelect("columns", "가로")}
                 {gridSelect("rows", "세로")}
               </div>
-              {hiddenCount > 0 && <Notice>판 밖에 작품 {hiddenCount}개가 있습니다. 판을 키우면 다시 보입니다.</Notice>}
               {slider("gap", "간격")}
               {slider("padding", "여백")}
               <BackgroundPicker value={settings.background} onChange={(value) => update("background", value)} />

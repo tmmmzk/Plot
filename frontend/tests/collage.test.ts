@@ -18,11 +18,13 @@ describe("콜라주 판", () => {
     expect(result).toMatchObject({ added: 3, leftOver: 1 });
   });
 
-  test("판을 줄여 숨은 작품도 담긴 것으로 봄", () => {
+  test("판을 줄여 숨은 작품 → 채우면 보이는 칸으로 옮겨 오고 숨은 칸은 비움", () => {
     const cells = emptyCollageCells();
     cells[30] = work("harbor");
     const result = fillCells(cells, 9, [work("harbor")]);
-    expect(result).toMatchObject({ added: 0, leftOver: 0 });
+    expect(result).toMatchObject({ added: 1, leftOver: 0 });
+    expect(result.cells.map((cell) => cell?.key ?? null).filter(Boolean)).toEqual(["harbor"]);
+    expect(result.cells[0]?.key).toBe("harbor");
   });
 
   test("끌어 놓은 두 칸 → 서로 바뀜, 빈 칸과도 바뀜", () => {

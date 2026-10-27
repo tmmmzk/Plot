@@ -60,7 +60,10 @@ export function cellRecords(library: LibraryRecord[]) {
   return records;
 }
 
-/** A board always holds the largest grid's cells, so shrinking it hides works instead of losing them. */
+/**
+ * A board always holds the largest grid's cells, so shrinking it hides works instead of losing them. Only the cells
+ * in view count as on the board; a hidden one is kept only for growing it back.
+ */
 export type CollageCells = Array<BoardWork | null>;
 export const emptyCollageCells = (): CollageCells => Array.from({ length: maxCollageCells }, () => null);
 
@@ -80,10 +83,13 @@ export function boardWorkFromSearch(result: SearchResult): BoardWork {
   };
 }
 
-/** Puts works into the empty visible cells in order, skipping ones already on the board; the rest are left out. */
+/**
+ * Puts works into the empty visible cells in order, skipping ones already in view; a work kept in a hidden cell
+ * moves into view. The rest are left out.
+ */
 export function fillCells(cells: CollageCells, visible: number, works: BoardWork[]) {
   const next = [...cells];
-  const placed = new Set(cells.flatMap((cell) => cell ? [cell.key] : []));
+  const placed = new Set(cells.slice(0, visible).flatMap((cell) => cell ? [cell.key] : []));
   const queue = works.filter((work) => {
     if (placed.has(work.key)) return false;
     placed.add(work.key);
@@ -92,6 +98,10 @@ export function fillCells(cells: CollageCells, visible: number, works: BoardWork
   let added = 0;
   for (let index = 0; index < visible && added < queue.length; index += 1) {
     if (!next[index]) next[index] = queue[added++];
+  }
+  const moved = new Set(queue.slice(0, added).map((work) => work.key));
+  for (let index = visible; index < next.length; index += 1) {
+    if (next[index] && moved.has(next[index]!.key)) next[index] = null;
   }
   return { cells: next, added, leftOver: queue.length - added };
 }
