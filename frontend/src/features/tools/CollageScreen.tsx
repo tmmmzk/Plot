@@ -5,7 +5,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, ButtonRow, Description, FormField, FormFieldGroup, PageHeading, PageScreen, SegmentedControl, Select, Slider, TextInput } from "../../components/ui";
+import { ActionButton, Description, FormField, FormFieldGroup, PageHeading, PageScreen, SegmentedControl, Select, Slider, TextInput } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -93,14 +93,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
   return (
     <PageScreen className={styles.collageScreen}>
       <PageHeading
-        actions={(
-          <ButtonRow className={styles.boardActions}>
-            <ActionButton onClick={() => setDialog({ kind: "fill" })}>한 번에 채우기</ActionButton>
-            <ActionButton disabled={!placedKeys.size} onClick={() => setDialog({ kind: "clear" })}>비우기</ActionButton>
-            <ActionButton disabled={!placedKeys.size} onClick={() => setDialog({ kind: "export" })} variant="primary">이미지 만들기</ActionButton>
-          </ButtonRow>
-        )}
-        className={styles.collageHeading}
+        actions={<ActionButton disabled={!placedKeys.size} onClick={() => setDialog({ kind: "export" })} variant="primary">이미지 만들기</ActionButton>}
         title="콜라주"
       />
       <DndContext sensors={sensors} onDragCancel={() => setDragging(null)} onDragEnd={handleDragEnd} onDragStart={handleDragStart}>
@@ -116,6 +109,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
             className={cx(styles.shelfPanel, sidePanel !== "works" && styles.sideHidden)}
             library={library}
             loadingLibrary={loadingLibrary}
+            onFill={() => setDialog({ kind: "fill" })}
             onToggle={toggle}
             placedKeys={placedKeys}
             preferences={preferences}
@@ -138,6 +132,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
               {slider("gap", "간격")}
               {slider("padding", "여백")}
               <BackgroundPicker value={settings.background} onChange={(value) => update("background", value)} />
+              <ActionButton className={styles.clearBoard} disabled={!placedKeys.size} onClick={() => setDialog({ kind: "clear" })} size="compact">판 비우기</ActionButton>
             </FoldSection>
             <FoldSection title="포스터 아래">
               <SegmentedControl<CollageTitles> ariaLabel="포스터 아래" options={[{ label: "숨기기", value: "none" }, { label: "제목", value: "title" }, { label: "제목+기록", value: "record" }]} value={settings.titles} onChange={(value) => update("titles", value)} />
@@ -169,7 +164,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
             <DialogFrame onClose={() => setDialog(null)} size="compact" title="비우기">
               <DestructiveActionConfirm
                 confirmLabel="비우기"
-                description={`판에 담은 작품 ${placedKeys.size}개를 모두 뺍니다. 설정은 그대로입니다.`}
+                description={`판에 담은 작품 ${placedKeys.size}개를 모두 뺍니다.`}
                 loading={false}
                 onConfirm={() => {
                   setCells(emptyCollageCells());

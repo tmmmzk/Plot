@@ -26,10 +26,11 @@ const shelfDragId = (work: BoardWork) => `shelf:${work.key}`;
  * The library's works to place on a board; a title search can also look beyond the library. Pressing a work adds
  * it or takes it off; dragging places it.
  */
-export function WorkShelf({ className, library, loadingLibrary, onToggle, placedKeys, preferences }: {
+export function WorkShelf({ className, library, loadingLibrary, onFill, onToggle, placedKeys, preferences }: {
   className?: string;
   library: LibraryRecord[];
   loadingLibrary: boolean;
+  onFill: () => void;
   onToggle: (work: BoardWork) => void;
   placedKeys: Set<string>;
   preferences: UserPreferences;
@@ -66,7 +67,10 @@ export function WorkShelf({ className, library, loadingLibrary, onToggle, placed
 
   return (
     <section aria-label="작품 목록" className={cx(styles.shelf, className)} ref={setNodeRef}>
-      <TextInput aria-label="작품 검색" placeholder="제목 검색" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className={styles.shelfTop}>
+        <TextInput aria-label="작품 검색" placeholder="제목 검색" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <ActionButton onClick={onFill}>한 번에 채우기</ActionButton>
+      </div>
       <div className={styles.shelfFilters}>
         <Select aria-label="묶기" value={grouping} onChange={(event) => setGrouping(event.target.value as ShelfGrouping)}>
           <option value="status">상태별</option>

@@ -102,6 +102,12 @@
   flex-shrink: 0;
 }
 
+.shelfTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
 .shelfFilters {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -152,10 +158,6 @@
 .shelfSearch {
   justify-self: start;
   margin-top: 16px;
-}
-
-.boardActions {
-  justify-content: flex-end;
 }
 
 /* The board, scaled down as a whole to fit what is left of the screen. */
@@ -382,6 +384,10 @@
   display: none;
 }
 
+.clearBoard {
+  justify-self: start;
+}
+
 .sizeRow {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -520,15 +526,6 @@
   .collageScreen {
     height: auto;
     grid-template-rows: none;
-  }
-
-  /* The buttons go under the title, which keeps its size. */
-  .collageHeading {
-    flex-wrap: wrap;
-  }
-
-  .boardActions {
-    justify-content: flex-start;
   }
 
   .workspace {
