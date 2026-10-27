@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { PosterButton } from "../../components/poster/PosterCards";
+import { PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { OverflowText } from "../../components/ui";
 import { formatPartialDate } from "../../lib/format";
@@ -24,11 +26,10 @@ export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary }: 
         {groups.map((group) => {
           const groupSummary = summary?.(group) ?? (group.item_count !== null ? `${group.item_count}개 에피소드` : group.released_at ? formatPartialDate(group.released_at, preferences) : "기록 없음");
           return (
-            <button className={detailStyles.relatedMediaCard} key={group.id} onClick={() => onOpen(group.id)} type="button">
-              <span>{group.poster_url || posterUrl ? <img alt="" loading="lazy" src={group.poster_url || posterUrl} /> : <span className={detailStyles.relatedMediaPlaceholder}>TV</span>}</span>
-              <OverflowText as="strong" focusParent tooltip={group.title}>{group.title}</OverflowText>
-              <OverflowText as="em" tooltip={groupSummary}>{groupSummary}</OverflowText>
-            </button>
+            <PosterCardSlot inRail key={group.id}>
+              <PosterButton label={group.title} onOpen={() => onOpen(group.id)} placeholder="TV" posterUrl={group.poster_url || posterUrl} title={group.title} />
+              <PosterMetaRow><PosterSummary textOnly tooltip={groupSummary}>{groupSummary}</PosterSummary></PosterMetaRow>
+            </PosterCardSlot>
           );
         })}
       </DragScrollRail>

@@ -6,11 +6,13 @@ import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
 import { getGenreLabel, getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { PosterButton } from "../../components/poster/PosterCards";
+import { PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { MediaItem } from "../../types/library";
 import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { DetailSection, IconButton, OverflowText, Tooltip } from "../../components/ui";
+import { DetailSection, IconButton, Tooltip } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -265,19 +267,23 @@ export function RelatedMediaRail({
   return (
     <div className={structureStyles.block}>
       <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>추천 및 연관 작품</h2>} headingClassName={structureStyles.heading} itemCount={related.length} label="추천 및 연관 작품">
-        {related.map((item) => preferences.related_link_behavior === "external" ? (
-          <a className={detailStyles.relatedMediaCard} href={item.source.url || undefined} key={`${item.media_type}:${item.source.id}`} rel="noreferrer" target="_blank">
-            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className={detailStyles.relatedMediaPlaceholder}>{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
-            <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
-            <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
-          </a>
-        ) : (
-          <button className={detailStyles.relatedMediaCard} key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item)} type="button">
-            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className={detailStyles.relatedMediaPlaceholder}>{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
-            <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
-            <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
-          </button>
-        ))}
+        {related.map((item) => {
+          const meta = [getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ");
+          const external = preferences.related_link_behavior === "external";
+          return (
+            <PosterCardSlot inRail key={`${item.media_type}:${item.source.id}`}>
+              <PosterButton
+                href={external ? item.source.url || undefined : undefined}
+                label={item.title}
+                onOpen={() => onOpenRelated(item)}
+                placeholder={getMediaTypeLabel(item.media_type).slice(0, 2)}
+                posterUrl={item.images.poster.url}
+                title={item.title}
+              />
+              <PosterMetaRow><PosterSummary textOnly tooltip={meta}>{meta}</PosterSummary></PosterMetaRow>
+            </PosterCardSlot>
+          );
+        })}
       </DragScrollRail>
     </div>
   );
