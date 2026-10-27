@@ -1,9 +1,13 @@
-import { detailScreenForItem, detailScreenForRecord, isAuthPath, screenPath, type Screen } from "./routing";
+import { detailScreenForItem, detailScreenForRecord, seasonScreenForItem, isAuthPath, screenPath, type Screen } from "./routing";
 import type { AppLibraryModel } from "./libraryModel";
 import type { LibraryRecord } from "../types/library";
 import { isStaffSettingsTab } from "./settingsTabs";
 
 export function findDetailEntry(screen: Screen, model: AppLibraryModel) {
+  if (screen.kind === "season") {
+    const target = screen.target;
+    return target.kind === "library" ? model.library.find((row) => row.item.media_type === "tv" && row.item.slug === target.slug) : undefined;
+  }
   if (screen.kind !== "detail") return undefined;
   if (screen.mediaType && screen.slug) return model.library.find((row) => row.item.media_type === screen.mediaType && row.item.slug === screen.slug);
   return screen.entryId ? model.entriesById.get(screen.entryId) : undefined;
@@ -13,7 +17,7 @@ export function detailTarget(
   entryId: number,
   entry: LibraryRecord | undefined,
   entriesById: Map<number, LibraryRecord>
-): Extract<Screen, { kind: "detail" }> {
+): Extract<Screen, { kind: "detail" | "season" }> {
   const target = entry ?? entriesById.get(entryId);
   return target ? detailScreenForRecord(target.item, target.scope.season_number) : { kind: "detail", entryId };
 }
@@ -54,8 +58,11 @@ export function appRedirect({
   }
   if (screen.kind === "category" && pathname.startsWith("/library/")) return screen;
   if (screen.kind === "catalog" && catalogEntry) {
-    return { ...detailScreenForItem(catalogEntry.item), season: screen.season };
+    return detailScreenForItem(catalogEntry.item);
   }
-  if (screen.kind === "catalog" && pathname + search !== screenPath(screen)) return screen;
+  if (screen.kind === "season" && screen.target.kind === "catalog" && catalogEntry) {
+    return seasonScreenForItem(catalogEntry.item, screen.season);
+  }
+  if ((screen.kind === "catalog" || screen.kind === "season" && screen.target.kind === "catalog") && pathname + search !== screenPath(screen)) return screen;
   return null;
 }

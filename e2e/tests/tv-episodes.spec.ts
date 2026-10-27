@@ -33,3 +33,32 @@ test("watching an episode updates the work and home screens that were already lo
   await expect(page.getByRole("button", { name: new RegExp(`^${works.seasons}.*4 / 9`) }).first()).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
+
+for (const season of [1, 2]) {
+  test(`season ${season} survives a direct visit and reload, then returns to the work @mobile`, async ({ page, api }) => {
+    const entry = await api.entry(works.seasons);
+    const workPath = `/tv/${encodeURIComponent(entry.item.slug)}`;
+    const seasonPath = `${workPath}/season/${season}`;
+    const heading = page.getByRole("heading", { name: `${works.seasons} · 시즌 ${season}`, level: 1 });
+    await page.goto(seasonPath);
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole("heading", { name: "에피소드", exact: true })).toBeVisible();
+    // This reload checks URL restoration, independently of the cache flow above.
+    await page.reload();
+    await expect(heading).toBeVisible();
+    await page.getByRole("button", { name: "시즌 목록", exact: true }).click();
+    await expect(page).toHaveURL(workPath);
+    await expect(page.getByRole("region", { name: "시즌", exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(heading).toBeVisible();
+    await page.goForward();
+    await expect(page.getByRole("heading", { name: works.seasons, level: 1 })).toBeVisible();
+  });
+}
+
+test("an old season record link opens the season page at its canonical address", async ({ page, api }) => {
+  const entry = await api.entry(works.seasons, { season: 1 });
+  await page.goto(`/library/entry/${entry.id}`);
+  await expect(page).toHaveURL(`/tv/${encodeURIComponent(entry.item.slug)}/season/1`);
+  await expect(page.getByRole("heading", { name: `${works.seasons} · 시즌 1`, level: 1 })).toBeVisible();
+});

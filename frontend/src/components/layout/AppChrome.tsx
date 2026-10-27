@@ -43,7 +43,10 @@ export const utilityNavigation: NavigationItem[] = [
 // Whether a menu item stands for the screen shown; a work's detail stays under its category, Replay under stats,
 // and each tool under tools.
 export function isNavigationActive(target: Screen, screen: Screen) {
-  if (target.kind === "category") return (screen.kind === "category" || screen.kind === "detail") && screen.mediaType === target.mediaType;
+  if (target.kind === "category") {
+    if (screen.kind === "season") return screen.target.kind === "library" && target.mediaType === "tv";
+    return (screen.kind === "category" || screen.kind === "detail") && screen.mediaType === target.mediaType;
+  }
   if (target.kind === "stats") return screen.kind === "stats" || screen.kind === "replay";
   if (target.kind === "tools") return screen.kind === "tools";
   return screen.kind === target.kind;

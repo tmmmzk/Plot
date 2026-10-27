@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 
 import {
-  authModeFromPath, detailScreenForItem, publicRouteFromPath, screenFromLocation, screenFromUrl, screenPath, useScreenNavigation, type Screen
+  authModeFromPath, detailScreenForItem, seasonScreenForItem, publicRouteFromPath, screenFromLocation, screenFromUrl, screenPath, useScreenNavigation, type Screen
 } from "../src/app/routing";
 import { emptyPreview, progressUnits } from "../src/lib/mediaDefinitions";
 import type { MediaType, SearchResult } from "../src/types/media";
@@ -44,7 +44,7 @@ describe("상세 주소", () => {
   });
 
   test.each(["0", "2"])("TV 시즌 %s → 직접 들어와도 그 시즌", (season) => {
-    expect(roundTrip({ ...detailScreenForItem({ media_type: "tv", slug: "작품-42" }), season })).toEqual({ kind: "detail", mediaType: "tv", slug: "작품-42", season });
+    expect(roundTrip(seasonScreenForItem({ slug: "작품-42" }, season))).toEqual({ kind: "season", season, target: { kind: "library", slug: "작품-42" } });
   });
 
   test("옛 기록 주소 → 기록 번호", () => {
@@ -59,12 +59,20 @@ describe("카탈로그 주소", () => {
     images: { poster: { url: "/poster?size=2" }, backdrop: { url: "" } }
   });
 
-  test.each<MediaType>(["movie", "tv", "book"])("%s → 새 탭에서도 제목/제공처/시즌 그대로", (mediaType) => {
-    const screen: Screen = { kind: "catalog", season: mediaType === "tv" ? "0" : undefined, result: work(mediaType) };
+  test.each<MediaType>(["movie", "tv", "book"])("%s → 새 탭에서도 작품 요약 그대로", (mediaType) => {
+    const screen: Screen = { kind: "catalog", result: work(mediaType) };
     const restored = roundTrip(screen);
-    expect(restored).toMatchObject({ kind: "catalog", season: screen.season, result: {
+    expect(restored).toMatchObject({ kind: "catalog", result: {
       source: screen.result.source, media_type: mediaType, title: screen.result.title, release_year: 2026, total: 12, images: screen.result.images
     } });
+    expect(screenPath(restored)).toBe(screenPath(screen));
+  });
+
+  test.each(["0", "2"])("카탈로그 시즌 %s → 새 탭에서도 같은 시즌", (season) => {
+    const result = work("tv");
+    const screen: Screen = { kind: "season", season, target: { kind: "catalog", result } };
+    const restored = roundTrip(screen);
+    expect(restored).toMatchObject({ kind: "season", season, target: { kind: "catalog", result: { title: result.title, media_type: "tv" } } });
     expect(screenPath(restored)).toBe(screenPath(screen));
   });
 
@@ -163,6 +171,12 @@ describe("기록에 남은 옛 카탈로그 화면", () => {
     const restored = at("/movie/작품", { screen: flat });
     if (restored.kind !== "catalog") throw new Error("카탈로그가 아님");
     expect([restored.result.release_year, restored.result.images.poster.url, "provider_key" in restored.result, "catalog" in restored.result]).toEqual([2020, "/poster.jpg", false, false]);
+  });
+
+  test("옛 카탈로그 시즌 기록 → 제공처를 유지한 시즌 페이지", () => {
+    const result = searchResult({ media_type: "tv", title: "작품" });
+    const restored = at("/tv/작품/season/0", { screen: { kind: "catalog", result, season: "0" } });
+    expect(restored).toEqual({ kind: "season", season: "0", target: { kind: "catalog", result } });
   });
 
   test("제공처 없는 남은 화면 → 주소대로", () => {

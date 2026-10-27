@@ -46,9 +46,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   } = useAuthenticatedAppData(initialData);
   const { navigate, screen } = useScreenNavigation();
   const detailEntry = findDetailEntry(screen, libraryModel);
-  const catalogEntry = screen.kind === "catalog"
-    ? findCatalogEntry(screen.result, libraryModel.library)
-    : undefined;
+  const catalogResult = screen.kind === "catalog" ? screen.result
+    : screen.kind === "season" && screen.target.kind === "catalog" ? screen.target.result : undefined;
+  const catalogEntry = catalogResult ? findCatalogEntry(catalogResult, libraryModel.library) : undefined;
 
   useEffect(() => {
     const redirect = appRedirect({
@@ -91,11 +91,11 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     );
   }
 
-  const detailMediaType = screen.kind === "detail"
-    ? detailEntry?.item.classification.effective || screen.mediaType
-    : screen.kind === "catalog"
-      ? screen.result.context_category || screen.result.classification?.automatic || screen.result.media_type
-      : "";
+  const detailMediaType = catalogResult
+    ? catalogResult.context_category || catalogResult.classification?.automatic || catalogResult.media_type
+    : screen.kind === "detail"
+      ? detailEntry?.item.classification.effective || screen.mediaType
+      : screen.kind === "season" ? detailEntry?.item.classification.effective || "tv" : "";
   const activeSearchMediaType = screen.kind === "category"
     ? screen.mediaType
     : screen.kind === "search"
