@@ -13,7 +13,7 @@ import type { SearchResult } from "../../types/media";
 import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
 
 // The work, its records and its structure are all read by the work's ID, so they load together.
-export function useLibraryDetailData(mediaId: number, initialSeason: string | undefined, activityOpen: boolean) {
+export function useLibraryDetailData(mediaId: number, requestedGroup: string | undefined, activityOpen: boolean) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   // Reading the work fetches its details once they are due, days apart; until then coming back to the work
@@ -33,7 +33,7 @@ export function useLibraryDetailData(mediaId: number, initialSeason: string | un
     queryFn: ({ signal }) => listMediaEvents(mediaId, 100, signal),
     enabled: activityOpen
   });
-  const structureData = useLibraryDetailStructure(mediaId, itemQuery.data, initialSeason);
+  const structureData = useLibraryDetailStructure(mediaId, itemQuery.data, requestedGroup);
   // Reading the work fetched its details again, so the records and structure fetched alongside may predate them.
   const refreshed = itemQuery.data?.refreshed === true;
   useEffect(() => {

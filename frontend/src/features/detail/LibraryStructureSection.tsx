@@ -1,19 +1,11 @@
 import { StructureSkeleton } from "./DetailSkeleton";
-import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { listEpisodeWatches } from "../../api/library";
-import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { ActionButton, LoadingSpinner, Notice } from "../../components/ui";
 import { getSeasonTrackingSummary, sortRecords } from "../../lib/librarySelectors";
-import { queryKeys } from "../../lib/queryKeys";
-import type { MediaItem, MediaStructure, StructureItem, TrackingRecord } from "../../types/library";
+import type { MediaItem, MediaStructure, TrackingRecord } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { EpisodeWatchDialog, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
 import { RelatedMediaRail } from "./MediaOverview";
 import { EpisodeRow, SeasonRail, StructureItemRow } from "./StructureContent";
 import { cx } from "../../lib/cx";
@@ -27,11 +19,7 @@ export function LibraryStructureSection({
   onOpenRelated,
   onOpenSeason,
   preferences,
-  seasonDetail,
-  seasonNumber,
   seasonTrackings,
-  selectedGroup,
-  seriesRecordId,
   structure
 }: {
   error?: string;
@@ -41,35 +29,14 @@ export function LibraryStructureSection({
   onOpenRelated: (work: ItemSummary) => void;
   onOpenSeason: (season: string) => void;
   preferences: UserPreferences;
-  seasonDetail: boolean;
-  seasonNumber: number | null;
   seasonTrackings: TrackingRecord[];
-  selectedGroup: string;
-  // Episode watches belong to the series record the season records sit under.
-  seriesRecordId: number | null;
   structure?: MediaStructure;
 }) {
-  const { showToast } = useToast();
   const [visibleCount, setVisibleCount] = useState(24);
-  const [selectedEpisode, setSelectedEpisode] = useState<StructureItem | null>(null);
-  const canTrackEpisodes =
-    seasonDetail &&
-    seasonNumber !== null &&
-    seasonNumber > 0 &&
-    seriesRecordId !== null &&
-    structure?.kind === "episodes" &&
-    structure.selected_group === selectedGroup;
-  const episodeWatchesQuery = useQuery({
-    queryKey: queryKeys.library.episodeWatches(item.id, seasonNumber ?? undefined),
-    queryFn: ({ signal }) => listEpisodeWatches(item.id, seasonNumber!, signal),
-    enabled: canTrackEpisodes
-  });
-
-  useEffect(() => setVisibleCount(24), [selectedGroup, structure?.items.length]);
-  useEffect(() => setSelectedEpisode(null), [seasonNumber]);
+  useEffect(() => setVisibleCount(24), [structure?.selected_group, structure?.items.length]);
 
   if (loading && !structure)
-    return <StructureSkeleton mediaType={item.media_type} rows={4} seasonDetail={seasonDetail} />;
+    return <StructureSkeleton mediaType={item.media_type} rows={4} />;
   if (error && !structure)
     return (
       <section className={structureStyles.section}>
@@ -78,7 +45,7 @@ export function LibraryStructureSection({
     );
   if (!structure || (!structure.groups.length && !structure.items.length && !structure.related.length)) return null;
 
-  if (item.media_type === "tv" && structure.groups.length > 0 && !seasonDetail) {
+  if (item.media_type === "tv" && structure.groups.length > 0) {
     return (
       <section className={structureStyles.section}>
         <SeasonRail
@@ -118,60 +85,11 @@ export function LibraryStructureSection({
                 {fetching && <LoadingSpinner className={structureStyles.loadingIcon} label="작품 구성 갱신 중" />}
               </h2>
             </div>
-            {canTrackEpisodes && episodeWatchesQuery.error && (
-              <Notice state="error">
-                {episodeWatchesQuery.error.message}
-                <ActionButton onClick={() => episodeWatchesQuery.refetch()}>다시 시도</ActionButton>
-              </Notice>
-            )}
             {!!visibleItems.length && (
               <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
                 {visibleItems.map((structureItem) => {
-                  const watches =
-                    structureItem.number === null
-                      ? []
-                      : (episodeWatchesQuery.data ?? []).filter(
-                          (watch) => watch.episode_number === structureItem.number
-                        );
-                  const lastWatch = watches[0];
                   const Row = structure.kind === "episodes" ? EpisodeRow : StructureItemRow;
-                  return (
-                    <Row
-                      actions={
-                        canTrackEpisodes &&
-                        structureItem.number !== null &&
-                        structureItem.number > 0 && (
-                          // One button opens the episode's tracking, where a watch is added (now by default) or
-                          // given a date. Whether it was watched shows in the line under its synopsis.
-                          <IconButton
-                            className={structureStyles.iconButton}
-                            disabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError}
-                            label={`${structureItem.title} 에피소드 추적`}
-                            onClick={() => setSelectedEpisode(structureItem)}
-                            title="에피소드 추적"
-                          >
-                            <FontAwesomeIcon icon={faCalendarDays} />
-                          </IconButton>
-                        )
-                      }
-                      item={structureItem}
-                      key={structureItem.id}
-                      preferences={preferences}
-                    >
-                      {lastWatch && (
-                        <button
-                          className={structureStyles.episodeWatchSummary}
-                          onClick={() => setSelectedEpisode(structureItem)}
-                          type="button"
-                        >
-                          <OverflowText focusParent tooltip={`최근 ${formatEpisodeWatchTime(lastWatch, preferences)}${watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}`}>
-                            최근 {formatEpisodeWatchTime(lastWatch, preferences)}
-                            {watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}
-                          </OverflowText>
-                        </button>
-                      )}
-                    </Row>
-                  );
+                  return <Row item={structureItem} key={structureItem.id} preferences={preferences} />;
                 })}
               </div>
             )}
@@ -192,20 +110,6 @@ export function LibraryStructureSection({
           />
         )}
       </section>
-      <DialogPresence>{selectedEpisode && seasonNumber !== null && seriesRecordId !== null && (
-        <EpisodeWatchDialog
-          entryId={seriesRecordId}
-          episode={selectedEpisode}
-          error={episodeWatchesQuery.error?.message}
-          loading={episodeWatchesQuery.isLoading}
-          preferences={preferences}
-          seasonNumber={seasonNumber}
-          watches={(episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === selectedEpisode.number)}
-          onClose={() => setSelectedEpisode(null)}
-          onDeleted={() => showToast("에피소드 시청 기록을 삭제했습니다")}
-          onSaved={() => showToast("에피소드 시청 기록을 추가했습니다")}
-        />
-      )}</DialogPresence>
     </>
   );
 }
