@@ -7,7 +7,13 @@ import type { BoardWork, CellRecord, CollageSettings } from "./collageModel";
 import { renderCollage, saveImage } from "./collageImage";
 import styles from "./tools.module.css";
 
-type Rendered = { blob: Blob; url: string } | { error: string } | null;
+type RenderResult = { blob: Blob; url: string } | { error: string };
+type Rendered = {
+  cells: Array<BoardWork | null>;
+  records: Map<string, CellRecord>;
+  settings: CollageSettings;
+  result: RenderResult;
+};
 
 function imageFilename(now: Date, type: string) {
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -24,7 +30,9 @@ export function CollageExportDialog({ cells, onClose, records, settings }: {
   records: Map<string, CellRecord>;
   settings: CollageSettings;
 }) {
-  const [rendered, setRendered] = useState<Rendered>(null);
+  const [rendered, setRendered] = useState<Rendered | null>(null);
+  // Library updates can change captions while this dialog is open. Never save the previous image during a redraw.
+  const result = rendered?.cells === cells && rendered.records === records && rendered.settings === settings ? rendered.result : null;
   useEffect(() => {
     let cancelled = false;
     let url = "";
@@ -32,10 +40,10 @@ export function CollageExportDialog({ cells, onClose, records, settings }: {
       .then((blob) => {
         if (cancelled) return;
         url = URL.createObjectURL(blob);
-        setRendered({ blob, url });
+        setRendered({ cells, records, settings, result: { blob, url } });
       })
       .catch((error: unknown) => {
-        if (!cancelled) setRendered({ error: error instanceof Error ? error.message : "이미지를 만들지 못했습니다" });
+        if (!cancelled) setRendered({ cells, records, settings, result: { error: error instanceof Error ? error.message : "이미지를 만들지 못했습니다" } });
       });
     return () => {
       cancelled = true;
@@ -46,13 +54,13 @@ export function CollageExportDialog({ cells, onClose, records, settings }: {
   return (
     <DialogFrame className={styles.exportDialog} onClose={onClose} title="이미지 만들기">
       <div className={styles.exportPreview}>
-        {!rendered ? <LoadingState label="이미지를 만드는 중입니다" />
-          : "error" in rendered ? <Notice state="error">{rendered.error}</Notice>
-            : <img alt="만든 콜라주 이미지" src={rendered.url} />}
+        {!result ? <LoadingState label="이미지를 만드는 중입니다" />
+          : "error" in result ? <Notice state="error">{result.error}</Notice>
+            : <img alt="만든 콜라주 이미지" src={result.url} />}
       </div>
       <DialogActions>
         <ActionButton data-dialog-close>닫기</ActionButton>
-        <ActionButton disabled={!rendered || "error" in rendered} onClick={() => { if (rendered && "blob" in rendered) void saveImage(rendered.blob, imageFilename(new Date(), rendered.blob.type)); }} variant="primary">저장</ActionButton>
+        <ActionButton disabled={!result || "error" in result} onClick={() => { if (result && "blob" in result) void saveImage(result.blob, imageFilename(new Date(), result.blob.type)); }} variant="primary">저장</ActionButton>
       </DialogActions>
     </DialogFrame>
   );

@@ -3,10 +3,10 @@ import { afterEach, describe, expect, test } from "vitest";
 import { loadCollageDraft, saveCollageDraft } from "../src/features/tools/collageDraft";
 import { collageLayout, exportScale, textColorOn, wrapTitle } from "../src/features/tools/collageImage";
 import {
-  type BoardWork, boardWorkFromLibrary, boardWorkFromSearch, cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, libraryShelfGroups, listShelfGroup, placeWork, swapCells
+  type BoardWork, cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, libraryShelfGroups, listShelfGroup, placeWork, swapCells
 } from "../src/features/tools/collageModel";
 import type { MediaListItem } from "../src/types/lists";
-import { libraryItem, libraryRecord, searchResult } from "./factories";
+import { libraryRecord } from "./factories";
 
 const work = (key: string): BoardWork => ({ key, title: key, posterUrl: "" });
 
@@ -41,12 +41,6 @@ describe("콜라주 판", () => {
     cells[0] = work("harbor");
     cells[1] = work("lantern");
     expect(placeWork(cells, 1, work("harbor")).slice(0, 2).map((cell) => cell?.key ?? null)).toEqual([null, "harbor"]);
-  });
-
-  test("라이브러리 작품과 같은 작품의 검색 결과 → 같은 작품", () => {
-    const source = { provider: "anilist", id: "77", url: "" };
-    expect(boardWorkFromLibrary(libraryItem({ media_type: "anime", source })).key)
-      .toBe(boardWorkFromSearch(searchResult({ media_type: "anime", source })).key);
   });
 
   test("종류별 묶음 → 그 종류만, 평점 순은 점수 없는 작품을 뒤로", () => {
@@ -89,6 +83,20 @@ describe("작품 목록", () => {
 
   test("종류별과 제목 검색", () => {
     expect(summary(libraryShelfGroups(library, "type", "score", "항구"))).toEqual([["애니메이션", ["밤의 항구"]]]);
+  });
+
+  test("여러 감상 기록이 있는 작품 → 최신 기록의 상태와 점수로 한 번만 표시", () => {
+    const item = library[0].item;
+    const rows = [
+      libraryRecord({ item, status: "completed", score: 10, updated_at: "2026-01-01T00:00:00Z" }),
+      libraryRecord({ item, status: "in_progress", score: 5, updated_at: "2026-03-01T00:00:00Z" }),
+      libraryRecord({ item, status: "completed", score: 9, updated_at: "2026-02-01T00:00:00Z" }),
+      libraryRecord({ item: library[2].item, status: "in_progress", score: 7 })
+    ];
+    expect(summary(libraryShelfGroups(rows, "status", "score", ""))).toEqual([
+      ["진행 중", ["등대지기", "새벽 정류장"]]
+    ]);
+    expect(libraryShelfGroups(rows, "type", "recent", "").flatMap((group) => group.works)).toHaveLength(2);
   });
 
   test("칸의 기록 → 라이브러리 카드 문구와 마지막 점수, 진행 중은 상태를 앞에, 같은 작품은 최근 기록", () => {
@@ -179,5 +187,16 @@ describe("만들던 판 보관", () => {
   test("깨진 기록 → 빈 판", () => {
     sessionStorage.setItem("plot-collage-draft", "{");
     expect(loadCollageDraft().cells.every((cell) => cell === null)).toBe(true);
+  });
+
+  test.each([
+    { columns: 0 }, { columns: 11 }, { rows: 1.5 }, { rows: -1 },
+    { gap: -1 }, { gap: 41 }, { padding: 81 }, { padding: 3 },
+    { background: "red" }, { background: "#fff" }, { heading: "가".repeat(61) },
+    { headingAlign: "justify" }
+  ])("허용 범위를 벗어난 설정 %j → 해당 항목만 기본값으로 복구", (invalid) => {
+    const cells = placeWork(emptyCollageCells(), 0, work("보관할 작품"));
+    sessionStorage.setItem("plot-collage-draft", JSON.stringify({ settings: { ...invalid, titles: "record" }, cells }));
+    expect(loadCollageDraft()).toEqual({ settings: { ...defaultCollageSettings, titles: "record" }, cells });
   });
 });

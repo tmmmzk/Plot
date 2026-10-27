@@ -120,9 +120,8 @@
   overscroll-behavior: contain;
 }
 
-/* App poster cards, three to a row in the narrow panel; the loading grid stands in for them. */
-.shelfGrid,
-.shelfSkeleton > div {
+/* App poster cards, three to a row in the narrow panel. */
+.shelfGrid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px 10px;
 }
@@ -148,11 +147,6 @@
   color: var(--text-inverse);
   font-size: 22px;
   filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.5));
-}
-
-.shelfSearch {
-  justify-self: start;
-  margin-top: 16px;
 }
 
 /* The board, scaled down as a whole to fit what is left of the screen. */

@@ -89,10 +89,6 @@ export const queryKeys = {
   },
   security: ["security"] as const,
   managedUsers: ["managed-users"] as const,
-  tools: {
-    search: (query: string, mediaType: string, sources: UserPreferences["search_sources"]) =>
-      ["search", "tools", query, mediaType, sources] as const
-  },
   stats: {
     all: ["stats"] as const,
     activity: ["stats", "activity"] as const,

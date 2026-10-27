@@ -8,7 +8,6 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Description, FormField, FormFieldGroup, PageHeading, PageScreen, SegmentedControl, Select, Slider, TextInput } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import type { LibraryRecord } from "../../types/library";
-import type { UserPreferences } from "../../types/preferences";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { CellPoster, CollageBoard } from "./CollageBoard";
 import { CollageExportDialog } from "./CollageExportDialog";
@@ -29,7 +28,7 @@ type RangeKey = Exclude<keyof typeof collageRanges, "grid">;
 
 const gridSizes = Array.from({ length: collageRanges.grid.max - collageRanges.grid.min + 1 }, (_, index) => collageRanges.grid.min + index);
 
-export function CollageScreen({ library, loadingLibrary, preferences }: { library: LibraryRecord[]; loadingLibrary: boolean; preferences: UserPreferences }) {
+export function CollageScreen({ library, loadingLibrary }: { library: LibraryRecord[]; loadingLibrary: boolean }) {
   const { showToast } = useToast();
   const [draft] = useState(loadCollageDraft);
   const [settings, setSettings] = useState<CollageSettings>(draft.settings);
@@ -87,13 +86,14 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
     setDragging(null);
     const from = active.data.current as DragData | undefined;
     if (!from?.work || !over) return;
+    const { index, work } = from;
     if (over.id === shelfDropId) {
-      if (from.index !== undefined) setCells((current) => clearCell(current, from.index!));
+      if (index !== undefined) setCells((current) => clearCell(current, index));
       return;
     }
     const to = (over.data.current as { index?: number } | undefined)?.index;
-    if (to === undefined || to === from.index) return;
-    setCells((current) => from.index !== undefined ? swapCells(current, from.index, to) : placeWork(current, to, from.work!));
+    if (to === undefined || to === index) return;
+    setCells((current) => index !== undefined ? swapCells(current, index, to) : placeWork(current, to, work));
   };
 
   return (
@@ -118,7 +118,6 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
             onFill={fill}
             onToggle={toggle}
             placedKeys={placedKeys}
-            preferences={preferences}
           />
           <CollageBoard
             cells={visibleCells}

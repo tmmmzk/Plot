@@ -1,13 +1,23 @@
 import {
-  type BoardWork, type CollageCells, type CollageSettings, collageTitleOptions, defaultCollageSettings, emptyCollageCells, headingAlignOptions
+  type BoardWork, type CollageCells, type CollageSettings, collageRanges, collageTitleOptions, defaultCollageSettings, emptyCollageCells, headingAlignOptions
 } from "./collageModel";
 
 const draftKey = "plot-collage-draft";
-const choices: Partial<Record<keyof CollageSettings, readonly string[]>> = { titles: collageTitleOptions, headingAlign: headingAlignOptions };
-
 function validSetting(key: keyof CollageSettings, value: unknown) {
-  if (typeof value !== typeof defaultCollageSettings[key]) return false;
-  return !choices[key] || choices[key].includes(value as string);
+  switch (key) {
+    case "columns":
+    case "rows":
+    case "gap":
+    case "padding": {
+      const range = collageRanges[key === "columns" || key === "rows" ? "grid" : key];
+      return typeof value === "number" && Number.isInteger(value)
+        && value >= range.min && value <= range.max && (value - range.min) % range.step === 0;
+    }
+    case "background": return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+    case "heading": return typeof value === "string" && value.length <= 60;
+    case "titles": return collageTitleOptions.some((option) => option === value);
+    case "headingAlign": return headingAlignOptions.some((option) => option === value);
+  }
 }
 
 /** The board in progress, kept for the tab so leaving the screen or reloading it does not lose the work. */

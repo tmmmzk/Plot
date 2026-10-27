@@ -2,9 +2,8 @@ import { getPosterSummaryText } from "../../lib/librarySelectors";
 import { getStatusLabel, mediaTypes, statusOrder, workKey } from "../../lib/mediaDefinitions";
 import type { LibraryItem, LibraryRecord } from "../../types/library";
 import type { MediaList, MediaListItem } from "../../types/lists";
-import type { SearchResult } from "../../types/media";
 
-/** A work placed on a board: only what the image draws, so a search result needs no saving. */
+/** A work placed on a board: only its identity and the fields the image draws. */
 export type BoardWork = { key: string; title: string; posterUrl: string };
 
 /** What a cell shows under its poster: nothing, the title, or the title over the record, as a library card has them. */
@@ -47,13 +46,12 @@ export type CellRecord = { summary: string; score: number | null };
 
 /**
  * Each library work's record by work, the most recently updated when a work has several. A cell looks its work up
- * here when it is drawn, so a work placed from a list or a search shows the record too, and an edit shows at once.
+ * here when it is drawn, so a work placed from a list shows the record too, and an edit shows at once.
  */
 export function cellRecords(library: LibraryRecord[]) {
   const records = new Map<string, CellRecord>();
-  for (const row of sortLibrary(library, "recent")) {
+  for (const row of latestLibraryRecords(library)) {
     const key = workKey(row.item);
-    if (records.has(key)) continue;
     const summary = [row.status === "in_progress" && row.progress.value > 0 && getStatusLabel(row.status), getPosterSummaryText(row, undefined, { includeScore: false })].filter(Boolean).join(" · ");
     records.set(key, { summary, score: row.last_score });
   }
@@ -72,14 +70,6 @@ export function boardWorkFromLibrary(item: LibraryItem | MediaListItem): BoardWo
     key: workKey(item),
     title: item.title,
     posterUrl: item.images.poster.url
-  };
-}
-
-export function boardWorkFromSearch(result: SearchResult): BoardWork {
-  return {
-    key: workKey(result),
-    title: result.title,
-    posterUrl: result.images.poster.url
   };
 }
 
@@ -130,6 +120,17 @@ export type ShelfSort = "score" | "recent";
 export type ShelfGrouping = "status" | "type";
 export type ShelfGroup = { key: string; label: string; works: BoardWork[] };
 
+/** Use the same current record for a work's shelf group, sorting, and board caption. */
+function latestLibraryRecords(library: LibraryRecord[]) {
+  const latest = new Map<string, LibraryRecord>();
+  for (const row of library) {
+    const key = workKey(row.item);
+    const previous = latest.get(key);
+    if (!previous || row.updated_at > previous.updated_at) latest.set(key, row);
+  }
+  return [...latest.values()];
+}
+
 function sortLibrary(library: LibraryRecord[], sort: ShelfSort) {
   const score = (row: LibraryRecord) => row.score ?? row.last_score;
   return [...library].sort((a, b) => sort === "score"
@@ -145,7 +146,7 @@ function titleMatcher(query: string) {
 /** The library split by status or by type, in the order the library screens use, leaving out empty groups. */
 export function libraryShelfGroups(library: LibraryRecord[], grouping: ShelfGrouping, sort: ShelfSort, query: string): ShelfGroup[] {
   const matches = titleMatcher(query);
-  const rows = sortLibrary(library, sort).filter((row) => matches(row.item));
+  const rows = sortLibrary(latestLibraryRecords(library), sort).filter((row) => matches(row.item));
   const groups = grouping === "status"
     ? statusOrder.map((status) => ({ key: status, label: getStatusLabel(status), rows: rows.filter((row) => row.status === status) }))
     : mediaTypes.map((type) => ({ key: type.value, label: type.label, rows: rows.filter((row) => row.item.classification.effective === type.value) }));
