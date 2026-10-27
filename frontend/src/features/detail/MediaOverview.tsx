@@ -29,6 +29,7 @@ export function MediaHero({
   backdrop,
   description,
   genres,
+  headingContent,
   onReadMore,
   originalTitle,
   posterUrl,
@@ -40,6 +41,7 @@ export function MediaHero({
   backdrop: { url: string; focusX?: number; focusY?: number };
   description: string;
   genres: string[];
+  headingContent?: ReactNode;
   onReadMore: () => void;
   originalTitle: string | null;
   posterUrl: string;
@@ -82,6 +84,7 @@ export function MediaHero({
           <div className={heroStyles.heading}>
             <h1>{title}</h1>
             {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}
+            {headingContent}
           </div>
           {!!genres.length && (
             <div className={cx(heroStyles.genreList, genreStyle ? heroStyles.hasPointColor : "")} style={genreStyle}>

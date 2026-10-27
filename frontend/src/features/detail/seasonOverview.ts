@@ -4,18 +4,21 @@ import type { MediaStructure } from "../../types/library";
 
 type Group = MediaStructure["groups"][number];
 
-// A season's facts are shown as a catalog of the season.
+export function seasonNumberLabel(number: string | number) {
+  return `시즌 ${number}`;
+}
+
+// The work keeps its title; the season's number and provider name are presented separately.
 export function seasonOverview(
   title: string,
   posterUrl: string,
   catalog: Catalog,
-  number: string | number,
   group?: Group
 ) {
   const overview = catalog.overview;
   const released = group?.released_at;
   return {
-    title: `${title} · ${group?.title || `시즌 ${number}`}`,
+    title,
     posterUrl: group?.poster_url || posterUrl,
     year: released && released.precision !== "text" ? Number(released.value.slice(0, 4)) : null,
     total: group?.item_count ?? null,

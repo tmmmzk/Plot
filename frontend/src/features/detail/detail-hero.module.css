@@ -96,7 +96,9 @@
 
 .heading {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
+  width: 100%;
   min-width: 0;
 }
 

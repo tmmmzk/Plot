@@ -33,6 +33,7 @@ export function LibraryDetailContent({
   artworkEditable = true,
   artworkPointColor,
   backAction,
+  headingContent,
   children,
   createDisabled,
   createWhenEmpty = false,
@@ -50,6 +51,7 @@ export function LibraryDetailContent({
   artworkEditable?: boolean;
   artworkPointColor?: string;
   backAction?: ReactNode;
+  headingContent?: ReactNode;
   children: ReactNode;
   createDisabled: boolean;
   createWhenEmpty?: boolean;
@@ -136,6 +138,7 @@ export function LibraryDetailContent({
         backdrop={{ url: item.images.backdrop.url, focusX: item.images.backdrop.focus.x, focusY: item.images.backdrop.focus.y }}
         description={displayItem.catalog.overview?.description ?? ""}
         genres={displayItem.catalog.overview?.genres ?? []}
+        headingContent={headingContent}
         originalTitle={item.original_title}
         posterUrl={displayItem.images.poster.url}
         scoreSummary={

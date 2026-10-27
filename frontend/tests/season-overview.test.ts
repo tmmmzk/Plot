@@ -25,18 +25,18 @@ const seasonTwo: StructureGroup = {
 };
 
 describe("시즌 개요", () => {
-  test("시즌 정보 → 제목/연도/회차 수/포스터는 시즌 것", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, 2, seasonTwo);
-    expect(season).toMatchObject({ title: "드라마 시리즈 · 두 번째 시즌", year: 2026, total: 8, posterUrl: "/season-2.jpg" });
+  test("시즌 정보 → 작품 제목을 유지하고 연도/회차 수/포스터는 시즌 것", () => {
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, seasonTwo);
+    expect(season).toMatchObject({ title: "드라마 시리즈", year: 2026, total: 8, posterUrl: "/season-2.jpg" });
   });
 
   test("시즌 정보 → 줄거리/평점은 시즌 것, 장르는 시리즈 것", () => {
-    const { overview } = seasonOverview("드라마 시리즈", "/series.jpg", series, 2, seasonTwo).catalog;
+    const { overview } = seasonOverview("드라마 시리즈", "/series.jpg", series, seasonTwo).catalog;
     expect(overview).toEqual({ description: "시즌 줄거리", genres: ["드라마"], rating: { value: 7.5, scale: 10 }, source_material: null });
   });
 
   test("시즌 정보 → 방영 정보는 시즌 것, 언어/형식/방송 분기는 비움", () => {
-    const { screen } = seasonOverview("드라마 시리즈", "/series.jpg", series, 2, seasonTwo).catalog;
+    const { screen } = seasonOverview("드라마 시리즈", "/series.jpg", series, seasonTwo).catalog;
     expect(screen).toEqual({
       runtime: seasonTwo.runtime, original_language: null, format: null, broadcast_season: null,
       status: { code: "finished", source_text: "finished" }, episode_count: 8,
@@ -45,13 +45,13 @@ describe("시즌 개요", () => {
   });
 
   test("시즌 → 시리즈의 제작진/회사 비움", () => {
-    const { contributors } = seasonOverview("드라마 시리즈", "/series.jpg", series, 2, seasonTwo).catalog;
+    const { contributors } = seasonOverview("드라마 시리즈", "/series.jpg", series, seasonTwo).catalog;
     expect(contributors).toEqual(emptyContributors("unavailable"));
   });
 
-  test("시즌 정보 없음 → 시즌 번호 제목, 시리즈 포스터, 나머지 비움", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, 2);
-    expect(season).toMatchObject({ title: "드라마 시리즈 · 시즌 2", year: null, total: null, posterUrl: "/series.jpg" });
+  test("시즌 정보 없음 → 작품 제목과 포스터 유지, 시즌 사실 비움", () => {
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", series);
+    expect(season).toMatchObject({ title: "드라마 시리즈", year: null, total: null, posterUrl: "/series.jpg" });
     expect(season.catalog.overview).toMatchObject({ description: null, rating: null });
     expect(season.catalog.screen).toMatchObject({ released_at: null, status: null, runtime: null });
   });

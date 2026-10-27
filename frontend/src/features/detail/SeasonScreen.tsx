@@ -11,6 +11,7 @@ import { CatalogDetailContent } from "./CatalogDetailContent";
 import { CatalogStructureSection } from "./CatalogStructureSection";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { LibraryDetailContent } from "./LibraryDetailContent";
+import { SeasonNavigation } from "./SeasonNavigation";
 import { SeasonEpisodesSection } from "./SeasonEpisodesSection";
 import { createCatalogSeasonModel, createLibrarySeasonModel } from "./seasonModels";
 import { useCatalogDetailData, useLibraryDetailData } from "./useDetailData";
@@ -21,6 +22,7 @@ type SeasonScreenProps = {
   library: LibraryRecord[];
   preferences: UserPreferences;
   onBack: () => void;
+  onSeasonChanged: (season: string) => void;
   onOpenCatalog: (result: SearchResult) => void;
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   onRemoved: () => void;
@@ -36,12 +38,12 @@ function SeasonBackButton({ onBack }: { onBack: () => void }) {
   return <ActionButton onClick={onBack} size="large"><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton>;
 }
 
-function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, preferences, season }: Omit<SeasonScreenProps, "target"> & { mediaId: number }) {
+function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, onSeasonChanged, preferences, season }: Omit<SeasonScreenProps, "target"> & { mediaId: number }) {
   const [activityOpen, setActivityOpen] = useState(false);
   const data = useLibraryDetailData(mediaId, season, activityOpen);
   const { baseQuery, eventsQuery, groupQuery, itemQuery, requestedQuery, selectedGroup, structure, trackingsQuery } = data;
   const item = itemQuery.data;
-  if (itemQuery.isLoading || trackingsQuery.isLoading) return <DetailSkeleton />;
+  if (itemQuery.isLoading || trackingsQuery.isLoading) return <DetailSkeleton season />;
   if (itemQuery.error || !item) {
     return <PageScreen><Notice state="error">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice></PageScreen>;
   }
@@ -55,7 +57,7 @@ function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, prefer
         </PageScreen>
       );
     }
-    return <DetailSkeleton />;
+    return <DetailSkeleton season />;
   }
   if (requestedQuery.data.selected_group !== selectedGroup) {
     return (
@@ -71,6 +73,7 @@ function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, prefer
     <LibraryDetailContent
       activityOpen={activityOpen} onActivityOpenChange={setActivityOpen}
       artworkEditable={false} backAction={<SeasonBackButton onBack={onBack} />}
+      headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season} />}
       createDisabled={false} createWhenEmpty data={data} item={item} model={model}
       metadataLoading={baseQuery.isLoading && !structure?.groups.some((group) => group.id === selectedGroup)}
       onOpenCatalog={onOpenCatalog} onRemoved={onRemoved} preferences={preferences}
@@ -87,12 +90,13 @@ function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, prefer
   );
 }
 
-function CatalogSeasonScreen({ library, onBack, onOpenCatalog, onOpenDetail, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
+function CatalogSeasonScreen({ library, onBack, onOpenCatalog, onOpenDetail, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
   const { detailQuery, structureQuery } = useCatalogDetailData(result, season);
   const model = createCatalogSeasonModel({ detail: detailQuery.data, library, preferences, result, structure: structureQuery.data, season });
-  if (detailQuery.isLoading) return <DetailSkeleton variant="catalog" />;
+  if (detailQuery.isLoading) return <DetailSkeleton variant="catalog" season />;
   return (
     <CatalogDetailContent addLabel="시리즈 추가" backAction={<SeasonBackButton onBack={onBack} />}
+      headingContent={<SeasonNavigation groups={structureQuery.data?.groups ?? []} onChange={onSeasonChanged} season={season} />}
       error={detailQuery.error?.message} model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail}
       preferences={preferences} result={result}
     >

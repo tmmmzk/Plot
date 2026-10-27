@@ -15,7 +15,7 @@ test("watching an episode updates the work and home screens that were already lo
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
 
   await card(3).click();
-  await expect(page.getByRole("heading", { name: `${works.seasons} · 시즌 1`, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: works.seasons, level: 1 })).toBeVisible();
   const watched = page.waitForResponse((response) =>
     response.request().method() === "POST" && response.url().includes("/episode-watches"));
   await page.getByRole("button", { name: "에피소드 4 에피소드 추적" }).click();
@@ -39,18 +39,21 @@ for (const season of [1, 2]) {
     const entry = await api.entry(works.seasons);
     const workPath = `/tv/${encodeURIComponent(entry.item.slug)}`;
     const seasonPath = `${workPath}/season/${season}`;
-    const heading = page.getByRole("heading", { name: `${works.seasons} · 시즌 ${season}`, level: 1 });
+    const heading = page.getByRole("heading", { name: works.seasons, level: 1 });
     await page.goto(seasonPath);
     await expect(heading).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "시즌 선택" })).toHaveValue(String(season));
     await expect(page.getByRole("heading", { name: "에피소드", exact: true })).toBeVisible();
     // This reload checks URL restoration, independently of the cache flow above.
     await page.reload();
     await expect(heading).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "시즌 선택" })).toHaveValue(String(season));
     await page.getByRole("button", { name: "시즌 목록", exact: true }).click();
     await expect(page).toHaveURL(workPath);
     await expect(page.getByRole("region", { name: "시즌", exact: true })).toBeVisible();
     await page.goBack();
     await expect(heading).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "시즌 선택" })).toHaveValue(String(season));
     await page.goForward();
     await expect(page.getByRole("heading", { name: works.seasons, level: 1 })).toBeVisible();
   });
@@ -60,5 +63,5 @@ test("an old season record link opens the season page at its canonical address",
   const entry = await api.entry(works.seasons, { season: 1 });
   await page.goto(`/library/entry/${entry.id}`);
   await expect(page).toHaveURL(`/tv/${encodeURIComponent(entry.item.slug)}/season/1`);
-  await expect(page.getByRole("heading", { name: `${works.seasons} · 시즌 1`, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: works.seasons, level: 1 })).toBeVisible();
 });

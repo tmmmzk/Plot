@@ -13,7 +13,7 @@ export function createLibrarySeasonModel({ item, records, events, structure, sea
 }): ReturnType<typeof createLibraryDetailModel> {
   const number = Number(season);
   const group = structure?.groups.find((group) => group.id === season);
-  const overview = seasonOverview(item.title, item.images.poster.url, item.catalog, number, group);
+  const overview = seasonOverview(item.title, item.images.poster.url, item.catalog, group);
   const displayItem: MediaItem = {
     ...item,
     catalog: overview.catalog,
@@ -28,7 +28,7 @@ export function createLibrarySeasonModel({ item, records, events, structure, sea
     media_type: item.media_type,
     provider: item.source.provider,
     release_year: displayItem.release_year,
-    season_title: group?.title || `시즌 ${number}`,
+    season_title: group?.title,
     title: displayItem.title,
     total: overview.total
   };
@@ -52,12 +52,12 @@ export function createCatalogSeasonModel({ season, structure, ...input }: Parame
 }) {
   const base = createCatalogDetailModel(input);
   const group = structure?.groups.find((group) => group.id === season);
-  const overview = seasonOverview(input.result.title, input.result.images.poster.url, base.enrichedResult.catalog, season, group);
+  const overview = seasonOverview(input.result.title, input.result.images.poster.url, base.enrichedResult.catalog, group);
   return {
     ...base,
     displayCatalog: overview.catalog,
     displayTitle: overview.title,
     posterUrl: overview.posterUrl,
-    rows: getCatalogDetailRows({ ...base.enrichedResult, catalog: overview.catalog, release_year: overview.year, total: overview.total }, input.preferences)
+    rows: getCatalogDetailRows({ ...base.enrichedResult, catalog: overview.catalog, release_year: overview.year, total: overview.total, season_title: group?.title }, input.preferences)
   };
 }

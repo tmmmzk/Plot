@@ -29,6 +29,7 @@ export function CatalogDetailContent({
   addLabel = "추가",
   artworkPointColor,
   backAction,
+  headingContent,
   children,
   error,
   model,
@@ -41,6 +42,7 @@ export function CatalogDetailContent({
   addLabel?: string;
   artworkPointColor?: string;
   backAction?: ReactNode;
+  headingContent?: ReactNode;
   children: (openRelated: (work: ItemSummary) => void) => ReactNode;
   error?: string;
   model: ReturnType<typeof createCatalogDetailModel>;
@@ -90,6 +92,7 @@ export function CatalogDetailContent({
         backdrop={{ url: enrichedResult.images.backdrop.url }}
         description={displayCatalog.overview?.description ?? ""}
         genres={displayCatalog.overview?.genres ?? []}
+        headingContent={headingContent}
         originalTitle={enrichedResult.original_title}
         posterUrl={posterUrl}
         scoreSummary={(

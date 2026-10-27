@@ -46,8 +46,8 @@ function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] 
   return ["러닝타임", `${runtime.scope === "episode" ? "회당 " : ""}${runtime.minutes}분`];
 }
 
-export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
-  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
+export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog; season_title?: string }, preferences: UserPreferences) {
+  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, season_title: result.season_title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
 }
 
 function releaseDate(date: PartialDate | null | undefined, year: number | null, preferences: UserPreferences) {
@@ -109,7 +109,7 @@ export function getDetailRows(item: DetailRowsSource, preferences: UserPreferenc
     const source = overview?.source_material;
     rows = [
       ["방영 시작일", releaseDate(screen?.released_at, item.release_year, preferences)], ["방영 종료일", formatPartialDate(screen?.ended_at, preferences)],
-      ["시즌", item.season_title || (season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : "")],
+      [item.season_title ? "시즌 이름" : "시즌", item.season_title || (season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : "")],
       ["방영 상태", getReleaseStatusLabel(screen?.status, "broadcast")], formatRow(screen?.format), ["원작", source ? sourceLabels[source] ?? source : ""],
       ["에피소드", screen?.episode_count != null ? `${screen.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
       runtimeRow(screen), ["스튜디오", companiesWith(contributors, ["animation_studio"])],

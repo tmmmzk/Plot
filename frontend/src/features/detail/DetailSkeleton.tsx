@@ -1,3 +1,4 @@
+import { SeasonNavigationSkeleton } from "./SeasonNavigation";
 import { PosterCardSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { DetailSection } from "../../components/ui/DetailSection";
@@ -24,7 +25,7 @@ export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
   );
 }
 
-export function DetailSkeleton({ variant = "library" }: { variant?: "library" | "catalog" }) {
+export function DetailSkeleton({ variant = "library", season = false }: { variant?: "library" | "catalog"; season?: boolean }) {
   const isLibrary = variant === "library";
   return (
     <SkeletonRegion as="section" className={detailStyles.screen}>
@@ -37,6 +38,7 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
             <div className={cx(heroStyles.heading, detailStyles.skeletonHeadingCopy)}>
               <SkeletonBlock className={detailStyles.skeletonTitle} />
               <SkeletonBlock className={detailStyles.skeletonOriginalTitle} />
+              {season && <SeasonNavigationSkeleton />}
             </div>
             <div className={cx(heroStyles.genreList, detailStyles.skeletonGenres)}>
               {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}

@@ -8,6 +8,7 @@ import { OverflowText } from "../../components/ui";
 import { formatPartialDate, normalizeCommunityScore } from "../../lib/format";
 import type { MediaStructure, StructureItem } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
+import { seasonNumberLabel } from "./seasonOverview";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 
@@ -24,10 +25,11 @@ export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary }: 
     <div className={structureStyles.block}>
       <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>시즌</h2>} headingClassName={structureStyles.heading} itemCount={groups.length} label="시즌">
         {groups.map((group) => {
+          const label = seasonNumberLabel(group.number ?? group.id);
           const groupSummary = summary?.(group) ?? (group.item_count !== null ? `${group.item_count}개 에피소드` : group.released_at ? formatPartialDate(group.released_at, preferences) : "기록 없음");
           return (
             <PosterCardSlot inRail key={group.id}>
-              <PosterButton label={`${group.title}: ${groupSummary}`} onOpen={() => onOpen(group.id)} placeholder="TV" posterUrl={group.poster_url || posterUrl} title={group.title} />
+              <PosterButton label={`${label}: ${groupSummary}`} onOpen={() => onOpen(group.id)} placeholder="TV" posterUrl={group.poster_url || posterUrl} title={label} />
               <PosterMetaRow><PosterSummary textOnly tooltip={groupSummary}>{groupSummary}</PosterSummary></PosterMetaRow>
             </PosterCardSlot>
           );

@@ -129,7 +129,7 @@ test.describe("adding a playthrough", () => {
     await api.keepPlaythroughs(works.seasons, 1);
     const entry = await api.entry(works.seasons);
     await page.goto(seasonPath(entry, 1));
-    await expect(page.getByRole("heading", { name: `${works.seasons} · 시즌 1`, level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: works.seasons, level: 1 })).toBeVisible();
 
     await page.getByRole("button", { name: "기록 추가" }).click();
     const dialog = page.getByRole("dialog", { name: "기록 추가" });
@@ -156,7 +156,7 @@ test("deleting a TV playthrough takes its season along and leaves the earlier on
   await expect(seasons.getByRole("button", { name: "시즌 1: 계획됨" })).toBeVisible();
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
   await seasons.getByRole("button", { name: "시즌 1: 계획됨" }).click();
-  await expect(page.getByRole("heading", { name: `${works.deletable} · 시즌 1`, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: works.deletable, level: 1 })).toBeVisible();
 
   await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });

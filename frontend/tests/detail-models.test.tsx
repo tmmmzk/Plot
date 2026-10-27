@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { LibraryRecordsSection } from "../src/features/detail/LibraryRecordsSection";
 import { createCatalogDetailModel, createLibraryDetailModel } from "../src/features/detail/detailModels";
-import { createLibrarySeasonModel } from "../src/features/detail/seasonModels";
+import { createCatalogSeasonModel, createLibrarySeasonModel } from "../src/features/detail/seasonModels";
 import { getMediaByline } from "../src/lib/mediaByline";
 import { defaultPreferences as preferences, emptyCatalog, emptyPreview } from "../src/lib/mediaDefinitions";
 import type { MediaStructure } from "../src/types/library";
@@ -69,9 +69,9 @@ describe("라이브러리 상세 모델", () => {
     events: [{ id: 1, kind: "status_changed", occurred_at: "", change: null, record: { id: 2, playthrough: 2, season: null, season_number: 2 } }]
   });
 
-  test("시즌 상세 → 제목/포스터/분량은 시즌 것", () => {
+  test("시즌 상세 → 작품 제목 유지, 포스터/분량은 시즌 것", () => {
     const model = seasonModel();
-    expect(model.displayItem.title).toBe("드라마 시리즈 · 두 번째 시즌");
+    expect(model.displayItem.title).toBe("드라마 시리즈");
     expect(model.displayItem.images.poster.url).toBe("/season-2.jpg");
     expect(model.facts).toMatchObject({ season_title: "두 번째 시즌", total: 8 });
   });
@@ -89,6 +89,17 @@ describe("라이브러리 상세 모델", () => {
     expect(model.facts.total).toBe(10);
     expect(model.visibleRecords.map((record) => record.id)).toEqual([1]);
   });
+});
+
+test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한 번, 원래 이름은 작품 정보에 보존", () => {
+  const title = "가상 시리즈";
+  const model = createCatalogSeasonModel({
+    library: [], preferences, result: searchResult({ media_type: "tv", title }), season: "1",
+    structure: { kind: "episodes", provider: "tmdb", selected_group: "1", items: [], related: [],
+      groups: [{ id: "1", number: 1, title, item_count: 8, poster_url: "", description: "" }] }
+  });
+  expect(model.displayTitle).toBe(title);
+  expect(model.rows).toContainEqual(["시즌 이름", title]);
 });
 
 test("TV 부모 기록 카드 → 대표 시즌과 그 시즌 회차", () => {
