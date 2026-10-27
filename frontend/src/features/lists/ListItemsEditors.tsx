@@ -128,7 +128,7 @@ function MediaPickerItem({ added, disabled, meta, onAdd, pending, posterUrl, tit
 }) {
   return (
     <PosterCardSlot className={styles.pickerSlot}>
-      <PosterButton disabled={added || disabled} title={title} label={added ? `${title}: 이미 담긴 작품` : `${title} 리스트에 추가`} posterUrl={posterUrl} placeholder="작품" onOpen={() => { if (!added && !disabled) void onAdd().catch(() => undefined); }} />
+      <PosterButton disabled={added || disabled} selected={added} title={title} label={added ? `${title}: 이미 담긴 작품` : `${title} 리스트에 추가`} posterUrl={posterUrl} placeholder="작품" onOpen={() => { if (!added && !disabled) void onAdd().catch(() => undefined); }} />
       <PosterMetaRow><PosterSummary textOnly tooltip={meta}>{meta}</PosterSummary></PosterMetaRow>
       <SearchResultAction disabled={added || disabled} loading={pending} loadingLabel="추가 중" onClick={() => void onAdd().catch(() => undefined)} size="compact" variant={added ? "secondary" : "primary"}>
         <FontAwesomeIcon icon={added ? faCheck : faPlus} /> {added ? "담김" : "추가"}

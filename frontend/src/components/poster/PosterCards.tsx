@@ -1,7 +1,7 @@
 import { forwardRef, type ReactNode } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -130,8 +130,9 @@ export function PosterGrid({
   );
 }
 
+/** `selected` marks a work already chosen in a picker: the picture fades and a check sits over it. */
 export function PosterButton({
-  title, posterUrl, placeholder, onOpen, label, badge, children, disabled = false
+  title, posterUrl, placeholder, onOpen, label, badge, children, disabled = false, pressed, selected = false
 }: {
   title: string;
   posterUrl: string;
@@ -141,11 +142,14 @@ export function PosterButton({
   badge?: string;
   children?: ReactNode;
   disabled?: boolean;
+  pressed?: boolean;
+  selected?: boolean;
 }) {
   return (
-    <button disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className={posterStyles.card} onClick={onOpen} type="button">
+    <button aria-pressed={pressed} disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className={cx(posterStyles.card, selected && posterStyles.selected)} onClick={onOpen} type="button">
       <span className={posterStyles.artwork}>
         {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
+        {selected && <span className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
         {children}
       </span>
       <PosterCardTitle badge={badge} title={title} />
