@@ -324,6 +324,20 @@
   display: none;
 }
 
+/* A settings group: its title over its controls, as a works-list group lays them out. */
+.settingsGroup {
+  display: grid;
+  gap: 16px;
+  padding: 14px 0 18px;
+}
+
+.settingsGroup > h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
 .clearBoard {
   justify-self: start;
 }

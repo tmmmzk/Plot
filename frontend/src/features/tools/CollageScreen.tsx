@@ -1,5 +1,5 @@
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, type DragStartEvent, useSensor, useSensors } from "@dnd-kit/core";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -12,7 +12,6 @@ import { BackgroundPicker } from "./BackgroundPicker";
 import { CellPoster, CollageBoard } from "./CollageBoard";
 import { CollageExportDialog } from "./CollageExportDialog";
 import { loadCollageDraft, saveCollageDraft } from "./collageDraft";
-import { FoldSection } from "./FoldSection";
 import { collageLayout } from "./collageLayout";
 import {
   type CollageCells, type CollageSettings, type CollageTitles, type HeadingAlign,
@@ -128,7 +127,7 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
             settings={settings}
           />
           <aside aria-label="콜라주 설정" className={cx(styles.settingsPanel, sidePanel !== "settings" && styles.sideHidden)}>
-            <FoldSection title="판">
+            <SettingsGroup title="판">
               <div className={styles.sizeRow}>
                 {gridSelect("columns", "가로")}
                 {gridSelect("rows", "세로")}
@@ -137,17 +136,17 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
               {slider("padding", "여백")}
               <BackgroundPicker value={settings.background} onChange={(value) => update("background", value)} />
               <ActionButton className={styles.clearBoard} disabled={!placedKeys.size} onClick={() => setDialog({ kind: "clear" })} size="compact">판 비우기</ActionButton>
-            </FoldSection>
-            <FoldSection title="포스터 아래">
+            </SettingsGroup>
+            <SettingsGroup title="포스터 아래">
               <SegmentedControl<CollageTitles> ariaLabel="포스터 아래" options={[{ label: "숨기기", value: "none" }, { label: "제목", value: "title" }, { label: "제목+기록", value: "record" }]} value={settings.titles} onChange={(value) => update("titles", value)} />
               {settings.titles === "record" && <Description>라이브러리에 있는 작품만 상태와 내 점수가 나옵니다.</Description>}
-            </FoldSection>
-            <FoldSection title="제목">
+            </SettingsGroup>
+            <SettingsGroup title="제목">
               <TextInput aria-label="제목" maxLength={60} placeholder="예: 올해의 애니" value={settings.heading} onChange={(event) => update("heading", event.target.value)} />
               <FormFieldGroup label="정렬">
                 <SegmentedControl<HeadingAlign> ariaLabel="제목 정렬" options={[{ label: "왼쪽", value: "left" }, { label: "가운데", value: "center" }, { label: "오른쪽", value: "right" }]} value={settings.headingAlign} onChange={(value) => update("headingAlign", value)} />
               </FormFieldGroup>
-            </FoldSection>
+            </SettingsGroup>
           </aside>
         </div>
         <DragOverlay dropAnimation={null}>
@@ -171,5 +170,14 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
           ) : null}
       </DialogPresence>
     </PageScreen>
+  );
+}
+
+function SettingsGroup({ children, title }: { children: ReactNode; title: string }) {
+  return (
+    <section className={styles.settingsGroup}>
+      <h2>{title}</h2>
+      {children}
+    </section>
   );
 }

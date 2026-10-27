@@ -6,7 +6,7 @@ import { cx } from "../../lib/cx";
 import styles from "./collage.module.css";
 
 /**
- * A titled block that starts open and folds away, used for the works list's groups and the settings. It opens and
+ * A titled block that starts open and folds away, used for the works list's groups. It opens and
  * closes at once rather than through Reveal, whose motion clips the content's rings and shadows. The whole heading
  * folds it except an action placed beside the title.
  */
