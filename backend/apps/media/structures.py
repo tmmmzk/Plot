@@ -13,8 +13,9 @@ from .tv_tracking import season_groups
 
 # The shape of stored structures. A snapshot written in another shape, such as one an older process saved
 # while a release rolled out, no longer matches and is fetched again. Raising it invalidates every snapshot,
-# so a migration that moves stored structures to a new shape rewrites their revisions too.
-STRUCTURE_SHAPE = "|related-2"
+# so a migration that moves stored structures to a new shape rewrites their revisions too. "episode-rating-3"
+# has no migration on purpose: a snapshot without episode ratings is fetched again when its work is opened.
+STRUCTURE_SHAPE = "|episode-rating-3"
 
 
 def structure_revision(media: MediaItem) -> str:

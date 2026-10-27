@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
-import { StructureItemRow } from "../src/features/detail/StructureContent";
+import { EpisodeRow, StructureItemRow } from "../src/features/detail/StructureContent";
 import { getDetailRows, type DetailRowsSource } from "../src/features/detail/detailMetadata";
 import { createCatalogDetailModel } from "../src/features/detail/detailModels";
 import { defaultPreferences, emptyCatalog } from "../src/lib/mediaDefinitions";
@@ -121,9 +121,17 @@ describe("구성 목록 줄", () => {
     expect(screen.getByText("첫 출판사 · 둘째 출판사 · 240페이지 · 1991-11")).toBeInTheDocument();
   });
 
-  test("에피소드 → 시즌과 회차 번호", () => {
-    const item = { id: "9", title: "둘째 화", description: "", duration_minutes: null, external_url: "", image_url: "", number: 2, season_number: 1, publishers: [], pages: null, released_at: null };
-    render(<StructureItemRow item={item} preferences={defaultPreferences} />);
-    expect(screen.getByText("S01E02")).toBeInTheDocument();
+  test("에피소드 → 회차 번호/방영일/러닝타임과 평점", () => {
+    const item = { id: "9", title: "둘째 화", description: "", duration_minutes: 48, external_url: "", image_url: "", number: 2, season_number: 1, publishers: [], pages: null, released_at: date("2024-03-08", "day"), rating: { value: 7.84, scale: 10 as const } };
+    render(<EpisodeRow item={item} preferences={defaultPreferences} />);
+    for (const fact of ["에피소드 2", "2024-03-08", "48분"]) expect(screen.getByText(fact)).toBeInTheDocument();
+    expect(screen.getByTitle("평점 7.8 / 10")).toHaveTextContent("7.8");
+  });
+
+  test("번호/사진/평점 없는 에피소드 → 빈 칸 없이 아는 것만", () => {
+    const item = { id: "special", title: "스페셜", description: "", duration_minutes: null, external_url: "", image_url: "", number: null, season_number: 0, publishers: [], pages: null, released_at: date("2024-12-24", "day"), rating: null };
+    render(<EpisodeRow item={item} preferences={defaultPreferences} />);
+    expect(screen.getByText("2024-12-24")).toBeInTheDocument();
+    expect(screen.queryByText(/에피소드|평점/)).toBeNull();
   });
 });

@@ -18,9 +18,14 @@ test("watching an episode updates the work and home screens that were already lo
   await expect(page.getByRole("heading", { name: `${works.seasons} · 시즌 1`, level: 1 })).toBeVisible();
   const watched = page.waitForResponse((response) =>
     response.request().method() === "POST" && response.url().includes("/episode-watches"));
-  await page.getByRole("button", { name: "에피소드 4 지금 시청 완료" }).click();
+  await page.getByRole("button", { name: "에피소드 4 에피소드 추적" }).click();
+  // The tracking dialog adds a watch at the current time unless another is picked.
+  const tracking = page.getByRole("dialog", { name: "에피소드 추적" });
+  await tracking.getByRole("button", { name: "기록 추가" }).click();
   expect((await watched).status()).toBe(200);
-  await expect(page.getByRole("button", { name: "에피소드 4 지금 시청 완료" })).toHaveCount(0);
+  await expect(tracking.getByText("시청 1회")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tracking).toBeHidden();
 
   await page.goBack();
   await expect(card(4)).toBeVisible();

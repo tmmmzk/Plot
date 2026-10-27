@@ -429,6 +429,8 @@ class StructureItemOut(Schema):
     image_url: str
     external_url: str
     duration_minutes: int | None
+    # A TV episode's average at its provider.
+    rating: Rating | None = None
 
 
 class RelatedMediaOut(ItemSummaryOut):

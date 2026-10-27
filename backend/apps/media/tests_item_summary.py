@@ -60,16 +60,17 @@ class ItemSummaryShapeTests(SimpleTestCase):
         empty = {**old, "related": []}
         self.assertIs(migration.convert(empty), empty)
 
-    def test_stored_structure_revisions_gain_the_shape_the_code_reads(self):
+    def test_stored_structure_revisions_gain_the_shape_the_code_read_then(self):
         migration = import_module("apps.media.migrations.0048_related_summaries")
-        self.assertEqual(migration.SHAPE, STRUCTURE_SHAPE)
         refreshed = "2026-10-01T00:00:00+00:00"
-        media = MediaItem(metadata={"detail_refreshed_at": refreshed})
-        self.assertEqual(migration.shaped_revision(refreshed), structure_revision(media))
-        # A work never refreshed has an empty revision, which must match too or every such snapshot is fetched again.
-        self.assertEqual(migration.shaped_revision(""), structure_revision(MediaItem(metadata={})))
+        self.assertEqual(migration.shaped_revision(refreshed), refreshed + migration.SHAPE)
+        self.assertEqual(migration.shaped_revision(""), migration.SHAPE)
         self.assertLessEqual(len(migration.shaped_revision("x" * 64)), 64)
         self.assertEqual(migration.plain_revision(migration.shaped_revision(refreshed)), refreshed)
+        # Snapshots from before episode ratings are in an older shape, so their works fetch them again.
+        media = MediaItem(metadata={"detail_refreshed_at": refreshed})
+        self.assertNotEqual(migration.shaped_revision(refreshed), structure_revision(media))
+        self.assertTrue(structure_revision(media).endswith(STRUCTURE_SHAPE))
 
 
 class ListItemSummaryTests(TestCase):
