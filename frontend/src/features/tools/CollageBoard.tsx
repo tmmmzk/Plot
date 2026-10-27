@@ -1,4 +1,4 @@
-import { faPlus, faStar, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faStar, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 
@@ -17,13 +17,11 @@ const cellDropId = (index: number) => `cell-drop:${index}`;
  * The whole board, scaled to fill its area. It is laid out in board units, so it looks the same as the image at any
  * scale; the controls on it divide by the scale to keep their screen size.
  */
-export function CollageBoard({ cells, layout, onRemove, onSelect, records, selected, settings }: {
+export function CollageBoard({ cells, layout, onRemove, records, settings }: {
   cells: Array<BoardWork | null>;
   layout: CollageLayout;
   records: Map<string, CellRecord>;
   onRemove: (index: number) => void;
-  onSelect: (index: number) => void;
-  selected: number | null;
   settings: CollageSettings;
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
@@ -71,9 +69,7 @@ export function CollageBoard({ cells, layout, onRemove, onSelect, records, selec
               key={index}
               layout={layout}
               onRemove={() => onRemove(index)}
-              onSelect={() => onSelect(index)}
               record={work ? records.get(work.key) : undefined}
-              selected={selected === index}
               titles={settings.titles}
               work={work}
             />)}
@@ -84,8 +80,8 @@ export function CollageBoard({ cells, layout, onRemove, onSelect, records, selec
   );
 }
 
-function CollageCell({ index, layout, onRemove, onSelect, record, selected, titles, work }: {
-  index: number; layout: CollageLayout; onRemove: () => void; onSelect: () => void; record?: CellRecord; selected: boolean; titles: CollageTitles; work: BoardWork | null;
+function CollageCell({ index, layout, onRemove, record, titles, work }: {
+  index: number; layout: CollageLayout; onRemove: () => void; record?: CellRecord; titles: CollageTitles; work: BoardWork | null;
 }) {
   const { attributes, isDragging, listeners, setNodeRef: setDragRef } = useDraggable({ id: cellDragId(index), data: { index, work }, disabled: !work });
   const { isOver, setNodeRef: setDropRef } = useDroppable({ id: cellDropId(index), data: { index } });
@@ -98,14 +94,7 @@ function CollageCell({ index, layout, onRemove, onSelect, record, selected, titl
         </div>
         <IconButton className={styles.cellRemove} label={`${work.title} 빼기`} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
       </> : (
-        <button
-          aria-label={`${index + 1}번째 칸 고르기`}
-          aria-pressed={selected}
-          className={styles.cellEmpty}
-          onClick={onSelect}
-          style={posterStyle}
-          type="button"
-        ><FontAwesomeIcon icon={faPlus} /></button>
+        <span className={styles.cellEmpty} style={posterStyle} />
       )}
       {titles !== "none" && (
         <span className={styles.cellTitle} style={{ marginTop: layout.titleGap, fontSize: layout.titleSize, lineHeight: `${layout.titleLineHeight}px`, height: layout.titleLineHeight }}>

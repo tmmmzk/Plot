@@ -35,7 +35,6 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
   const [settings, setSettings] = useState<CollageSettings>(draft.settings);
   const [cells, setCells] = useState<CollageCells>(draft.cells);
   const [dialog, setDialog] = useState<CollageDialog>(null);
-  const [selected, setSelected] = useState<number | null>(null);
   const [sidePanel, setSidePanel] = useState<SidePanel>("works");
   const [dragging, setDragging] = useState<BoardWork | null>(null);
   useEffect(() => saveCollageDraft(userId, { settings, cells }), [cells, settings, userId]);
@@ -67,19 +66,18 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
     </FormField>
   );
 
-  // A work on the board comes off it; any other goes into the chosen empty cell or the first one.
+  // A work on the board comes off it; any other goes into the first empty cell.
   const toggle = (work: BoardWork) => {
     if (placedKeys.has(work.key)) {
       setCells((current) => removeWork(current, work.key));
       return;
     }
-    const target = selected !== null && selected < visible && !cells[selected] ? selected : cells.findIndex((cell, index) => index < visible && !cell);
+    const target = cells.findIndex((cell, index) => index < visible && !cell);
     if (target < 0) {
       showToast("빈 칸이 없습니다. 판을 키우거나 작품을 빼 주세요.", "error");
       return;
     }
     setCells((current) => placeWork(current, target, work));
-    setSelected(null);
   };
   // A group fills the empty cells in view in its order, skipping works already there.
   const fill = (works: BoardWork[]) => {
@@ -130,9 +128,7 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
             cells={visibleCells}
             layout={layout}
             onRemove={(index) => setCells((current) => clearCell(current, index))}
-            onSelect={(index) => setSelected((current) => current === index ? null : index)}
             records={records}
-            selected={selected}
             settings={settings}
           />
           <aside aria-label="콜라주 설정" className={cx(styles.settingsPanel, sidePanel !== "settings" && styles.sideHidden)}>

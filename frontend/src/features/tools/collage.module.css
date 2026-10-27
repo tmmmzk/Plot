@@ -163,22 +163,9 @@
 }
 
 .cellEmpty {
-  padding: 0;
-  border: 0;
   background: color-mix(in srgb, currentColor 7%, transparent);
-  color: color-mix(in srgb, currentColor 40%, transparent);
-  font-size: calc(14px / var(--board-scale));
-  cursor: pointer;
-  transition: background var(--motion-hover) var(--ease-ui), color var(--motion-hover) var(--ease-ui);
 }
 
-.cellEmpty:hover,
-.cellEmpty[aria-pressed="true"] {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  color: inherit;
-}
-
-.cellEmpty[aria-pressed="true"],
 .cellOver .cellPoster,
 .cellOver .cellEmpty {
   outline: calc(2px / var(--board-scale)) solid var(--accent);
