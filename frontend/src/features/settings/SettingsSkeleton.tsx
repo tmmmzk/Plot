@@ -103,5 +103,5 @@ export function AuthPostersSkeleton({ count = 12 }: { count?: number }) {
 }
 
 export function AuthPosterPickerSkeleton({ count = 12 }: { count?: number }) {
-  return <PosterShelfSkeleton count={count} gridClassName={settingsStyles.authPosterPickerGrid} />;
+  return <PosterShelfSkeleton compact count={count} gridClassName={settingsStyles.authPosterPickerGrid} />;
 }

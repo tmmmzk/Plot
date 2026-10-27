@@ -39,7 +39,7 @@ export function WorkShelf({ className, library, loadingLibrary, onFill, onToggle
     : libraryShelfGroups(library, view as ShelfGrouping, sort, query), [library, listId, listQuery.data, query, sort, view]);
   const term = query.trim();
   const grid = (works: BoardWork[]) => (
-    <PosterGridFrame className={styles.shelfGrid}>
+    <PosterGridFrame className={styles.shelfGrid} compact>
       {works.map((work) => <ShelfItem key={work.key} onToggle={onToggle} placed={placedKeys.has(work.key)} work={work} />)}
     </PosterGridFrame>
   );

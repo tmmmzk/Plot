@@ -7,8 +7,9 @@ import posterStyles from "./poster.module.css";
 export const PosterShelfFrame = forwardRef<HTMLElement, ComponentPropsWithoutRef<"section">>(function PosterShelfFrame({ className, ...props }, ref) {
   return <section {...props} ref={ref} className={cx(posterStyles.shelf, className)} />;
 });
-export function PosterGridFrame({ className, ...props }: ComponentPropsWithoutRef<"div">) {
-  return <div {...props} className={cx(posterStyles.grid, className)} />;
+/** `compact` sets smaller titles and meta lines for the small cards of a picker. */
+export function PosterGridFrame({ className, compact = false, ...props }: ComponentPropsWithoutRef<"div"> & { compact?: boolean }) {
+  return <div {...props} className={cx(posterStyles.grid, compact && posterStyles.compact, className)} />;
 }
 export const PosterCardSlot = forwardRef<HTMLElement, ComponentPropsWithoutRef<"article"> & { inRail?: boolean }>(function PosterCardSlot({ className, inRail = false, ...props }, ref) {
   return <article {...props} ref={ref} className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail, className)} />;

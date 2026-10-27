@@ -69,7 +69,7 @@ function PosterPickerGrid({
   const full = selected.length >= MAX_AUTH_POSTERS;
 
   return (
-    <PosterGridFrame className={settingsStyles.authPosterPickerGrid}>
+    <PosterGridFrame className={settingsStyles.authPosterPickerGrid} compact>
       {posters.map((poster) => {
         const key = posterKey(poster);
         const active = selectedKeys.has(key);

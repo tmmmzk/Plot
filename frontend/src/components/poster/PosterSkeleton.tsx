@@ -7,6 +7,7 @@ import posterStyles from "./poster.module.css";
 export const PosterShelfSkeleton = forwardRef<HTMLElement, {
   announce?: boolean;
   className?: string;
+  compact?: boolean;
   count?: number;
   gridClassName?: string;
   layout?: "grid" | "rail";
@@ -18,6 +19,7 @@ export const PosterShelfSkeleton = forwardRef<HTMLElement, {
 }>(function PosterShelfSkeleton({
   announce = true,
   className,
+  compact = false,
   count = 8,
   gridClassName,
   layout = "grid",
@@ -31,7 +33,7 @@ export const PosterShelfSkeleton = forwardRef<HTMLElement, {
     <SkeletonRegion aria-busy={announce || undefined} as="section" className={cx(posterStyles.shelf, className)} ref={ref}>
       {title && <h2>{title}</h2>}
       {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
-      <div className={cx(layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail, gridClassName)}>
+      <div className={cx(layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail, compact && posterStyles.compact, gridClassName)}>
         {Array.from({ length: count }, (_, index) => (
           <div className={cx(posterStyles.cardSlot, layout === "rail" && posterStyles.inRail, posterStyles.skeletonCard)} key={index}>
             <SkeletonBlock as="div" className={cx(posterStyles.artwork, posterStyles.skeletonArtwork)}>

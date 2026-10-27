@@ -440,6 +440,36 @@
     height: 11px;
   }
 
+  /* Small picker cards: tighter corners and a smaller title and meta line, on every width. */
+  .compact {
+    --poster-artwork-radius: 10px;
+  }
+
+  .compact .cardTitle {
+    height: 16px;
+    margin-top: 8px;
+  }
+
+  .compact .cardTitle > strong {
+    font-size: 12px;
+  }
+
+  .compact .metaRow {
+    margin-top: 2px;
+  }
+
+  .compact .summary {
+    font-size: 11px;
+  }
+
+  .compact .skeletonTitle {
+    height: 12px;
+  }
+
+  .compact .skeletonMeta {
+    height: 10px;
+  }
+
   .skeletonQuickMeta .skeletonMeta {
     justify-self: center;
     width: 72%;
