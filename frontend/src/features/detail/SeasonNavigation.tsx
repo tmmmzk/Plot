@@ -1,6 +1,6 @@
 import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
 
-import { IconButton, Select } from "../../components/ui";
+import { ActionButton, Select } from "../../components/ui";
 import { SkeletonBlock } from "../../components/ui/Skeleton";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { StructureGroup } from "../../types/library";
@@ -21,11 +21,12 @@ export function SeasonNavigation({ groups, onChange, season }: {
 
   return (
     <nav aria-label="시즌 이동" className={styles.navigation}>
-      <IconButton className={styles.arrow} disabled={!previous} label="이전 시즌" onClick={() => previous && onChange(previous.id)}>
+      <ActionButton className={styles.arrow} disabled={!previous} aria-label="이전 시즌" onClick={() => previous && onChange(previous.id)}>
         <FontAwesomeIcon icon={faChevronLeft} />
-      </IconButton>
+      </ActionButton>
       <Select
         aria-label="시즌 선택"
+        className={styles.select}
         disabled={options.length < 2}
         onChange={(event) => event.target.value !== season && onChange(event.target.value)}
         value={season}
@@ -33,9 +34,9 @@ export function SeasonNavigation({ groups, onChange, season }: {
         {index < 0 && <option value={season}>{seasonNumberLabel(season)}</option>}
         {options.map((group) => <option key={group.id} value={group.id}>{seasonNumberLabel(group.number)}</option>)}
       </Select>
-      <IconButton className={styles.arrow} disabled={!next} label="다음 시즌" onClick={() => next && onChange(next.id)}>
+      <ActionButton className={styles.arrow} disabled={!next} aria-label="다음 시즌" onClick={() => next && onChange(next.id)}>
         <FontAwesomeIcon icon={faChevronRight} />
-      </IconButton>
+      </ActionButton>
     </nav>
   );
 }

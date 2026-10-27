@@ -38,8 +38,8 @@ export function DetailSkeleton({ variant = "library", season = false }: { varian
             <div className={cx(heroStyles.heading, detailStyles.skeletonHeadingCopy)}>
               <SkeletonBlock className={detailStyles.skeletonTitle} />
               <SkeletonBlock className={detailStyles.skeletonOriginalTitle} />
-              {season && <SeasonNavigationSkeleton />}
             </div>
+            {season && <div className={heroStyles.headingContent}><SeasonNavigationSkeleton /></div>}
             <div className={cx(heroStyles.genreList, detailStyles.skeletonGenres)}>
               {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}
             </div>

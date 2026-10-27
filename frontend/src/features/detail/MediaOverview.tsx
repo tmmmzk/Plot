@@ -84,8 +84,8 @@ export function MediaHero({
           <div className={heroStyles.heading}>
             <h1>{title}</h1>
             {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}
-            {headingContent}
           </div>
+          {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
           {!!genres.length && (
             <div className={cx(heroStyles.genreList, genreStyle ? heroStyles.hasPointColor : "")} style={genreStyle}>
               {visibleGenres.map((genre) => <span className={heroStyles.genreBadge} key={genre}>{genre}</span>)}
