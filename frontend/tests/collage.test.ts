@@ -3,8 +3,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { loadCollageDraft, saveCollageDraft } from "../src/features/tools/collageDraft";
 import { collageLayout, exportScale, textColorOn, wrapTitle } from "../src/features/tools/collageImage";
 import {
-  type BoardWork, boardWorkFromLibrary, boardWorkFromSearch, cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, libraryShelfGroups, libraryWorks, placeWork, swapCells
+  type BoardWork, boardWorkFromLibrary, boardWorkFromSearch, cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, libraryShelfGroups, listShelfGroup, placeWork, swapCells
 } from "../src/features/tools/collageModel";
+import type { MediaListItem } from "../src/types/lists";
 import { libraryItem, libraryRecord, searchResult } from "./factories";
 
 const work = (key: string): BoardWork => ({ key, title: key, posterUrl: "" });
@@ -48,7 +49,7 @@ describe("콜라주 판", () => {
       .toBe(boardWorkFromSearch(searchResult({ media_type: "anime", source })).key);
   });
 
-  test("종류로 채우기 → 그 종류만, 평점 순은 점수 없는 작품을 뒤로", () => {
+  test("종류별 묶음 → 그 종류만, 평점 순은 점수 없는 작품을 뒤로", () => {
     const row = (id: number, mediaType: "anime" | "movie", score: number | null, updatedAt: string) => libraryRecord({
       score, updated_at: updatedAt,
       item: { id, title: `작품 ${id}`, media_type: mediaType, source: { provider: "anilist", id: String(id), url: "" } }
@@ -57,8 +58,9 @@ describe("콜라주 판", () => {
       row(1, "anime", null, "2026-03-01T00:00:00Z"), row(2, "anime", 8, "2026-01-01T00:00:00Z"),
       row(3, "movie", 10, "2026-02-01T00:00:00Z"), row(4, "anime", 9.5, "2026-02-01T00:00:00Z")
     ];
-    expect(libraryWorks(library, "anime", "score").map((item) => item.title)).toEqual(["작품 4", "작품 2", "작품 1"]);
-    expect(libraryWorks(library, "anime", "recent").map((item) => item.title)).toEqual(["작품 1", "작품 4", "작품 2"]);
+    const anime = (sort: "score" | "recent") => libraryShelfGroups(library, "type", sort, "").find((group) => group.key === "anime")?.works.map((item) => item.title);
+    expect(anime("score")).toEqual(["작품 4", "작품 2", "작품 1"]);
+    expect(anime("recent")).toEqual(["작품 1", "작품 4", "작품 2"]);
   });
 });
 
@@ -72,6 +74,17 @@ describe("작품 목록", () => {
 
   test("상태별 → 라이브러리 순서대로, 빈 상태는 뺌", () => {
     expect(summary(libraryShelfGroups(library, "status", "score", ""))).toEqual([["진행 중", ["밤의 항구"]], ["완료", ["등대지기", "새벽 정류장"]]]);
+  });
+
+  test("리스트 → 리스트 순서 그대로 한 묶음, 제목 검색도 적용", () => {
+    const listed = (id: number, title: string): MediaListItem => ({
+      id, slug: "listed", title, original_title: null, media_type: "movie", release_year: null, total: null, progress_unit: "item",
+      source: { provider: "tmdb", id: String(id), url: "" }, images: { poster: { url: "" }, backdrop: { url: "" } },
+      classification: { automatic: "movie", override: null, effective: "movie" }, preview: null
+    });
+    const items = [listed(5, "밤의 항구"), listed(6, "등대지기"), listed(7, "항구 마을")];
+    const group = listShelfGroup({ id: 3, title: "겨울에 볼 것", items }, "항구");
+    expect([group.label, group.works.map((item) => item.title)]).toEqual(["겨울에 볼 것", ["밤의 항구", "항구 마을"]]);
   });
 
   test("종류별과 제목 검색", () => {

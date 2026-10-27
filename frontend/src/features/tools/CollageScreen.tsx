@@ -12,7 +12,6 @@ import type { UserPreferences } from "../../types/preferences";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { CellPoster, CollageBoard } from "./CollageBoard";
 import { CollageExportDialog } from "./CollageExportDialog";
-import { CollageFillDialog } from "./CollageFillDialog";
 import { loadCollageDraft, saveCollageDraft } from "./collageDraft";
 import { FoldSection } from "./FoldSection";
 import { collageLayout } from "./collageImage";
@@ -23,7 +22,7 @@ import {
 import { shelfDropId, WorkShelf } from "./WorkShelf";
 import styles from "./tools.module.css";
 
-type CollageDialog = { kind: "fill" } | { kind: "export" } | { kind: "clear" } | null;
+type CollageDialog = { kind: "export" } | { kind: "clear" } | null;
 type SidePanel = "works" | "settings";
 type DragData = { work: BoardWork | null; index?: number };
 type RangeKey = Exclude<keyof typeof collageRanges, "grid">;
@@ -76,6 +75,13 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
     setCells((current) => placeWork(current, target, work));
     setSelected(null);
   };
+  // A group fills the empty cells in view in its order, skipping works already there.
+  const fill = (works: BoardWork[]) => {
+    const { cells: next, added, leftOver } = fillCells(cells, visible, works);
+    setCells(next);
+    if (!added) showToast(leftOver ? "빈 칸이 없습니다" : "새로 넣을 작품이 없습니다", "error");
+    else showToast(leftOver ? `${added + leftOver}개 중 ${added}개를 채웠습니다` : `${added}개를 채웠습니다`);
+  };
   const handleDragStart = ({ active }: DragStartEvent) => setDragging((active.data.current as DragData | undefined)?.work ?? null);
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setDragging(null);
@@ -109,7 +115,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
             className={cx(styles.shelfPanel, sidePanel !== "works" && styles.sideHidden)}
             library={library}
             loadingLibrary={loadingLibrary}
-            onFill={() => setDialog({ kind: "fill" })}
+            onFill={fill}
             onToggle={toggle}
             placedKeys={placedKeys}
             preferences={preferences}
@@ -151,15 +157,7 @@ export function CollageScreen({ library, loadingLibrary, preferences }: { librar
         </DragOverlay>
       </DndContext>
       <DialogPresence>
-        {dialog?.kind === "fill" ? <CollageFillDialog
-          library={library}
-          onClose={() => setDialog(null)}
-          onFill={(works) => {
-            const result = fillCells(cells, visible, works);
-            setCells(result.cells);
-            return result;
-          }}
-        /> : dialog?.kind === "export" ? <CollageExportDialog cells={visibleCells} onClose={() => setDialog(null)} records={records} settings={settings} />
+        {dialog?.kind === "export" ? <CollageExportDialog cells={visibleCells} onClose={() => setDialog(null)} records={records} settings={settings} />
           : dialog?.kind === "clear" ? (
             <DialogFrame onClose={() => setDialog(null)} size="compact" title="비우기">
               <DestructiveActionConfirm

@@ -102,15 +102,10 @@
   flex-shrink: 0;
 }
 
-.shelfTop {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-}
-
 .shelfFilters {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 8px;
 }
 
@@ -342,18 +337,37 @@
 }
 
 .foldHeading {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
+  gap: 10px;
   padding: 14px 0;
+  color: var(--text);
+}
+
+/* The toggle reaches over the whole heading; the action sits above it. */
+.foldToggle {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
   border: 0;
   background: none;
-  color: var(--text);
+  color: inherit;
   font-size: 18px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+}
+
+.foldToggle::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.foldHeading > :not(.foldToggle) {
+  position: relative;
+  z-index: 1;
 }
 
 .foldCount {
@@ -366,6 +380,7 @@
 
 .foldChevron {
   color: var(--icon-muted);
+  pointer-events: none;
   font-size: 12px;
   transition: transform var(--motion-control) var(--ease-ui);
 }
@@ -466,12 +481,6 @@
 
 .customSwatch[aria-pressed="true"] {
   background: var(--swatch);
-}
-
-.fillDialog {
-  --dialog-width: 480px;
-  display: grid;
-  gap: 18px;
 }
 
 .exportDialog {

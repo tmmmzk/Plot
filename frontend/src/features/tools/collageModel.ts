@@ -1,8 +1,8 @@
 import { getPosterSummaryText } from "../../lib/librarySelectors";
 import { getStatusLabel, mediaTypes, statusOrder, workKey } from "../../lib/mediaDefinitions";
 import type { LibraryItem, LibraryRecord } from "../../types/library";
-import type { MediaListItem } from "../../types/lists";
-import type { MediaType, SearchResult } from "../../types/media";
+import type { MediaList, MediaListItem } from "../../types/lists";
+import type { SearchResult } from "../../types/media";
 
 /** A work placed on a board: only what the image draws, so a search result needs no saving. */
 export type BoardWork = { key: string; title: string; posterUrl: string };
@@ -126,28 +126,34 @@ export function swapCells(cells: CollageCells, from: number, to: number) {
   return next;
 }
 
-export type LibraryFillSort = "score" | "recent";
+export type ShelfSort = "score" | "recent";
 export type ShelfGrouping = "status" | "type";
 export type ShelfGroup = { key: string; label: string; works: BoardWork[] };
 
-function sortLibrary(library: LibraryRecord[], sort: LibraryFillSort) {
+function sortLibrary(library: LibraryRecord[], sort: ShelfSort) {
   const score = (row: LibraryRecord) => row.score ?? row.last_score;
   return [...library].sort((a, b) => sort === "score"
     ? (score(b) ?? -1) - (score(a) ?? -1) || b.updated_at.localeCompare(a.updated_at)
     : b.updated_at.localeCompare(a.updated_at));
 }
 
-/** Library works of one type, best rated or most recently recorded first. */
-export function libraryWorks(library: LibraryRecord[], mediaType: MediaType, sort: LibraryFillSort): BoardWork[] {
-  return sortLibrary(library, sort).filter((row) => row.item.classification.effective === mediaType).map((row) => boardWorkFromLibrary(row.item));
+function titleMatcher(query: string) {
+  const normalized = query.trim().toLocaleLowerCase();
+  return (item: { title: string; release_year?: number | null }) => !normalized || `${item.title} ${item.release_year ?? ""}`.toLocaleLowerCase().includes(normalized);
 }
 
 /** The library split by status or by type, in the order the library screens use, leaving out empty groups. */
-export function libraryShelfGroups(library: LibraryRecord[], grouping: ShelfGrouping, sort: LibraryFillSort, query: string): ShelfGroup[] {
-  const normalized = query.trim().toLocaleLowerCase();
-  const rows = sortLibrary(library, sort).filter((row) => !normalized || `${row.item.title} ${row.item.release_year ?? ""}`.toLocaleLowerCase().includes(normalized));
+export function libraryShelfGroups(library: LibraryRecord[], grouping: ShelfGrouping, sort: ShelfSort, query: string): ShelfGroup[] {
+  const matches = titleMatcher(query);
+  const rows = sortLibrary(library, sort).filter((row) => matches(row.item));
   const groups = grouping === "status"
     ? statusOrder.map((status) => ({ key: status, label: getStatusLabel(status), rows: rows.filter((row) => row.status === status) }))
     : mediaTypes.map((type) => ({ key: type.value, label: type.label, rows: rows.filter((row) => row.item.classification.effective === type.value) }));
   return groups.filter((group) => group.rows.length).map(({ key, label, rows: groupRows }) => ({ key, label, works: groupRows.map((row) => boardWorkFromLibrary(row.item)) }));
+}
+
+/** A list's works in the list's own order, as one group. */
+export function listShelfGroup(list: Pick<MediaList, "id" | "title" | "items">, query: string): ShelfGroup {
+  const matches = titleMatcher(query);
+  return { key: `list:${list.id}`, label: list.title, works: list.items.filter(matches).map(boardWorkFromLibrary) };
 }
