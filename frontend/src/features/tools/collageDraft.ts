@@ -1,5 +1,5 @@
 import {
-  type CollageCells, type CollageSettings, collageRanges, collageTitleOptions, defaultCollageSettings, emptyCollageCells, headingAlignOptions, trimCells
+  type CollageCells, type CollageSettings, collageBackgrounds, collageRanges, collageTitleOptions, defaultCollageSettings, emptyCollageCells, headingAlignOptions, trimCells
 } from "./collageModel";
 import type { BoardWork } from "./workShelfModel";
 
@@ -14,7 +14,7 @@ function validSetting(key: keyof CollageSettings, value: unknown) {
       return typeof value === "number" && Number.isInteger(value)
         && value >= range.min && value <= range.max && (value - range.min) % range.step === 0;
     }
-    case "background": return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+    case "background": return collageBackgrounds.some((background) => background.value === value);
     case "heading": return typeof value === "string" && value.length <= 60;
     case "titles": return collageTitleOptions.some((option) => option === value);
     case "headingAlign": return headingAlignOptions.some((option) => option === value);

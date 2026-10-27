@@ -30,6 +30,17 @@ export const collageRanges = {
   padding: { min: 0, max: 80, step: 2 }
 } satisfies Record<string, Range>;
 export const collagePosterWidth = 100;
+/** The backgrounds a board may take. */
+export const collageBackgrounds = [
+  { label: "검정", value: "#111111" },
+  { label: "먹색", value: "#2b2b2b" },
+  { label: "남색", value: "#1c2a44" },
+  { label: "버건디", value: "#4a1c24" },
+  { label: "숲", value: "#1f3326" },
+  { label: "모래", value: "#e9e1d3" },
+  { label: "아이보리", value: "#f6f2e9" },
+  { label: "흰색", value: "#ffffff" }
+];
 const maxCollageCells = collageRanges.grid.max ** 2;
 export const defaultCollageSettings: CollageSettings = {
   columns: 4, rows: 4, gap: 8, padding: 20, background: "#111111", titles: "none", heading: "", headingAlign: "left"

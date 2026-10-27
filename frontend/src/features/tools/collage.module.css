@@ -1,4 +1,4 @@
-/* The collage editor: the works list, the board and its settings, the colour picker and the export dialog. */
+/* The collage editor: the works list, the board and its settings, and the export dialog. */
 
 /* On a wide window the editor fills the screen: the page does not scroll, its panels and the board area do. */
 .collageScreen {
@@ -347,37 +347,9 @@
   gap: 8px;
 }
 
-.backgroundPicker {
-  position: relative;
-}
-
-/* Under the swatches, as wide as the panel lets it be. */
-.colorPopover {
-  top: calc(100% + var(--space-1));
-  right: 0;
-  left: 0;
-  gap: 12px;
-  padding: 14px;
-  transform-origin: right top;
-}
-
-/* react-colorful's picker, rounded like the app's controls. */
-.colorPopover :global(.react-colorful) {
-  width: 100%;
-  height: 160px;
-}
-
-.colorPopover :global(.react-colorful__saturation) {
-  border-radius: var(--radius-control) var(--radius-control) 0 0;
-}
-
-.colorPopover :global(.react-colorful__last-control) {
-  border-radius: 0 0 var(--radius-control) var(--radius-control);
-}
-
 .swatches {
   display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 6px;
   justify-items: center;
 }
@@ -392,9 +364,6 @@
 }
 
 .swatch {
-  position: relative;
-  display: grid;
-  place-items: center;
   width: 100%;
   max-width: 26px;
   aspect-ratio: 1;
@@ -407,18 +376,6 @@
 
 .swatch[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text);
-}
-
-/* The last swatch: a colour wheel until a colour of its own is picked. */
-.customSwatch {
-  border: 0;
-  background: conic-gradient(from 0deg, #e55, #eb5, #5c6, #5be, #75e, #e5b, #e55);
-  color: #fff;
-  font-size: 10px;
-}
-
-.customSwatch[aria-pressed="true"] {
-  background: var(--swatch);
 }
 
 .exportDialog {

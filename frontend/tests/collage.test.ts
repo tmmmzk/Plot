@@ -199,7 +199,7 @@ describe("만들던 판 보관", () => {
   test.each([
     { columns: 0 }, { columns: 11 }, { rows: 1.5 }, { rows: -1 },
     { gap: -1 }, { gap: 41 }, { padding: 81 }, { padding: 3 },
-    { background: "red" }, { background: "#fff" }, { heading: "가".repeat(61) },
+    { background: "red" }, { background: "#fff" }, { background: "#123456" }, { heading: "가".repeat(61) },
     { headingAlign: "justify" }
   ])("허용 범위를 벗어난 설정 %j → 해당 항목만 기본값으로 복구", (invalid) => {
     const cells = placeWork(emptyCollageCells(), 0, work("보관할 작품"));
