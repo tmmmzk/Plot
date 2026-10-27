@@ -137,10 +137,7 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
             <div className={structureStyles.episodeCopy}>
               <div className={structureStyles.episodeHead}>
                 <SkeletonBlock className={structureStyles.skeletonTitle} />
-                <div className={structureStyles.episodeActions}>
-                  <SkeletonBlock className={structureStyles.skeletonAction} />
-                  <SkeletonBlock className={structureStyles.skeletonAction} />
-                </div>
+                <SkeletonBlock className={structureStyles.skeletonAction} />
               </div>
               <SkeletonBlock className={structureStyles.skeletonMeta} />
               <SkeletonBlock className={structureStyles.skeletonDescription} />

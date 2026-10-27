@@ -151,11 +151,6 @@
   text-decoration: none;
 }
 
-.iconButton.isTracked {
-  background: var(--black);
-  color: var(--text-inverse);
-}
-
 .iconButton svg {
   width: 13px;
 }

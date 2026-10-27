@@ -70,8 +70,8 @@ export function StructureItemRow({ item, preferences, children, actions }: {
 }
 
 /**
- * A TV episode: its still, title, number with air date, runtime and provider rating, and synopsis. The watch buttons in
- * `actions` sit by the title; the link to the provider's page stays small at the end of the facts. Wide screens set
+ * A TV episode: its still, title, number with air date, runtime and provider rating, and synopsis. The watch button in
+ * `actions` sits by the title; the link to the provider's page stays small at the end of the facts. Wide screens set
  * the still beside the copy, two cards to a row; a phone stacks them.
  */
 export function EpisodeRow({ item, preferences, children, actions }: {
