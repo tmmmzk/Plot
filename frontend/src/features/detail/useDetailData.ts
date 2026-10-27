@@ -52,7 +52,6 @@ export function useLibraryDetailData(mediaId: number, initialSeason: string | un
       void applyItemChange(queryClient, change);
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.library.structures() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.credits(mediaId) });
       showToast("작품 정보를 새로고침했습니다");
     },

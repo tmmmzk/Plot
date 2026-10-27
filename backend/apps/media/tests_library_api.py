@@ -7,7 +7,6 @@ from plot.test_client import CatalogClient as Client
 from apps.providers.models import ProviderConfig
 
 from .models import MediaExternalId, MediaItem, MediaStructureSnapshot, TrackingEntry
-from .structures import structure_revision
 from .test_support import MediaApiTestCase
 
 
@@ -149,37 +148,3 @@ class ItemStructureApiTests(MediaApiTestCase):
         other_client = Client()
         other_client.force_login(self.other_user)
         self.assertEqual(other_client.get(f"/api/media/items/{self.media.id}/structure").status_code, 404)
-
-    def test_a_batch_gives_saved_structures_in_order_and_keeps_user_scope(self, fetch_structure):
-        structure = {
-            "kind": "series", "provider": "open-library", "selected_group": "", "groups": [],
-            "items": [{"id": "edition-1"}], "related": [{"id": "related-1"}],
-        }
-        second_media = MediaItem.objects.create(media_type="book", title="Second Book", primary_provider="open-library", primary_provider_id="/works/OL2W")
-        TrackingEntry.objects.create(user=self.user, media=second_media)
-        foreign_media = MediaItem.objects.create(media_type="book", title="Someone Else's Book", primary_provider="open-library", primary_provider_id="/works/OL3W")
-        TrackingEntry.objects.create(user=self.other_user, media=foreign_media)
-        for media in (self.media, second_media, foreign_media):
-            MediaStructureSnapshot.objects.create(media=media, payload=structure, revision=structure_revision(media))
-
-        response = self.client.get(f"/api/media/items/structures?ids={self.media.id},{second_media.id},{foreign_media.id}")
-
-        self.assertEqual(response.status_code, 200)
-        results = response.json()["results"]
-        self.assertEqual([result["media_id"] for result in results], [self.media.id, second_media.id, foreign_media.id])
-        self.assertEqual([result["structure"]["kind"] for result in results[:2]], ["series", "series"])
-        # The batch gives the groups only; a work's own screen reads its items and related works.
-        self.assertEqual((results[0]["structure"]["items"], results[0]["structure"]["related"]), ([], []))
-        self.assertEqual(results[2]["error"], "작품을 찾지 못했습니다")
-        fetch_structure.assert_not_called()
-
-    def test_a_batch_does_not_fetch_missing_or_outdated_structures(self, fetch_structure):
-        response = self.client.get(f"/api/media/items/structures?ids={self.media.id}")
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["results"][0]["structure"]["kind"], "none")
-        # A snapshot an older release saved in another shape is left for the work's own screen to fetch again.
-        MediaStructureSnapshot.objects.create(media=self.media, payload={"kind": "series", "groups": [{"id": "1", "release_date": "2020"}]}, revision="")
-        response = self.client.get(f"/api/media/items/structures?ids={self.media.id}")
-        self.assertEqual(response.json()["results"][0]["structure"]["kind"], "none")
-        fetch_structure.assert_not_called()

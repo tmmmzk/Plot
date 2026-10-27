@@ -446,16 +446,6 @@ class MediaStructureOut(Schema):
     related: list[RelatedMediaOut]
 
 
-class ItemStructureResultOut(Schema):
-    media_id: int
-    structure: MediaStructureOut | None = None
-    error: str = ""
-
-
-class ItemStructuresOut(Schema):
-    results: list[ItemStructureResultOut]
-
-
 class DeleteResponseOut(Schema):
     ok: bool
 

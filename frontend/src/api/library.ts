@@ -1,9 +1,8 @@
 import type { ArtworkFocus } from "../lib/artwork";
-import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, ItemChange, ItemStructuresResponse, LibraryClassification, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
+import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, ItemChange, LibraryClassification, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
 import type { CreditCollection, CreditPage, SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
-const itemStructuresBatchSize = 100;
 export function listLibrary(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library", { signal }); }
 export function listLibraryRows(mediaId: number): Promise<LibraryRecord[]> { return apiFetch(`/api/media/library?media_id=${mediaId}`); }
 export function getMediaItem(mediaId: number, signal?: AbortSignal): Promise<MediaItem> { return apiFetch(`/api/media/items/${mediaId}`, { signal }); }
@@ -19,15 +18,6 @@ export function getItemCredits(mediaId: number, collection: CreditCollection, cu
   const params = new URLSearchParams(); if (cursor) params.set("cursor", cursor); if (query) params.set("query", query);
   const suffix = params.size ? `?${params.toString()}` : "";
   return apiFetch(`/api/media/items/${mediaId}/credits/${collection}${suffix}`, { signal });
-}
-export async function getItemStructures(mediaIds: number[], signal?: AbortSignal): Promise<ItemStructuresResponse> {
-  const results: ItemStructuresResponse["results"] = [];
-  for (let offset = 0; offset < mediaIds.length; offset += itemStructuresBatchSize) {
-    const params = new URLSearchParams({ ids: mediaIds.slice(offset, offset + itemStructuresBatchSize).join(",") });
-    const response = await apiFetch<ItemStructuresResponse>(`/api/media/items/structures?${params.toString()}`, { signal });
-    results.push(...response.results);
-  }
-  return { results };
 }
 export function listEpisodeWatches(mediaId: number, seasonNumber: number, signal?: AbortSignal): Promise<EpisodeWatch[]> { return apiFetch(`/api/media/items/${mediaId}/seasons/${seasonNumber}/episode-watches`, { signal }); }
 // A watch belongs to a series record's playthrough; its requests answer like other record changes.

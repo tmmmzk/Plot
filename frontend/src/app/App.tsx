@@ -98,15 +98,13 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       : "";
   const activeSearchMediaType = screen.kind === "category"
     ? screen.mediaType
-    : screen.kind === "tv-series"
-      ? "tv"
-      : screen.kind === "search"
+    : screen.kind === "search"
+      ? screen.mediaType
+      : screen.kind === "discover"
         ? screen.mediaType
-        : screen.kind === "discover"
-          ? screen.mediaType
-          : mediaTypes.some((type) => type.value === detailMediaType)
-            ? detailMediaType as MediaType
-            : "";
+        : mediaTypes.some((type) => type.value === detailMediaType)
+          ? detailMediaType as MediaType
+          : "";
 
   return (
     <AppLayout

@@ -180,5 +180,6 @@ test("뒤로/앞으로 → 주소에서 화면을 다시 읽음", () => {
     window.history.replaceState(null, "", "/tv/series");
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
-  expect(result.current.screen.kind).toBe("tv-series");
+  // The season list that lived here is gone; its old address opens the TV tab.
+  expect(result.current.screen).toEqual({ kind: "category", mediaType: "tv" });
 });

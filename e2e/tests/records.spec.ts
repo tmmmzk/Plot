@@ -123,11 +123,6 @@ test.describe("adding a playthrough", () => {
     await expect(dialog).toBeHidden();
 
     await expect(page.getByRole("region", { name: "시즌" }).getByRole("button", { name: /^시즌 2: 진행 중/ })).toBeVisible();
-    await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^TV 시리즈/ }).click();
-    await expect(page.getByRole("heading", { name: "TV 시리즈", level: 1 })).toBeVisible();
-    // Season 2 was the only season without a record, so its card leaves that group for the watched ones.
-    await expect(page.getByRole("button", { name: `${works.seasons} · 시즌 2`, exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "기록 없음", level: 2 })).toHaveCount(0);
   });
 
   test("a TV season records another playthrough from its own screen", async ({ page, api }) => {
@@ -155,12 +150,12 @@ test("deleting a TV playthrough takes its season along and leaves the earlier on
   const added = await api.addSeasonPlaythrough(works.deletable, 1);
   expect(added.scope.playthrough).toBe(2);
 
-  // Load the TV series screen first, so a stale cache would still show the deleted playthrough.
-  await page.goto("/tv/series");
-  const card = (summary: string) => page.getByRole("button", { name: `${works.deletable} · 시즌 1${summary}`, exact: true });
-  await expect(card("")).toBeVisible();
+  // Load the work's detail first, so a stale cache would still show the deleted playthrough's season.
+  await page.goto(detailPath(added));
+  const seasons = page.getByRole("region", { name: "시즌" });
+  await expect(seasons.getByRole("button", { name: "시즌 1: 계획됨" })).toBeVisible();
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
-  await card("").click();
+  await seasons.getByRole("button", { name: "시즌 1: 계획됨" }).click();
   await expect(page.getByRole("heading", { name: `${works.deletable} · 시즌 1`, level: 1 })).toBeVisible();
 
   await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
@@ -173,9 +168,9 @@ test("deleting a TV playthrough takes its season along and leaves the earlier on
   const left = await api.entries(works.deletable);
   expect(left.map((entry) => `${entry.scope.season_number === null ? "work" : `season ${entry.scope.season_number}`} #${entry.scope.playthrough}`).sort())
     .toEqual(["season 1 #1", "work #1"]);
-  await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^TV 시리즈/ }).click();
-  await expect(card(": 에피소드 1 / 8")).toBeVisible();
-  await expect(card("")).toHaveCount(0);
+  await page.goBack();
+  await expect(seasons.getByRole("button", { name: /^시즌 1: .*에피소드 1 \/ 8$/ })).toBeVisible();
+  await expect(seasons.getByRole("button", { name: "시즌 1: 계획됨" })).toHaveCount(0);
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
 
