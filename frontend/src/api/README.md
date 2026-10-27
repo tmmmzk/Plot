@@ -66,7 +66,7 @@ gives the same `preview` for a work opened without a search result. Genres
 come as the keys the library's genre filter uses (`getGenreLabel` names them). The provider backdrop is the work's image
 (`images.backdrop`), not an overview fact. Structure seasons give `status` (a release code worked out
 from the episodes), `released_at`, `ended_at` and `rating` as objects; episodes and editions give
-`released_at`. `GET /library?media_id=` returns one work's rows, for a screen that saw the work's
+`released_at`, and a TMDB episode its `rating` too. `GET /library?media_id=` returns one work's rows, for a screen that saw the work's
 details change.
 
 Every response that points at a work names it the same way (`ItemSummaryOut`): `title`,
@@ -94,4 +94,4 @@ and a character's `age` is the provider's own wording.
 No response carries a display subtitle. The line under a title comes from the fields it used to repeat
 (`getMediaByline`): a film or series' `original_title`, a game's `preview.platforms`, a book's
 `preview.creators`. Related works give an IGDB edition's name as `version_title`;
-structure items give an episode's `season_number` and an edition's `publishers` and `pages`.
+structure items give an episode's `season_number` and `rating`, and an edition's `publishers` and `pages`.
