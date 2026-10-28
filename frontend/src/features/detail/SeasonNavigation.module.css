@@ -48,7 +48,10 @@
   color: var(--text);
 }
 
+/* Spaced as the menu's own padding, so a hovered season and the current one stay apart. */
 .options {
+  display: grid;
+  gap: var(--space-half);
   max-height: min(320px, 50vh);
   margin: 0;
   padding: 0;
@@ -82,6 +85,7 @@
 .optionText {
   display: flex;
   flex-direction: column;
+  gap: var(--space-half);
   min-width: 0;
   padding: 6px 0;
 }
