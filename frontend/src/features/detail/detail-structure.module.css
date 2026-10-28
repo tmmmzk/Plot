@@ -159,8 +159,8 @@
   grid-template-columns: 68px 34px minmax(0, 1fr) 34px;
 }
 
-/* A TV episode: a 16:9 still and the copy beside it, both centred in the card so its padding stays even whichever is
-   taller. */
+/* A TV episode: a 16:9 still and the copy beside it. The empty rows above and below centre the copy against the
+   still, so the card's padding stays even whichever is taller. */
 .episodeList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -169,22 +169,46 @@
 
 .episode {
   display: grid;
-  grid-template-columns: 192px minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
+  grid-template:
+    ". ." 1fr
+    "media copy" auto
+    "media description" auto
+    ". ." 1fr / 192px minmax(0, 1fr);
+  column-gap: var(--space-2);
   min-width: 0;
   padding: 12px;
+  border: 0;
   border-radius: var(--radius);
   background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+button.episode,
+a.episode {
+  cursor: pointer;
   transition: background-color var(--motion-hover) var(--ease-ui);
 }
 
-.episode:hover {
-  background: var(--control-raised);
+button.episode:hover:not(:disabled),
+a.episode:hover {
+  background: var(--control-focus);
+}
+
+button.episode:disabled {
+  cursor: default;
+}
+
+.episode:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .episodeMedia {
   position: relative;
+  grid-area: 1 / 1 / -1 / 2;
+  align-self: center;
   min-width: 0;
 }
 
@@ -202,27 +226,20 @@
   border-radius: 12px;
   background: var(--media-placeholder);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 600;
 }
 
 .episodeCopy {
   display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.episodeHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  grid-area: copy;
+  gap: var(--space-half);
   min-width: 0;
 }
 
 .episodeNumber {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 600;
 }
 
@@ -230,7 +247,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--text);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -242,13 +259,13 @@
   min-width: 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
   white-space: nowrap;
 }
 
 .episodeFacts > span:not(.episodeScore) + span:not(.episodeScore)::before {
-  margin-inline: 4px;
+  margin-inline: var(--space-half);
   content: "·";
 }
 
@@ -270,23 +287,16 @@
 }
 
 /* The synopsis reads a step above the facts line, so the two grey lines do not run together. */
-.episodeCopy p {
+.episodeDescription {
   display: -webkit-box;
-  margin: 2px 0 0;
+  grid-area: description;
+  margin: 6px 0 0;
   overflow: hidden;
   color: color-mix(in srgb, var(--text) 74%, transparent);
   font-size: 13px;
   line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.episodeActions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
 }
 
 .editions .item > img {
@@ -327,9 +337,19 @@
   height: 12px;
 }
 
+.skeletonNumberLabel {
+  width: 64px;
+  height: 12px;
+}
+
 .skeletonDescription {
   width: 62%;
   height: 12px;
+}
+
+.episode > .skeletonDescription {
+  grid-area: description;
+  margin-top: 8px;
 }
 
 .skeletonAction {
@@ -355,15 +375,22 @@
     padding-top: 38px;
   }
 
-  /* A phone stacks the still above the copy. */
+  /* A phone keeps a small still beside the title and runs the synopsis under both, so a season stays a short
+     list rather than a column of full-width stills. */
   .episode {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    padding: 10px 10px 14px;
+    grid-template:
+      "media copy" auto
+      "description description" auto / 120px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
   }
 
-  .episodeCopy {
-    padding-inline: 4px;
+  .episodeMedia {
+    grid-area: media;
+  }
+
+  .episodeDescription {
+    margin-top: 10px;
   }
 }
 

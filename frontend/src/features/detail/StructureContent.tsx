@@ -77,11 +77,6 @@ export function StructureItemRow({ item, preferences, children, actions }: {
   );
 }
 
-/**
- * A TV episode: its still, title, number with air date, runtime and provider rating, and synopsis. The watch button in
- * `actions` sits by the title; the link to the provider's page stays small at the end of the facts. Wide screens set
- * the still beside the copy, two cards to a row; a phone stacks them.
- */
 // An episode that airs on a day still to come: the day, if the provider names one.
 function upcomingDay(item: StructureItem) {
   if (item.released_at?.precision !== "day") return null;
@@ -112,51 +107,52 @@ function EpisodeState({ item, preferences, watchCount }: { item: StructureItem; 
   );
 }
 
-export function EpisodeRow({ item, preferences, children, actions, watchCount }: {
+/**
+ * A TV episode: its still, number, title, air date with runtime and provider rating, and synopsis. Like a credit card,
+ * the whole card is the way in: it opens the episode's tracking where the page tracks it, else the provider's page.
+ * Wide screens set the still beside the copy, two cards to a row; a phone keeps a small still beside the title and
+ * runs the synopsis under both.
+ */
+export function EpisodeRow({ item, preferences, onOpen, openDisabled, watchCount }: {
   item: StructureItem;
   preferences: UserPreferences;
-  children?: ReactNode;
-  actions?: ReactNode;
+  // Opens the episode's tracking, where the page tracks it.
+  onOpen?: () => void;
+  openDisabled?: boolean;
   // How many times the episode was watched, where the page tracks it.
   watchCount?: number;
 }) {
   const score = item.rating ? normalizeCommunityScore(item.rating.value, item.rating.scale)?.toFixed(1) : undefined;
-  return (
-    <article className={structureStyles.episode}>
-      <div className={structureStyles.episodeMedia}>
-        {item.image_url
-          ? <img alt="" className={structureStyles.episodeStill} loading="lazy" src={item.image_url} />
-          : <span aria-hidden="true" className={structureStyles.episodeStill}>{item.number !== null ? `E${item.number}` : ""}</span>}
-        <EpisodeState item={item} preferences={preferences} watchCount={watchCount} />
-      </div>
-      <div className={structureStyles.episodeCopy}>
-        {/* Which episode it is, and what can be done with it, on a line of their own so the title has the
-            card's whole width. */}
-        {(item.number !== null || item.external_url || actions) && (
-          <div className={structureStyles.episodeHead}>
-            {item.number !== null && <span className={structureStyles.episodeNumber}>에피소드 {item.number}</span>}
-            <div className={structureStyles.episodeActions}>
-              {item.external_url && (
-                <a aria-label={`${item.title} 원본 열기`} className={structureStyles.iconButton} href={item.external_url} rel="noreferrer" target="_blank" title="원본 열기">
-                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-                </a>
-              )}
-              {actions}
-            </div>
-          </div>
-        )}
-        <OverflowText as="strong" className={structureStyles.episodeTitle} tooltip={item.title}>{item.title}</OverflowText>
-        {/* When and how long, then the score apart at the end, as a score reads elsewhere: a quiet star and its number. */}
-        {(item.released_at || !!item.duration_minutes || score) && (
-          <div className={structureStyles.episodeFacts}>
-            {item.released_at && <span>{formatPartialDate(item.released_at, preferences)}</span>}
-            {!!item.duration_minutes && <span>{item.duration_minutes}분</span>}
-            {score && <span className={structureStyles.episodeScore} title={`평점 ${score} / 10`}><FontAwesomeIcon icon={faStar} /><strong>{score}</strong></span>}
-          </div>
-        )}
-        {item.description && <p>{item.description}</p>}
-        {children}
-      </div>
-    </article>
-  );
+  const content = <>
+    <div className={structureStyles.episodeMedia}>
+      {item.image_url
+        ? <img alt="" className={structureStyles.episodeStill} loading="lazy" src={item.image_url} />
+        : <span aria-hidden="true" className={structureStyles.episodeStill}>{item.number !== null ? `E${item.number}` : ""}</span>}
+      <EpisodeState item={item} preferences={preferences} watchCount={watchCount} />
+    </div>
+    <div className={structureStyles.episodeCopy}>
+      {item.number !== null && <span className={structureStyles.episodeNumber}>에피소드 {item.number}</span>}
+      <OverflowText as="strong" className={structureStyles.episodeTitle} focusParent tooltip={item.title}>{item.title}</OverflowText>
+      {/* When and how long, then the score apart at the end, as a score reads elsewhere: a quiet star and its number. */}
+      {(item.released_at || !!item.duration_minutes || score) && (
+        <div className={structureStyles.episodeFacts}>
+          {item.released_at && <span>{formatPartialDate(item.released_at, preferences)}</span>}
+          {!!item.duration_minutes && <span>{item.duration_minutes}분</span>}
+          {score && <span className={structureStyles.episodeScore} title={`평점 ${score} / 10`}><FontAwesomeIcon icon={faStar} /><strong>{score}</strong></span>}
+        </div>
+      )}
+    </div>
+    {item.description && <p className={structureStyles.episodeDescription}>{item.description}</p>}
+  </>;
+  if (onOpen) {
+    return (
+      <button aria-haspopup="dialog" className={structureStyles.episode} disabled={openDisabled} onClick={onOpen} type="button">
+        {content}
+      </button>
+    );
+  }
+  if (item.external_url) {
+    return <a className={structureStyles.episode} href={item.external_url} rel="noreferrer" target="_blank">{content}</a>;
+  }
+  return <article className={structureStyles.episode}>{content}</article>;
 }

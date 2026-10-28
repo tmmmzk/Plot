@@ -64,6 +64,8 @@
 .mediaSummary {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
   align-items: center;
   gap: 16px;
   margin-bottom: 20px;
@@ -112,6 +114,20 @@
   font-size: 12px;
   font-style: normal;
   font-weight: 500;
+}
+
+.externalLink {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--control);
+  color: var(--text);
+}
+
+.externalLink svg {
+  width: 13px;
 }
 
 .addForm {

@@ -1,12 +1,10 @@
 import { EpisodeRowsSkeleton, StructureSkeleton } from "./DetailSkeleton";
-import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { listEpisodeWatches } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { ActionButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaItem, MediaStructure, StructureItem } from "../../types/library";
@@ -98,27 +96,23 @@ export function SeasonEpisodesSection({
                         (watch) => watch.episode_number === structureItem.number
                       );
                 const lastWatch = watches[0];
-                const actions = canTrackEpisodes && structureItem.number !== null && structureItem.number > 0 && (
-                  // One button opens the episode's tracking, where a watch is added (now by default) or given a
-                  // date. Whether it was watched shows on its still.
-                  <IconButton
-                    className={structureStyles.iconButton}
-                    disabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError}
-                    label={`${structureItem.title} 에피소드 추적`}
-                    onClick={() => setSelectedEpisode(structureItem)}
-                    title="에피소드 추적"
-                  >
-                    <FontAwesomeIcon icon={faCalendarDays} />
-                  </IconButton>
-                );
+                const trackable = canTrackEpisodes && structureItem.number !== null && structureItem.number > 0;
                 if (structure.kind === "episodes") {
+                  // The card opens the episode's tracking, where a watch is added (now by default) or given a date.
+                  // Whether it was watched shows on its still.
                   return (
-                    <EpisodeRow actions={actions} item={structureItem} key={structureItem.id} preferences={preferences}
-                      watchCount={canTrackEpisodes ? watches.length : undefined} />
+                    <EpisodeRow
+                      item={structureItem}
+                      key={structureItem.id}
+                      onOpen={trackable ? () => setSelectedEpisode(structureItem) : undefined}
+                      openDisabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError}
+                      preferences={preferences}
+                      watchCount={canTrackEpisodes ? watches.length : undefined}
+                    />
                   );
                 }
                 return (
-                  <StructureItemRow actions={actions} item={structureItem} key={structureItem.id} preferences={preferences}>
+                  <StructureItemRow item={structureItem} key={structureItem.id} preferences={preferences}>
                     {lastWatch && (
                       <button
                         className={structureStyles.episodeWatchSummary}

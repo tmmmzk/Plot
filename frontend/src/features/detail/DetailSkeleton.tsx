@@ -152,15 +152,15 @@ export function EpisodeRowsSkeleton({ rows = 4 }: { rows?: number }) {
     <SkeletonRegion aria-label="에피소드 로딩 중" className={structureStyles.episodeList}>
       {Array.from({ length: rows }, (_, index) => (
         <article className={structureStyles.episode} key={index}>
-          <SkeletonBlock className={structureStyles.episodeStill} />
-          <div className={structureStyles.episodeCopy}>
-            <div className={structureStyles.episodeHead}>
-              <SkeletonBlock className={structureStyles.skeletonTitle} />
-              <SkeletonBlock className={structureStyles.skeletonAction} />
-            </div>
-            <SkeletonBlock className={structureStyles.skeletonMeta} />
-            <SkeletonBlock className={structureStyles.skeletonDescription} />
+          <div className={structureStyles.episodeMedia}>
+            <SkeletonBlock className={structureStyles.episodeStill} />
           </div>
+          <div className={structureStyles.episodeCopy}>
+            <SkeletonBlock className={structureStyles.skeletonNumberLabel} />
+            <SkeletonBlock className={structureStyles.skeletonTitle} />
+            <SkeletonBlock className={structureStyles.skeletonMeta} />
+          </div>
+          <SkeletonBlock className={structureStyles.skeletonDescription} />
         </article>
       ))}
     </SkeletonRegion>
