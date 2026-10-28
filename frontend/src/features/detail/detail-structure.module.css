@@ -183,6 +183,16 @@
   background: var(--control-raised);
 }
 
+.episodeMedia {
+  position: relative;
+  min-width: 0;
+}
+
+/* The still is smaller than a poster, so its status sits closer to the corner. */
+.episodeMedia > span:last-child {
+  inset: 8px 8px auto;
+}
+
 .episodeStill {
   display: grid;
   width: 100%;

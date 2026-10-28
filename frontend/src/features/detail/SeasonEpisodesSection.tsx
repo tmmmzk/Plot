@@ -98,30 +98,27 @@ export function SeasonEpisodesSection({
                         (watch) => watch.episode_number === structureItem.number
                       );
                 const lastWatch = watches[0];
-                const Row = structure.kind === "episodes" ? EpisodeRow : StructureItemRow;
-                return (
-                  <Row
-                    actions={
-                      canTrackEpisodes &&
-                      structureItem.number !== null &&
-                      structureItem.number > 0 && (
-                        // One button opens the episode's tracking, where a watch is added (now by default) or
-                        // given a date. Whether it was watched shows in the line under its synopsis.
-                        <IconButton
-                          className={structureStyles.iconButton}
-                          disabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError}
-                          label={`${structureItem.title} 에피소드 추적`}
-                          onClick={() => setSelectedEpisode(structureItem)}
-                          title="에피소드 추적"
-                        >
-                          <FontAwesomeIcon icon={faCalendarDays} />
-                        </IconButton>
-                      )
-                    }
-                    item={structureItem}
-                    key={structureItem.id}
-                    preferences={preferences}
+                const actions = canTrackEpisodes && structureItem.number !== null && structureItem.number > 0 && (
+                  // One button opens the episode's tracking, where a watch is added (now by default) or given a
+                  // date. Whether it was watched shows on its still.
+                  <IconButton
+                    className={structureStyles.iconButton}
+                    disabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError}
+                    label={`${structureItem.title} 에피소드 추적`}
+                    onClick={() => setSelectedEpisode(structureItem)}
+                    title="에피소드 추적"
                   >
+                    <FontAwesomeIcon icon={faCalendarDays} />
+                  </IconButton>
+                );
+                if (structure.kind === "episodes") {
+                  return (
+                    <EpisodeRow actions={actions} item={structureItem} key={structureItem.id} preferences={preferences}
+                      watchCount={canTrackEpisodes ? watches.length : undefined} />
+                  );
+                }
+                return (
+                  <StructureItemRow actions={actions} item={structureItem} key={structureItem.id} preferences={preferences}>
                     {lastWatch && (
                       <button
                         className={structureStyles.episodeWatchSummary}
@@ -134,7 +131,7 @@ export function SeasonEpisodesSection({
                         </OverflowText>
                       </button>
                     )}
-                  </Row>
+                  </StructureItemRow>
                 );
               })}
             </div>

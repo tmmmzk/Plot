@@ -5,12 +5,16 @@ import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { OverflowText } from "../../components/ui";
-import { formatPartialDate, normalizeCommunityScore } from "../../lib/format";
+import { calendarDate, formatPartialDate, normalizeCommunityScore } from "../../lib/format";
+import { cx } from "../../lib/cx";
+import { getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
+import { daysUntilText } from "../../lib/nextRelease";
 import type { MediaStructure, StructureItem } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { seasonName, seasonNumberLabel } from "./seasonOverview";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
+import posterStyles from "../../components/poster/poster.module.css";
 
 type SeasonGroup = MediaStructure["groups"][number];
 
@@ -78,18 +82,53 @@ export function StructureItemRow({ item, preferences, children, actions }: {
  * `actions` sits by the title; the link to the provider's page stays small at the end of the facts. Wide screens set
  * the still beside the copy, two cards to a row; a phone stacks them.
  */
-export function EpisodeRow({ item, preferences, children, actions }: {
+// An episode that airs on a day still to come: the day, if the provider names one.
+function upcomingDay(item: StructureItem) {
+  if (item.released_at?.precision !== "day") return null;
+  const date = calendarDate(item.released_at.value);
+  const today = new Date();
+  return date > new Date(today.getFullYear(), today.getMonth(), today.getDate()) ? date : null;
+}
+
+// The still carries the episode's state the way a poster card carries a work's: a status icon for a watched
+// episode, with how many times when more than once, and the days until an episode yet to air.
+function EpisodeState({ item, preferences, watchCount }: { item: StructureItem; preferences: UserPreferences; watchCount?: number }) {
+  const upcoming = upcomingDay(item);
+  if (upcoming) {
+    return (
+      <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease)}>
+        <time dateTime={item.released_at!.value} title={formatPartialDate(item.released_at!, preferences)}>{daysUntilText(upcoming)}</time>
+      </span>
+    );
+  }
+  if (!watchCount) return null;
+  return (
+    <span className={posterStyles.statusMetadata}>
+      <span className={cx(posterStyles.statusIcon, posterStyles["status-completed"])} title={getStatusLabel("completed")}>
+        <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon("completed")} />
+      </span>
+      {watchCount > 1 && <span className={posterStyles.statusPill}>{watchCount}회</span>}
+    </span>
+  );
+}
+
+export function EpisodeRow({ item, preferences, children, actions, watchCount }: {
   item: StructureItem;
   preferences: UserPreferences;
   children?: ReactNode;
   actions?: ReactNode;
+  // How many times the episode was watched, where the page tracks it.
+  watchCount?: number;
 }) {
   const score = item.rating ? normalizeCommunityScore(item.rating.value, item.rating.scale)?.toFixed(1) : undefined;
   return (
     <article className={structureStyles.episode}>
-      {item.image_url
-        ? <img alt="" className={structureStyles.episodeStill} loading="lazy" src={item.image_url} />
-        : <span aria-hidden="true" className={structureStyles.episodeStill}>{item.number !== null ? `E${item.number}` : ""}</span>}
+      <div className={structureStyles.episodeMedia}>
+        {item.image_url
+          ? <img alt="" className={structureStyles.episodeStill} loading="lazy" src={item.image_url} />
+          : <span aria-hidden="true" className={structureStyles.episodeStill}>{item.number !== null ? `E${item.number}` : ""}</span>}
+        <EpisodeState item={item} preferences={preferences} watchCount={watchCount} />
+      </div>
       <div className={structureStyles.episodeCopy}>
         <div className={structureStyles.episodeHead}>
           <OverflowText as="strong" tooltip={item.title}>{item.title}</OverflowText>

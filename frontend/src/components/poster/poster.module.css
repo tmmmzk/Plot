@@ -308,6 +308,7 @@
   }
 
   .statusMetadata time,
+  .statusMetadata .statusPill,
   .statusIcon {
     display: inline-flex;
     align-items: center;
@@ -379,7 +380,8 @@
     opacity: 0.82;
   }
 
-  .statusMetadata time {
+  .statusMetadata time,
+  .statusMetadata .statusPill {
     max-width: calc(100% - 38px);
     margin-left: auto;
     padding: 0 10px;
