@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { getCatalogDetail } from "../../api/catalog";
-import { getMediaItem, listLibraryRows, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
+import { getCatalogDetail, getCatalogGroupCredits } from "../../api/catalog";
+import { getItemGroupCredits, getMediaItem, listLibraryRows, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
 import { untilNextReleaseEnds } from "../../lib/nextRelease";
@@ -57,7 +57,15 @@ export function useLibraryDetailData(mediaId: number, requestedGroup: string | u
     },
     onError: (error) => showToast(error.message || "작품 정보를 새로 받아오지 못했습니다", "error")
   });
-  return { eventsQuery, itemQuery, refreshMutation, trackingsQuery, ...structureData };
+  // A season page's own cast, read apart from its episodes so either can fail alone.
+  const groupCreditsQuery = useQuery({
+    queryKey: queryKeys.library.groupCredits(mediaId, requestedGroup ?? ""),
+    queryFn: ({ signal }) => getItemGroupCredits(mediaId, requestedGroup!, signal),
+    enabled: requestedGroup !== undefined,
+    staleTime: catalogCacheTtl(itemQuery.data?.catalog),
+    gcTime: MEDIA_GC_TIME_MS
+  });
+  return { eventsQuery, groupCreditsQuery, itemQuery, refreshMutation, trackingsQuery, ...structureData };
 }
 
 export function useCatalogDetailData(result: SearchResult, season?: string) {
@@ -67,5 +75,12 @@ export function useCatalogDetailData(result: SearchResult, season?: string) {
     staleTime: (query) => untilNextReleaseEnds(catalogCacheTtl(query.state.data?.catalog), query.state.data?.next_release),
     gcTime: MEDIA_GC_TIME_MS
   });
-  return { detailQuery, ...useCatalogDetailStructure(result, detailQuery.data?.catalog, season) };
+  const groupCreditsQuery = useQuery({
+    queryKey: queryKeys.providers.catalogGroupCredits(result.source.provider, result.source.id, result.media_type, season ?? ""),
+    queryFn: ({ signal }) => getCatalogGroupCredits(result, season!, signal),
+    enabled: season !== undefined,
+    staleTime: catalogCacheTtl(detailQuery.data?.catalog),
+    gcTime: MEDIA_GC_TIME_MS
+  });
+  return { detailQuery, groupCreditsQuery, ...useCatalogDetailStructure(result, detailQuery.data?.catalog, season) };
 }

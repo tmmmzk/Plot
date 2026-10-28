@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { getCatalogCredits, getCatalogDetail, getCatalogStructure } from "../src/api/catalog";
+import { getCatalogCredits, getCatalogDetail, getCatalogGroupCredits, getCatalogStructure } from "../src/api/catalog";
 import { SeasonScreen } from "../src/features/detail/SeasonScreen";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import type { MediaStructure } from "../src/types/library";
@@ -12,7 +12,7 @@ import { catalogDetail, credits, entity, performer, searchResult } from "./facto
 
 vi.mock("../src/api/catalog", async (original) => ({
   ...await original<typeof import("../src/api/catalog")>(),
-  getCatalogCredits: vi.fn(), getCatalogDetail: vi.fn(), getCatalogStructure: vi.fn()
+  getCatalogCredits: vi.fn(), getCatalogDetail: vi.fn(), getCatalogGroupCredits: vi.fn(), getCatalogStructure: vi.fn()
 }));
 
 const base = searchResult({ media_type: "tv", title: "가상 작품" });
@@ -24,23 +24,22 @@ const groups: MediaStructure["groups"] = [
 // Each season's cast is its own: one actor per season, and more than the preview so the full list opens.
 const seasonCast = (season: string) => credits({ performers: [performer(entity(`시즌 ${season} 배우`, { id: season }), ["역할"])], performerTotal: 40 });
 const structureFor = (season: string): MediaStructure => ({
-  kind: "episodes", provider: "tmdb", selected_group: season, groups, related: [], credits: seasonCast(season),
+  kind: "episodes", provider: "tmdb", selected_group: season, groups, related: [],
   items: [{ id: season, number: 1, title: `선택한 시즌 ${season} 에피소드`, description: "", image_url: "", external_url: "", released_at: null, duration_minutes: null, publishers: [] }]
 });
 
-// Requests for a season wait here until the test lets them through.
+// Requests wait here until the test lets them through: a season's by its number, its cast's as "cast:N".
 let held: Map<string, () => void>;
+const reply = <T,>(key: string, value: () => T) =>
+  held.has(key) ? new Promise<T>((resolve) => held.set(key, () => resolve(value()))) : Promise.resolve(value());
 
 beforeEach(() => {
   held = new Map();
   // The series' own cast, which a season page never shows.
   vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail({ catalog: { ...catalogDetail().catalog, credits: credits({ performers: [performer(entity("시리즈 배우", { id: "99" }), ["역할"])] }) } }));
   vi.mocked(getCatalogCredits).mockResolvedValue({ items: [], next: null, state: "complete" });
-  vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") => {
-    const selected = season || "1";
-    if (!held.has(selected)) return Promise.resolve(structureFor(selected));
-    return new Promise((resolve) => held.set(selected, () => resolve(structureFor(selected))));
-  });
+  vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") => reply(season || "1", () => structureFor(season || "1")));
+  vi.mocked(getCatalogGroupCredits).mockImplementation((_result, season) => reply(`cast:${season}`, () => seasonCast(season)));
 });
 
 // Like the app, the page is not remade for another season.
@@ -121,14 +120,22 @@ test("시즌 출연진 → 시리즈 출연진 대신 그 시즌 것, 전체 목
   renderSeason();
   expect(await screen.findByText("시즌 1 배우")).toBeInTheDocument();
   expect(screen.queryByText("시리즈 배우")).not.toBeInTheDocument();
-  held.set("2", () => {});
+  held.set("cast:2", () => {});
   await chooseSeason("1", "2");
   // The first season's cast is not left under the second while it loads.
   expect(screen.queryByText("시즌 1 배우")).not.toBeInTheDocument();
   expect(screen.getByText("출연진을 불러오는 중입니다")).toBeInTheDocument();
-  held.get("2")!();
+  held.get("cast:2")!();
   expect(await screen.findByText("시즌 2 배우")).toBeInTheDocument();
   await userEvent.click(screen.getAllByRole("button", { name: "전체 보기" })[0]);
   await vi.waitFor(() => expect(getCatalogCredits).toHaveBeenCalled());
   expect(vi.mocked(getCatalogCredits).mock.lastCall?.[5]).toBe("2");
+});
+
+test("시즌 출연진 실패 → 에피소드와 작품 정보는 그대로, 출연진만 비움", async () => {
+  vi.mocked(getCatalogGroupCredits).mockRejectedValue(new Error("출연진을 불러오지 못했습니다"));
+  renderSeason();
+  expect(await screen.findByText("선택한 시즌 1 에피소드")).toBeInTheDocument();
+  await vi.waitFor(() => expect(screen.queryByText("출연진을 불러오는 중입니다")).not.toBeInTheDocument());
+  expect(screen.queryByText("시리즈 배우")).not.toBeInTheDocument();
 });

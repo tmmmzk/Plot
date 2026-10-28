@@ -68,6 +68,7 @@ from .structure import (
     fetch_anilist_structure,
     fetch_igdb_structure,
     fetch_open_library_structure,
+    fetch_tmdb_season_credits,
     fetch_tmdb_structure,
 )
 
@@ -1463,13 +1464,10 @@ class StructureTests(AdapterTestCase):
             },
             {"overview": "English season synopsis"},
             {"results": []},
-            {"cast": [{"id": 31, "name": "배우", "roles": [{"character": "주인공", "episode_count": 2, "credit_id": "c1"}]}]},
         )
         structure = fetch_tmdb_structure(provider, "7", "tv")
-        # The season's own cast, counted in its episodes.
-        self.assertTrue(client.return_value.calls[-1][1].endswith("/tv/7/season/1/aggregate_credits"))
-        self.assertEqual(structure["credits"]["performers"]["total"], 1)
-        self.assertEqual(structure["credits"]["performers"]["items"][0]["performances"][0]["episode_count"], 2)
+        # The season's cast is read apart, so the structure asks nothing of it.
+        self.assertFalse(any(call[1].endswith("/aggregate_credits") for call in client.return_value.calls))
         self.assertEqual(structure["selected_group"], "1")
         self.assertEqual(structure["items"][0]["title"], "Pilot")
         self.assertEqual((structure["items"][0]["season_number"], structure["items"][0]["number"]), (1, 1))
@@ -1492,9 +1490,26 @@ class StructureTests(AdapterTestCase):
             "overview": "한국어 시리즈 줄거리",
             "seasons": [{"season_number": 1, "name": "시즌 1", "episode_count": 1, "overview": ""}],
         }
-        client.return_value = StubClient({"overview": "", "episodes": []}, {"overview": ""}, {"results": []}, {"cast": []})
+        client.return_value = StubClient({"overview": "", "episodes": []}, {"overview": ""}, {"results": []})
         structure = fetch_tmdb_structure(provider, "7", "tv")
         self.assertEqual(structure["groups"][0]["description"], "")
+
+    @patch("apps.providers.structure.fetch_provider_detail", return_value={})
+    @patch("apps.providers.structure.client")
+    def test_tmdb_season_cast_is_kept_until_its_work_is_refreshed(self, client, _detail):
+        cache.clear()
+        provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
+        cast = {"cast": [{"id": 31, "name": "배우", "roles": [{"character": "주인공", "episode_count": 2, "credit_id": "c1"}]}]}
+        client.return_value = StubClient(cast, cast)
+        credits = fetch_tmdb_season_credits(provider, "7", "1", cache_revision="before")
+        # Everyone in the season's episodes, counted in them.
+        self.assertTrue(client.return_value.calls[0][1].endswith("/tv/7/season/1/aggregate_credits"))
+        self.assertEqual(credits["performances"]["items"][0]["episode_count"], 2)
+        fetch_tmdb_season_credits(provider, "7", "1", cache_revision="before")
+        self.assertEqual(len(client.return_value.calls), 1)
+        # A refresh of the work changes its revision, and the cast is read again.
+        fetch_tmdb_season_credits(provider, "7", "1", cache_revision="after")
+        self.assertEqual(len(client.return_value.calls), 2)
 
     @patch("apps.providers.structure.client")
     def test_anilist_returns_relations_without_made_up_episodes(self, client):

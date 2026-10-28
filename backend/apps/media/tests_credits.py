@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
@@ -22,6 +23,7 @@ from apps.media.library_service import fetch_add_detail, upsert_media_from_add_p
 from apps.media.metadata import MediaDetailConflict, update_media_from_detail
 from apps.media.models import MediaItem, ReleaseScheduleSync, TrackingEntry, TrackingEvent
 from apps.media.serializers import item_payload
+from apps.media.structures import structure_revision
 from apps.media.test_support import MediaApiTestCase
 from apps.providers.credit_types import CatalogOut, StoredCredits
 from apps.providers.credits import CreditsParseError, provider_credits
@@ -453,11 +455,23 @@ class CreditPageTests(TestCase):
         season = self.page(url, group="2")
         self.assertEqual((len(season["items"]), season["next"]), (3, None))
         self.assertEqual(season_credits.call_args.args[1:], ("703", "2"))
-        catalog = self.page("/api/media/catalog/credits/performers", provider_key="tmdb", provider_id="703", media_type="tv", group="2")
+        # A library work's season cast follows the work's refreshes; the preview reads the same copy.
+        self.assertEqual(season_credits.call_args.kwargs, {"cache_revision": structure_revision(media)})
+        preview = self.page(f"/api/media/items/{media.pk}/credits/group", group="2")
+        self.assertEqual((preview["performers"]["total"], len(preview["performers"]["items"])), (3, 3))
+        catalog_params = {"provider_key": "tmdb", "provider_id": "703", "media_type": "tv", "group": "2"}
+        catalog = self.page("/api/media/catalog/credits/performers", **catalog_params)
         self.assertEqual(len(catalog["items"]), 3)
+        self.assertEqual(self.page("/api/media/catalog/credits/group", **catalog_params)["performers"]["total"], 3)
         # A cursor from the work's list does not go on in a season's.
         work = self.page(url)
         self.assertEqual(self.client.get(url, {"cursor": work["next"], "group": "2"}).status_code, 400)
+
+    @patch("apps.providers.structure.fetch_tmdb_season_credits", side_effect=httpx.HTTPError("down"))
+    def test_a_season_cast_that_fails_fails_alone(self, _season_credits):
+        media = self.library_work("tmdb", "704", "tv", harbor_cast(3))
+        response = self.client.get(f"/api/media/items/{media.pk}/credits/group", {"group": "1"})
+        self.assertEqual((response.status_code, response.json()["detail"]), (502, "출연진을 불러오지 못했습니다"))
 
     def test_a_work_outside_the_users_library_has_no_list(self):
         media = self.library_work("tmdb", "701", "tv", harbor_cast(3))

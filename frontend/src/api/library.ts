@@ -1,6 +1,6 @@
 import type { ArtworkFocus } from "../lib/artwork";
 import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, ItemChange, LibraryClassification, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
-import type { CreditCollection, CreditPage, SearchResult } from "../types/media";
+import type { CatalogCredits, CreditCollection, CreditPage, SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
 export function listLibrary(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library", { signal }); }
@@ -13,6 +13,10 @@ export function getItemStructure(mediaId: number, group = "", signal?: AbortSign
   const params = new URLSearchParams(); if (group) params.set("group", group);
   const suffix = params.size ? `?${params.toString()}` : "";
   return apiFetch(`/api/media/items/${mediaId}/structure${suffix}`, { signal });
+}
+// A group's own cast preview: a TV season's.
+export function getItemGroupCredits(mediaId: number, group: string, signal?: AbortSignal): Promise<CatalogCredits> {
+  return apiFetch(`/api/media/items/${mediaId}/credits/group?${new URLSearchParams({ group }).toString()}`, { signal });
 }
 // With a group (a TV season), that season's own cast.
 export function getItemCredits(mediaId: number, collection: CreditCollection, cursor: string, query: string, signal?: AbortSignal, group = ""): Promise<CreditPage> {

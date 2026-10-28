@@ -1,5 +1,5 @@
 import type { MediaStructure } from "../types/library";
-import type { CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverResponse, MediaType, Rating, SearchResponse, SearchResult } from "../types/media";
+import type { CatalogCredits, CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverResponse, MediaType, Rating, SearchResponse, SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
 export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal, page = 1): Promise<SearchResponse> {
@@ -34,6 +34,11 @@ export function getCatalogCredits(result: Pick<SearchResult, "source" | "media_t
   const params = new URLSearchParams({ provider_key: result.source.provider, provider_id: result.source.id, media_type: result.media_type });
   if (cursor) params.set("cursor", cursor); if (query) params.set("query", query); if (group) params.set("group", group);
   return apiFetch(`/api/media/catalog/credits/${collection}?${params.toString()}`, { signal });
+}
+// A group's own cast preview: a TV season's.
+export function getCatalogGroupCredits(result: Pick<SearchResult, "source" | "media_type">, group: string, signal?: AbortSignal): Promise<CatalogCredits> {
+  const params = new URLSearchParams({ provider_key: result.source.provider, provider_id: result.source.id, media_type: result.media_type, group });
+  return apiFetch(`/api/media/catalog/credits/group?${params.toString()}`, { signal });
 }
 export function getRating(source: Rating["source"], work: { source: { provider: string; id: string }; media_type: string }, signal?: AbortSignal): Promise<Rating> {
   const params = new URLSearchParams({ source, provider_key: work.source.provider, provider_id: work.source.id, media_type: work.media_type });

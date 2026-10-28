@@ -30,8 +30,8 @@ from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers import cache as provider_cache
 from apps.providers.cache import search_cache_namespace
 from apps.providers.characters import CharacterDetailNotFound
-from apps.providers.credit_types import CharacterCreditPageOut, PerformerCreditPageOut
-from apps.providers.credits import CreditsParseError, provider_credits
+from apps.providers.credit_types import CatalogCreditsOut, CharacterCreditPageOut, PerformerCreditPageOut
+from apps.providers.credits import CreditsParseError, provider_credits, public_credits
 from apps.providers.identity import MAX_PROVIDER_ID_LENGTH
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
@@ -171,7 +171,7 @@ def catalog_credit_page(provider_key: str, provider_id: str, media_type: str, co
     group = group[:40]
     try:
         if group:
-            # The season's own cast, the one its structure previewed.
+            # The season's own cast, the one its preview showed.
             stored = providers_structure.fetch_group_credits(provider_key, provider_id, media_type, group)
         else:
             # The same details the catalog screen showed, read the same way.
@@ -183,6 +183,17 @@ def catalog_credit_page(provider_key: str, provider_id: str, media_type: str, co
         return credit_page(provider_key, provider_id, media_type, stored, collection, cursor=cursor, query=query, group=group)
     except CreditPageError as exc:
         raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
+
+
+@router.get("/catalog/credits/group", response=CatalogCreditsOut, auth=catalog_auth)
+def catalog_group_credits(request, provider_key: str, provider_id: str, media_type: str, group: str):
+    """A group's own cast preview: a TMDB season's. A group without one of its own has none."""
+    provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
+    try:
+        stored = providers_structure.fetch_group_credits(provider_key, provider_id, media_type, group[:40])
+    except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
+        raise HttpError(502, "출연진을 불러오지 못했습니다") from exc
+    return public_credits(provider_key, media_type, stored)
 
 
 @router.get("/catalog/credits/characters", response=CharacterCreditPageOut, auth=catalog_auth)

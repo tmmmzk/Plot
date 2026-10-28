@@ -51,13 +51,13 @@ function SeasonNotFound() {
 function LibrarySeasonScreen({ mediaId, onOpenCatalog, onOpenSeries, onRemoved, onSeasonChanged, preferences, season }: Omit<SeasonScreenProps, "target"> & { mediaId: number }) {
   const [activityOpen, setActivityOpen] = useState(false);
   const data = useLibraryDetailData(mediaId, season, activityOpen);
-  const { baseQuery, eventsQuery, groupQuery, itemQuery, requestedQuery, selectedGroup, structure, trackingsQuery } = data;
+  const { baseQuery, eventsQuery, groupCreditsQuery, groupQuery, itemQuery, requestedQuery, selectedGroup, structure, trackingsQuery } = data;
   const item = itemQuery.data;
   if (itemQuery.isLoading || trackingsQuery.isLoading) return <DetailSkeleton season />;
   if (itemQuery.error || !item) {
     return <PageScreen><Notice state="error">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice></PageScreen>;
   }
-  const current = seasonData(structure, requestedQuery, season);
+  const current = seasonData(structure, requestedQuery, groupCreditsQuery, season);
   if (!structure && requestedQuery.isError && baseQuery.isError) {
     return <SeasonListError message={requestedQuery.error?.message} onRetry={() => { void baseQuery.refetch(); void requestedQuery.refetch(); }} />;
   }
@@ -85,8 +85,8 @@ function LibrarySeasonScreen({ mediaId, onOpenCatalog, onOpenSeries, onRemoved, 
 }
 
 function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onOpenSeries, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
-  const { baseQuery, detailQuery, requestedQuery, structure } = useCatalogDetailData(result, season);
-  const current = seasonData(structure, requestedQuery, season);
+  const { baseQuery, detailQuery, groupCreditsQuery, requestedQuery, structure } = useCatalogDetailData(result, season);
+  const current = seasonData(structure, requestedQuery, groupCreditsQuery, season);
   const model = createCatalogSeasonModel({ detail: detailQuery.data, library, preferences, result, seasonData: current });
   if (detailQuery.isLoading) return <DetailSkeleton variant="catalog" season />;
   if (!structure && requestedQuery.isError && baseQuery.isError) {

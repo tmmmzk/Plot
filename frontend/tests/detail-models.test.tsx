@@ -67,7 +67,7 @@ describe("라이브러리 상세 모델", () => {
   };
   const seasonModel = () => createLibrarySeasonModel({
     season: "2", item: series, records: [seriesRecord, seasonRecord],
-    seasonData: seasonData(structure, { data: structure, isError: false }, "2"),
+    seasonData: seasonData(structure, { data: structure, isError: false }, { isError: false }, "2"),
     events: [{ id: 1, kind: "status_changed", occurred_at: "", change: null, record: { id: 2, playthrough: 2, season: null, season_number: 2 } }]
   });
 
@@ -99,7 +99,7 @@ test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한
     groups: [{ id: "1", number: 1, title, item_count: 8, poster_url: "", description: "" }] };
   const model = createCatalogSeasonModel({
     library: [], preferences, result: searchResult({ media_type: "tv", title }),
-    seasonData: seasonData(structure, { data: structure, isError: false }, "1")
+    seasonData: seasonData(structure, { data: structure, isError: false }, { isError: false }, "1")
   });
   expect(model.displayTitle).toBe(title);
   expect(model.rows.map(([label]) => label)).not.toContain("시즌 이름");

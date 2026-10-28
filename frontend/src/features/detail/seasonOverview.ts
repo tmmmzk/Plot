@@ -28,25 +28,25 @@ export type SeasonData = {
   // The season as its own response gives it.
   detail?: Group;
   items?: StructureItem[];
-  // Its own cast, where the provider gives one.
-  credits?: CatalogCredits | null;
   // Its own response has arrived or failed, so nothing more about it is on the way.
   settled: boolean;
+  // Its own cast, read apart from its response, and whether that has arrived or failed.
+  credits?: CatalogCredits;
+  castSettled: boolean;
 };
 
-export function seasonData(
-  structure: MediaStructure | undefined,
-  requested: { data?: MediaStructure; isError: boolean },
-  season: string
-): SeasonData {
+type Read<T> = { data?: T; isError: boolean };
+
+export function seasonData(structure: MediaStructure | undefined, requested: Read<MediaStructure>, cast: Read<CatalogCredits>, season: string): SeasonData {
   // A response for another season (the work's default one, say) says nothing of this season's episodes.
   const own = requested.data?.selected_group === season ? requested.data : undefined;
   return {
     listed: structure?.groups.find((group) => group.id === season),
     detail: own?.groups.find((group) => group.id === season),
     items: own?.items,
-    credits: own?.credits,
-    settled: !!own || requested.isError
+    settled: !!own || requested.isError,
+    credits: cast.data,
+    castSettled: !!cast.data || cast.isError
   };
 }
 
@@ -77,9 +77,9 @@ export function seasonOverview(
       synopsis: !listed || (!season.listed?.description && !season.settled),
       // Status, end date and runtime are worked out from the episodes.
       facts: !season.settled,
-      cast: !season.settled
+      cast: !season.castSettled
     },
-    // The season's own cast; a season without one shows none rather than the series'.
+    // The season's own cast; a season without one, or whose cast failed, shows none rather than the series'.
     credits: season.credits ?? emptyCatalog.credits,
     catalog: {
       ...catalog,

@@ -18,7 +18,7 @@ from .detail_types import MAX_RUNTIME_MINUTES
 from .adapters.anilist import ANILIST_TYPES, anilist_payload
 from .cache_policy import detail_cache_ttl, structure_cache_ttl
 from .catalog_settings import TMDB_FALLBACK_LOCALE, provider_language, tmdb_locale
-from .credits import provider_credits, public_credits
+from .credits import provider_credits
 from .models import ProviderConfig
 from .relation_types import ANILIST_RELATIONS, RelationCode
 
@@ -36,8 +36,6 @@ def empty_structure(provider_key: str, kind: StructureKind = "none") -> dict[str
         "groups": [],
         "items": [],
         "related": [],
-        # The selected group's own cast, where the provider gives one (a TMDB season); otherwise the work's.
-        "credits": None,
     }
 
 
@@ -65,9 +63,8 @@ def fetch_provider_structure(
         "provider-structure",
         # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles;
         # v11: related works are work summaries; v12: a season's runtime only when its episodes agree;
-        # v13: TV episodes carry their rating; v14: a season without a synopsis no longer takes the series';
-        # v15: a TMDB season carries its own cast.
-        "v15",
+        # v13: TV episodes carry their rating; v14: a season without a synopsis no longer takes the series'.
+        "v14",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_language(provider.provider_key),
@@ -103,20 +100,18 @@ def fetch_provider_structure(
     return structure
 
 
-def fetch_tmdb_season_credits(
-    provider: ProviderConfig, provider_id: str, season: str, *, detail: dict | None = None, force: bool = False,
-) -> dict | None:
-    """Everyone who appears in a season's episodes and in how many of them, as stored credits. The structure
-    carries their preview and the credit pages read the rest, so both read this one copy. They are kept as long
-    as the series' details, which a caller already holding them passes in."""
+def fetch_tmdb_season_credits(provider: ProviderConfig, provider_id: str, season: str, *, cache_revision: str = "") -> dict | None:
+    """Everyone who appears in a season's episodes and in how many of them, as stored credits. The season's cast
+    preview and its full list read this one copy, kept as long as the series' details. It is read apart from the
+    season's episodes, so one failing leaves the other. A library work passes its structure revision, so a refresh
+    of the work reads the cast again along with its seasons."""
     key = cache_key(
-        "provider-season-credits", "v1", provider.provider_key, provider.updated_at.isoformat(),
-        provider_language(provider.provider_key), provider_id, season,
+        "provider-season-credits", "v2", provider.provider_key, provider.updated_at.isoformat(),
+        provider_language(provider.provider_key), provider_id, season, cache_revision,
     )
-    if not force:
-        cached = cache_get(key)
-        if isinstance(cached, dict) and "credits" in cached:
-            return cached["credits"]
+    cached = cache_get(key)
+    if isinstance(cached, dict) and "credits" in cached:
+        return cached["credits"]
     headers, auth_params = tmdb_auth(provider)
     with client(provider) as http:
         response = http.get(
@@ -127,18 +122,17 @@ def fetch_tmdb_season_credits(
         response.raise_for_status()
         payload = response.json()
     credits = provider_credits("tmdb", "tv", {"aggregate_credits": payload})
-    if detail is None:
-        detail = fetch_provider_detail(provider.provider_key, provider_id, "tv")
+    detail = fetch_provider_detail(provider.provider_key, provider_id, "tv")
     cache_set(key, {"credits": credits}, detail_cache_ttl(provider.provider_key, "tv", detail))
     return credits
 
 
-def fetch_group_credits(provider_key: str, provider_id: str, media_type: str, group: str) -> dict | None:
+def fetch_group_credits(provider_key: str, provider_id: str, media_type: str, group: str, *, cache_revision: str = "") -> dict | None:
     """The stored credits of one group of a work: a TMDB season's cast. Other groups have none of their own."""
     provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
     if provider is None or provider_key != "tmdb" or media_type != "tv" or not group.isdigit():
         return None
-    return fetch_tmdb_season_credits(provider, provider_id, group)
+    return fetch_tmdb_season_credits(provider, provider_id, group, cache_revision=cache_revision)
 
 
 def fetch_tmdb_structure(
@@ -281,8 +275,7 @@ def fetch_tmdb_structure(
     result = empty_structure(provider.provider_key, "episodes")
     with client(provider) as http:
         related = _tmdb_recommendations(http, provider_id, media_type, headers, auth_params, locale)
-    credits = public_credits("tmdb", "tv", fetch_tmdb_season_credits(provider, provider_id, selected, detail=detail, force=force)) if selected else None
-    result.update({"selected_group": selected, "groups": groups, "items": items, "related": related, "credits": credits})
+    result.update({"selected_group": selected, "groups": groups, "items": items, "related": related})
     return result
 
 

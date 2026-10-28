@@ -6,7 +6,7 @@ from ninja import Schema
 # A field named `date` would shadow the type inside its schema.
 CalendarDate = date
 
-from apps.providers.credit_types import CatalogCreditsOut, CatalogOut, EntityRef
+from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Rating, Runtime
 from apps.providers.ratings.types import RatingSourceKey
 from apps.providers.types import PartialDate, ProgressUnit, ReleaseCode, StructureKind
@@ -446,8 +446,6 @@ class MediaStructureOut(Schema):
     groups: list[StructureGroupOut]
     items: list[StructureItemOut]
     related: list[RelatedMediaOut]
-    # The selected group's own cast, where the provider gives one (a TMDB season).
-    credits: CatalogCreditsOut | None = None
 
 
 class DeleteResponseOut(Schema):

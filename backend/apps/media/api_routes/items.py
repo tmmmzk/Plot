@@ -16,12 +16,12 @@ from apps.media.credit_pages import CreditCollection, CreditPageError, credit_pa
 from apps.media.credits import stored_credits
 from apps.media.locking import lock_tracking_entry
 from apps.media.metadata import update_media_from_detail
-from apps.media.models import TrackingEntry
+from apps.media.models import MediaItem, TrackingEntry
 from apps.media.serializers import anchor_entry, item_change_payload, item_payload, structure_payload
-from apps.media.structures import fetch_structure, store_structure_snapshot
+from apps.media.structures import fetch_structure, store_structure_snapshot, structure_revision
 from apps.media.tracking_schemas import ItemPatchIn
-from apps.providers.credit_types import CharacterCreditPageOut, PerformerCreditPageOut
-from apps.providers.credits import CreditsParseError
+from apps.providers.credit_types import CatalogCreditsOut, CharacterCreditPageOut, PerformerCreditPageOut
+from apps.providers.credits import CreditsParseError, public_credits
 from apps.providers.identity import supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.structure import fetch_group_credits
@@ -74,15 +74,31 @@ def media_item_structure(request, media_id: int, group: str = ""):
 
 
 
+def item_group_credits(media: MediaItem, group: str) -> dict | None:
+    """A season's own cast, read again once the work is refreshed, as its seasons are."""
+    return fetch_group_credits(
+        media.primary_provider, media.primary_provider_id, media.media_type, group[:40],
+        cache_revision=structure_revision(media),
+    )
+
+
+@router.get("/items/{media_id}/credits/group", response=CatalogCreditsOut, auth=catalog_auth)
+def media_item_group_credits(request, media_id: int, group: str):
+    """A group's own cast preview: a TMDB season's. A group without one of its own has none."""
+    media = item_entry(request.user, media_id).media
+    try:
+        stored = item_group_credits(media, group)
+    except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
+        raise HttpError(502, "출연진을 불러오지 못했습니다") from exc
+    return public_credits(media.primary_provider, media.media_type, stored)
+
+
 def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str, group: str = "") -> dict:
     media = item_entry(user, media_id).media
     group = group[:40]
     try:
-        # A season's own cast, the one its structure previewed; otherwise the work's stored one.
-        stored = (
-            fetch_group_credits(media.primary_provider, media.primary_provider_id, media.media_type, group)
-            if group else stored_credits(media.metadata or {})
-        )
+        # A season's own cast, the one its preview showed; otherwise the work's stored one.
+        stored = item_group_credits(media, group) if group else stored_credits(media.metadata or {})
     except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
         raise HttpError(502, "출연 목록을 불러오지 못했습니다") from exc
     try:
