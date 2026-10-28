@@ -32,7 +32,6 @@ export function LibraryDetailContent({
   onActivityOpenChange,
   artworkEditable = true,
   artworkPointColor,
-  backAction,
   headingContent,
   children,
   createDisabled,
@@ -50,7 +49,6 @@ export function LibraryDetailContent({
   onActivityOpenChange: (open: boolean) => void;
   artworkEditable?: boolean;
   artworkPointColor?: string;
-  backAction?: ReactNode;
   headingContent?: ReactNode;
   children: ReactNode;
   createDisabled: boolean;
@@ -91,7 +89,6 @@ export function LibraryDetailContent({
       <MediaHero
         actions={
           <>
-            {backAction}
             {latest ? (
               <StatusControls mediaType={item.media_type} record={latest} onEdit={() => openTrackingEditor(latest)} />
             ) : (

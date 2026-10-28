@@ -1,4 +1,8 @@
-import { Select } from "../../components/ui";
+import { faCheck, faChevronDown } from "@fortawesome/free-solid-svg-icons";
+import { type KeyboardEvent, useEffect, useRef } from "react";
+
+import { Popover, usePopover } from "../../components/ui";
+import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { SkeletonBlock } from "../../components/ui/Skeleton";
 import type { StructureGroup } from "../../types/library";
 import { seasonNumberLabel } from "./seasonOverview";
@@ -9,27 +13,62 @@ export function SeasonNavigation({ groups, onChange, season }: {
   onChange: (season: string) => void;
   season: string;
 }) {
+  const popover = usePopover();
+  const panelRef = useRef<HTMLDivElement>(null);
   const options = groups
     .filter((group): group is StructureGroup & { number: number } => group.number !== null)
     .sort((left, right) => left.number - right.number);
-  const index = options.findIndex((group) => group.id === season);
+  const selected = options.find((group) => group.id === season);
+  const label = seasonNumberLabel(selected?.number ?? season);
+  const canSwitch = options.length > 1;
+
+  useEffect(() => {
+    if (!popover.panel.open) return;
+    const panel = panelRef.current;
+    const current = panel?.querySelector<HTMLButtonElement>('[aria-current="page"]')
+      ?? panel?.querySelector<HTMLButtonElement>("button");
+    current?.focus();
+  }, [popover.panel.open]);
+
+  const moveFocus = (event: KeyboardEvent<HTMLUListElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+      : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+    event.preventDefault();
+    buttons[next]?.focus();
+  };
 
   return (
-    <nav aria-label="시즌 이동" className={styles.navigation}>
-      <Select
-        aria-label="시즌 선택"
-        className={styles.select}
-        disabled={options.length < 2}
-        onChange={(event) => event.target.value !== season && onChange(event.target.value)}
-        value={season}
-      >
-        {index < 0 && <option value={season}>{seasonNumberLabel(season)}</option>}
-        {options.map((group) => <option key={group.id} value={group.id}>{seasonNumberLabel(group.number)}</option>)}
-      </Select>
+    <nav aria-label="시즌 이동" className={styles.navigation} data-season-navigation-open={popover.mounted || undefined}>
+      <div className={styles.anchor} {...popover.root}>
+        <button {...popover.button} aria-label={`시즌 선택: ${label}`} className={styles.trigger} disabled={!canSwitch}>
+          <span>{label}</span>
+          {canSwitch && <FontAwesomeIcon className={styles.chevron} icon={faChevronDown} />}
+        </button>
+        {popover.mounted && (
+          <Popover className={styles.menu} label="시즌 선택" panel={popover.panel} panelRef={panelRef}>
+            <ul className={styles.options} onKeyDown={moveFocus}>
+              {options.map((group) => (
+                <li key={group.id}>
+                  <button aria-current={group.id === season ? "page" : undefined} className={styles.option} onClick={() => {
+                    popover.panel.onClose(true);
+                    if (group.id !== season) onChange(group.id);
+                  }} type="button">
+                    <span>{seasonNumberLabel(group.number)}</span>
+                    {group.id === season && <FontAwesomeIcon className={styles.check} icon={faCheck} />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Popover>
+        )}
+      </div>
     </nav>
   );
 }
 
 export function SeasonNavigationSkeleton() {
-  return <SkeletonBlock className={styles.skeleton} />;
+  return <div className={styles.navigation}><SkeletonBlock className={styles.skeleton} /></div>;
 }

@@ -1,8 +1,6 @@
-import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 
 import { ActionButton, Notice, PageScreen } from "../../components/ui";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { summaryToSearchResult } from "../../lib/mediaDefinitions";
 import type { LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
@@ -21,7 +19,6 @@ type SeasonScreenProps = {
   season: string;
   library: LibraryRecord[];
   preferences: UserPreferences;
-  onBack: () => void;
   onSeasonChanged: (season: string) => void;
   onOpenCatalog: (result: SearchResult) => void;
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
@@ -34,11 +31,7 @@ export function SeasonScreen({ target, ...props }: SeasonScreenProps) {
     : <CatalogSeasonScreen {...props} result={target.result} />;
 }
 
-function SeasonBackButton({ onBack }: { onBack: () => void }) {
-  return <ActionButton onClick={onBack} size="large"><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton>;
-}
-
-function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, onSeasonChanged, preferences, season }: Omit<SeasonScreenProps, "target"> & { mediaId: number }) {
+function LibrarySeasonScreen({ mediaId, onOpenCatalog, onRemoved, onSeasonChanged, preferences, season }: Omit<SeasonScreenProps, "target"> & { mediaId: number }) {
   const [activityOpen, setActivityOpen] = useState(false);
   const data = useLibraryDetailData(mediaId, season, activityOpen);
   const { baseQuery, eventsQuery, groupQuery, itemQuery, requestedQuery, selectedGroup, structure, trackingsQuery } = data;
@@ -52,7 +45,6 @@ function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, onSeas
       return (
         <PageScreen>
           <Notice state="error">{requestedQuery.error.message || "시즌 정보를 불러오지 못했습니다"}</Notice>
-          <ActionButton onClick={onBack} type="button"><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton>
           <ActionButton onClick={() => requestedQuery.refetch()} type="button">다시 시도</ActionButton>
         </PageScreen>
       );
@@ -63,7 +55,6 @@ function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, onSeas
     return (
       <PageScreen>
         <Notice state="error">해당 시즌 정보를 찾지 못했습니다.</Notice>
-        <ActionButton onClick={onBack}><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton>
       </PageScreen>
     );
   }
@@ -72,7 +63,7 @@ function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, onSeas
   return (
     <LibraryDetailContent
       activityOpen={activityOpen} onActivityOpenChange={setActivityOpen}
-      artworkEditable={false} backAction={<SeasonBackButton onBack={onBack} />}
+      artworkEditable={false}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season} />}
       createDisabled={false} createWhenEmpty data={data} item={item} model={model}
       metadataLoading={baseQuery.isLoading && !structure?.groups.some((group) => group.id === selectedGroup)}
@@ -90,12 +81,12 @@ function LibrarySeasonScreen({ mediaId, onBack, onOpenCatalog, onRemoved, onSeas
   );
 }
 
-function CatalogSeasonScreen({ library, onBack, onOpenCatalog, onOpenDetail, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
+function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
   const { detailQuery, structureQuery } = useCatalogDetailData(result, season);
   const model = createCatalogSeasonModel({ detail: detailQuery.data, library, preferences, result, structure: structureQuery.data, season });
   if (detailQuery.isLoading) return <DetailSkeleton variant="catalog" season />;
   return (
-    <CatalogDetailContent addLabel="시리즈 추가" backAction={<SeasonBackButton onBack={onBack} />}
+    <CatalogDetailContent addLabel="시리즈 추가"
       headingContent={<SeasonNavigation groups={structureQuery.data?.groups ?? []} onChange={onSeasonChanged} season={season} />}
       error={detailQuery.error?.message} model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail}
       preferences={preferences} result={result}

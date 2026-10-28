@@ -1,17 +1,94 @@
 .navigation {
   display: flex;
   align-items: center;
+  min-height: var(--button-height);
   max-width: 100%;
-  --control-height: var(--button-height);
 }
 
-.select {
-  width: auto;
-  min-width: 128px;
+.anchor {
+  position: relative;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--button-height);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.trigger:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.trigger:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.chevron {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.menu {
+  top: calc(100% + var(--space-half));
+  right: 0;
+  width: 152px;
+  padding: var(--space-half);
+  color: var(--text);
+}
+
+.options {
+  max-height: min(320px, 50vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--button-height);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--font-size-body);
+  text-align: left;
+  --focus-ring-offset: -2px;
+}
+
+.option:hover,
+.option[aria-current="page"] {
+  background: var(--control);
+}
+
+.check {
+  font-size: 12px;
 }
 
 .skeleton {
-  width: 128px;
+  width: 76px;
   max-width: 100%;
-  height: var(--button-height);
+  height: 18px;
+}
+
+@media (max-width: 720px) {
+  .trigger {
+    font-size: 16px;
+  }
 }

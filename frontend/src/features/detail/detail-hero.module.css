@@ -294,7 +294,8 @@ button.scoreCard[aria-expanded="true"] {
 }
 
 /* Floats over what follows, so opening it moves nothing; the hero stops clipping while it is open. */
-.hero:has(.scorePopover) {
+.hero:has(.scorePopover),
+.hero:has([data-season-navigation-open]) {
   overflow: visible;
 }
 

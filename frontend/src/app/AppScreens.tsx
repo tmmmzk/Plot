@@ -153,7 +153,6 @@ export function AppScreens({
           season={screen.season}
           library={model.library}
           preferences={preferences}
-          onBack={() => navigate(detailScreenForItem(seasonEntry.item))}
           onSeasonChanged={(season) => navigate(seasonScreenForItem(seasonEntry.item, season))}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={onOpenDetail}
@@ -167,7 +166,6 @@ export function AppScreens({
           season={screen.season}
           library={model.library}
           preferences={preferences}
-          onBack={() => screen.target.kind === "catalog" && navigate({ kind: "catalog", result: screen.target.result })}
           onSeasonChanged={(season) => navigate({ ...screen, season })}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={(entryId, added) => added ? navigate(seasonScreenForItem(added.item, screen.season)) : onOpenDetail(entryId)}

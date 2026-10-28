@@ -28,7 +28,6 @@ import detailStyles from "./detail.module.css";
 export function CatalogDetailContent({
   addLabel = "추가",
   artworkPointColor,
-  backAction,
   headingContent,
   children,
   error,
@@ -41,7 +40,6 @@ export function CatalogDetailContent({
 }: {
   addLabel?: string;
   artworkPointColor?: string;
-  backAction?: ReactNode;
   headingContent?: ReactNode;
   children: (openRelated: (work: ItemSummary) => void) => ReactNode;
   error?: string;
@@ -71,7 +69,6 @@ export function CatalogDetailContent({
       <MediaHero
         actions={(
           <>
-            {backAction}
             <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
               {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />{addLabel}</>}
             </ActionButton>

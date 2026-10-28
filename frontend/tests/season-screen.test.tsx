@@ -32,7 +32,7 @@ beforeEach(() => {
 function CatalogSeason() {
   const [season, setSeason] = useState("1");
   return <SeasonScreen key={season} target={{ kind: "catalog", result }} season={season} library={[]}
-    preferences={defaultPreferences} onBack={vi.fn()} onSeasonChanged={setSeason}
+    preferences={defaultPreferences} onSeasonChanged={setSeason}
     onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />;
 }
 
@@ -40,10 +40,11 @@ test("카탈로그 시즌 전환 → 작품 제목은 유지하고 원래 시즌
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CatalogSeason /></QueryClientProvider>);
   expect(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
   await screen.findByText("선택한 시즌 1 에피소드");
-  await userEvent.selectOptions(screen.getByRole("combobox", { name: "시즌 선택" }), "2");
+  await userEvent.click(screen.getByRole("button", { name: "시즌 선택: 시즌 1" }));
+  await userEvent.click(within(await screen.findByRole("dialog", { name: "시즌 선택" })).getByRole("button", { name: "시즌 2" }));
   expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^가상 작품$/);
-  expect(screen.getByRole("combobox", { name: "시즌 선택" })).toHaveValue("2");
+  expect(screen.getByRole("button", { name: "시즌 선택: 시즌 2" })).toBeInTheDocument();
   const nameRow = screen.getByText("시즌 이름").parentElement!;
   expect(within(nameRow).getByText("1부: 별도 이름")).toBeInTheDocument();
   expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
