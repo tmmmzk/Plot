@@ -130,17 +130,30 @@ export function EpisodeRow({ item, preferences, children, actions, watchCount }:
         <EpisodeState item={item} preferences={preferences} watchCount={watchCount} />
       </div>
       <div className={structureStyles.episodeCopy}>
-        <div className={structureStyles.episodeHead}>
-          <OverflowText as="strong" tooltip={item.title}>{item.title}</OverflowText>
-          {actions && <div className={structureStyles.episodeActions}>{actions}</div>}
-        </div>
-        <div className={structureStyles.episodeFacts}>
-          {item.number !== null && <span>에피소드 {item.number}</span>}
-          {item.released_at && <span>{formatPartialDate(item.released_at, preferences)}</span>}
-          {!!item.duration_minutes && <span>{item.duration_minutes}분</span>}
-          {score && <span title={`평점 ${score} / 10`}><FontAwesomeIcon icon={faStar} />{score}</span>}
-          {item.external_url && <a aria-label={`${item.title} 원본 열기`} href={item.external_url} rel="noreferrer" target="_blank" title="원본 열기"><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
-        </div>
+        {/* Which episode it is, and what can be done with it, on a line of their own so the title has the
+            card's whole width. */}
+        {(item.number !== null || item.external_url || actions) && (
+          <div className={structureStyles.episodeHead}>
+            {item.number !== null && <span className={structureStyles.episodeNumber}>에피소드 {item.number}</span>}
+            <div className={structureStyles.episodeActions}>
+              {item.external_url && (
+                <a aria-label={`${item.title} 원본 열기`} className={structureStyles.iconButton} href={item.external_url} rel="noreferrer" target="_blank" title="원본 열기">
+                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                </a>
+              )}
+              {actions}
+            </div>
+          </div>
+        )}
+        <OverflowText as="strong" className={structureStyles.episodeTitle} tooltip={item.title}>{item.title}</OverflowText>
+        {/* When and how long, then the score apart at the end, as a score reads elsewhere: a quiet star and its number. */}
+        {(item.released_at || !!item.duration_minutes || score) && (
+          <div className={structureStyles.episodeFacts}>
+            {item.released_at && <span>{formatPartialDate(item.released_at, preferences)}</span>}
+            {!!item.duration_minutes && <span>{item.duration_minutes}분</span>}
+            {score && <span className={structureStyles.episodeScore} title={`평점 ${score} / 10`}><FontAwesomeIcon icon={faStar} /><strong>{score}</strong></span>}
+          </div>
+        )}
         {item.description && <p>{item.description}</p>}
         {children}
       </div>

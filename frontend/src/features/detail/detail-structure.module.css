@@ -218,10 +218,15 @@
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
-  min-height: 34px;
 }
 
-.episodeHead strong {
+.episodeNumber {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.episodeTitle {
   min-width: 0;
   overflow: hidden;
   color: var(--text);
@@ -231,7 +236,6 @@
   white-space: nowrap;
 }
 
-/* The facts stay on one line, a dot between them; the provider link follows the last without one. */
 .episodeFacts {
   display: flex;
   align-items: center;
@@ -243,37 +247,34 @@
   white-space: nowrap;
 }
 
-.episodeFacts > span + span::before {
+.episodeFacts > span:not(.episodeScore) + span:not(.episodeScore)::before {
   margin-inline: 4px;
   content: "·";
 }
 
-.episodeFacts svg {
+.episodeScore {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding-left: 10px;
+}
+
+.episodeScore svg {
   width: 10px;
-  margin-right: 3px;
 }
 
-.episodeFacts > a {
-  display: inline-grid;
-  margin-left: 7px;
-  place-items: center;
-  color: inherit;
-}
-
-.episodeFacts > a:hover {
+.episodeScore strong {
   color: var(--text);
+  font-weight: 650;
 }
 
-.episodeFacts > a svg {
-  width: 11px;
-  margin: 0;
-}
-
+/* The synopsis reads a step above the facts line, so the two grey lines do not run together. */
 .episodeCopy p {
   display: -webkit-box;
   margin: 2px 0 0;
   overflow: hidden;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--text) 74%, transparent);
   font-size: 13px;
   line-height: 1.5;
   -webkit-box-orient: vertical;
@@ -285,6 +286,7 @@
   flex: none;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
 }
 
 .editions .item > img {
