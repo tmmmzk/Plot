@@ -62,8 +62,8 @@ def fetch_provider_structure(
         "provider-structure",
         # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles;
         # v11: related works are work summaries; v12: a season's runtime only when its episodes agree;
-        # v13: TV episodes carry their rating.
-        "v13",
+        # v13: TV episodes carry their rating; v14: a season without a synopsis no longer takes the series'.
+        "v14",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_language(provider.provider_key),
@@ -173,12 +173,9 @@ def fetch_tmdb_structure(
             response.raise_for_status()
             season_detail = response.json()
             selected_group = next((item for item in groups if item["id"] == selected), None)
-            localized_overview = str(
-                season_detail.get("overview")
-                or (selected_group or {}).get("description")
-                or detail.get("overview")
-                or ""
-            )
+            # A season TMDB has no synopsis for in this language takes its synopsis in the fallback language,
+            # never the series' own, which would read as this season's.
+            localized_overview = str(season_detail.get("overview") or (selected_group or {}).get("description") or "")
             if TMDB_FALLBACK_LOCALE != locale and not localized_overview:
                 fallback_response = http.get(
                     f"https://api.themoviedb.org/3/tv/{provider_id}/season/{selected}",

@@ -1461,6 +1461,7 @@ class StructureTests(AdapterTestCase):
                     }
                 ]
             },
+            {"overview": "English season synopsis"},
             {"results": []},
         )
         structure = fetch_tmdb_structure(provider, "7", "tv")
@@ -1470,12 +1471,25 @@ class StructureTests(AdapterTestCase):
         self.assertEqual(structure["items"][0]["rating"], {"value": 7.6, "scale": 10})
         selected = next(group for group in structure["groups"] if group["id"] == "1")
         self.assertEqual(selected["title"], "두 번째 시즌")
-        self.assertEqual(selected["description"], "한국어 시리즈 줄거리")
+        # The season has no Korean synopsis, so it takes its English one rather than the series' Korean one.
+        self.assertEqual(selected["description"], "English season synopsis")
         self.assertEqual(selected["rating"], {"value": 8.4, "scale": 10})
         self.assertEqual(selected["runtime"], {"minutes": 52, "scope": "episode", "basis": "reported"})
         # One of two episodes has aired.
         self.assertEqual((selected["status"], selected["ended_at"]), ("ongoing", None))
         self.assertEqual(structure["items"][0]["released_at"], {"value": "2024-01-01", "precision": "day", "basis": "reported"})
+
+    @patch("apps.providers.structure.fetch_provider_detail")
+    @patch("apps.providers.structure.client")
+    def test_tmdb_season_without_a_synopsis_does_not_take_the_series_synopsis(self, client, fetch_detail):
+        provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
+        fetch_detail.return_value = {
+            "overview": "한국어 시리즈 줄거리",
+            "seasons": [{"season_number": 1, "name": "시즌 1", "episode_count": 1, "overview": ""}],
+        }
+        client.return_value = StubClient({"overview": "", "episodes": []}, {"overview": ""}, {"results": []})
+        structure = fetch_tmdb_structure(provider, "7", "tv")
+        self.assertEqual(structure["groups"][0]["description"], "")
 
     @patch("apps.providers.structure.client")
     def test_anilist_returns_relations_without_made_up_episodes(self, client):
