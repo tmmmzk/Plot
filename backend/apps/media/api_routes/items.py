@@ -2,10 +2,10 @@
 
 import httpx
 from django.db import transaction
-from pydantic import ValidationError
 from django.http import Http404
 from django.utils import timezone
 from ninja.errors import HttpError
+from pydantic import ValidationError
 
 import apps.providers.search as providers_search
 from apps.media import metadata
@@ -22,9 +22,9 @@ from apps.media.structures import fetch_structure, store_structure_snapshot
 from apps.media.tracking_schemas import ItemPatchIn
 from apps.providers.credit_types import CharacterCreditPageOut, PerformerCreditPageOut
 from apps.providers.credits import CreditsParseError
-from apps.providers.structure import fetch_group_credits
 from apps.providers.identity import supports_details
 from apps.providers.models import ProviderConfig
+from apps.providers.structure import fetch_group_credits
 from apps.providers.types import ProviderSearchError
 
 from . import router

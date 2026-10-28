@@ -103,9 +103,12 @@ def fetch_provider_structure(
     return structure
 
 
-def fetch_tmdb_season_credits(provider: ProviderConfig, provider_id: str, season: str, *, force: bool = False) -> dict | None:
+def fetch_tmdb_season_credits(
+    provider: ProviderConfig, provider_id: str, season: str, *, detail: dict | None = None, force: bool = False,
+) -> dict | None:
     """Everyone who appears in a season's episodes and in how many of them, as stored credits. The structure
-    carries their preview and the credit pages read the rest, so both read this one copy."""
+    carries their preview and the credit pages read the rest, so both read this one copy. They are kept as long
+    as the series' details, which a caller already holding them passes in."""
     key = cache_key(
         "provider-season-credits", "v1", provider.provider_key, provider.updated_at.isoformat(),
         provider_language(provider.provider_key), provider_id, season,
@@ -124,7 +127,8 @@ def fetch_tmdb_season_credits(provider: ProviderConfig, provider_id: str, season
         response.raise_for_status()
         payload = response.json()
     credits = provider_credits("tmdb", "tv", {"aggregate_credits": payload})
-    detail = fetch_provider_detail(provider.provider_key, provider_id, "tv")
+    if detail is None:
+        detail = fetch_provider_detail(provider.provider_key, provider_id, "tv")
     cache_set(key, {"credits": credits}, detail_cache_ttl(provider.provider_key, "tv", detail))
     return credits
 
@@ -277,7 +281,7 @@ def fetch_tmdb_structure(
     result = empty_structure(provider.provider_key, "episodes")
     with client(provider) as http:
         related = _tmdb_recommendations(http, provider_id, media_type, headers, auth_params, locale)
-    credits = public_credits("tmdb", "tv", fetch_tmdb_season_credits(provider, provider_id, selected, force=force)) if selected else None
+    credits = public_credits("tmdb", "tv", fetch_tmdb_season_credits(provider, provider_id, selected, detail=detail, force=force)) if selected else None
     result.update({"selected_group": selected, "groups": groups, "items": items, "related": related, "credits": credits})
     return result
 
