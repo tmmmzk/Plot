@@ -91,15 +91,15 @@ function EpisodeState({ item, preferences, watchCount }: { item: StructureItem; 
   const upcoming = upcomingDay(item);
   if (upcoming) {
     return (
-      <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease)}>
+      <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease, structureStyles.episodeState)}>
         <time dateTime={item.released_at!.value} title={formatPartialDate(item.released_at!, preferences)}>{daysUntilText(upcoming)}</time>
       </span>
     );
   }
   if (!watchCount) return null;
   return (
-    <span className={posterStyles.statusMetadata}>
-      <span className={cx(posterStyles.statusIcon, posterStyles["status-completed"])} title={getStatusLabel("completed")}>
+    <span className={cx(posterStyles.statusMetadata, structureStyles.episodeState)}>
+      <span className={cx(posterStyles.statusIcon, posterStyles["status-completed"], structureStyles.episodeStatusIcon)} title={getStatusLabel("completed")}>
         <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon("completed")} />
       </span>
       {/* A repeat viewing reads as a rewatched work's card does: the replay icon and which viewing it is. */}

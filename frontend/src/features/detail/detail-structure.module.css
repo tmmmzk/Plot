@@ -198,29 +198,29 @@ button.episode:disabled {
 
 /* The still is far shorter than a poster, so its status is a size smaller and sits closer to the corner, leaving
    more of the picture in view. */
-.episodeMedia > span:last-child {
+.episodeState {
   inset: 6px 6px auto;
   gap: 6px;
 }
 
-.episodeMedia > span:last-child > * {
+.episodeState > * {
   min-height: 22px;
   box-shadow: 0 4px 12px rgba(27, 27, 24, 0.1);
 }
 
-.episodeMedia > span:last-child > :not(:first-child),
-.episodeMedia > span:last-child > time {
+.episodeState > time,
+.episodeRewatch {
   padding-inline: 8px;
   font-size: 10px;
 }
 
-.episodeMedia > span:last-child > :first-child:not(time) {
+.episodeStatusIcon {
   flex-basis: 22px;
   width: 22px;
   height: 22px;
 }
 
-.episodeMedia > span:last-child svg {
+.episodeState svg {
   font-size: 10px;
 }
 
