@@ -12,7 +12,7 @@ import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { MediaItem } from "../../types/library";
 import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { DetailSection, IconButton, Tooltip } from "../../components/ui";
+import { DetailSection, IconButton, Tooltip, useClipped } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -57,6 +57,7 @@ export function MediaHero({
   title: string;
 }) {
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [synopsisRef, synopsisClipped] = useClipped<HTMLParagraphElement>(description, 3);
   const pointColor = artworkPointColor || "";
   const genreStyle: GenreStyle | undefined = /^#[0-9a-f]{6}$/i.test(pointColor)
     ? { "--genre-point-color": pointColor }
@@ -115,10 +116,8 @@ export function MediaHero({
           )}
           {loading?.synopsis ? <SynopsisSkeleton /> : (
             <div className={heroStyles.synopsis}>
-              <p className={heroStyles.synopsisPreview}>{description}</p>
-              <div className={heroStyles.readMoreRow}>
-                {description.length > 120 && <button className={heroStyles.readMoreButton} onClick={onReadMore} type="button">더보기</button>}
-              </div>
+              <p className={cx(heroStyles.synopsisPreview, synopsisClipped && heroStyles.isClipped)} ref={synopsisRef}>{description}</p>
+              {synopsisClipped && <button className={heroStyles.readMoreButton} onClick={onReadMore} type="button">더보기</button>}
             </div>
           )}
           {(scoreSummary || actions) && (

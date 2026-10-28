@@ -200,41 +200,57 @@
   color: color-mix(in srgb, var(--genre-point-color) 48%, var(--text));
 }
 
-/* Three lines and the read-more line are kept whatever the synopsis, so the scores under it stay put between seasons. */
+/* Three lines are kept whatever the synopsis, so the scores under it stay put between seasons. A cut synopsis fades out
+   under its read-more button at the end of the last line, as a long link does under its copy button. */
 .synopsis {
+  --synopsis-line: calc(var(--font-size-copy) * 1.48);
+  --read-more-space: 48px;
+
+  position: relative;
   display: grid;
-  justify-items: start;
   width: 100%;
+  max-width: 760px;
 }
 
 .synopsisPreview {
   display: -webkit-box;
-  min-height: calc(var(--font-size-copy) * 1.48 * 3);
-  max-width: 760px;
+  min-height: calc(var(--synopsis-line) * 3);
   margin: 12px 0 0;
   overflow: hidden;
   color: var(--text);
   font-size: var(--font-size-copy);
   font-weight: 400;
-  line-height: 1.48;
+  line-height: var(--synopsis-line);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
 
-.readMoreRow {
-  display: flex;
-  min-height: calc(var(--font-size-label) * 1.5);
-  margin-top: var(--space-1);
+.synopsisPreview.isClipped {
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to left, transparent var(--read-more-space), #000 calc(var(--read-more-space) + 32px));
+  mask-image: linear-gradient(#000, #000), linear-gradient(to left, transparent var(--read-more-space), #000 calc(var(--read-more-space) + 32px));
+  -webkit-mask-position: top, bottom;
+  mask-position: top, bottom;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% calc(100% - var(--synopsis-line)), 100% var(--synopsis-line);
+  mask-size: 100% calc(100% - var(--synopsis-line)), 100% var(--synopsis-line);
 }
 
+/* As tall as the synopsis' last line, with its smaller label in the middle of it. */
 .readMoreButton {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  height: var(--synopsis-line);
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--text);
   font-size: var(--font-size-label);
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1;
 }
 
 .scores {
@@ -773,17 +789,13 @@ button.ratingSiteSummary[aria-expanded="true"] {
     grid-column: 1 / -1;
   }
 
-  .synopsisPreview {
-    min-height: calc(15px * 1.55 * 3);
-    margin-top: 6px;
-    font-size: 15px;
-    line-height: 1.55;
-    -webkit-line-clamp: 3;
+  .synopsis {
+    --synopsis-line: calc(15px * 1.55);
   }
 
-  .readMoreRow {
-    min-height: calc(13px * 1.5);
-    margin-top: 0;
+  .synopsisPreview {
+    margin-top: 6px;
+    font-size: 15px;
   }
 
   .readMoreButton {

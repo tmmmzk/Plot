@@ -38,7 +38,6 @@ export function SynopsisSkeleton() {
         <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
         <SkeletonBlock className={cx(detailStyles.skeletonSynopsisLine, detailStyles.skeletonSynopsisLineShort)} />
       </div>
-      <div className={heroStyles.readMoreRow}><SkeletonBlock className={detailStyles.skeletonReadMore} /></div>
     </div>
   );
 }

@@ -501,7 +501,7 @@
   display: grid;
   align-content: space-around;
   width: min(760px, 100%);
-  height: calc(var(--font-size-copy) * 1.48 * 3);
+  height: calc(var(--synopsis-line) * 3);
 }
 
 .skeletonSynopsisLine {
@@ -511,11 +511,6 @@
 
 .skeletonSynopsisLineShort {
   width: 68%;
-}
-
-.skeletonReadMore {
-  width: 36px;
-  height: calc(var(--font-size-label) * 1.5);
 }
 
 .skeletonStatusAction {
@@ -678,14 +673,6 @@
 
   .skeletonTitle {
     height: calc(var(--font-size-display) * 1.06);
-  }
-
-  .skeletonSynopsis {
-    height: calc(15px * 1.55 * 3);
-  }
-
-  .skeletonReadMore {
-    height: calc(13px * 1.5);
   }
 
   .skeletonGenres .skeletonGenre {
