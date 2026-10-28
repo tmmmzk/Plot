@@ -1,19 +1,18 @@
-import { EpisodeRowsSkeleton, StructureSkeleton } from "./DetailSkeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { listEpisodeWatches } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
+import { ActionButton, LoadingSpinner, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaItem, MediaStructure, StructureItem } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { EpisodeWatchDialog, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
+import { EpisodeWatchDialog } from "../tracking/TrackingActivityDialogs";
+import { EpisodeRowsSkeleton, StructureSkeleton } from "./DetailSkeleton";
 import { RelatedMediaRail } from "./MediaOverview";
-import { EpisodeRow, StructureItemRow } from "./StructureContent";
-import { cx } from "../../lib/cx";
+import { EpisodeRow } from "./StructureContent";
 import structureStyles from "./detail-structure.module.css";
 
 export function SeasonEpisodesSection({
@@ -68,15 +67,15 @@ export function SeasonEpisodesSection({
         <Notice state="error">{error}</Notice>
       </section>
     );
-  const itemLabel = structure.kind === "episodes" ? "에피소드" : structure.kind === "editions" ? "판본" : "작품 구성";
   const visibleItems = (items ?? []).slice(0, visibleCount);
   return (
     <>
-      <section className={cx(structureStyles.section, structure.kind === "editions" && structureStyles.editions)}>
+      {/* Seasons come only with a TV series' episodes, so a season page lists episodes. */}
+      <section className={structureStyles.section}>
         <div className={structureStyles.block}>
           <div className={structureStyles.heading}>
             <h2>
-              {itemLabel}
+              에피소드
               {fetching && <LoadingSpinner className={structureStyles.loadingIcon} label="작품 구성 갱신 중" />}
             </h2>
           </div>
@@ -87,45 +86,23 @@ export function SeasonEpisodesSection({
             </Notice>
           )}
           {!!visibleItems.length && (
-            <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
+            <div className={structureStyles.episodeList}>
               {visibleItems.map((structureItem) => {
-                const watches =
-                  structureItem.number === null
-                    ? []
-                    : (episodeWatchesQuery.data ?? []).filter(
-                        (watch) => watch.episode_number === structureItem.number
-                      );
-                const lastWatch = watches[0];
+                const watches = structureItem.number === null
+                  ? []
+                  : (episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === structureItem.number);
                 const trackable = canTrackEpisodes && structureItem.number !== null && structureItem.number > 0;
-                if (structure.kind === "episodes") {
-                  // The card opens the episode's tracking, where a watch is added (now by default) or given a date.
-                  // Whether it was watched shows on its still.
-                  return (
-                    <EpisodeRow
-                      item={structureItem}
-                      key={structureItem.id}
-                      onOpen={trackable ? () => setSelectedEpisode(structureItem) : undefined}
-                      openDisabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError}
-                      preferences={preferences}
-                      watchCount={canTrackEpisodes ? watches.length : undefined}
-                    />
-                  );
-                }
+                // The card opens the episode's tracking, where a watch is added (now by default) or given a date.
+                // Whether it was watched shows on its still.
                 return (
-                  <StructureItemRow item={structureItem} key={structureItem.id} preferences={preferences}>
-                    {lastWatch && (
-                      <button
-                        className={structureStyles.episodeWatchSummary}
-                        onClick={() => setSelectedEpisode(structureItem)}
-                        type="button"
-                      >
-                        <OverflowText focusParent tooltip={`최근 ${formatEpisodeWatchTime(lastWatch, preferences)}${watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}`}>
-                          최근 {formatEpisodeWatchTime(lastWatch, preferences)}
-                          {watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}
-                        </OverflowText>
-                      </button>
-                    )}
-                  </StructureItemRow>
+                  <EpisodeRow
+                    item={structureItem}
+                    key={structureItem.id}
+                    onOpen={trackable ? () => setSelectedEpisode(structureItem) : undefined}
+                    openDisabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError}
+                    preferences={preferences}
+                    watchCount={canTrackEpisodes ? watches.length : undefined}
+                  />
                 );
               })}
             </div>

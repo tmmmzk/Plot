@@ -116,22 +116,6 @@
   -webkit-line-clamp: 2;
 }
 
-.episodeWatchSummary {
-  justify-self: start;
-  max-width: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .item > .itemActions {
   display: flex;
   align-items: center;
