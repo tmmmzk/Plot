@@ -21,6 +21,7 @@ type SeasonScreenProps = {
   library: LibraryRecord[];
   preferences: UserPreferences;
   onSeasonChanged: (season: string) => void;
+  onOpenSeries: () => void;
   onOpenCatalog: (result: SearchResult) => void;
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   onRemoved: () => void;
@@ -47,7 +48,7 @@ function SeasonNotFound() {
   return <PageScreen><Notice state="error">해당 시즌 정보를 찾지 못했습니다.</Notice></PageScreen>;
 }
 
-function LibrarySeasonScreen({ mediaId, onOpenCatalog, onRemoved, onSeasonChanged, preferences, season }: Omit<SeasonScreenProps, "target"> & { mediaId: number }) {
+function LibrarySeasonScreen({ mediaId, onOpenCatalog, onOpenSeries, onRemoved, onSeasonChanged, preferences, season }: Omit<SeasonScreenProps, "target"> & { mediaId: number }) {
   const [activityOpen, setActivityOpen] = useState(false);
   const data = useLibraryDetailData(mediaId, season, activityOpen);
   const { baseQuery, eventsQuery, groupQuery, itemQuery, requestedQuery, selectedGroup, structure, trackingsQuery } = data;
@@ -69,7 +70,7 @@ function LibrarySeasonScreen({ mediaId, onOpenCatalog, onRemoved, onSeasonChange
       artworkEditable={false}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season} workTitles={[item.title, item.original_title]} />}
       createDisabled={false} createWhenEmpty creditGroup={season} data={data} item={item} loading={model.loading} model={model}
-      onOpenCatalog={onOpenCatalog} onRemoved={onRemoved} preferences={preferences}
+      onOpenCatalog={onOpenCatalog} onOpenSeries={onOpenSeries} onRemoved={onRemoved} preferences={preferences}
       recordCreation={{ parentEntryId: model.seriesRecord?.id, initialTotal: model.facts.total, seasonNumber: number }}
     >
       <SeasonEpisodesSection
@@ -83,7 +84,7 @@ function LibrarySeasonScreen({ mediaId, onOpenCatalog, onRemoved, onSeasonChange
   );
 }
 
-function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
+function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onOpenSeries, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
   const { baseQuery, detailQuery, requestedQuery, structure } = useCatalogDetailData(result, season);
   const current = seasonData(structure, requestedQuery, season);
   const model = createCatalogSeasonModel({ detail: detailQuery.data, library, preferences, result, seasonData: current });
@@ -96,7 +97,7 @@ function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onSeasonCha
     <CatalogDetailContent addLabel="시리즈 추가" creditGroup={season}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season}
         workTitles={[result.title, model.enrichedResult.original_title]} />}
-      error={detailQuery.error?.message} loading={model.loading} model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail}
+      error={detailQuery.error?.message} loading={model.loading} model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} onOpenSeries={onOpenSeries}
       preferences={preferences} result={result}
     >
       {(openRelated) => <CatalogStructureSection error={requestedQuery.error?.message} items={current.items} loading={!structure}

@@ -44,15 +44,15 @@ beforeEach(() => {
 });
 
 // Like the app, the page is not remade for another season.
-function CatalogSeason({ initial = "1" }: { initial?: string }) {
+function CatalogSeason({ initial = "1", onOpenSeries = vi.fn() }: { initial?: string; onOpenSeries?: () => void }) {
   const [season, setSeason] = useState(initial);
   return <SeasonScreen target={{ kind: "catalog", result }} season={season} library={[]}
-    preferences={defaultPreferences} onSeasonChanged={setSeason}
+    preferences={defaultPreferences} onSeasonChanged={setSeason} onOpenSeries={onOpenSeries}
     onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />;
 }
 
-function renderSeason(initial?: string) {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CatalogSeason initial={initial} /></QueryClientProvider>);
+function renderSeason(initial?: string, onOpenSeries?: () => void) {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CatalogSeason initial={initial} onOpenSeries={onOpenSeries} /></QueryClientProvider>);
 }
 
 async function chooseSeason(current: string, next: string) {
@@ -69,6 +69,13 @@ test("카탈로그 시즌 전환 → 작품 제목은 유지하고 에피소드�
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^가상 작품$/);
   expect(screen.getByRole("button", { name: "시즌 선택: 시즌 2" })).toBeInTheDocument();
   expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
+});
+
+test("시즌 화면 제목 → 시리즈 화면으로 이동", async () => {
+  const onOpenSeries = vi.fn();
+  renderSeason("1", onOpenSeries);
+  await userEvent.click(within(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).getByRole("button"));
+  expect(onOpenSeries).toHaveBeenCalledOnce();
 });
 
 test("아직 받지 않은 시즌으로 전환 → 머리 정보는 시즌 목록으로 바로, 에피소드/작품 정보만 로딩", async () => {

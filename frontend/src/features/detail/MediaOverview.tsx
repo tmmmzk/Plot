@@ -32,6 +32,7 @@ export function MediaHero({
   genres,
   headingContent,
   loading,
+  onOpenTitle,
   onReadMore,
   originalTitle,
   posterUrl,
@@ -47,6 +48,8 @@ export function MediaHero({
   // Parts that belong to something still arriving (a season of the work) stand in place rather than show
   // the work's own.
   loading?: { poster?: boolean; synopsis?: boolean };
+  // A season page's title is its series', and opens it.
+  onOpenTitle?: () => void;
   onReadMore: () => void;
   originalTitle: string | null;
   posterUrl: string;
@@ -88,7 +91,7 @@ export function MediaHero({
         <div className={heroStyles.copy}>
           <div className={heroStyles.heading}>
             <div className={heroStyles.headingRow}>
-              <h1>{title}</h1>
+              <h1>{onOpenTitle ? <button className={heroStyles.titleButton} onClick={onOpenTitle} title="시리즈 보기" type="button">{title}</button> : title}</h1>
               {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
             </div>
             {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}

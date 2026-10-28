@@ -30,7 +30,7 @@ function renderDetail(detail: CatalogDetail, result: SearchResult = anime, initi
       ? <CatalogDetailScreen library={[]} result={result} preferences={defaultPreferences}
           onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onOpenSeason={vi.fn()} />
       : <SeasonScreen target={{ kind: "catalog", result }} season={initialSeason} library={[]} preferences={defaultPreferences}
-          onSeasonChanged={vi.fn()} onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />}
+          onSeasonChanged={vi.fn()} onOpenSeries={vi.fn()} onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />}
   </QueryClientProvider>);
 }
 

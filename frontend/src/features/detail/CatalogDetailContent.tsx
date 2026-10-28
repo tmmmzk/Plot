@@ -32,6 +32,7 @@ export function CatalogDetailContent({
   artworkPointColor,
   headingContent,
   children,
+  onOpenSeries,
   creditGroup,
   error,
   loading,
@@ -45,6 +46,8 @@ export function CatalogDetailContent({
   addLabel?: string;
   artworkPointColor?: string;
   headingContent?: ReactNode;
+  // A season page opens its series from the title.
+  onOpenSeries?: () => void;
   children: (openRelated: (work: ItemSummary) => void) => ReactNode;
   // A season page's season, whose own cast the full list reads.
   creditGroup?: string;
@@ -99,6 +102,7 @@ export function CatalogDetailContent({
         genres={displayCatalog.overview?.genres ?? []}
         headingContent={headingContent}
         loading={loading}
+        onOpenTitle={onOpenSeries}
         originalTitle={enrichedResult.original_title}
         posterUrl={posterUrl}
         scoreSummary={loading?.score ? <ScoreCardsSkeleton /> : (

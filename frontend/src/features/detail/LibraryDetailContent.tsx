@@ -36,6 +36,7 @@ export function LibraryDetailContent({
   artworkPointColor,
   headingContent,
   children,
+  onOpenSeries,
   creditGroup,
   createDisabled,
   createWhenEmpty = false,
@@ -53,6 +54,8 @@ export function LibraryDetailContent({
   artworkEditable?: boolean;
   artworkPointColor?: string;
   headingContent?: ReactNode;
+  // A season page opens its series from the title.
+  onOpenSeries?: () => void;
   children: ReactNode;
   // A season page's season, whose own cast the full list reads.
   creditGroup?: string;
@@ -143,6 +146,7 @@ export function LibraryDetailContent({
         genres={displayItem.catalog.overview?.genres ?? []}
         headingContent={headingContent}
         loading={loading}
+        onOpenTitle={onOpenSeries}
         originalTitle={item.original_title}
         posterUrl={displayItem.images.poster.url}
         scoreSummary={loading?.score ? <ScoreCardsSkeleton count={2} /> : (

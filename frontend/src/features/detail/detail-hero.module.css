@@ -127,6 +127,24 @@
   letter-spacing: -0.03em;
 }
 
+/* A season page's title is its series' and opens it, as a quiet link. */
+.titleButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.titleButton:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.12em;
+}
+
 .originalTitle {
   margin: 7px 0 0;
   max-width: 100%;
