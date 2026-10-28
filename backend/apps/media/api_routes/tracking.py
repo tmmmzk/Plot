@@ -74,7 +74,7 @@ def season_watches(user, media_id: int, season_number: int) -> list[dict]:
 )
 def episode_watches(request, media_id: int, season_number: int):
     get_object_or_404(MediaItem, id=media_id, media_type=MediaItem.MediaType.TV)
-    if season_number < 1:
+    if season_number < 0:
         raise HttpError(400, "Invalid season number")
     return season_watches(request.user, media_id, season_number)
 
@@ -92,12 +92,13 @@ def create_episode_watch(request, entry_id: int, season_number: int, payload: Ep
         season_number__isnull=True,
         media__media_type=MediaItem.MediaType.TV,
     )
-    if season_number < 1 or payload.episode_number < 1:
+    if season_number < 0 or payload.episode_number < 1:
         raise HttpError(400, "Invalid episode number")
     provider_episode_id = payload.provider_episode_id.strip()
     if len(provider_episode_id) > 120:
         raise HttpError(400, "Episode provider ID is too long")
-    groups = load_tv_season_groups(parent.media)
+    # A special's watch makes the specials' own record, from the season the series lists for them.
+    groups = load_tv_season_groups(parent.media, specials=True)
     return _create_episode_watch(request.user, entry_id, season_number, payload, provider_episode_id, groups)
 
 

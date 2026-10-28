@@ -49,7 +49,6 @@ export function SeasonEpisodesSection({
   const [selectedEpisode, setSelectedEpisode] = useState<StructureItem | null>(null);
   const canTrackEpisodes =
     seasonNumber !== null &&
-    seasonNumber > 0 &&
     seriesRecordId !== null &&
     structure?.kind === "episodes" &&
     items !== undefined;

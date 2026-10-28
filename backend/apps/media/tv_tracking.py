@@ -7,9 +7,14 @@ from .models import TrackingEntry
 from .tracking_state import first_int
 
 
-def season_groups(structure: dict[str, Any]) -> list[dict[str, Any]]:
-    groups = structure.get("groups", [])
-    return [group for group in groups if isinstance(group, dict) and (first_int(group.get("number")) or 0) > 0]
+def season_groups(structure: dict[str, Any], *, specials: bool = False) -> list[dict[str, Any]]:
+    """The series' numbered seasons. Specials (season 0) count toward none of the series' progress, so they come only
+    when asked for, as where a watch of one needs its season."""
+    first = 0 if specials else 1
+    return [
+        group for group in structure.get("groups", [])
+        if isinstance(group, dict) and (number := first_int(group.get("number"))) is not None and number >= first
+    ]
 
 
 def episode_progress_status(current: str, progress: int, total: int | None, *, resume: bool) -> str:
