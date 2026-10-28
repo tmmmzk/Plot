@@ -111,8 +111,8 @@ function EpisodeState({ item, preferences, watchCount }: { item: StructureItem; 
 /**
  * A TV episode: its still, number, title, air date with runtime and provider rating, and synopsis. Like a credit card,
  * the whole card is the way in: it opens the episode's tracking where the page tracks it, else the provider's page.
- * Wide screens set the still beside the copy, two cards to a row; a phone keeps a small still beside the title and
- * runs the synopsis under both.
+ * The tracking card is named for what it does, as the poster cards are. Wide screens set the still beside the copy,
+ * two cards to a row; a phone keeps a small still beside the title and runs the synopsis under both.
  */
 export function EpisodeRow({ item, preferences, onOpen, openDisabled, watchCount }: {
   item: StructureItem;
@@ -147,7 +147,7 @@ export function EpisodeRow({ item, preferences, onOpen, openDisabled, watchCount
   </>;
   if (onOpen) {
     return (
-      <button aria-haspopup="dialog" className={structureStyles.episode} disabled={openDisabled} onClick={onOpen} type="button">
+      <button aria-haspopup="dialog" aria-label={`${item.title} 에피소드 추적`} className={structureStyles.episode} disabled={openDisabled} onClick={onOpen} type="button">
         {content}
       </button>
     );
