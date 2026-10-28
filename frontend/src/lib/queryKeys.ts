@@ -22,9 +22,11 @@ export const queryKeys = {
       return ["episode-watches", mediaId, seasonNumber] as const;
     },
     // A work's whole character or performer list, page by page; a refresh of the work makes it another list.
-    credits: (mediaId: number, collection?: string, query?: string) => collection === undefined
+    credits: (mediaId: number, collection?: string, query?: string, group?: string) => collection === undefined
       ? ["media-credits", mediaId] as const
-      : ["media-credits", mediaId, collection, query ?? ""] as const,
+      : ["media-credits", mediaId, collection, query ?? "", group ?? ""] as const,
+    // A season's cast preview, refreshed with the work's credits.
+    groupCredits: (mediaId: number, group: string) => ["media-credits", mediaId, "group", group] as const,
     structureRoot: ["media-structure"] as const,
     structuresForMedia: (mediaId: number) => ["media-structure", mediaId] as const,
     structureBase: (mediaId?: number) => ["media-structure", mediaId, "base"] as const,
@@ -54,8 +56,10 @@ export const queryKeys = {
     catalog: ["catalog"] as const,
     catalogDetail: (providerKey: string, providerId: string, mediaType: string, posterUrl: string) =>
       ["catalog", providerKey, providerId, mediaType, posterUrl] as const,
-    catalogCredits: (providerKey: string, providerId: string, mediaType: string, collection: string, query: string) =>
-      ["catalog-credits", providerKey, providerId, mediaType, collection, query] as const,
+    catalogCredits: (providerKey: string, providerId: string, mediaType: string, collection: string, query: string, group = "") =>
+      ["catalog-credits", providerKey, providerId, mediaType, collection, query, group] as const,
+    catalogGroupCredits: (providerKey: string, providerId: string, mediaType: string, group: string) =>
+      ["catalog-credits", providerKey, providerId, mediaType, "group", group] as const,
     catalogRating: (source: string, providerKey: string, providerId: string, mediaType: string) =>
       ["catalog-rating", source, providerKey, providerId, mediaType] as const,
     catalogStructure: ["catalog-structure"] as const,

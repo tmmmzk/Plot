@@ -31,16 +31,20 @@ export function untilNextReleaseEnds(ttl: number, nextRelease?: NextRelease | nu
   return Number.isNaN(remaining) ? ttl : Math.min(ttl, Math.max(remaining, 0));
 }
 
+// "오늘" or "N일 후" for a day yet to come, counted in calendar days.
+export function daysUntilText(date: Date, now = new Date()) {
+  const eventDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysUntil = Math.max(0, Math.round((eventDay - today) / 86_400_000));
+  return daysUntil === 0 ? "오늘" : `${daysUntil}일 후`;
+}
+
 export function formatNextRelease(nextRelease: NextRelease, preferences: UserPreferences) {
   const when = nextReleaseWhen(nextRelease);
   const date = calendarDate(when);
   if (Number.isNaN(date.getTime())) return null;
 
-  const now = new Date();
-  const eventDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const daysUntil = Math.max(0, Math.round((eventDay - today) / 86_400_000));
-  const dayText = daysUntil === 0 ? "오늘" : `${daysUntil}일 후`;
+  const dayText = daysUntilText(date);
   const timeText = nextRelease.precision === "date" ? "" : ` ${new Intl.DateTimeFormat(preferences.locale, {
     hour: "2-digit",
     minute: "2-digit",

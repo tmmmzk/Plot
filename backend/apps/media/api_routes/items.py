@@ -5,23 +5,26 @@ from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 from ninja.errors import HttpError
+from pydantic import ValidationError
 
 import apps.providers.search as providers_search
 from apps.media import metadata
 from apps.media.api_schemas import ItemChangeOut, MediaItemOut, MediaStructureOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.contract import catalog_auth
-from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page
+from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page, credit_preview
 from apps.media.credits import stored_credits
 from apps.media.locking import lock_tracking_entry
 from apps.media.metadata import update_media_from_detail
-from apps.media.models import TrackingEntry
+from apps.media.models import MediaItem, TrackingEntry
 from apps.media.serializers import anchor_entry, item_change_payload, item_payload, structure_payload
-from apps.media.structures import fetch_structure, store_structure_snapshot
+from apps.media.structures import fetch_structure, store_structure_snapshot, structure_revision
 from apps.media.tracking_schemas import ItemPatchIn
-from apps.providers.credit_types import CharacterCreditPageOut, PerformerCreditPageOut
+from apps.providers.credit_types import CatalogCreditsOut, CharacterCreditPageOut, PerformerCreditPageOut
+from apps.providers.credits import CreditsParseError
 from apps.providers.identity import supports_details
 from apps.providers.models import ProviderConfig
+from apps.providers.structure import fetch_group_credits
 from apps.providers.types import ProviderSearchError
 
 from . import router
@@ -71,25 +74,50 @@ def media_item_structure(request, media_id: int, group: str = ""):
 
 
 
-def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str) -> dict:
+def item_group_credits(media: MediaItem, group: str) -> dict | None:
+    """A season's own cast, read again once the work is refreshed, as its seasons are."""
+    return fetch_group_credits(
+        media.primary_provider, media.primary_provider_id, media.media_type, group[:40],
+        cache_revision=structure_revision(media),
+    )
+
+
+@router.get("/items/{media_id}/credits/group", response=CatalogCreditsOut, auth=catalog_auth)
+def media_item_group_credits(request, media_id: int, group: str):
+    """A group's own cast preview: a TMDB season's. A group without one of its own has none."""
+    media = item_entry(request.user, media_id).media
+    try:
+        stored = item_group_credits(media, group)
+    except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
+        raise HttpError(502, "출연진을 불러오지 못했습니다") from exc
+    return credit_preview(media.primary_provider, media.media_type, stored)
+
+
+def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str, group: str = "") -> dict:
     media = item_entry(user, media_id).media
+    group = group[:40]
+    try:
+        # A season's own cast, the one its preview showed; otherwise the work's stored one.
+        stored = item_group_credits(media, group) if group else stored_credits(media.metadata or {})
+    except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
+        raise HttpError(502, "출연 목록을 불러오지 못했습니다") from exc
     try:
         return credit_page(
             media.primary_provider, media.primary_provider_id, media.media_type,
-            stored_credits(media.metadata or {}), collection, cursor=cursor, query=query,
+            stored, collection, cursor=cursor, query=query, group=group,
         )
     except CreditPageError as exc:
         raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
 
 
 @router.get("/items/{media_id}/credits/characters", response=CharacterCreditPageOut, auth=catalog_auth)
-def media_item_characters(request, media_id: int, cursor: str = "", query: str = ""):
-    return item_credit_page(request.user, media_id, "characters", cursor, query)
+def media_item_characters(request, media_id: int, cursor: str = "", query: str = "", group: str = ""):
+    return item_credit_page(request.user, media_id, "characters", cursor, query, group)
 
 
 @router.get("/items/{media_id}/credits/performers", response=PerformerCreditPageOut, auth=catalog_auth)
-def media_item_performers(request, media_id: int, cursor: str = "", query: str = ""):
-    return item_credit_page(request.user, media_id, "performers", cursor, query)
+def media_item_performers(request, media_id: int, cursor: str = "", query: str = "", group: str = ""):
+    return item_credit_page(request.user, media_id, "performers", cursor, query, group)
 
 def refresh_item(user, media_id: int) -> TrackingEntry:
     """Fetch the work's details and structure again now, whether or not they are due."""

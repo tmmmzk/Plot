@@ -100,6 +100,22 @@
   min-width: 0;
 }
 
+.headingRow {
+  /* A season picker's menu opens against the row on a narrow screen. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.headingContent {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
 .copy h1 {
   margin: 0;
   max-width: 100%;
@@ -109,6 +125,24 @@
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.03em;
+}
+
+/* A season page's title is its series' and opens it, as a quiet link. */
+.titleButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.titleButton:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.12em;
 }
 
 .originalTitle {
@@ -280,7 +314,8 @@ button.scoreCard[aria-expanded="true"] {
 }
 
 /* Floats over what follows, so opening it moves nothing; the hero stops clipping while it is open. */
-.hero:has(.scorePopover) {
+.hero:has(.scorePopover),
+.hero:has([data-season-navigation-open]) {
   overflow: visible;
 }
 

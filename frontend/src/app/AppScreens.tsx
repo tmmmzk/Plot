@@ -126,7 +126,7 @@ export function AppScreens({
           onRemoved={() => navigate({ kind: "home" }, true)}
         />
       )}
-      {(screen.kind === "detail" || screen.kind === "season" && screen.target.kind === "library") && !detailEntry && libraryLoading && <DetailSkeleton />}
+      {(screen.kind === "detail" || screen.kind === "season" && screen.target.kind === "library") && !detailEntry && libraryLoading && <DetailSkeleton season={screen.kind === "season"} />}
       {(screen.kind === "detail" || screen.kind === "season" && screen.target.kind === "library") && !detailEntry && !libraryLoading && (
         <NotFoundScreen
           kind="library-item"
@@ -148,12 +148,13 @@ export function AppScreens({
       )}
       {screen.kind === "season" && seasonEntry && (
         <SeasonScreen
-          key={`${seasonEntry.item.id}:${screen.season}`}
+          key={seasonEntry.item.id}
           target={{ kind: "library", mediaId: seasonEntry.item.id }}
           season={screen.season}
           library={model.library}
           preferences={preferences}
-          onBack={() => navigate(detailScreenForItem(seasonEntry.item))}
+          onSeasonChanged={(season) => navigate(seasonScreenForItem(seasonEntry.item, season))}
+          onOpenSeries={() => navigate(detailScreenForItem(seasonEntry.item))}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={onOpenDetail}
           onRemoved={() => navigate({ kind: "home" }, true)}
@@ -161,12 +162,13 @@ export function AppScreens({
       )}
       {screen.kind === "season" && screen.target.kind === "catalog" && !seasonEntry && (
         <SeasonScreen
-          key={`${workKey(screen.target.result)}:${screen.season}`}
+          key={workKey(screen.target.result)}
           target={screen.target}
           season={screen.season}
           library={model.library}
           preferences={preferences}
-          onBack={() => screen.target.kind === "catalog" && navigate({ kind: "catalog", result: screen.target.result })}
+          onSeasonChanged={(season) => navigate({ ...screen, season })}
+          onOpenSeries={() => screen.target.kind === "catalog" && navigate({ kind: "catalog", result: screen.target.result })}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={(entryId, added) => added ? navigate(seasonScreenForItem(added.item, screen.season)) : onOpenDetail(entryId)}
           onRemoved={() => navigate({ kind: "home" }, true)}

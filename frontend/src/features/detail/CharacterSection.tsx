@@ -5,11 +5,13 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { ActionButton, ActionLink, DetailSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
+import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
+import { LoadingAnnouncement, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import type { CatalogCredits, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { creditCards, creditCountLabel, characterSectionLabels, hasMoreCredits } from "./characterPresentation";
-import { CreditCardItem } from "./CreditDetail";
+import { CreditCardItem, CreditCardSkeleton } from "./CreditDetail";
 import { CreditDialog, type CreditDialogOpening, type CreditListSource } from "./CreditDialog";
 import detailStyles from "./detail.module.css";
 import characterStyles from "./character-detail.module.css";
@@ -28,7 +30,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
 }) {
   const [opening, setOpening] = useState<CreditDialogOpening | null>(null);
   const cards = creditCards(credits, preferences.show_voice_actor_info);
-  const sourceKey = source.kind === "library" ? `library:${source.mediaId}` : `catalog:${source.result.source.provider}:${source.result.source.id}:${source.result.media_type}`;
+  const sourceKey = (source.kind === "library" ? `library:${source.mediaId}` : `catalog:${source.result.source.provider}:${source.result.source.id}:${source.result.media_type}`) + `:${source.group ?? ""}`;
   useEffect(() => setOpening(null), [sourceKey]);
   const work = source.kind === "library" ? source.work : source.result.source;
   return <DetailSection className={detailStyles.charactersSection}>
@@ -72,4 +74,14 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
     })}
     <DialogPresence>{opening && <CreditDialog onClose={() => setOpening(null)} onOpenRelated={onOpenRelated} opening={opening} preferences={preferences} source={source} />}</DialogPresence>
   </DetailSection>;
+}
+
+// A season's cast while that season is on its way.
+export function CharacterSectionSkeleton() {
+  return <SkeletonRegion as="section" className={detailStyles.charactersSection}>
+    <LoadingAnnouncement>출연진을 불러오는 중입니다</LoadingAnnouncement>
+    <DragScrollRailSkeleton className={characterStyles.rail} heading={<h2>{characterSectionLabels("person").heading}</h2>} headingClassName={detailStyles.sectionHeading} locked>
+      {Array.from({ length: 4 }, (_, index) => <CreditCardSkeleton key={index} />)}
+    </DragScrollRailSkeleton>
+  </SkeletonRegion>;
 }

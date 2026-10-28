@@ -1,19 +1,18 @@
 import { sortRecords } from "../../lib/librarySelectors";
-import type { MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
+import type { MediaItem, TrackingEvent, TrackingRecord } from "../../types/library";
 import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
 import { createCatalogDetailModel, type createLibraryDetailModel } from "./detailModels";
-import { seasonOverview } from "./seasonOverview";
+import { type SeasonData, type SeasonLoading, seasonOverview } from "./seasonOverview";
 
-export function createLibrarySeasonModel({ item, records, events, structure, season }: {
+export function createLibrarySeasonModel({ item, records, events, seasonData, season }: {
   item: MediaItem;
   records: TrackingRecord[];
   events: TrackingEvent[];
-  structure?: MediaStructure;
+  seasonData: SeasonData;
   season: string;
-}): ReturnType<typeof createLibraryDetailModel> {
+}): ReturnType<typeof createLibraryDetailModel> & { loading: SeasonLoading } {
   const number = Number(season);
-  const group = structure?.groups.find((group) => group.id === season);
-  const overview = seasonOverview(item.title, item.images.poster.url, item.catalog, number, group);
+  const overview = seasonOverview(item.title, item.images.poster.url, item.catalog, seasonData);
   const displayItem: MediaItem = {
     ...item,
     catalog: overview.catalog,
@@ -28,15 +27,15 @@ export function createLibrarySeasonModel({ item, records, events, structure, sea
     media_type: item.media_type,
     provider: item.source.provider,
     release_year: displayItem.release_year,
-    season_title: group?.title || `시즌 ${number}`,
     title: displayItem.title,
     total: overview.total
   };
   return {
-    credits: item.catalog.credits,
+    credits: overview.credits,
     displayItem,
     facts,
     isGame: false,
+    loading: overview.loading,
     latest: visibleRecords[0] ?? null,
     seasonOptions: [],
     // Creating another season record starts from the latest series record.
@@ -46,17 +45,17 @@ export function createLibrarySeasonModel({ item, records, events, structure, sea
   };
 }
 
-export function createCatalogSeasonModel({ season, structure, ...input }: Parameters<typeof createCatalogDetailModel>[0] & {
-  season: string;
-  structure?: MediaStructure;
+export function createCatalogSeasonModel({ seasonData, ...input }: Parameters<typeof createCatalogDetailModel>[0] & {
+  seasonData: SeasonData;
 }) {
   const base = createCatalogDetailModel(input);
-  const group = structure?.groups.find((group) => group.id === season);
-  const overview = seasonOverview(input.result.title, input.result.images.poster.url, base.enrichedResult.catalog, season, group);
+  const overview = seasonOverview(input.result.title, input.result.images.poster.url, base.enrichedResult.catalog, seasonData);
   return {
     ...base,
     displayCatalog: overview.catalog,
+    credits: overview.credits,
     displayTitle: overview.title,
+    loading: overview.loading,
     posterUrl: overview.posterUrl,
     rows: getCatalogDetailRows({ ...base.enrichedResult, catalog: overview.catalog, release_year: overview.year, total: overview.total }, input.preferences)
   };

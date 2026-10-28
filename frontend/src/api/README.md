@@ -36,6 +36,10 @@ credits) or `/catalog/credits/{characters|performers}` (a catalog work's details
 returned `next` back unchanged as `cursor`, with the same `query`; a 400 means the list changed and is
 read again from its start. `state` is `complete` or `limited`: the server holds only part and never
 reads more, as with an AniList work, which keeps its first page and links its whole list at AniList.
+A season page shows its season's own cast instead (a TMDB season's `aggregate_credits`): its preview comes from
+`/items/{id}/credits/group?group=` or `/catalog/credits/group?...&group=`, read apart from the season's structure
+so either can fail alone, and its whole list from the same list requests with `group`. It is not stored with the
+work; a library work's copy is read again once the work is refreshed.
 
 A work's scores at rating sources (`GET /catalog/rating?source=&provider_key=&provider_id=&media_type=`: for each
 site the source tells, its scores, how many gave each score, rankings and counts) are not stored with the work. The

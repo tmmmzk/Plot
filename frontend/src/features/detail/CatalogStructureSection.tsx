@@ -1,59 +1,69 @@
 import { useEffect, useState } from "react";
 import { ActionButton, Notice } from "../../components/ui";
 import { cx } from "../../lib/cx";
-import type { MediaStructure } from "../../types/library";
+import type { MediaStructure, StructureItem } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { StructureSkeleton } from "./DetailSkeleton";
+import { EpisodeRowsSkeleton, StructureSkeleton } from "./DetailSkeleton";
 import { RelatedMediaRail } from "./MediaOverview";
 import { EpisodeRow, SeasonRail, StructureItemRow } from "./StructureContent";
 import structureStyles from "./detail-structure.module.css";
 
 export function CatalogStructureSection({
   error,
+  items,
   loading,
   mediaType,
   onOpenRelated,
+  onRetry,
   onOpenSeason,
   posterUrl,
   preferences,
   season,
-  structure
+  structure,
+  workTitles
 }: {
   error?: string;
+  // On a season page, that season's episodes once its own response has arrived; the structure is the series'.
+  items?: StructureItem[];
   loading: boolean;
   mediaType: string;
   onOpenRelated: (work: ItemSummary) => void;
+  // Asks for what failed again.
+  onRetry?: () => void;
   onOpenSeason?: (season: string) => void;
   posterUrl: string;
   preferences: UserPreferences;
   season?: string;
   structure?: MediaStructure;
+  workTitles: (string | null)[];
 }) {
   const [visibleCount, setVisibleCount] = useState(24);
   useEffect(() => setVisibleCount(24), [season, structure?.selected_group]);
 
-  if (loading && !structure) return <StructureSkeleton mediaType={mediaType} rows={4} />;
+  if (loading && !structure) return <StructureSkeleton mediaType={mediaType} rows={4} seasonDetail={season !== undefined} />;
   if (error && !structure) return <section className={structureStyles.section}><Notice state="error">{error}</Notice></section>;
   if (!structure) return null;
-  if (season !== undefined && structure.selected_group !== season) {
-    return <section className={structureStyles.section}><Notice state="error">해당 시즌 정보를 찾지 못했습니다.</Notice></section>;
-  }
 
   const showGroups = mediaType === "tv" && season === undefined && structure.groups.length > 0;
-  const visibleItems = showGroups ? [] : structure.items.slice(0, visibleCount);
+  const shownItems = season === undefined ? structure.items : items ?? [];
+  const visibleItems = showGroups ? [] : shownItems.slice(0, visibleCount);
+  // A season page knows its episodes once its own response has arrived; a failed one leaves them unknown, not none.
+  const itemsKnown = season === undefined || items !== undefined;
+  const itemsLoading = !itemsKnown && !error;
   if (season === undefined && !showGroups && !visibleItems.length && !structure.related.length && !error) return null;
 
   return (
     <section className={cx(structureStyles.section, structure.kind === "editions" && structureStyles.editions)}>
       {showGroups && onOpenSeason && (
-        <SeasonRail groups={structure.groups} posterUrl={posterUrl} preferences={preferences} onOpen={onOpenSeason} />
+        <SeasonRail groups={structure.groups} posterUrl={posterUrl} preferences={preferences} workTitles={workTitles} onOpen={onOpenSeason} />
       )}
       {(!!visibleItems.length || season !== undefined) && (
         <div className={structureStyles.block}>
           <div className={structureStyles.heading}><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
-          {!visibleItems.length && <p className={structureStyles.empty}>아직 등록된 에피소드가 없습니다.</p>}
-          <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
+          {itemsLoading && <EpisodeRowsSkeleton />}
+          {itemsKnown && !visibleItems.length && <p className={structureStyles.empty}>아직 등록된 에피소드가 없습니다.</p>}
+          {!!visibleItems.length && <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
             {visibleItems.map((item) => structure.kind === "episodes" ? <EpisodeRow item={item} key={item.id} preferences={preferences} /> : (
               <div key={item.id}>
                 <StructureItemRow item={item} preferences={preferences} />
@@ -65,11 +75,11 @@ export function CatalogStructureSection({
                 )}
               </div>
             ))}
-          </div>
-          {visibleCount < structure.items.length && <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}
+          </div>}
+          {visibleCount < shownItems.length && <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}
         </div>
       )}
-      {error && <Notice state="error">{error}</Notice>}
+      {error && <Notice state="error">{error}{onRetry && <ActionButton onClick={onRetry} type="button">다시 시도</ActionButton>}</Notice>}
       {!!structure.related.length && <RelatedMediaRail preferences={preferences} related={structure.related} onOpenRelated={onOpenRelated} />}
     </section>
   );

@@ -1,29 +1,27 @@
-import { StructureSkeleton } from "./DetailSkeleton";
-import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { listEpisodeWatches } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { ActionButton, LoadingSpinner, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaItem, MediaStructure, StructureItem } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { EpisodeWatchDialog, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
+import { EpisodeWatchDialog } from "../tracking/TrackingActivityDialogs";
+import { EpisodeRowsSkeleton, StructureSkeleton } from "./DetailSkeleton";
 import { RelatedMediaRail } from "./MediaOverview";
-import { EpisodeRow, StructureItemRow } from "./StructureContent";
-import { cx } from "../../lib/cx";
+import { EpisodeRow } from "./StructureContent";
 import structureStyles from "./detail-structure.module.css";
 
 export function SeasonEpisodesSection({
   error,
   fetching,
   item,
-  loading,
+  items,
   onOpenRelated,
+  onRetry,
   preferences,
   seasonNumber,
   selectedGroup,
@@ -33,13 +31,17 @@ export function SeasonEpisodesSection({
   error?: string;
   fetching: boolean;
   item: MediaItem;
-  loading: boolean;
+  // This season's episodes, once its own response has arrived.
+  items?: StructureItem[];
   onOpenRelated: (work: ItemSummary) => void;
+  // Asks for the season again after its response failed.
+  onRetry: () => void;
   preferences: UserPreferences;
   seasonNumber: number | null;
   selectedGroup: string;
   // Episode watches belong to the series record the season records sit under.
   seriesRecordId: number | null;
+  // The series' structure: its kind and related works.
   structure?: MediaStructure;
 }) {
   const { showToast } = useToast();
@@ -50,105 +52,73 @@ export function SeasonEpisodesSection({
     seasonNumber > 0 &&
     seriesRecordId !== null &&
     structure?.kind === "episodes" &&
-    structure.selected_group === selectedGroup;
+    items !== undefined;
   const episodeWatchesQuery = useQuery({
     queryKey: queryKeys.library.episodeWatches(item.id, seasonNumber ?? undefined),
     queryFn: ({ signal }) => listEpisodeWatches(item.id, seasonNumber!, signal),
     enabled: canTrackEpisodes
   });
 
-  useEffect(() => setVisibleCount(24), [selectedGroup, structure?.items.length]);
+  useEffect(() => setVisibleCount(24), [selectedGroup]);
   useEffect(() => setSelectedEpisode(null), [seasonNumber]);
 
-  if (loading && !structure)
+  if (!structure && !error)
     return <StructureSkeleton mediaType={item.media_type} rows={4} seasonDetail />;
-  if (error && !structure)
+  if (!structure)
     return (
       <section className={structureStyles.section}>
-        <Notice state="error">{error}</Notice>
+        <Notice state="error">{error}<ActionButton onClick={onRetry}>다시 시도</ActionButton></Notice>
       </section>
     );
-  if (!structure || (!structure.groups.length && !structure.items.length && !structure.related.length)) return null;
-
-  const itemLabel = structure.kind === "episodes" ? "에피소드" : structure.kind === "editions" ? "판본" : "작품 구성";
-  const visibleItems = structure.items.slice(0, visibleCount);
+  const visibleItems = (items ?? []).slice(0, visibleCount);
   return (
     <>
-      <section className={cx(structureStyles.section, structure.kind === "editions" && structureStyles.editions)}>
-        {(!!structure.groups.length || !!structure.items.length) && (
-          <div className={structureStyles.block}>
-            <div className={structureStyles.heading}>
-              <h2>
-                {itemLabel}
-                {fetching && <LoadingSpinner className={structureStyles.loadingIcon} label="작품 구성 갱신 중" />}
-              </h2>
-            </div>
-            {canTrackEpisodes && episodeWatchesQuery.error && (
-              <Notice state="error">
-                {episodeWatchesQuery.error.message}
-                <ActionButton onClick={() => episodeWatchesQuery.refetch()}>다시 시도</ActionButton>
-              </Notice>
-            )}
-            {!!visibleItems.length && (
-              <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
-                {visibleItems.map((structureItem) => {
-                  const watches =
-                    structureItem.number === null
-                      ? []
-                      : (episodeWatchesQuery.data ?? []).filter(
-                          (watch) => watch.episode_number === structureItem.number
-                        );
-                  const lastWatch = watches[0];
-                  const Row = structure.kind === "episodes" ? EpisodeRow : StructureItemRow;
-                  return (
-                    <Row
-                      actions={
-                        canTrackEpisodes &&
-                        structureItem.number !== null &&
-                        structureItem.number > 0 && (
-                          // One button opens the episode's tracking, where a watch is added (now by default) or
-                          // given a date. Whether it was watched shows in the line under its synopsis.
-                          <IconButton
-                            className={structureStyles.iconButton}
-                            disabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError}
-                            label={`${structureItem.title} 에피소드 추적`}
-                            onClick={() => setSelectedEpisode(structureItem)}
-                            title="에피소드 추적"
-                          >
-                            <FontAwesomeIcon icon={faCalendarDays} />
-                          </IconButton>
-                        )
-                      }
-                      item={structureItem}
-                      key={structureItem.id}
-                      preferences={preferences}
-                    >
-                      {lastWatch && (
-                        <button
-                          className={structureStyles.episodeWatchSummary}
-                          onClick={() => setSelectedEpisode(structureItem)}
-                          type="button"
-                        >
-                          <OverflowText focusParent tooltip={`최근 ${formatEpisodeWatchTime(lastWatch, preferences)}${watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}`}>
-                            최근 {formatEpisodeWatchTime(lastWatch, preferences)}
-                            {watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}
-                          </OverflowText>
-                        </button>
-                      )}
-                    </Row>
-                  );
-                })}
-              </div>
-            )}
-            {!visibleItems.length && <p className={structureStyles.empty}>아직 공개된 항목이 없습니다</p>}
-            {visibleCount < structure.items.length && (
-              <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)}>
-                더 보기
-              </ActionButton>
-            )}
+      {/* Seasons come only with a TV series' episodes, so a season page lists episodes. */}
+      <section className={structureStyles.section}>
+        <div className={structureStyles.block}>
+          <div className={structureStyles.heading}>
+            <h2>
+              에피소드
+              {fetching && <LoadingSpinner className={structureStyles.loadingIcon} label="작품 구성 갱신 중" />}
+            </h2>
           </div>
-        )}
-        {error && <Notice state="error">{error}</Notice>}
+          {canTrackEpisodes && episodeWatchesQuery.error && (
+            <Notice state="error">
+              {episodeWatchesQuery.error.message}
+              <ActionButton onClick={() => episodeWatchesQuery.refetch()}>다시 시도</ActionButton>
+            </Notice>
+          )}
+          {!!visibleItems.length && (
+            <div className={structureStyles.episodeList}>
+              {visibleItems.map((structureItem) => {
+                const watches = structureItem.number === null
+                  ? []
+                  : (episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === structureItem.number);
+                const trackable = canTrackEpisodes && structureItem.number !== null && structureItem.number > 0;
+                // The card opens the episode's tracking, where a watch is added (now by default) or given a date.
+                // Whether it was watched shows on its still.
+                return (
+                  <EpisodeRow
+                    item={structureItem}
+                    key={structureItem.id}
+                    onOpen={trackable ? () => setSelectedEpisode(structureItem) : undefined}
+                    openDisabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError}
+                    preferences={preferences}
+                    watchCount={canTrackEpisodes ? watches.length : undefined}
+                  />
+                );
+              })}
+            </div>
+          )}
+          {items === undefined && !error && <EpisodeRowsSkeleton />}
+          {items !== undefined && !visibleItems.length && <p className={structureStyles.empty}>아직 공개된 항목이 없습니다</p>}
+          {items !== undefined && visibleCount < items.length && (
+            <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)}>
+              더 보기
+            </ActionButton>
+          )}
+        </div>
+        {error && <Notice state="error">{error}<ActionButton onClick={onRetry}>다시 시도</ActionButton></Notice>}
         {!!structure.related.length && (
           <RelatedMediaRail
             preferences={preferences}

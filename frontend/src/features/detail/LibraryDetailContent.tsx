@@ -1,4 +1,4 @@
-import { CharacterSection } from "./CharacterSection";
+import { CharacterSection, CharacterSectionSkeleton } from "./CharacterSection";
 import { hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faImages, faListUl, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
@@ -14,12 +14,14 @@ import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { ScoreCardsSkeleton } from "./DetailSkeleton";
 import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { MediaArtworkDialog } from "./MediaArtworkDialog";
 import { PersonalScoreCard } from "./PersonalScoreCard";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import type { createLibraryDetailModel } from "./detailModels";
+import type { SeasonLoading } from "./seasonOverview";
 import type { useLibraryDetailData } from "./useDetailData";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -32,13 +34,15 @@ export function LibraryDetailContent({
   onActivityOpenChange,
   artworkEditable = true,
   artworkPointColor,
-  backAction,
+  headingContent,
   children,
+  onOpenSeries,
+  creditGroup,
   createDisabled,
   createWhenEmpty = false,
   data,
   item,
-  metadataLoading = false,
+  loading,
   model,
   onOpenCatalog,
   onRemoved,
@@ -49,13 +53,18 @@ export function LibraryDetailContent({
   onActivityOpenChange: (open: boolean) => void;
   artworkEditable?: boolean;
   artworkPointColor?: string;
-  backAction?: ReactNode;
+  headingContent?: ReactNode;
+  // A season page opens its series from the title.
+  onOpenSeries?: () => void;
   children: ReactNode;
+  // A season page's season, whose own cast the full list reads.
+  creditGroup?: string;
   createDisabled: boolean;
   createWhenEmpty?: boolean;
   data: Pick<ReturnType<typeof useLibraryDetailData>, "eventsQuery" | "refreshMutation" | "trackingsQuery">;
   item: MediaItem;
-  metadataLoading?: boolean;
+  // A season page's parts that wait for that season.
+  loading?: SeasonLoading;
   model: ReturnType<typeof createLibraryDetailModel>;
   onOpenCatalog: (result: SearchResult) => void;
   onRemoved: () => void;
@@ -89,7 +98,6 @@ export function LibraryDetailContent({
       <MediaHero
         actions={
           <>
-            {backAction}
             {latest ? (
               <StatusControls mediaType={item.media_type} record={latest} onEdit={() => openTrackingEditor(latest)} />
             ) : (
@@ -136,13 +144,16 @@ export function LibraryDetailContent({
         backdrop={{ url: item.images.backdrop.url, focusX: item.images.backdrop.focus.x, focusY: item.images.backdrop.focus.y }}
         description={displayItem.catalog.overview?.description ?? ""}
         genres={displayItem.catalog.overview?.genres ?? []}
+        headingContent={headingContent}
+        loading={loading}
+        onOpenTitle={onOpenSeries}
         originalTitle={item.original_title}
         posterUrl={displayItem.images.poster.url}
-        scoreSummary={
+        scoreSummary={loading?.score ? <ScoreCardsSkeleton count={2} /> : (
           <HeroScoreSummary item={displayItem}>
             <PersonalScoreCard record={latest} />
           </HeroScoreSummary>
-        }
+        )}
         title={displayItem.title}
         onReadMore={() => setSynopsisOpen(true)}
       />
@@ -163,12 +174,12 @@ export function LibraryDetailContent({
           />
 
           {hasTimeToBeat && <GameTimeToBeatSection game={item.catalog.game} />}
-          {hasCredits(credits) && (
+          {loading?.cast ? <CharacterSectionSkeleton /> : hasCredits(credits) && (
             <CharacterSection
               credits={credits}
               onOpenRelated={openRelated}
               preferences={preferences}
-              source={{ kind: "library", mediaId: item.id, work: item.source }}
+              source={{ kind: "library", mediaId: item.id, work: item.source, group: creditGroup }}
             />
           )}
         </div>
@@ -176,7 +187,7 @@ export function LibraryDetailContent({
         <LibraryDetailAside
           facts={facts}
           item={item}
-          loading={metadataLoading}
+          loading={!!loading?.facts}
           preferences={preferences}
         />
       </div>

@@ -1,0 +1,124 @@
+.navigation {
+  display: flex;
+  align-items: center;
+  min-height: var(--button-height);
+  max-width: 100%;
+}
+
+.anchor {
+  position: relative;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--button-height);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.trigger:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.trigger:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.chevron {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.menu {
+  top: calc(100% + var(--space-half));
+  right: 0;
+  width: max-content;
+  min-width: 152px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: var(--space-half);
+  color: var(--text);
+}
+
+.options {
+  max-height: min(320px, 50vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--button-height);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--font-size-body);
+  text-align: left;
+  --focus-ring-offset: -2px;
+}
+
+.option:hover,
+.option[aria-current="page"] {
+  background: var(--control);
+}
+
+/* A season's own name, when it has one, sits under its number. */
+.optionText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.optionName {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check {
+  font-size: 12px;
+}
+
+.skeleton {
+  width: 76px;
+  max-width: 100%;
+  height: 18px;
+}
+
+@media (max-width: 720px) {
+  .trigger {
+    font-size: 16px;
+  }
+
+  /* The picker may wrap to the start of its line, so the menu opens under the whole heading row instead of
+     its own button, as wide as that row allows. */
+  .anchor {
+    position: static;
+  }
+
+  .menu {
+    right: auto;
+    left: 0;
+    max-width: 100%;
+  }
+}

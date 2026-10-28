@@ -77,6 +77,7 @@ export function createCatalogDetailModel({ detail, library, preferences, result 
     progress_unit: detail?.progress_unit ?? result.progress_unit
   };
   return {
+    credits: catalog.credits,
     displayCatalog: catalog,
     displayTitle: result.title,
     posterUrl: result.images.poster.url,

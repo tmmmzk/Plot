@@ -19,6 +19,7 @@ import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 import galleryStyles from "./detail-gallery.module.css";
+import { HeroPosterSkeleton, SynopsisSkeleton } from "./DetailSkeleton";
 import { ProviderScoreCard, type ProviderScoreWork } from "./ProviderScoreCard";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
@@ -29,6 +30,9 @@ export function MediaHero({
   backdrop,
   description,
   genres,
+  headingContent,
+  loading,
+  onOpenTitle,
   onReadMore,
   originalTitle,
   posterUrl,
@@ -40,6 +44,12 @@ export function MediaHero({
   backdrop: { url: string; focusX?: number; focusY?: number };
   description: string;
   genres: string[];
+  headingContent?: ReactNode;
+  // Parts that belong to something still arriving (a season of the work) stand in place rather than show
+  // the work's own.
+  loading?: { poster?: boolean; synopsis?: boolean };
+  // A season page's title is its series', and opens it.
+  onOpenTitle?: () => void;
   onReadMore: () => void;
   originalTitle: string | null;
   posterUrl: string;
@@ -67,7 +77,7 @@ export function MediaHero({
         </div>
       )}
       <div className={heroStyles.content}>
-        {posterUrl ? (
+        {loading?.poster ? <HeroPosterSkeleton /> : posterUrl ? (
           <button
             aria-label={`${title} 이미지 크게 보기`}
             data-hero-poster="" className={cx(heroStyles.poster, galleryStyles.trigger)}
@@ -80,7 +90,10 @@ export function MediaHero({
         ) : <div data-hero-poster="" className={heroStyles.poster}><span>이미지 없음</span></div>}
         <div className={heroStyles.copy}>
           <div className={heroStyles.heading}>
-            <h1>{title}</h1>
+            <div className={heroStyles.headingRow}>
+              <h1>{onOpenTitle ? <button className={heroStyles.titleButton} onClick={onOpenTitle} title="시리즈 보기" type="button">{title}</button> : title}</h1>
+              {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
+            </div>
             {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}
           </div>
           {!!genres.length && (
@@ -100,7 +113,7 @@ export function MediaHero({
               )}
             </div>
           )}
-          {description && (
+          {loading?.synopsis ? <SynopsisSkeleton /> : description && (
             <>
               <p className={heroStyles.synopsisPreview}>{description}</p>
               {description.length > 120 && <button className={heroStyles.readMoreButton} onClick={onReadMore} type="button">더보기</button>}

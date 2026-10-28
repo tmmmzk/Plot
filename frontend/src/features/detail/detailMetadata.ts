@@ -65,7 +65,7 @@ function formatRow(value: string | null | undefined): [string, string] {
 
 export type DetailRowsSource = {
   catalog: Catalog; provider: string; media_type: string; release_year: number | null; total: number | null;
-  classification?: LibraryClassification; library_category?: string; title?: string; season_title?: string;
+  classification?: LibraryClassification; library_category?: string; title?: string;
 };
 
 export function getDetailRows(item: DetailRowsSource, preferences: UserPreferences, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
@@ -109,7 +109,7 @@ export function getDetailRows(item: DetailRowsSource, preferences: UserPreferenc
     const source = overview?.source_material;
     rows = [
       ["방영 시작일", releaseDate(screen?.released_at, item.release_year, preferences)], ["방영 종료일", formatPartialDate(screen?.ended_at, preferences)],
-      ["시즌", item.season_title || (season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : "")],
+      ["시즌", season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : ""],
       ["방영 상태", getReleaseStatusLabel(screen?.status, "broadcast")], formatRow(screen?.format), ["원작", source ? sourceLabels[source] ?? source : ""],
       ["에피소드", screen?.episode_count != null ? `${screen.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
       runtimeRow(screen), ["스튜디오", companiesWith(contributors, ["animation_studio"])],

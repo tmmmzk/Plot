@@ -16,6 +16,10 @@ export function usePopover(onClose?: () => void) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // The click block a press outside leaves behind. It outlasts the popover's opening, so it is lifted when the
+  // popover itself goes, not when it closes.
+  const releaseBlockRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => releaseBlockRef.current?.(), []);
 
   const close = useCallback((restoreFocus: boolean) => {
     setOpen(false);
@@ -41,23 +45,28 @@ export function usePopover(onClose?: () => void) {
       // press alone: once it is let go and its click has come, or it is cancelled, the next click goes through.
       // A scroll cancels its touch, so no click comes and the popover stays.
       if (event.button !== 0) return;
+      releaseBlockRef.current?.();
+      let timer: number | undefined;
       const drop = (click: MouseEvent) => {
         click.preventDefault();
         click.stopPropagation();
         if (touch) close(false);
       };
       const release = () => {
+        window.clearTimeout(timer);
         document.removeEventListener("click", drop, { capture: true });
         document.removeEventListener("pointerup", releaseAfterClick, { capture: true });
         document.removeEventListener("pointercancel", release, { capture: true });
+        if (releaseBlockRef.current === release) releaseBlockRef.current = null;
       };
       // A touch's click can come a moment after the finger lifts, so the block outlasts the release briefly.
       const releaseAfterClick = (up: PointerEvent) => {
-        if (up.pointerId === event.pointerId) window.setTimeout(release, 100);
+        if (up.pointerId === event.pointerId) timer = window.setTimeout(release, 100);
       };
       document.addEventListener("click", drop, { capture: true, once: true });
       document.addEventListener("pointerup", releaseAfterClick, { capture: true });
       document.addEventListener("pointercancel", release, { capture: true });
+      releaseBlockRef.current = release;
     };
     document.addEventListener("pointerdown", closeOutside);
     return () => document.removeEventListener("pointerdown", closeOutside);

@@ -1,33 +1,41 @@
 import type { ReactNode } from "react";
-import { faArrowUpRightFromSquare, faStar } from "@fortawesome/free-solid-svg-icons";
+import { faArrowUpRightFromSquare, faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { OverflowText } from "../../components/ui";
-import { formatPartialDate, normalizeCommunityScore } from "../../lib/format";
+import { calendarDate, formatPartialDate, normalizeCommunityScore } from "../../lib/format";
+import { cx } from "../../lib/cx";
+import { getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
+import { daysUntilText } from "../../lib/nextRelease";
 import type { MediaStructure, StructureItem } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
+import { seasonName, seasonNumberLabel } from "./seasonOverview";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
+import posterStyles from "../../components/poster/poster.module.css";
 
 type SeasonGroup = MediaStructure["groups"][number];
 
-export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary }: {
+export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary, workTitles }: {
   groups: SeasonGroup[];
   posterUrl: string;
   preferences: UserPreferences;
   onOpen: (season: string) => void;
   summary?: (group: SeasonGroup) => string | undefined;
+  workTitles: (string | null)[];
 }) {
   return (
     <div className={structureStyles.block}>
       <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>시즌</h2>} headingClassName={structureStyles.heading} itemCount={groups.length} label="시즌">
         {groups.map((group) => {
+          const name = seasonName(group, workTitles);
+          const label = name ? `${seasonNumberLabel(group.number ?? group.id)} · ${name}` : seasonNumberLabel(group.number ?? group.id);
           const groupSummary = summary?.(group) ?? (group.item_count !== null ? `${group.item_count}개 에피소드` : group.released_at ? formatPartialDate(group.released_at, preferences) : "기록 없음");
           return (
             <PosterCardSlot inRail key={group.id}>
-              <PosterButton label={`${group.title}: ${groupSummary}`} onOpen={() => onOpen(group.id)} placeholder="TV" posterUrl={group.poster_url || posterUrl} title={group.title} />
+              <PosterButton label={`${label}: ${groupSummary}`} onOpen={() => onOpen(group.id)} placeholder="TV" posterUrl={group.poster_url || posterUrl} title={label} />
               <PosterMetaRow><PosterSummary textOnly tooltip={groupSummary}>{groupSummary}</PosterSummary></PosterMetaRow>
             </PosterCardSlot>
           );
@@ -69,38 +77,83 @@ export function StructureItemRow({ item, preferences, children, actions }: {
   );
 }
 
+// An episode that airs on a day still to come: the day, if the provider names one.
+function upcomingDay(item: StructureItem) {
+  if (item.released_at?.precision !== "day") return null;
+  const date = calendarDate(item.released_at.value);
+  const today = new Date();
+  return date > new Date(today.getFullYear(), today.getMonth(), today.getDate()) ? date : null;
+}
+
+// The still carries the episode's state the way a poster card carries a work's: a status icon for a watched
+// episode, with how many times when more than once, and the days until an episode yet to air.
+function EpisodeState({ item, preferences, watchCount }: { item: StructureItem; preferences: UserPreferences; watchCount?: number }) {
+  const upcoming = upcomingDay(item);
+  if (upcoming) {
+    return (
+      <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease, structureStyles.episodeState)}>
+        <time dateTime={item.released_at!.value} title={formatPartialDate(item.released_at!, preferences)}>{daysUntilText(upcoming)}</time>
+      </span>
+    );
+  }
+  if (!watchCount) return null;
+  return (
+    <span className={cx(posterStyles.statusMetadata, structureStyles.episodeState)}>
+      <span className={cx(posterStyles.statusIcon, posterStyles["status-completed"], structureStyles.episodeStatusIcon)} title={getStatusLabel("completed")}>
+        <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon("completed")} />
+      </span>
+      {/* A repeat viewing reads as a rewatched work's card does: the replay icon and which viewing it is. */}
+      {watchCount > 1 && <span className={cx(posterStyles.statusPill, structureStyles.episodeRewatch)} title={`${watchCount}회 시청`}><FontAwesomeIcon icon={faRotateRight} />{watchCount}</span>}
+    </span>
+  );
+}
+
 /**
- * A TV episode: its still, title, number with air date, runtime and provider rating, and synopsis. The watch button in
- * `actions` sits by the title; the link to the provider's page stays small at the end of the facts. Wide screens set
- * the still beside the copy, two cards to a row; a phone stacks them.
+ * A TV episode: its still, number, title, air date with runtime and provider rating, and synopsis. Like a credit card,
+ * the whole card is the way in: it opens the episode's tracking where the page tracks it, else the provider's page.
+ * The tracking card is named for what it does, as the poster cards are. Wide screens set the still beside the copy,
+ * two cards to a row; a phone keeps a small still beside the title and runs the synopsis under both.
  */
-export function EpisodeRow({ item, preferences, children, actions }: {
+export function EpisodeRow({ item, preferences, onOpen, openDisabled, watchCount }: {
   item: StructureItem;
   preferences: UserPreferences;
-  children?: ReactNode;
-  actions?: ReactNode;
+  // Opens the episode's tracking, where the page tracks it.
+  onOpen?: () => void;
+  openDisabled?: boolean;
+  // How many times the episode was watched, where the page tracks it.
+  watchCount?: number;
 }) {
   const score = item.rating ? normalizeCommunityScore(item.rating.value, item.rating.scale)?.toFixed(1) : undefined;
-  return (
-    <article className={structureStyles.episode}>
+  const content = <>
+    <div className={structureStyles.episodeMedia}>
       {item.image_url
         ? <img alt="" className={structureStyles.episodeStill} loading="lazy" src={item.image_url} />
         : <span aria-hidden="true" className={structureStyles.episodeStill}>{item.number !== null ? `E${item.number}` : ""}</span>}
-      <div className={structureStyles.episodeCopy}>
-        <div className={structureStyles.episodeHead}>
-          <OverflowText as="strong" tooltip={item.title}>{item.title}</OverflowText>
-          {actions && <div className={structureStyles.episodeActions}>{actions}</div>}
-        </div>
+      <EpisodeState item={item} preferences={preferences} watchCount={watchCount} />
+    </div>
+    <div className={structureStyles.episodeCopy}>
+      {item.number !== null && <span className={structureStyles.episodeNumber}>에피소드 {item.number}</span>}
+      <OverflowText as="strong" className={structureStyles.episodeTitle} focusParent tooltip={item.title}>{item.title}</OverflowText>
+      {/* When and how long, then the score apart at the end, as a score reads elsewhere: a quiet star and its number. */}
+      {(item.released_at || !!item.duration_minutes || score) && (
         <div className={structureStyles.episodeFacts}>
-          {item.number !== null && <span>에피소드 {item.number}</span>}
           {item.released_at && <span>{formatPartialDate(item.released_at, preferences)}</span>}
           {!!item.duration_minutes && <span>{item.duration_minutes}분</span>}
-          {score && <span title={`평점 ${score} / 10`}><FontAwesomeIcon icon={faStar} />{score}</span>}
-          {item.external_url && <a aria-label={`${item.title} 원본 열기`} href={item.external_url} rel="noreferrer" target="_blank" title="원본 열기"><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
+          {score && <span className={structureStyles.episodeScore} title={`평점 ${score} / 10`}><FontAwesomeIcon icon={faStar} /><strong>{score}</strong></span>}
         </div>
-        {item.description && <p>{item.description}</p>}
-        {children}
-      </div>
-    </article>
-  );
+      )}
+    </div>
+    {item.description && <p className={structureStyles.episodeDescription}>{item.description}</p>}
+  </>;
+  if (onOpen) {
+    return (
+      <button aria-haspopup="dialog" aria-label={`${item.title} 에피소드 추적`} className={structureStyles.episode} disabled={openDisabled} onClick={onOpen} type="button">
+        {content}
+      </button>
+    );
+  }
+  if (item.external_url) {
+    return <a className={structureStyles.episode} href={item.external_url} rel="noreferrer" target="_blank">{content}</a>;
+  }
+  return <article className={structureStyles.episode}>{content}</article>;
 }

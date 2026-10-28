@@ -15,7 +15,7 @@ export function CatalogDetailScreen({ library, onOpenCatalog, onOpenDetail, onOp
   preferences: UserPreferences;
   result: SearchResult;
 }) {
-  const { detailQuery, structureQuery } = useCatalogDetailData(result);
+  const { baseQuery, detailQuery } = useCatalogDetailData(result);
   const model = createCatalogDetailModel({ detail: detailQuery.data, library, preferences, result });
   if (detailQuery.isLoading) return <DetailSkeleton variant="catalog" />;
   return (
@@ -23,9 +23,9 @@ export function CatalogDetailScreen({ library, onOpenCatalog, onOpenDetail, onOp
       error={detailQuery.error?.message} model={model} nextRelease={detailQuery.data?.next_release}
       onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} preferences={preferences} result={result}
     >
-      {(openRelated) => <CatalogStructureSection error={structureQuery.error?.message} loading={structureQuery.isLoading}
+      {(openRelated) => <CatalogStructureSection error={baseQuery.error?.message} loading={baseQuery.isLoading}
         mediaType={result.media_type} posterUrl={result.images.poster.url} preferences={preferences}
-        structure={structureQuery.data} onOpenSeason={onOpenSeason} onOpenRelated={openRelated} />}
+        structure={baseQuery.data} workTitles={[result.title, model.enrichedResult.original_title]} onOpenSeason={onOpenSeason} onOpenRelated={openRelated} />}
     </CatalogDetailContent>
   );
 }

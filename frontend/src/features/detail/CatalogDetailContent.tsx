@@ -1,4 +1,4 @@
-import { CharacterSection } from "./CharacterSection";
+import { CharacterSection, CharacterSectionSkeleton } from "./CharacterSection";
 import { hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowUpRightFromSquare, faListUl, faPlus } from "@fortawesome/free-solid-svg-icons";
@@ -21,6 +21,8 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import type { createCatalogDetailModel } from "./detailModels";
 import { NextReleaseSection } from "./NextReleaseSection";
+import { FactsSkeleton, ScoreCardsSkeleton } from "./DetailSkeleton";
+import type { SeasonLoading } from "./seasonOverview";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
@@ -28,9 +30,12 @@ import detailStyles from "./detail.module.css";
 export function CatalogDetailContent({
   addLabel = "추가",
   artworkPointColor,
-  backAction,
+  headingContent,
   children,
+  onOpenSeries,
+  creditGroup,
   error,
+  loading,
   model,
   nextRelease,
   onOpenCatalog,
@@ -40,9 +45,15 @@ export function CatalogDetailContent({
 }: {
   addLabel?: string;
   artworkPointColor?: string;
-  backAction?: ReactNode;
+  headingContent?: ReactNode;
+  // A season page opens its series from the title.
+  onOpenSeries?: () => void;
   children: (openRelated: (work: ItemSummary) => void) => ReactNode;
+  // A season page's season, whose own cast the full list reads.
+  creditGroup?: string;
   error?: string;
+  // A season page's parts that wait for that season.
+  loading?: SeasonLoading;
   model: ReturnType<typeof createCatalogDetailModel>;
   nextRelease?: CatalogDetail["next_release"];
   onOpenCatalog: (result: SearchResult) => void;
@@ -53,8 +64,8 @@ export function CatalogDetailContent({
   const [adding, setAdding] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
-  const { displayCatalog, displayTitle, enrichedResult, existing, rows, posterUrl } = model;
-  const { credits, game } = enrichedResult.catalog;
+  const { credits, displayCatalog, displayTitle, enrichedResult, existing, rows, posterUrl } = model;
+  const { game } = enrichedResult.catalog;
   // An Open Library edition is the same work, so it opens in the category this one shows.
   const openRelated = (work: ItemSummary) => onOpenCatalog({
     ...summaryToSearchResult(work),
@@ -62,14 +73,13 @@ export function CatalogDetailContent({
       ? { context_category: result.context_category || enrichedResult.classification?.automatic } : {})
   });
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(game);
-  const hasOverviewContent = hasTimeToBeat || hasCredits(credits);
+  const hasOverviewContent = hasTimeToBeat || hasCredits(credits) || !!loading?.cast;
 
   return (
     <section className={detailStyles.screen}>
       <MediaHero
         actions={(
           <>
-            {backAction}
             <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
               {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />{addLabel}</>}
             </ActionButton>
@@ -90,9 +100,12 @@ export function CatalogDetailContent({
         backdrop={{ url: enrichedResult.images.backdrop.url }}
         description={displayCatalog.overview?.description ?? ""}
         genres={displayCatalog.overview?.genres ?? []}
+        headingContent={headingContent}
+        loading={loading}
+        onOpenTitle={onOpenSeries}
         originalTitle={enrichedResult.original_title}
         posterUrl={posterUrl}
-        scoreSummary={(
+        scoreSummary={loading?.score ? <ScoreCardsSkeleton /> : (
           <HeroScoreSummary item={{ ...enrichedResult, catalog: displayCatalog }} />
         )}
         title={displayTitle}
@@ -107,12 +120,12 @@ export function CatalogDetailContent({
         {hasOverviewContent && (
           <div className={cx(detailStyles.primary, detailStyles.catalogDetailPrimary)}>
             {hasTimeToBeat && <GameTimeToBeatSection game={game} />}
-            {hasCredits(credits) && (
+            {loading?.cast ? <CharacterSectionSkeleton /> : hasCredits(credits) && (
               <CharacterSection
                 credits={credits}
                 onOpenRelated={openRelated}
                 preferences={preferences}
-                source={{ kind: "catalog", result }}
+                source={{ kind: "catalog", result, group: creditGroup }}
               />
             )}
           </div>
@@ -123,13 +136,15 @@ export function CatalogDetailContent({
           )}
           <DetailSection className={detailStyles.factsSection}>
             <h2>작품 정보</h2>
-            <dl className={detailStyles.factList}>
-              {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-              <div>
-                <dt>공급자</dt>
-                <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(result.source.provider)}</dd>
-              </div>
-            </dl>
+            {loading?.facts ? <FactsSkeleton rows={7} /> : (
+              <dl className={detailStyles.factList}>
+                {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                <div>
+                  <dt>공급자</dt>
+                  <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(result.source.provider)}</dd>
+                </div>
+              </dl>
+            )}
           </DetailSection>
         </div>
       </div>
