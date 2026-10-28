@@ -474,6 +474,22 @@ class EpisodeWatchApiTests(TvApiTestCase):
         watch_id = created.json()["watches"][0]["id"]
         self.assertEqual(other_client.delete(f"/api/media/episode-watches/{watch_id}", HTTP_X_CSRFTOKEN=other_csrf).status_code, 404)
 
+    @patch("apps.media.structures.fetch_provider_structure")
+    def test_a_specials_watch_starts_the_specials_record_from_its_season(self, fetch_structure):
+        tv = self.make_tv("specials-tv", "Specials TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        fetch_structure.return_value = {"groups": [season(0, 1, title="스페셜"), season(1, 8)]}
+
+        created = self.post_json(
+            f"/api/media/trackings/{parent.id}/seasons/0/episode-watches",
+            {"episode_number": 1, "watched_at": "2026-07-12T20:00:00+09:00"},
+        )
+
+        self.assertEqual(created.status_code, 200)
+        specials = TrackingEntry.objects.get(user=self.user, media=tv, season_number=0)
+        self.assertEqual((specials.season_title, specials.total, specials.status), ("스페셜", 1, "completed"))
+        self.assertEqual(len(self.client.get(f"/api/media/items/{tv.id}/seasons/0/episode-watches").json()), 1)
+
 
 class SeasonTitleTests(TvApiTestCase):
     def structure(self, *groups):
