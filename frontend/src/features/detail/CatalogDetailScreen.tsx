@@ -25,7 +25,7 @@ export function CatalogDetailScreen({ library, onOpenCatalog, onOpenDetail, onOp
     >
       {(openRelated) => <CatalogStructureSection error={baseQuery.error?.message} loading={baseQuery.isLoading}
         mediaType={result.media_type} posterUrl={result.images.poster.url} preferences={preferences}
-        structure={baseQuery.data} onOpenSeason={onOpenSeason} onOpenRelated={openRelated} />}
+        structure={baseQuery.data} workTitles={[result.title, model.enrichedResult.original_title]} onOpenSeason={onOpenSeason} onOpenRelated={openRelated} />}
     </CatalogDetailContent>
   );
 }

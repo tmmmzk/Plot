@@ -8,24 +8,26 @@ import { OverflowText } from "../../components/ui";
 import { formatPartialDate, normalizeCommunityScore } from "../../lib/format";
 import type { MediaStructure, StructureItem } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { seasonNumberLabel } from "./seasonOverview";
+import { seasonName, seasonNumberLabel } from "./seasonOverview";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 
 type SeasonGroup = MediaStructure["groups"][number];
 
-export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary }: {
+export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary, workTitles }: {
   groups: SeasonGroup[];
   posterUrl: string;
   preferences: UserPreferences;
   onOpen: (season: string) => void;
   summary?: (group: SeasonGroup) => string | undefined;
+  workTitles: (string | null)[];
 }) {
   return (
     <div className={structureStyles.block}>
       <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>시즌</h2>} headingClassName={structureStyles.heading} itemCount={groups.length} label="시즌">
         {groups.map((group) => {
-          const label = seasonNumberLabel(group.number ?? group.id);
+          const name = seasonName(group, workTitles);
+          const label = name ? `${seasonNumberLabel(group.number ?? group.id)} · ${name}` : seasonNumberLabel(group.number ?? group.id);
           const groupSummary = summary?.(group) ?? (group.item_count !== null ? `${group.item_count}개 에피소드` : group.released_at ? formatPartialDate(group.released_at, preferences) : "기록 없음");
           return (
             <PosterCardSlot inRail key={group.id}>

@@ -67,7 +67,7 @@ function LibrarySeasonScreen({ mediaId, onOpenCatalog, onRemoved, onSeasonChange
     <LibraryDetailContent
       activityOpen={activityOpen} onActivityOpenChange={setActivityOpen}
       artworkEditable={false}
-      headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season} />}
+      headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season} workTitles={[item.title, item.original_title]} />}
       createDisabled={false} createWhenEmpty data={data} item={item} loading={model.loading} model={model}
       onOpenCatalog={onOpenCatalog} onRemoved={onRemoved} preferences={preferences}
       recordCreation={{ parentEntryId: model.seriesRecord?.id, initialTotal: model.facts.total, seasonNumber: number }}
@@ -94,13 +94,14 @@ function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onSeasonCha
   if (structure && !current.listed) return <SeasonNotFound />;
   return (
     <CatalogDetailContent addLabel="시리즈 추가"
-      headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season} />}
+      headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season}
+        workTitles={[result.title, model.enrichedResult.original_title]} />}
       error={detailQuery.error?.message} loading={model.loading} model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail}
       preferences={preferences} result={result}
     >
       {(openRelated) => <CatalogStructureSection error={requestedQuery.error?.message} items={current.items} loading={!structure}
         mediaType={result.media_type} posterUrl={result.images.poster.url} preferences={preferences}
-        season={season} structure={structure} onOpenRelated={openRelated} />}
+        season={season} structure={structure} workTitles={[result.title, model.enrichedResult.original_title]} onOpenRelated={openRelated} />}
     </CatalogDetailContent>
   );
 }

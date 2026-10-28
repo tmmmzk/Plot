@@ -42,7 +42,9 @@
 .menu {
   top: calc(100% + var(--space-half));
   right: 0;
-  width: 152px;
+  width: max-content;
+  min-width: 152px;
+  max-width: min(320px, calc(100vw - 32px));
   padding: var(--space-half);
   color: var(--text);
 }
@@ -77,6 +79,22 @@
   background: var(--control);
 }
 
+/* A season's own name, when it has one, sits under its number. */
+.optionText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.optionName {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .check {
   font-size: 12px;
 }
@@ -90,5 +108,17 @@
 @media (max-width: 720px) {
   .trigger {
     font-size: 16px;
+  }
+
+  /* The picker may wrap to the start of its line, so the menu opens under the whole heading row instead of
+     its own button, as wide as that row allows. */
+  .anchor {
+    position: static;
+  }
+
+  .menu {
+    right: auto;
+    left: 0;
+    max-width: 100%;
   }
 }

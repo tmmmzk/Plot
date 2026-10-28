@@ -101,6 +101,8 @@
 }
 
 .headingRow {
+  /* A season picker's menu opens against the row on a narrow screen. */
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

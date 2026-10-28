@@ -52,6 +52,7 @@ export function LibraryStructureSection({
           groups={structure.groups}
           posterUrl={item.images.poster.url}
           preferences={preferences}
+          workTitles={[item.title, item.original_title]}
           onOpen={onOpenSeason}
           summary={(group) => {
             const tracking = sortRecords(

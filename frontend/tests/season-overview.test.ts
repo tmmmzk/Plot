@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { seasonData, seasonOverview, type SeasonData } from "../src/features/detail/seasonOverview";
+import { seasonData, seasonName, seasonNumberLabel, seasonOverview, type SeasonData } from "../src/features/detail/seasonOverview";
 import { emptyCatalog, emptyContributors } from "../src/lib/mediaDefinitions";
 import type { Catalog } from "../src/types/media";
 import type { MediaStructure, StructureGroup } from "../src/types/library";
@@ -100,5 +100,34 @@ describe("시즌 데이터", () => {
     const data = seasonData(structure("3"), { data: structure("3"), isError: false }, "3");
     expect(data.items?.[0].id).toBe("3-1");
     expect(data).toMatchObject({ detail: { id: "3" }, settled: true });
+  });
+});
+
+describe("시즌 이름", () => {
+  const titles = ["사이버펑크: 엣지러너", "Cyberpunk: Edgerunners"];
+  const name = (number: number, title: string, workTitles = titles) => seasonName({ number, title }, workTitles);
+
+  test("번호와 작품명을 빼면 남는 게 없음 → 이름 숨김", () => {
+    expect(name(1, "시즌 1")).toBeNull();
+    expect(name(1, "Season 1")).toBeNull();
+    expect(name(1, "사이버펑크: 엣지러너")).toBeNull();
+    expect(name(2, "사이버펑크: 엣지러너 2")).toBeNull();
+    expect(name(3, "프렌즈 시즌 3", ["프렌즈", "Friends"])).toBeNull();
+  });
+
+  test("이름 앞의 같은 번호는 떼고 나머지는 공급자가 쓴 그대로", () => {
+    expect(name(1, "시즌 01 : 이스트 블루 편", ["원피스"])).toBe("이스트 블루 편");
+    expect(name(3, "2기: 환락의 거리편", ["귀멸의 칼날"])).toBe("2기: 환락의 거리편");
+    expect(name(2, "도쿄 구울 √A", ["도쿄 구울"])).toBe("도쿄 구울 √A");
+    expect(name(9, "1984", ["아메리칸 호러 스토리"])).toBe("1984");
+  });
+
+  test("다른 번호가 붙은 이름은 숨기지 않음", () => {
+    expect(name(3, "시즌 2", ["가상 작품"])).toBe("시즌 2");
+  });
+
+  test("시즌 0 → 스페셜로 표시하고 이름은 따로 두지 않음", () => {
+    expect(seasonNumberLabel(0)).toBe("스페셜");
+    expect(name(0, "극장판 모음")).toBeNull();
   });
 });

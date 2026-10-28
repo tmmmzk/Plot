@@ -7,33 +7,35 @@ import { SeasonRail } from "../src/features/detail/StructureContent";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import type { StructureGroup } from "../src/types/library";
 
-const group = (number: number, title = "공급자 시즌명"): StructureGroup => ({
+const workTitles = ["가상 작품", null];
+const group = (number: number, title = `시즌 ${number}`): StructureGroup => ({
   id: String(number), number, title, description: "", poster_url: "", item_count: 8
 });
 
 test("시즌 목록을 번호순으로 열고 선택하면 해당 시즌으로 전환", async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  render(<SeasonNavigation groups={[group(3, "2기: 다른 이야기"), group(0), group(1)]} season="1" onChange={onChange} />);
+  render(<SeasonNavigation groups={[group(3, "2기: 다른 이야기"), group(0, "스페셜"), group(1)]} season="1" onChange={onChange} workTitles={workTitles} />);
   await user.click(screen.getByRole("button", { name: "시즌 선택: 시즌 1" }));
   const menu = await screen.findByRole("dialog", { name: "시즌 선택" });
-  expect(within(menu).getAllByRole("button").map((option) => option.textContent)).toEqual(["시즌 0", "시즌 1", "시즌 3"]);
+  // Only the third season's name says more than its number.
+  expect(within(menu).getAllByRole("button").map((option) => option.textContent)).toEqual(["스페셜", "시즌 1", "시즌 32기: 다른 이야기"]);
   expect(within(menu).getByRole("button", { name: "시즌 1" })).toHaveFocus();
-  await user.click(within(menu).getByRole("button", { name: "시즌 3" }));
+  await user.click(within(menu).getByRole("button", { name: "시즌 3, 2기: 다른 이야기" }));
   expect(onChange).toHaveBeenCalledWith("3");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
 test("목록의 키보드 이동과 Escape 닫기 → 트리거로 포커스 복귀", async () => {
   const user = userEvent.setup();
-  render(<SeasonNavigation groups={[group(0), group(1), group(3)]} season="1" onChange={vi.fn()} />);
+  render(<SeasonNavigation groups={[group(0), group(1), group(3)]} season="1" onChange={vi.fn()} workTitles={workTitles} />);
   const trigger = screen.getByRole("button", { name: "시즌 선택: 시즌 1" });
   await user.click(trigger);
   const menu = await screen.findByRole("dialog", { name: "시즌 선택" });
   await user.keyboard("{ArrowDown}");
   expect(within(menu).getByRole("button", { name: "시즌 3" })).toHaveFocus();
   await user.keyboard("{Home}");
-  expect(within(menu).getByRole("button", { name: "시즌 0" })).toHaveFocus();
+  expect(within(menu).getByRole("button", { name: "스페셜" })).toHaveFocus();
   await user.keyboard("{End}{ArrowUp}");
   expect(within(menu).getByRole("button", { name: "시즌 1" })).toHaveFocus();
   await user.keyboard("{Escape}");
@@ -44,7 +46,7 @@ test("목록의 키보드 이동과 Escape 닫기 → 트리거로 포커스 복
 test("현재 시즌 선택은 이동 없이 닫히고, 바깥 클릭도 목록을 닫음", async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  render(<><SeasonNavigation groups={[group(1), group(2)]} season="1" onChange={onChange} /><button>바깥</button></>);
+  render(<><SeasonNavigation groups={[group(1), group(2)]} season="1" onChange={onChange} workTitles={workTitles} /><button>바깥</button></>);
   const trigger = screen.getByRole("button", { name: "시즌 선택: 시즌 1" });
   await user.click(trigger);
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "시즌 1" }));
@@ -57,17 +59,19 @@ test("현재 시즌 선택은 이동 없이 닫히고, 바깥 클릭도 목록�
 });
 
 test.each([{ groups: [] }, { groups: [group(2)] }])("전환할 다른 시즌이 없음 → 번호만 보이고 목록은 열리지 않음", async ({ groups }) => {
-  render(<SeasonNavigation groups={groups} season="2" onChange={vi.fn()} />);
+  render(<SeasonNavigation groups={groups} season="2" onChange={vi.fn()} workTitles={workTitles} />);
   const trigger = screen.getByRole("button", { name: "시즌 선택: 시즌 2" });
   expect(trigger).toBeDisabled();
   await userEvent.click(trigger);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-test("시즌 레일의 이름이 작품명과 같음 → 카드에는 공급자 번호를 표시", async () => {
+test("시즌 레일 → 작품명 반복은 번호만, 의미 있는 이름은 번호 옆에", async () => {
   const onOpen = vi.fn();
-  render(<SeasonRail groups={[group(2, "가상 작품명")]} posterUrl="" preferences={defaultPreferences} onOpen={onOpen} />);
+  render(<SeasonRail groups={[group(1, "가상 작품"), group(2, "가상 작품 2"), group(3, "시즌 03 : 세 번째 이야기")]}
+    posterUrl="" preferences={defaultPreferences} workTitles={workTitles} onOpen={onOpen} />);
   await userEvent.click(screen.getByRole("button", { name: "시즌 2: 8개 에피소드" }));
   expect(onOpen).toHaveBeenCalledWith("2");
-  expect(screen.queryByText("가상 작품명")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "시즌 1: 8개 에피소드" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "시즌 3 · 세 번째 이야기: 8개 에피소드" })).toBeInTheDocument();
 });

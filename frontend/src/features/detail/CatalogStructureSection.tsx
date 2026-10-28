@@ -19,7 +19,8 @@ export function CatalogStructureSection({
   posterUrl,
   preferences,
   season,
-  structure
+  structure,
+  workTitles
 }: {
   error?: string;
   // On a season page, that season's episodes once its own response has arrived; the structure is the series'.
@@ -32,6 +33,7 @@ export function CatalogStructureSection({
   preferences: UserPreferences;
   season?: string;
   structure?: MediaStructure;
+  workTitles: (string | null)[];
 }) {
   const [visibleCount, setVisibleCount] = useState(24);
   useEffect(() => setVisibleCount(24), [season, structure?.selected_group]);
@@ -49,7 +51,7 @@ export function CatalogStructureSection({
   return (
     <section className={cx(structureStyles.section, structure.kind === "editions" && structureStyles.editions)}>
       {showGroups && onOpenSeason && (
-        <SeasonRail groups={structure.groups} posterUrl={posterUrl} preferences={preferences} onOpen={onOpenSeason} />
+        <SeasonRail groups={structure.groups} posterUrl={posterUrl} preferences={preferences} workTitles={workTitles} onOpen={onOpenSeason} />
       )}
       {(!!visibleItems.length || season !== undefined) && (
         <div className={structureStyles.block}>

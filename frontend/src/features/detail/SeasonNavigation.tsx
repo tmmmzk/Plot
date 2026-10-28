@@ -5,13 +5,15 @@ import { Popover, usePopover } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { SkeletonBlock } from "../../components/ui/Skeleton";
 import type { StructureGroup } from "../../types/library";
-import { seasonNumberLabel } from "./seasonOverview";
+import { seasonName, seasonNumberLabel } from "./seasonOverview";
 import styles from "./SeasonNavigation.module.css";
 
-export function SeasonNavigation({ groups, onChange, season }: {
+export function SeasonNavigation({ groups, onChange, season, workTitles }: {
   groups: StructureGroup[];
   onChange: (season: string) => void;
   season: string;
+  // The work's title and original title, which a season's name may only repeat.
+  workTitles: (string | null)[];
 }) {
   const popover = usePopover();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -19,6 +21,7 @@ export function SeasonNavigation({ groups, onChange, season }: {
     .filter((group): group is StructureGroup & { number: number } => group.number !== null)
     .sort((left, right) => left.number - right.number);
   const selected = options.find((group) => group.id === season);
+  const names = new Map(options.map((group) => [group.id, seasonName(group, workTitles)]));
   const label = seasonNumberLabel(selected?.number ?? season);
   const canSwitch = options.length > 1;
 
@@ -52,11 +55,17 @@ export function SeasonNavigation({ groups, onChange, season }: {
             <ul className={styles.options} onKeyDown={moveFocus}>
               {options.map((group) => (
                 <li key={group.id}>
-                  <button aria-current={group.id === season ? "page" : undefined} className={styles.option} onClick={() => {
+                  <button aria-current={group.id === season ? "page" : undefined}
+                    // Read apart, so "시즌 2" and "1부" are not heard as "시즌 21부".
+                    aria-label={[seasonNumberLabel(group.number), names.get(group.id)].filter(Boolean).join(", ")}
+                    className={styles.option} onClick={() => {
                     popover.panel.onClose(true);
                     if (group.id !== season) onChange(group.id);
                   }} type="button">
-                    <span>{seasonNumberLabel(group.number)}</span>
+                    <span className={styles.optionText}>
+                      <span>{seasonNumberLabel(group.number)}</span>
+                      {names.get(group.id) && <span className={styles.optionName}>{names.get(group.id)}</span>}
+                    </span>
                     {group.id === season && <FontAwesomeIcon className={styles.check} icon={faCheck} />}
                   </button>
                 </li>

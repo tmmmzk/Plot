@@ -53,7 +53,7 @@ function renderSeason(initial?: string) {
 
 async function chooseSeason(current: string, next: string) {
   await userEvent.click(screen.getByRole("button", { name: `시즌 선택: 시즌 ${current}` }));
-  await userEvent.click(within(await screen.findByRole("dialog", { name: "시즌 선택" })).getByRole("button", { name: `시즌 ${next}` }));
+  await userEvent.click(within(await screen.findByRole("dialog", { name: "시즌 선택" })).getByRole("button", { name: new RegExp(`^시즌 ${next}(,|$)`) }));
 }
 
 test("카탈로그 시즌 전환 → 작품 제목은 유지하고 원래 시즌명과 에피소드는 선택 시즌으로 변경", async () => {
