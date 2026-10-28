@@ -1,5 +1,5 @@
-import { emptyContributors } from "../../lib/mediaDefinitions";
-import type { Catalog } from "../../types/media";
+import { emptyCatalog, emptyContributors } from "../../lib/mediaDefinitions";
+import type { Catalog, CatalogCredits } from "../../types/media";
 import type { MediaStructure, StructureItem } from "../../types/library";
 
 type Group = MediaStructure["groups"][number];
@@ -36,6 +36,8 @@ export type SeasonData = {
   // The season as its own response gives it.
   detail?: Group;
   items?: StructureItem[];
+  // Its own cast, where the provider gives one.
+  credits?: CatalogCredits | null;
   // Its own response has arrived or failed, so nothing more about it is on the way.
   settled: boolean;
 };
@@ -51,6 +53,7 @@ export function seasonData(
     listed: structure?.groups.find((group) => group.id === season),
     detail: own?.groups.find((group) => group.id === season),
     items: own?.items,
+    credits: own?.credits,
     settled: !!own || requested.isError
   };
 }
@@ -81,8 +84,11 @@ export function seasonOverview(
       // The list leaves out the synopsis TMDB has only in another language; the season's own response adds it.
       synopsis: !listed || (!season.listed?.description && !season.settled),
       // Status, end date and runtime are worked out from the episodes.
-      facts: !season.settled
+      facts: !season.settled,
+      cast: !season.settled
     },
+    // The season's own cast; a season without one shows none rather than the series'.
+    credits: season.credits ?? emptyCatalog.credits,
     catalog: {
       ...catalog,
       // People and companies describe the series, not one season.

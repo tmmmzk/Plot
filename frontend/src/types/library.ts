@@ -26,7 +26,11 @@ export type AddLibraryResult = TrackingChange & { item: MediaItem };
 export type StructureGroup = Schemas["StructureGroupOut"];
 export type StructureItem = Schemas["StructureItemOut"];
 export type EpisodeWatch = Schemas["EpisodeWatchOut"];
-export type MediaStructure = { kind: Schemas["MediaStructureOut"]["kind"]; provider: string; selected_group: string; groups: StructureGroup[]; items: StructureItem[]; related: RelatedMedia[] };
+export type MediaStructure = {
+  kind: Schemas["MediaStructureOut"]["kind"]; provider: string; selected_group: string; groups: StructureGroup[]; items: StructureItem[]; related: RelatedMedia[];
+  // The selected group's own cast, where the provider gives one (a TMDB season).
+  credits?: Schemas["MediaStructureOut"]["credits"];
+};
 // Omitted fields keep their saved value; inside dates, null clears one.
 export type RecordDateInput = { date: string } | { unknown: true } | null;
 export type TrackingInput = {

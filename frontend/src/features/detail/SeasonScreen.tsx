@@ -68,7 +68,7 @@ function LibrarySeasonScreen({ mediaId, onOpenCatalog, onRemoved, onSeasonChange
       activityOpen={activityOpen} onActivityOpenChange={setActivityOpen}
       artworkEditable={false}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season} workTitles={[item.title, item.original_title]} />}
-      createDisabled={false} createWhenEmpty data={data} item={item} loading={model.loading} model={model}
+      createDisabled={false} createWhenEmpty creditGroup={season} data={data} item={item} loading={model.loading} model={model}
       onOpenCatalog={onOpenCatalog} onRemoved={onRemoved} preferences={preferences}
       recordCreation={{ parentEntryId: model.seriesRecord?.id, initialTotal: model.facts.total, seasonNumber: number }}
     >
@@ -93,7 +93,7 @@ function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onSeasonCha
   }
   if (structure && !current.listed) return <SeasonNotFound />;
   return (
-    <CatalogDetailContent addLabel="시리즈 추가"
+    <CatalogDetailContent addLabel="시리즈 추가" creditGroup={season}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season}
         workTitles={[result.title, model.enrichedResult.original_title]} />}
       error={detailQuery.error?.message} loading={model.loading} model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail}

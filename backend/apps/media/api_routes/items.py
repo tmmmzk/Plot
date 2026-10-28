@@ -2,6 +2,7 @@
 
 import httpx
 from django.db import transaction
+from pydantic import ValidationError
 from django.http import Http404
 from django.utils import timezone
 from ninja.errors import HttpError
@@ -20,6 +21,8 @@ from apps.media.serializers import anchor_entry, item_change_payload, item_paylo
 from apps.media.structures import fetch_structure, store_structure_snapshot
 from apps.media.tracking_schemas import ItemPatchIn
 from apps.providers.credit_types import CharacterCreditPageOut, PerformerCreditPageOut
+from apps.providers.credits import CreditsParseError
+from apps.providers.structure import fetch_group_credits
 from apps.providers.identity import supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchError
@@ -71,25 +74,34 @@ def media_item_structure(request, media_id: int, group: str = ""):
 
 
 
-def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str) -> dict:
+def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str, group: str = "") -> dict:
     media = item_entry(user, media_id).media
+    group = group[:40]
+    try:
+        # A season's own cast, the one its structure previewed; otherwise the work's stored one.
+        stored = (
+            fetch_group_credits(media.primary_provider, media.primary_provider_id, media.media_type, group)
+            if group else stored_credits(media.metadata or {})
+        )
+    except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
+        raise HttpError(502, "출연 목록을 불러오지 못했습니다") from exc
     try:
         return credit_page(
             media.primary_provider, media.primary_provider_id, media.media_type,
-            stored_credits(media.metadata or {}), collection, cursor=cursor, query=query,
+            stored, collection, cursor=cursor, query=query, group=group,
         )
     except CreditPageError as exc:
         raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
 
 
 @router.get("/items/{media_id}/credits/characters", response=CharacterCreditPageOut, auth=catalog_auth)
-def media_item_characters(request, media_id: int, cursor: str = "", query: str = ""):
-    return item_credit_page(request.user, media_id, "characters", cursor, query)
+def media_item_characters(request, media_id: int, cursor: str = "", query: str = "", group: str = ""):
+    return item_credit_page(request.user, media_id, "characters", cursor, query, group)
 
 
 @router.get("/items/{media_id}/credits/performers", response=PerformerCreditPageOut, auth=catalog_auth)
-def media_item_performers(request, media_id: int, cursor: str = "", query: str = ""):
-    return item_credit_page(request.user, media_id, "performers", cursor, query)
+def media_item_performers(request, media_id: int, cursor: str = "", query: str = "", group: str = ""):
+    return item_credit_page(request.user, media_id, "performers", cursor, query, group)
 
 def refresh_item(user, media_id: int) -> TrackingEntry:
     """Fetch the work's details and structure again now, whether or not they are due."""

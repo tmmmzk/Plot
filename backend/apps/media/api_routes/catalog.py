@@ -166,28 +166,32 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
 
 
 
-def catalog_credit_page(provider_key: str, provider_id: str, media_type: str, collection: CreditCollection, cursor: str, query: str) -> dict:
+def catalog_credit_page(provider_key: str, provider_id: str, media_type: str, collection: CreditCollection, cursor: str, query: str, group: str) -> dict:
     provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
     try:
-        # The same details the catalog screen showed, read the same way.
-        raw = providers_search.fetch_provider_detail(provider_key, provider_id, media_type)
-        stored = provider_credits(provider_key, media_type, raw)
+        if group:
+            # The season's own cast, the one its structure previewed.
+            stored = providers_structure.fetch_group_credits(provider_key, provider_id, media_type, group[:40])
+        else:
+            # The same details the catalog screen showed, read the same way.
+            raw = providers_search.fetch_provider_detail(provider_key, provider_id, media_type)
+            stored = provider_credits(provider_key, media_type, raw)
     except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
         raise HttpError(502, "출연 목록을 불러오지 못했습니다") from exc
     try:
-        return credit_page(provider_key, provider_id, media_type, stored, collection, cursor=cursor, query=query)
+        return credit_page(provider_key, provider_id, media_type, stored, collection, cursor=cursor, query=query, group=group[:40])
     except CreditPageError as exc:
         raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
 
 
 @router.get("/catalog/credits/characters", response=CharacterCreditPageOut, auth=catalog_auth)
-def catalog_characters(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = ""):
-    return catalog_credit_page(provider_key, provider_id, media_type, "characters", cursor, query)
+def catalog_characters(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = "", group: str = ""):
+    return catalog_credit_page(provider_key, provider_id, media_type, "characters", cursor, query, group)
 
 
 @router.get("/catalog/credits/performers", response=PerformerCreditPageOut, auth=catalog_auth)
-def catalog_performers(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = ""):
-    return catalog_credit_page(provider_key, provider_id, media_type, "performers", cursor, query)
+def catalog_performers(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = "", group: str = ""):
+    return catalog_credit_page(provider_key, provider_id, media_type, "performers", cursor, query, group)
 
 @router.get("/catalog/rating", response=RatingOut, auth=catalog_auth)
 def catalog_rating(request, source: str, provider_key: str, provider_id: str, media_type: str):

@@ -1463,8 +1463,13 @@ class StructureTests(AdapterTestCase):
             },
             {"overview": "English season synopsis"},
             {"results": []},
+            {"cast": [{"id": 31, "name": "배우", "roles": [{"character": "주인공", "episode_count": 2, "credit_id": "c1"}]}]},
         )
         structure = fetch_tmdb_structure(provider, "7", "tv")
+        # The season's own cast, counted in its episodes.
+        self.assertTrue(client.return_value.calls[-1][1].endswith("/tv/7/season/1/aggregate_credits"))
+        self.assertEqual(structure["credits"]["performers"]["total"], 1)
+        self.assertEqual(structure["credits"]["performers"]["items"][0]["performances"][0]["episode_count"], 2)
         self.assertEqual(structure["selected_group"], "1")
         self.assertEqual(structure["items"][0]["title"], "Pilot")
         self.assertEqual((structure["items"][0]["season_number"], structure["items"][0]["number"]), (1, 1))
@@ -1487,7 +1492,7 @@ class StructureTests(AdapterTestCase):
             "overview": "한국어 시리즈 줄거리",
             "seasons": [{"season_number": 1, "name": "시즌 1", "episode_count": 1, "overview": ""}],
         }
-        client.return_value = StubClient({"overview": "", "episodes": []}, {"overview": ""}, {"results": []})
+        client.return_value = StubClient({"overview": "", "episodes": []}, {"overview": ""}, {"results": []}, {"cast": []})
         structure = fetch_tmdb_structure(provider, "7", "tv")
         self.assertEqual(structure["groups"][0]["description"], "")
 

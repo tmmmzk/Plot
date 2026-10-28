@@ -23,12 +23,12 @@ def _identity(group: dict) -> Any:
     return ref_key(entity["ref"]) or entity["name"]
 
 
-def _context(provider_key: str, provider_id: str, media_type: str, collection: str, groups: list[dict], query: str) -> str:
+def _context(provider_key: str, provider_id: str, media_type: str, group: str, collection: str, groups: list[dict], query: str) -> str:
     """What a cursor goes on from: this list of this work, searched or not, as the server holds it now. A
     refresh that reorders or changes it makes it another list, so an old cursor cannot skip or repeat
     anyone in it."""
     snapshot = [_identity(item) for item in groups]
-    return cache_key("credit-cursor", provider_key, provider_id, media_type, collection, snapshot, query)
+    return cache_key("credit-cursor", provider_key, provider_id, media_type, group, collection, snapshot, query)
 
 
 def _read_offset(cursor: str, context: str) -> int:
@@ -60,6 +60,7 @@ def credit_page(
     *,
     cursor: str = "",
     query: str = "",
+    group: str = "",
 ) -> dict[str, Any]:
     """A page of at most 50 groups from the credits the server holds. Clients return `next` unchanged and
     keep the same query; a 400 means the list changed or the cursor is not one, and the list is read
@@ -70,7 +71,7 @@ def credit_page(
     query = query.strip()
     if query:
         groups = [item for item in groups if credit_matches(item, query)]
-    context = _context(provider_key, provider_id, media_type, collection, groups, query)
+    context = _context(provider_key, provider_id, media_type, group, collection, groups, query)
     offset = _read_offset(cursor, context) if cursor else 0
     if offset > len(groups):
         raise CreditPageError("Invalid cursor")

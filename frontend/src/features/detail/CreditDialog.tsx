@@ -17,8 +17,9 @@ import characterStyles from "./character-detail.module.css";
 
 /** Where a work's whole list is read from: the stored credits of a library work, or a catalog work's details. */
 export type CreditListSource =
-  | { kind: "library"; mediaId: number; work: SearchResult["source"] }
-  | { kind: "catalog"; result: Pick<SearchResult, "source" | "media_type"> };
+  // A group (a TV season) lists that season's own cast.
+  | { kind: "library"; mediaId: number; work: SearchResult["source"]; group?: string }
+  | { kind: "catalog"; result: Pick<SearchResult, "source" | "media_type">; group?: string };
 
 /** What the dialog opens on: a rail's whole list, or one card's detail with no list behind it. */
 export type CreditDialogOpening = { kind: CreditCard["kind"]; list: true } | { kind: CreditCard["kind"]; list: false; card: CreditCard };
@@ -79,13 +80,13 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
   }, [input]);
 
   const queryKey = source.kind === "library"
-    ? queryKeys.library.credits(source.mediaId, collection, query)
-    : queryKeys.providers.catalogCredits(source.result.source.provider, source.result.source.id, source.result.media_type, collection, query);
+    ? queryKeys.library.credits(source.mediaId, collection, query, source.group)
+    : queryKeys.providers.catalogCredits(source.result.source.provider, source.result.source.id, source.result.media_type, collection, query, source.group);
   const list = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam, signal }) => source.kind === "library"
-      ? getItemCredits(source.mediaId, collection, pageParam, query, signal)
-      : getCatalogCredits(source.result, collection, pageParam, query, signal),
+      ? getItemCredits(source.mediaId, collection, pageParam, query, signal, source.group)
+      : getCatalogCredits(source.result, collection, pageParam, query, signal, source.group),
     initialPageParam: "",
     getNextPageParam: (page) => page.next ?? undefined,
     // A new search keeps the cards found so far until its own first page arrives.

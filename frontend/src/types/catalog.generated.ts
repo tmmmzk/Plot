@@ -612,6 +612,7 @@ export interface components {
         };
         /** MediaStructureOut */
         MediaStructureOut: {
+            credits?: components["schemas"]["CatalogCreditsOut"] | null;
             /** Groups */
             groups: components["schemas"]["StructureGroupOut"][];
             /** Items */
@@ -1905,4 +1906,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-5";
+export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-2,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-5";

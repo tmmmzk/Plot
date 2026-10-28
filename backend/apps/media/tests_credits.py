@@ -445,6 +445,20 @@ class CreditPageTests(TestCase):
         # The details are cached, as the catalog screen reads them.
         self.assertEqual(detail.call_count, 1)
 
+    @patch("apps.providers.structure.fetch_tmdb_season_credits")
+    def test_a_season_list_reads_that_seasons_cast_not_the_works(self, season_credits):
+        media = self.library_work("tmdb", "703", "tv", harbor_cast(60))
+        season_credits.return_value = provider_credits("tmdb", "tv", harbor_cast(3))
+        url = f"/api/media/items/{media.pk}/credits/performers"
+        season = self.page(url, group="2")
+        self.assertEqual((len(season["items"]), season["next"]), (3, None))
+        self.assertEqual(season_credits.call_args.args[1:], ("703", "2"))
+        catalog = self.page("/api/media/catalog/credits/performers", provider_key="tmdb", provider_id="703", media_type="tv", group="2")
+        self.assertEqual(len(catalog["items"]), 3)
+        # A cursor from the work's list does not go on in a season's.
+        work = self.page(url)
+        self.assertEqual(self.client.get(url, {"cursor": work["next"], "group": "2"}).status_code, 400)
+
     def test_a_work_outside_the_users_library_has_no_list(self):
         media = self.library_work("tmdb", "701", "tv", harbor_cast(3))
         TrackingEntry.objects.filter(media=media).delete()

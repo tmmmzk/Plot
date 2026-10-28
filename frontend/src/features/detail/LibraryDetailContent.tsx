@@ -1,4 +1,4 @@
-import { CharacterSection } from "./CharacterSection";
+import { CharacterSection, CharacterSectionSkeleton } from "./CharacterSection";
 import { hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faImages, faListUl, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
@@ -36,6 +36,7 @@ export function LibraryDetailContent({
   artworkPointColor,
   headingContent,
   children,
+  creditGroup,
   createDisabled,
   createWhenEmpty = false,
   data,
@@ -53,6 +54,8 @@ export function LibraryDetailContent({
   artworkPointColor?: string;
   headingContent?: ReactNode;
   children: ReactNode;
+  // A season page's season, whose own cast the full list reads.
+  creditGroup?: string;
   createDisabled: boolean;
   createWhenEmpty?: boolean;
   data: Pick<ReturnType<typeof useLibraryDetailData>, "eventsQuery" | "refreshMutation" | "trackingsQuery">;
@@ -167,12 +170,12 @@ export function LibraryDetailContent({
           />
 
           {hasTimeToBeat && <GameTimeToBeatSection game={item.catalog.game} />}
-          {hasCredits(credits) && (
+          {loading?.cast ? <CharacterSectionSkeleton /> : hasCredits(credits) && (
             <CharacterSection
               credits={credits}
               onOpenRelated={openRelated}
               preferences={preferences}
-              source={{ kind: "library", mediaId: item.id, work: item.source }}
+              source={{ kind: "library", mediaId: item.id, work: item.source, group: creditGroup }}
             />
           )}
         </div>

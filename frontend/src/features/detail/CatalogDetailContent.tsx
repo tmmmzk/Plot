@@ -1,4 +1,4 @@
-import { CharacterSection } from "./CharacterSection";
+import { CharacterSection, CharacterSectionSkeleton } from "./CharacterSection";
 import { hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowUpRightFromSquare, faListUl, faPlus } from "@fortawesome/free-solid-svg-icons";
@@ -32,6 +32,7 @@ export function CatalogDetailContent({
   artworkPointColor,
   headingContent,
   children,
+  creditGroup,
   error,
   loading,
   model,
@@ -45,6 +46,8 @@ export function CatalogDetailContent({
   artworkPointColor?: string;
   headingContent?: ReactNode;
   children: (openRelated: (work: ItemSummary) => void) => ReactNode;
+  // A season page's season, whose own cast the full list reads.
+  creditGroup?: string;
   error?: string;
   // A season page's parts that wait for that season.
   loading?: SeasonLoading;
@@ -58,8 +61,8 @@ export function CatalogDetailContent({
   const [adding, setAdding] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
-  const { displayCatalog, displayTitle, enrichedResult, existing, rows, posterUrl } = model;
-  const { credits, game } = enrichedResult.catalog;
+  const { credits, displayCatalog, displayTitle, enrichedResult, existing, rows, posterUrl } = model;
+  const { game } = enrichedResult.catalog;
   // An Open Library edition is the same work, so it opens in the category this one shows.
   const openRelated = (work: ItemSummary) => onOpenCatalog({
     ...summaryToSearchResult(work),
@@ -67,7 +70,7 @@ export function CatalogDetailContent({
       ? { context_category: result.context_category || enrichedResult.classification?.automatic } : {})
   });
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(game);
-  const hasOverviewContent = hasTimeToBeat || hasCredits(credits);
+  const hasOverviewContent = hasTimeToBeat || hasCredits(credits) || !!loading?.cast;
 
   return (
     <section className={detailStyles.screen}>
@@ -113,12 +116,12 @@ export function CatalogDetailContent({
         {hasOverviewContent && (
           <div className={cx(detailStyles.primary, detailStyles.catalogDetailPrimary)}>
             {hasTimeToBeat && <GameTimeToBeatSection game={game} />}
-            {hasCredits(credits) && (
+            {loading?.cast ? <CharacterSectionSkeleton /> : hasCredits(credits) && (
               <CharacterSection
                 credits={credits}
                 onOpenRelated={openRelated}
                 preferences={preferences}
-                source={{ kind: "catalog", result }}
+                source={{ kind: "catalog", result, group: creditGroup }}
               />
             )}
           </div>

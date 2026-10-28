@@ -33,7 +33,7 @@ export function createLibrarySeasonModel({ item, records, events, seasonData, se
     total: overview.total
   };
   return {
-    credits: item.catalog.credits,
+    credits: overview.credits,
     displayItem,
     facts,
     isGame: false,
@@ -56,6 +56,7 @@ export function createCatalogSeasonModel({ seasonData, ...input }: Parameters<ty
   return {
     ...base,
     displayCatalog: overview.catalog,
+    credits: overview.credits,
     displayTitle: overview.title,
     loading: overview.loading,
     posterUrl: overview.posterUrl,

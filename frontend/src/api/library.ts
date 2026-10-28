@@ -14,8 +14,9 @@ export function getItemStructure(mediaId: number, group = "", signal?: AbortSign
   const suffix = params.size ? `?${params.toString()}` : "";
   return apiFetch(`/api/media/items/${mediaId}/structure${suffix}`, { signal });
 }
-export function getItemCredits(mediaId: number, collection: CreditCollection, cursor: string, query: string, signal?: AbortSignal): Promise<CreditPage> {
-  const params = new URLSearchParams(); if (cursor) params.set("cursor", cursor); if (query) params.set("query", query);
+// With a group (a TV season), that season's own cast.
+export function getItemCredits(mediaId: number, collection: CreditCollection, cursor: string, query: string, signal?: AbortSignal, group = ""): Promise<CreditPage> {
+  const params = new URLSearchParams(); if (cursor) params.set("cursor", cursor); if (query) params.set("query", query); if (group) params.set("group", group);
   const suffix = params.size ? `?${params.toString()}` : "";
   return apiFetch(`/api/media/items/${mediaId}/credits/${collection}${suffix}`, { signal });
 }

@@ -4,15 +4,15 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { getCatalogDetail, getCatalogStructure } from "../src/api/catalog";
+import { getCatalogCredits, getCatalogDetail, getCatalogStructure } from "../src/api/catalog";
 import { SeasonScreen } from "../src/features/detail/SeasonScreen";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import type { MediaStructure } from "../src/types/library";
-import { catalogDetail, searchResult } from "./factories";
+import { catalogDetail, credits, entity, performer, searchResult } from "./factories";
 
 vi.mock("../src/api/catalog", async (original) => ({
   ...await original<typeof import("../src/api/catalog")>(),
-  getCatalogDetail: vi.fn(), getCatalogStructure: vi.fn()
+  getCatalogCredits: vi.fn(), getCatalogDetail: vi.fn(), getCatalogStructure: vi.fn()
 }));
 
 const base = searchResult({ media_type: "tv", title: "가상 작품" });
@@ -21,8 +21,10 @@ const groups: MediaStructure["groups"] = [
   { id: "1", number: 1, title: "가상 작품", description: "첫 시즌 줄거리", poster_url: "/season-1.jpg", item_count: 8 },
   { id: "2", number: 2, title: "1부: 별도 이름", description: "둘째 시즌 줄거리", poster_url: "/season-2.jpg", item_count: 10 }
 ];
+// Each season's cast is its own: one actor per season, and more than the preview so the full list opens.
+const seasonCast = (season: string) => credits({ performers: [performer(entity(`시즌 ${season} 배우`, { id: season }), ["역할"])], performerTotal: 40 });
 const structureFor = (season: string): MediaStructure => ({
-  kind: "episodes", provider: "tmdb", selected_group: season, groups, related: [],
+  kind: "episodes", provider: "tmdb", selected_group: season, groups, related: [], credits: seasonCast(season),
   items: [{ id: season, number: 1, title: `선택한 시즌 ${season} 에피소드`, description: "", image_url: "", external_url: "", released_at: null, duration_minutes: null, publishers: [] }]
 });
 
@@ -31,7 +33,9 @@ let held: Map<string, () => void>;
 
 beforeEach(() => {
   held = new Map();
-  vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail());
+  // The series' own cast, which a season page never shows.
+  vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail({ catalog: { ...catalogDetail().catalog, credits: credits({ performers: [performer(entity("시리즈 배우", { id: "99" }), ["역할"])] }) } }));
+  vi.mocked(getCatalogCredits).mockResolvedValue({ items: [], next: null, state: "complete" });
   vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") => {
     const selected = season || "1";
     if (!held.has(selected)) return Promise.resolve(structureFor(selected));
@@ -106,4 +110,20 @@ test("시즌 목록 전에 시즌 화면 진입 → 시리즈 포스터/줄거�
 test("목록에 없는 시즌 → 찾지 못했다고 표시", async () => {
   renderSeason("9");
   expect(await screen.findByText("해당 시즌 정보를 찾지 못했습니다.")).toBeInTheDocument();
+});
+
+test("시즌 출연진 → 시리즈 출연진 대신 그 시즌 것, 전체 목록도 그 시즌으로 요청", async () => {
+  renderSeason();
+  expect(await screen.findByText("시즌 1 배우")).toBeInTheDocument();
+  expect(screen.queryByText("시리즈 배우")).not.toBeInTheDocument();
+  held.set("2", () => {});
+  await chooseSeason("1", "2");
+  // The first season's cast is not left under the second while it loads.
+  expect(screen.queryByText("시즌 1 배우")).not.toBeInTheDocument();
+  expect(screen.getByText("출연진을 불러오는 중입니다")).toBeInTheDocument();
+  held.get("2")!();
+  expect(await screen.findByText("시즌 2 배우")).toBeInTheDocument();
+  await userEvent.click(screen.getAllByRole("button", { name: "전체 보기" })[0]);
+  await vi.waitFor(() => expect(getCatalogCredits).toHaveBeenCalled());
+  expect(vi.mocked(getCatalogCredits).mock.lastCall?.[5]).toBe("2");
 });
