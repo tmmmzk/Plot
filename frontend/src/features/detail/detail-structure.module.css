@@ -212,17 +212,40 @@ button.episode:disabled {
   min-width: 0;
 }
 
-/* The still is smaller than a poster, so its status sits closer to the corner. */
+/* The still is far shorter than a poster, so its status is a size smaller and sits closer to the corner, leaving
+   more of the picture in view. */
 .episodeMedia > span:last-child {
-  inset: 8px 8px auto;
+  inset: 6px 6px auto;
+  gap: 6px;
+}
+
+.episodeMedia > span:last-child > * {
+  min-height: 22px;
+  box-shadow: 0 4px 12px rgba(27, 27, 24, 0.1);
+}
+
+.episodeMedia > span:last-child > :not(:first-child),
+.episodeMedia > span:last-child > time {
+  padding-inline: 8px;
+  font-size: 10px;
+}
+
+.episodeMedia > span:last-child > :first-child:not(time) {
+  flex-basis: 22px;
+  width: 22px;
+  height: 22px;
+}
+
+.episodeMedia > span:last-child svg {
+  font-size: 10px;
 }
 
 .episodeRewatch {
-  gap: var(--space-half);
+  gap: 3px;
 }
 
 .episodeRewatch svg {
-  width: 10px;
+  width: 9px;
 }
 
 .episodeStill {
