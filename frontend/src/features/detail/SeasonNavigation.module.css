@@ -1,7 +1,7 @@
+/* No taller than the title's line beside it, so a season page's heading is its series'. */
 .navigation {
   display: flex;
   align-items: center;
-  min-height: var(--button-height);
   max-width: 100%;
 }
 
@@ -13,7 +13,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--button-height);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -106,6 +105,12 @@
 }
 
 @media (max-width: 720px) {
+  /* A touch target; the poster beside the heading sets its height here. */
+  .navigation,
+  .trigger {
+    min-height: var(--button-height);
+  }
+
   .trigger {
     font-size: 16px;
   }

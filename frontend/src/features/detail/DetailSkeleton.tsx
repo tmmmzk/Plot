@@ -32,10 +32,13 @@ export function HeroPosterSkeleton() {
 
 export function SynopsisSkeleton() {
   return (
-    <div className={cx(heroStyles.synopsisPreview, detailStyles.skeletonSynopsis)}>
-      <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
-      <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
-      <SkeletonBlock className={cx(detailStyles.skeletonSynopsisLine, detailStyles.skeletonSynopsisLineShort)} />
+    <div className={heroStyles.synopsis}>
+      <div className={cx(heroStyles.synopsisPreview, detailStyles.skeletonSynopsis)}>
+        <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
+        <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
+        <SkeletonBlock className={cx(detailStyles.skeletonSynopsisLine, detailStyles.skeletonSynopsisLineShort)} />
+      </div>
+      <div className={heroStyles.readMoreRow}><SkeletonBlock className={detailStyles.skeletonReadMore} /></div>
     </div>
   );
 }
@@ -69,7 +72,6 @@ export function DetailSkeleton({ variant = "library", season = false }: { varian
               {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}
             </div>
             <SynopsisSkeleton />
-            <SkeletonBlock className={cx(heroStyles.readMoreButton, detailStyles.skeletonReadMore)} />
             <div className={heroStyles.footer}>
               <ScoreCardsSkeleton count={isLibrary ? 2 : 1} />
               <div className={heroStyles.actions}>

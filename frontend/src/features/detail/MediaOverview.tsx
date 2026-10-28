@@ -113,11 +113,13 @@ export function MediaHero({
               )}
             </div>
           )}
-          {loading?.synopsis ? <SynopsisSkeleton /> : description && (
-            <>
+          {loading?.synopsis ? <SynopsisSkeleton /> : (
+            <div className={heroStyles.synopsis}>
               <p className={heroStyles.synopsisPreview}>{description}</p>
-              {description.length > 120 && <button className={heroStyles.readMoreButton} onClick={onReadMore} type="button">더보기</button>}
-            </>
+              <div className={heroStyles.readMoreRow}>
+                {description.length > 120 && <button className={heroStyles.readMoreButton} onClick={onReadMore} type="button">더보기</button>}
+              </div>
+            </div>
           )}
           {(scoreSummary || actions) && (
             <div className={heroStyles.footer}>
