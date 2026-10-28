@@ -217,6 +217,14 @@ button.episode:disabled {
   inset: 8px 8px auto;
 }
 
+.episodeRewatch {
+  gap: var(--space-half);
+}
+
+.episodeRewatch svg {
+  width: 10px;
+}
+
 .episodeStill {
   display: grid;
   width: 100%;

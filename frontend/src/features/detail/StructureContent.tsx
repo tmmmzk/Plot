@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { faArrowUpRightFromSquare, faStar } from "@fortawesome/free-solid-svg-icons";
+import { faArrowUpRightFromSquare, faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
@@ -102,7 +102,8 @@ function EpisodeState({ item, preferences, watchCount }: { item: StructureItem; 
       <span className={cx(posterStyles.statusIcon, posterStyles["status-completed"])} title={getStatusLabel("completed")}>
         <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon("completed")} />
       </span>
-      {watchCount > 1 && <span className={posterStyles.statusPill}>{watchCount}회</span>}
+      {/* A repeat viewing reads as a rewatched work's card does: the replay icon and which viewing it is. */}
+      {watchCount > 1 && <span className={cx(posterStyles.statusPill, structureStyles.episodeRewatch)} title={`${watchCount}회 시청`}><FontAwesomeIcon icon={faRotateRight} />{watchCount}</span>}
     </span>
   );
 }
