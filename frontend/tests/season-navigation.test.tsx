@@ -66,12 +66,12 @@ test.each([{ groups: [] }, { groups: [group(2)] }])("전환할 다른 시즌이 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-test("시즌 레일 → 작품명 반복은 번호만, 의미 있는 이름은 번호 옆에", async () => {
+test("시즌 레일 → 작품명 그대로인 이름은 번호만, 다른 이름은 번호 옆에 그대로", async () => {
   const onOpen = vi.fn();
-  render(<SeasonRail groups={[group(1, "가상 작품"), group(2, "가상 작품 2"), group(3, "시즌 03 : 세 번째 이야기")]}
+  render(<SeasonRail groups={[group(1, "가상 작품"), group(2), group(3, "시즌 03 : 세 번째 이야기")]}
     posterUrl="" preferences={defaultPreferences} workTitles={workTitles} onOpen={onOpen} />);
   await userEvent.click(screen.getByRole("button", { name: "시즌 2: 8개 에피소드" }));
   expect(onOpen).toHaveBeenCalledWith("2");
   expect(screen.getByRole("button", { name: "시즌 1: 8개 에피소드" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "시즌 3 · 세 번째 이야기: 8개 에피소드" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "시즌 3 · 시즌 03 : 세 번째 이야기: 8개 에피소드" })).toBeInTheDocument();
 });

@@ -9,22 +9,14 @@ export function seasonNumberLabel(number: string | number) {
   return Number(number) === 0 ? "스페셜" : `시즌 ${number}`;
 }
 
-const nameKey = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[\s\p{P}]/gu, "");
-
-// The provider's name for a season, shown beside its number only when it says something more. TMDB calls a
-// season it has no name for "시즌 N" (or an untranslated "Season N"), and many names are the work's title with or
-// without the number; a name left with nothing once the number and the title are taken out adds nothing.
-// A name that leads with its own number ("시즌 01 : 이스트 블루 편") is shown without it, since the number is
-// beside it. The rest of a name is shown as the provider wrote it.
+// The provider's name for a season, shown under its number where it says something of its own. Only the
+// names that say nothing are left out: TMDB's own "시즌 N" (or an untranslated "Season N") for a season it has no
+// name for, and the work's own title. Every other name is shown as the provider wrote it.
 export function seasonName(group: Pick<Group, "number" | "title">, workTitles: (string | null | undefined)[]) {
-  if (group.number === null || group.number === 0) return null;
-  const numbered = new RegExp(`^(?:시즌|season|series)\\s*0*${group.number}(?!\\d)`, "i");
-  const name = group.title.trim().replace(new RegExp(`${numbered.source}[\\s:：\\-–—]*`, "i"), "").trim();
-  let rest = nameKey(name);
-  const title = workTitles.map((value) => nameKey(value ?? "")).find((value) => value && rest.startsWith(value));
-  if (title) rest = rest.slice(title.length);
-  rest = rest.replace(numbered, "").replace(new RegExp(`^0*${group.number}$`), "");
-  return rest ? name : null;
+  const name = group.title.trim();
+  if (group.number === null || group.number === 0 || !name) return null;
+  if (name === `시즌 ${group.number}` || name.toLowerCase() === `season ${group.number}`) return null;
+  return workTitles.some((title) => title?.trim() === name) ? null : name;
 }
 
 // What a season page knows of its season. The series' list of seasons already gives each one's name, poster,
