@@ -75,7 +75,7 @@ describe("라이브러리 상세 모델", () => {
     const model = seasonModel();
     expect(model.displayItem.title).toBe("드라마 시리즈");
     expect(model.displayItem.images.poster.url).toBe("/season-2.jpg");
-    expect(model.facts).toMatchObject({ season_title: "두 번째 시즌", total: 8 });
+    expect(model.facts).toMatchObject({ total: 8 });
   });
 
   test("시즌 상세 → 기록/활동은 그 시즌 것, 새 시즌 기록은 시리즈 기록 아래", () => {
@@ -93,7 +93,7 @@ describe("라이브러리 상세 모델", () => {
   });
 });
 
-test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한 번, 원래 이름은 작품 정보에 보존", () => {
+test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한 번, 작품 정보에 시즌 이름 줄 없음", () => {
   const title = "가상 시리즈";
   const structure: MediaStructure = { kind: "episodes", provider: "tmdb", selected_group: "1", items: [], related: [],
     groups: [{ id: "1", number: 1, title, item_count: 8, poster_url: "", description: "" }] };
@@ -102,7 +102,7 @@ test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한
     seasonData: seasonData(structure, { data: structure, isError: false }, "1")
   });
   expect(model.displayTitle).toBe(title);
-  expect(model.rows).toContainEqual(["시즌 이름", title]);
+  expect(model.rows.map(([label]) => label)).not.toContain("시즌 이름");
 });
 
 test("TV 부모 기록 카드 → 대표 시즌과 그 시즌 회차", () => {

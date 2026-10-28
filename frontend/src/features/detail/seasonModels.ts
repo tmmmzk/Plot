@@ -12,7 +12,6 @@ export function createLibrarySeasonModel({ item, records, events, seasonData, se
   season: string;
 }): ReturnType<typeof createLibraryDetailModel> & { loading: SeasonLoading } {
   const number = Number(season);
-  const group = seasonData.detail ?? seasonData.listed;
   const overview = seasonOverview(item.title, item.images.poster.url, item.catalog, seasonData);
   const displayItem: MediaItem = {
     ...item,
@@ -28,7 +27,6 @@ export function createLibrarySeasonModel({ item, records, events, seasonData, se
     media_type: item.media_type,
     provider: item.source.provider,
     release_year: displayItem.release_year,
-    season_title: group?.title,
     title: displayItem.title,
     total: overview.total
   };
@@ -51,7 +49,6 @@ export function createCatalogSeasonModel({ seasonData, ...input }: Parameters<ty
   seasonData: SeasonData;
 }) {
   const base = createCatalogDetailModel(input);
-  const group = seasonData.detail ?? seasonData.listed;
   const overview = seasonOverview(input.result.title, input.result.images.poster.url, base.enrichedResult.catalog, seasonData);
   return {
     ...base,
@@ -60,6 +57,6 @@ export function createCatalogSeasonModel({ seasonData, ...input }: Parameters<ty
     displayTitle: overview.title,
     loading: overview.loading,
     posterUrl: overview.posterUrl,
-    rows: getCatalogDetailRows({ ...base.enrichedResult, catalog: overview.catalog, release_year: overview.year, total: overview.total, season_title: group?.title }, input.preferences)
+    rows: getCatalogDetailRows({ ...base.enrichedResult, catalog: overview.catalog, release_year: overview.year, total: overview.total }, input.preferences)
   };
 }

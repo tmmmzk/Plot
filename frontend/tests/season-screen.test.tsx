@@ -60,7 +60,7 @@ async function chooseSeason(current: string, next: string) {
   await userEvent.click(within(await screen.findByRole("dialog", { name: "시즌 선택" })).getByRole("button", { name: new RegExp(`^시즌 ${next}(,|$)`) }));
 }
 
-test("카탈로그 시즌 전환 → 작품 제목은 유지하고 원래 시즌명과 에피소드는 선택 시즌으로 변경", async () => {
+test("카탈로그 시즌 전환 → 작품 제목은 유지하고 에피소드는 선택 시즌으로 변경", async () => {
   renderSeason();
   expect(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
   await screen.findByText("선택한 시즌 1 에피소드");
@@ -68,8 +68,6 @@ test("카탈로그 시즌 전환 → 작품 제목은 유지하고 원래 시즌
   expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^가상 작품$/);
   expect(screen.getByRole("button", { name: "시즌 선택: 시즌 2" })).toBeInTheDocument();
-  const nameRow = screen.getByText("시즌 이름").parentElement!;
-  expect(within(nameRow).getByText("1부: 별도 이름")).toBeInTheDocument();
   expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
 });
 
