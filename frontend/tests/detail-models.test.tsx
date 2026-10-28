@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { LibraryRecordsSection } from "../src/features/detail/LibraryRecordsSection";
 import { createCatalogDetailModel, createLibraryDetailModel } from "../src/features/detail/detailModels";
 import { createCatalogSeasonModel, createLibrarySeasonModel } from "../src/features/detail/seasonModels";
+import { seasonData } from "../src/features/detail/seasonOverview";
 import { getMediaByline } from "../src/lib/mediaByline";
 import { defaultPreferences as preferences, emptyCatalog, emptyPreview } from "../src/lib/mediaDefinitions";
 import type { MediaStructure } from "../src/types/library";
@@ -65,7 +66,8 @@ describe("라이브러리 상세 모델", () => {
     groups: [{ id: "2", number: 2, title: "두 번째 시즌", description: "", poster_url: "/season-2.jpg", item_count: 8 }]
   };
   const seasonModel = () => createLibrarySeasonModel({
-    season: "2", item: series, records: [seriesRecord, seasonRecord], structure,
+    season: "2", item: series, records: [seriesRecord, seasonRecord],
+    seasonData: seasonData(structure, { data: structure, isError: false }, "2"),
     events: [{ id: 1, kind: "status_changed", occurred_at: "", change: null, record: { id: 2, playthrough: 2, season: null, season_number: 2 } }]
   });
 
@@ -93,10 +95,11 @@ describe("라이브러리 상세 모델", () => {
 
 test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한 번, 원래 이름은 작품 정보에 보존", () => {
   const title = "가상 시리즈";
+  const structure: MediaStructure = { kind: "episodes", provider: "tmdb", selected_group: "1", items: [], related: [],
+    groups: [{ id: "1", number: 1, title, item_count: 8, poster_url: "", description: "" }] };
   const model = createCatalogSeasonModel({
-    library: [], preferences, result: searchResult({ media_type: "tv", title }), season: "1",
-    structure: { kind: "episodes", provider: "tmdb", selected_group: "1", items: [], related: [],
-      groups: [{ id: "1", number: 1, title, item_count: 8, poster_url: "", description: "" }] }
+    library: [], preferences, result: searchResult({ media_type: "tv", title }),
+    seasonData: seasonData(structure, { data: structure, isError: false }, "1")
   });
   expect(model.displayTitle).toBe(title);
   expect(model.rows).toContainEqual(["시즌 이름", title]);

@@ -148,7 +148,7 @@ export function AppScreens({
       )}
       {screen.kind === "season" && seasonEntry && (
         <SeasonScreen
-          key={`${seasonEntry.item.id}:${screen.season}`}
+          key={seasonEntry.item.id}
           target={{ kind: "library", mediaId: seasonEntry.item.id }}
           season={screen.season}
           library={model.library}
@@ -161,7 +161,7 @@ export function AppScreens({
       )}
       {screen.kind === "season" && screen.target.kind === "catalog" && !seasonEntry && (
         <SeasonScreen
-          key={`${workKey(screen.target.result)}:${screen.season}`}
+          key={workKey(screen.target.result)}
           target={screen.target}
           season={screen.season}
           library={model.library}

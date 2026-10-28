@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { getCatalogDetail, getCatalogStructure } from "../../api/catalog";
+import { getCatalogDetail } from "../../api/catalog";
 import { getMediaItem, listLibraryRows, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
@@ -10,7 +10,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import { applyItemChange, refetchLibraryRows } from "../../lib/trackingCache";
 import type { MediaItem } from "../../types/library";
 import type { SearchResult } from "../../types/media";
-import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
+import { useCatalogDetailStructure, useLibraryDetailStructure } from "./useDetailStructure";
 
 // The work, its records and its structure are all read by the work's ID, so they load together.
 export function useLibraryDetailData(mediaId: number, requestedGroup: string | undefined, activityOpen: boolean) {
@@ -67,11 +67,5 @@ export function useCatalogDetailData(result: SearchResult, season?: string) {
     staleTime: (query) => untilNextReleaseEnds(catalogCacheTtl(query.state.data?.catalog), query.state.data?.next_release),
     gcTime: MEDIA_GC_TIME_MS
   });
-  const structureQuery = useQuery({
-    queryKey: queryKeys.providers.catalogStructureDetail(result.source.provider, result.source.id, result.media_type, season ?? ""),
-    queryFn: ({ signal }) => getCatalogStructure(result, signal, season),
-    staleTime: catalogCacheTtl(detailQuery.data?.catalog),
-    gcTime: MEDIA_GC_TIME_MS
-  });
-  return { detailQuery, structureQuery };
+  return { detailQuery, ...useCatalogDetailStructure(result, detailQuery.data?.catalog, season) };
 }

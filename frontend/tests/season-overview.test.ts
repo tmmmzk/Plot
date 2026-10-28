@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 
-import { seasonOverview } from "../src/features/detail/seasonOverview";
+import { seasonData, seasonOverview, type SeasonData } from "../src/features/detail/seasonOverview";
 import { emptyCatalog, emptyContributors } from "../src/lib/mediaDefinitions";
 import type { Catalog } from "../src/types/media";
-import type { StructureGroup } from "../src/types/library";
+import type { MediaStructure, StructureGroup } from "../src/types/library";
 
 const day = (value: string) => ({ value, precision: "day", basis: "reported" }) as const;
 
@@ -24,19 +24,25 @@ const seasonTwo: StructureGroup = {
   runtime: { minutes: 47, scope: "episode", basis: "sample" }, status: "finished"
 };
 
+// The season as the series' list gives it: no status, end date or runtime, which come from its episodes.
+const listedTwo: StructureGroup = { ...seasonTwo, status: null, ended_at: null, runtime: null };
+const arrived: SeasonData = { listed: listedTwo, detail: seasonTwo, items: [], settled: true };
+const listedOnly: SeasonData = { listed: listedTwo, settled: false };
+const nothing: SeasonData = { settled: false };
+
 describe("시즌 개요", () => {
   test("시즌 정보 → 작품 제목을 유지하고 연도/회차 수/포스터는 시즌 것", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, seasonTwo);
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, arrived);
     expect(season).toMatchObject({ title: "드라마 시리즈", year: 2026, total: 8, posterUrl: "/season-2.jpg" });
   });
 
   test("시즌 정보 → 줄거리/평점은 시즌 것, 장르는 시리즈 것", () => {
-    const { overview } = seasonOverview("드라마 시리즈", "/series.jpg", series, seasonTwo).catalog;
+    const { overview } = seasonOverview("드라마 시리즈", "/series.jpg", series, arrived).catalog;
     expect(overview).toEqual({ description: "시즌 줄거리", genres: ["드라마"], rating: { value: 7.5, scale: 10 }, source_material: null });
   });
 
   test("시즌 정보 → 방영 정보는 시즌 것, 언어/형식/방송 분기는 비움", () => {
-    const { screen } = seasonOverview("드라마 시리즈", "/series.jpg", series, seasonTwo).catalog;
+    const { screen } = seasonOverview("드라마 시리즈", "/series.jpg", series, arrived).catalog;
     expect(screen).toEqual({
       runtime: seasonTwo.runtime, original_language: null, format: null, broadcast_season: null,
       status: { code: "finished", source_text: "finished" }, episode_count: 8,
@@ -45,14 +51,54 @@ describe("시즌 개요", () => {
   });
 
   test("시즌 → 시리즈의 제작진/회사 비움", () => {
-    const { contributors } = seasonOverview("드라마 시리즈", "/series.jpg", series, seasonTwo).catalog;
+    const { contributors } = seasonOverview("드라마 시리즈", "/series.jpg", series, arrived).catalog;
     expect(contributors).toEqual(emptyContributors("unavailable"));
   });
 
-  test("시즌 정보 없음 → 작품 제목과 포스터 유지, 시즌 사실 비움", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series);
-    expect(season).toMatchObject({ title: "드라마 시리즈", year: null, total: null, posterUrl: "/series.jpg" });
+  test("시즌 목록만 도착 → 머리 정보는 목록 것, 에피소드에서 나오는 사실만 로딩", () => {
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, listedOnly);
+    expect(season).toMatchObject({ year: 2026, total: 8, posterUrl: "/season-2.jpg" });
+    expect(season.catalog.overview).toMatchObject({ description: "시즌 줄거리", rating: { value: 7.5, scale: 10 } });
+    expect(season.loading).toEqual({ poster: false, score: false, synopsis: false, facts: true });
+  });
+
+  test("시즌 목록에 줄거리 없음 → 다른 언어 줄거리가 올 수 있으니 시즌 응답까지 로딩", () => {
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, { listed: { ...listedTwo, description: "" }, settled: false });
+    expect(season.loading.synopsis).toBe(true);
+  });
+
+  test("시즌 정보 없음 → 시리즈 포스터/줄거리로 채우지 않고 전부 로딩", () => {
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, nothing);
+    expect(season.loading).toEqual({ poster: true, score: true, synopsis: true, facts: true });
     expect(season.catalog.overview).toMatchObject({ description: null, rating: null });
-    expect(season.catalog.screen).toMatchObject({ released_at: null, status: null, runtime: null });
+  });
+
+  test("시즌 응답 실패 → 목록 정보로 확정하고 로딩 끝", () => {
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, { listed: listedTwo, settled: true });
+    expect(season.loading).toEqual({ poster: false, score: false, synopsis: false, facts: false });
+  });
+
+  test("포스터 없는 시즌 → 목록이 도착한 뒤에만 시리즈 포스터", () => {
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, { listed: { ...listedTwo, poster_url: "" }, settled: true });
+    expect(season.posterUrl).toBe("/series.jpg");
+  });
+});
+
+describe("시즌 데이터", () => {
+  const structure = (selected: string): MediaStructure => ({
+    kind: "episodes", provider: "tmdb", selected_group: selected, related: [],
+    groups: [listedTwo, { ...listedTwo, id: "3", number: 3 }],
+    items: [{ id: `${selected}-1`, number: 1, title: "", description: "", image_url: "", external_url: "", released_at: null, duration_minutes: null, publishers: [] }]
+  });
+
+  test("다른 시즌 응답 → 목록은 쓰고 에피소드/상세는 쓰지 않음", () => {
+    const data = seasonData(structure("2"), { data: structure("2"), isError: false }, "3");
+    expect(data).toMatchObject({ listed: { id: "3" }, detail: undefined, items: undefined, settled: false });
+  });
+
+  test("자기 시즌 응답 → 에피소드와 상세", () => {
+    const data = seasonData(structure("3"), { data: structure("3"), isError: false }, "3");
+    expect(data.items?.[0].id).toBe("3-1");
+    expect(data).toMatchObject({ detail: { id: "3" }, settled: true });
   });
 });

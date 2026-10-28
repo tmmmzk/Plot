@@ -21,6 +21,8 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import type { createCatalogDetailModel } from "./detailModels";
 import { NextReleaseSection } from "./NextReleaseSection";
+import { FactsSkeleton, ScoreCardsSkeleton } from "./DetailSkeleton";
+import type { SeasonLoading } from "./seasonOverview";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
@@ -31,6 +33,7 @@ export function CatalogDetailContent({
   headingContent,
   children,
   error,
+  loading,
   model,
   nextRelease,
   onOpenCatalog,
@@ -43,6 +46,8 @@ export function CatalogDetailContent({
   headingContent?: ReactNode;
   children: (openRelated: (work: ItemSummary) => void) => ReactNode;
   error?: string;
+  // A season page's parts that wait for that season.
+  loading?: SeasonLoading;
   model: ReturnType<typeof createCatalogDetailModel>;
   nextRelease?: CatalogDetail["next_release"];
   onOpenCatalog: (result: SearchResult) => void;
@@ -90,9 +95,10 @@ export function CatalogDetailContent({
         description={displayCatalog.overview?.description ?? ""}
         genres={displayCatalog.overview?.genres ?? []}
         headingContent={headingContent}
+        loading={loading}
         originalTitle={enrichedResult.original_title}
         posterUrl={posterUrl}
-        scoreSummary={(
+        scoreSummary={loading?.score ? <ScoreCardsSkeleton /> : (
           <HeroScoreSummary item={{ ...enrichedResult, catalog: displayCatalog }} />
         )}
         title={displayTitle}
@@ -123,13 +129,15 @@ export function CatalogDetailContent({
           )}
           <DetailSection className={detailStyles.factsSection}>
             <h2>작품 정보</h2>
-            <dl className={detailStyles.factList}>
-              {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-              <div>
-                <dt>공급자</dt>
-                <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(result.source.provider)}</dd>
-              </div>
-            </dl>
+            {loading?.facts ? <FactsSkeleton rows={7} /> : (
+              <dl className={detailStyles.factList}>
+                {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                <div>
+                  <dt>공급자</dt>
+                  <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(result.source.provider)}</dd>
+                </div>
+              </dl>
+            )}
           </DetailSection>
         </div>
       </div>

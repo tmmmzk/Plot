@@ -1,6 +1,6 @@
 import { emptyContributors } from "../../lib/mediaDefinitions";
 import type { Catalog } from "../../types/media";
-import type { MediaStructure } from "../../types/library";
+import type { MediaStructure, StructureItem } from "../../types/library";
 
 type Group = MediaStructure["groups"][number];
 
@@ -8,20 +8,62 @@ export function seasonNumberLabel(number: string | number) {
   return `시즌 ${number}`;
 }
 
-// The work keeps its title; the season's number and provider name are presented separately.
+// What a season page knows of its season. The series' list of seasons already gives each one's name, poster,
+// synopsis, score, air date and episode count; the season's own response adds its episodes and what they tell
+// (whether it has finished, when, and how long an episode runs).
+export type SeasonData = {
+  // The season as the list gives it, once the list has arrived.
+  listed?: Group;
+  // The season as its own response gives it.
+  detail?: Group;
+  items?: StructureItem[];
+  // Its own response has arrived or failed, so nothing more about it is on the way.
+  settled: boolean;
+};
+
+export function seasonData(
+  structure: MediaStructure | undefined,
+  requested: { data?: MediaStructure; isError: boolean },
+  season: string
+): SeasonData {
+  // A response for another season (the work's default one, say) says nothing of this season's episodes.
+  const own = requested.data?.selected_group === season ? requested.data : undefined;
+  return {
+    listed: structure?.groups.find((group) => group.id === season),
+    detail: own?.groups.find((group) => group.id === season),
+    items: own?.items,
+    settled: !!own || requested.isError
+  };
+}
+
+export type SeasonLoading = ReturnType<typeof seasonOverview>["loading"];
+
+// The work keeps its title; the season's number and provider name are presented separately. Nothing of the
+// series stands in for the season: what has not arrived is reported as loading, not filled in.
 export function seasonOverview(
   title: string,
   posterUrl: string,
   catalog: Catalog,
-  group?: Group
+  season: SeasonData
 ) {
   const overview = catalog.overview;
+  const group = season.detail ?? season.listed;
   const released = group?.released_at;
+  const listed = !!season.listed;
   return {
     title,
+    // A season TMDB has no poster for shows the series' poster, once that is known to be so.
     posterUrl: group?.poster_url || posterUrl,
     year: released && released.precision !== "text" ? Number(released.value.slice(0, 4)) : null,
     total: group?.item_count ?? null,
+    loading: {
+      poster: !listed,
+      score: !listed,
+      // The list leaves out the synopsis TMDB has only in another language; the season's own response adds it.
+      synopsis: !listed || (!season.listed?.description && !season.settled),
+      // Status, end date and runtime are worked out from the episodes.
+      facts: !season.settled
+    },
     catalog: {
       ...catalog,
       // People and companies describe the series, not one season.

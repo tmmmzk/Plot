@@ -15,37 +15,95 @@ vi.mock("../src/api/catalog", async (original) => ({
   getCatalogDetail: vi.fn(), getCatalogStructure: vi.fn()
 }));
 
-const result = searchResult({ media_type: "tv", title: "가상 작품" });
+const base = searchResult({ media_type: "tv", title: "가상 작품" });
+const result = { ...base, images: { ...base.images, poster: { ...base.images.poster, url: "/series.jpg" } } };
 const groups: MediaStructure["groups"] = [
-  { id: "1", number: 1, title: "가상 작품", description: "", poster_url: "", item_count: 8 },
-  { id: "2", number: 2, title: "1부: 별도 이름", description: "", poster_url: "", item_count: 10 }
+  { id: "1", number: 1, title: "가상 작품", description: "첫 시즌 줄거리", poster_url: "/season-1.jpg", item_count: 8 },
+  { id: "2", number: 2, title: "1부: 별도 이름", description: "둘째 시즌 줄거리", poster_url: "/season-2.jpg", item_count: 10 }
 ];
-
-beforeEach(() => {
-  vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail());
-  vi.mocked(getCatalogStructure).mockImplementation(async (_result, _signal, season = "1") => ({
-    kind: "episodes", provider: "tmdb", selected_group: season, groups, related: [],
-    items: [{ id: season, number: 1, title: `선택한 시즌 ${season} 에피소드`, description: "", image_url: "", external_url: "", released_at: null, duration_minutes: null, publishers: [] }]
-  }));
+const structureFor = (season: string): MediaStructure => ({
+  kind: "episodes", provider: "tmdb", selected_group: season, groups, related: [],
+  items: [{ id: season, number: 1, title: `선택한 시즌 ${season} 에피소드`, description: "", image_url: "", external_url: "", released_at: null, duration_minutes: null, publishers: [] }]
 });
 
-function CatalogSeason() {
-  const [season, setSeason] = useState("1");
-  return <SeasonScreen key={season} target={{ kind: "catalog", result }} season={season} library={[]}
+// Requests for a season wait here until the test lets them through.
+let held: Map<string, () => void>;
+
+beforeEach(() => {
+  held = new Map();
+  vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail());
+  vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") => {
+    const selected = season || "1";
+    if (!held.has(selected)) return Promise.resolve(structureFor(selected));
+    return new Promise((resolve) => held.set(selected, () => resolve(structureFor(selected))));
+  });
+});
+
+// Like the app, the page is not remade for another season.
+function CatalogSeason({ initial = "1" }: { initial?: string }) {
+  const [season, setSeason] = useState(initial);
+  return <SeasonScreen target={{ kind: "catalog", result }} season={season} library={[]}
     preferences={defaultPreferences} onSeasonChanged={setSeason}
     onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />;
 }
 
+function renderSeason(initial?: string) {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CatalogSeason initial={initial} /></QueryClientProvider>);
+}
+
+async function chooseSeason(current: string, next: string) {
+  await userEvent.click(screen.getByRole("button", { name: `시즌 선택: 시즌 ${current}` }));
+  await userEvent.click(within(await screen.findByRole("dialog", { name: "시즌 선택" })).getByRole("button", { name: `시즌 ${next}` }));
+}
+
 test("카탈로그 시즌 전환 → 작품 제목은 유지하고 원래 시즌명과 에피소드는 선택 시즌으로 변경", async () => {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CatalogSeason /></QueryClientProvider>);
+  renderSeason();
   expect(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
   await screen.findByText("선택한 시즌 1 에피소드");
-  await userEvent.click(screen.getByRole("button", { name: "시즌 선택: 시즌 1" }));
-  await userEvent.click(within(await screen.findByRole("dialog", { name: "시즌 선택" })).getByRole("button", { name: "시즌 2" }));
+  await chooseSeason("1", "2");
   expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^가상 작품$/);
   expect(screen.getByRole("button", { name: "시즌 선택: 시즌 2" })).toBeInTheDocument();
   const nameRow = screen.getByText("시즌 이름").parentElement!;
   expect(within(nameRow).getByText("1부: 별도 이름")).toBeInTheDocument();
   expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
+});
+
+test("아직 받지 않은 시즌으로 전환 → 머리 정보는 시즌 목록으로 바로, 에피소드/작품 정보만 로딩", async () => {
+  renderSeason();
+  await screen.findByText("선택한 시즌 1 에피소드");
+  held.set("2", () => {});
+  await chooseSeason("1", "2");
+
+  // The page stays; the season's poster and synopsis come from the list, not the series.
+  expect(screen.getByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "가상 작품 포스터" })).toHaveAttribute("src", "/season-2.jpg");
+  expect(screen.getByText("둘째 시즌 줄거리")).toBeInTheDocument();
+  // The previous season's episodes and facts are not left under the new season.
+  expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("에피소드 로딩 중")).toBeInTheDocument();
+  expect(screen.getByLabelText("작품 정보 로딩 중")).toBeInTheDocument();
+
+  held.get("2")!();
+  expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
+  expect(screen.queryByLabelText("작품 정보 로딩 중")).not.toBeInTheDocument();
+});
+
+test("시즌 목록 전에 시즌 화면 진입 → 시리즈 포스터/줄거리 대신 로딩", async () => {
+  held.set("1", () => {});
+  held.set("2", () => {});
+  renderSeason("2");
+  expect(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: "가상 작품 포스터" })).not.toBeInTheDocument();
+  expect(screen.queryByText("이미지 없음")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("작품 정보 로딩 중")).toBeInTheDocument();
+
+  held.get("2")!();
+  expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "가상 작품 포스터" })).toHaveAttribute("src", "/season-2.jpg");
+});
+
+test("목록에 없는 시즌 → 찾지 못했다고 표시", async () => {
+  renderSeason("9");
+  expect(await screen.findByText("해당 시즌 정보를 찾지 못했습니다.")).toBeInTheDocument();
 });

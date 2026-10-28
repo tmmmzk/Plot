@@ -14,12 +14,14 @@ import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { ScoreCardsSkeleton } from "./DetailSkeleton";
 import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { MediaArtworkDialog } from "./MediaArtworkDialog";
 import { PersonalScoreCard } from "./PersonalScoreCard";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import type { createLibraryDetailModel } from "./detailModels";
+import type { SeasonLoading } from "./seasonOverview";
 import type { useLibraryDetailData } from "./useDetailData";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -38,7 +40,7 @@ export function LibraryDetailContent({
   createWhenEmpty = false,
   data,
   item,
-  metadataLoading = false,
+  loading,
   model,
   onOpenCatalog,
   onRemoved,
@@ -55,7 +57,8 @@ export function LibraryDetailContent({
   createWhenEmpty?: boolean;
   data: Pick<ReturnType<typeof useLibraryDetailData>, "eventsQuery" | "refreshMutation" | "trackingsQuery">;
   item: MediaItem;
-  metadataLoading?: boolean;
+  // A season page's parts that wait for that season.
+  loading?: SeasonLoading;
   model: ReturnType<typeof createLibraryDetailModel>;
   onOpenCatalog: (result: SearchResult) => void;
   onRemoved: () => void;
@@ -136,13 +139,14 @@ export function LibraryDetailContent({
         description={displayItem.catalog.overview?.description ?? ""}
         genres={displayItem.catalog.overview?.genres ?? []}
         headingContent={headingContent}
+        loading={loading}
         originalTitle={item.original_title}
         posterUrl={displayItem.images.poster.url}
-        scoreSummary={
+        scoreSummary={loading?.score ? <ScoreCardsSkeleton count={2} /> : (
           <HeroScoreSummary item={displayItem}>
             <PersonalScoreCard record={latest} />
           </HeroScoreSummary>
-        }
+        )}
         title={displayItem.title}
         onReadMore={() => setSynopsisOpen(true)}
       />
@@ -176,7 +180,7 @@ export function LibraryDetailContent({
         <LibraryDetailAside
           facts={facts}
           item={item}
-          loading={metadataLoading}
+          loading={!!loading?.facts}
           preferences={preferences}
         />
       </div>
