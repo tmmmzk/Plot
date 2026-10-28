@@ -9,7 +9,7 @@ import apps.providers.ratings as provider_ratings
 import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
 from apps.media.contract import catalog_auth
-from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page
+from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page, credit_preview
 from apps.media.serializers import catalog_backdrop_url, catalog_facts, catalog_preview, catalog_result_payload
 from apps.providers.classification import classification_out
 from apps.core.models import get_user_preferences
@@ -31,7 +31,7 @@ from apps.providers import cache as provider_cache
 from apps.providers.cache import search_cache_namespace
 from apps.providers.characters import CharacterDetailNotFound
 from apps.providers.credit_types import CatalogCreditsOut, CharacterCreditPageOut, PerformerCreditPageOut
-from apps.providers.credits import CreditsParseError, provider_credits, public_credits
+from apps.providers.credits import CreditsParseError, provider_credits
 from apps.providers.identity import MAX_PROVIDER_ID_LENGTH
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
@@ -193,7 +193,7 @@ def catalog_group_credits(request, provider_key: str, provider_id: str, media_ty
         stored = providers_structure.fetch_group_credits(provider_key, provider_id, media_type, group[:40])
     except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
         raise HttpError(502, "출연진을 불러오지 못했습니다") from exc
-    return public_credits(provider_key, media_type, stored)
+    return credit_preview(provider_key, media_type, stored)
 
 
 @router.get("/catalog/credits/characters", response=CharacterCreditPageOut, auth=catalog_auth)

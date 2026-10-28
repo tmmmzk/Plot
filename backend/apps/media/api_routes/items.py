@@ -12,7 +12,7 @@ from apps.media import metadata
 from apps.media.api_schemas import ItemChangeOut, MediaItemOut, MediaStructureOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.contract import catalog_auth
-from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page
+from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page, credit_preview
 from apps.media.credits import stored_credits
 from apps.media.locking import lock_tracking_entry
 from apps.media.metadata import update_media_from_detail
@@ -21,7 +21,7 @@ from apps.media.serializers import anchor_entry, item_change_payload, item_paylo
 from apps.media.structures import fetch_structure, store_structure_snapshot, structure_revision
 from apps.media.tracking_schemas import ItemPatchIn
 from apps.providers.credit_types import CatalogCreditsOut, CharacterCreditPageOut, PerformerCreditPageOut
-from apps.providers.credits import CreditsParseError, public_credits
+from apps.providers.credits import CreditsParseError
 from apps.providers.identity import supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.structure import fetch_group_credits
@@ -90,7 +90,7 @@ def media_item_group_credits(request, media_id: int, group: str):
         stored = item_group_credits(media, group)
     except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
         raise HttpError(502, "출연진을 불러오지 못했습니다") from exc
-    return public_credits(media.primary_provider, media.media_type, stored)
+    return credit_preview(media.primary_provider, media.media_type, stored)
 
 
 def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str, group: str = "") -> dict:

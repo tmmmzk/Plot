@@ -450,7 +450,9 @@ class CreditPageTests(TestCase):
     @patch("apps.providers.structure.fetch_tmdb_season_credits")
     def test_a_season_list_reads_that_seasons_cast_not_the_works(self, season_credits):
         media = self.library_work("tmdb", "703", "tv", harbor_cast(60))
-        season_credits.return_value = provider_credits("tmdb", "tv", harbor_cast(3))
+        cast = harbor_cast(3)
+        cast["aggregate_credits"]["cast"][0]["profile_path"] = "/harbor-1.jpg"
+        season_credits.return_value = provider_credits("tmdb", "tv", cast)
         url = f"/api/media/items/{media.pk}/credits/performers"
         season = self.page(url, group="2")
         self.assertEqual((len(season["items"]), season["next"]), (3, None))
@@ -459,10 +461,14 @@ class CreditPageTests(TestCase):
         self.assertEqual(season_credits.call_args.kwargs, {"cache_revision": structure_revision(media)})
         preview = self.page(f"/api/media/items/{media.pk}/credits/group", group="2")
         self.assertEqual((preview["performers"]["total"], len(preview["performers"]["items"])), (3, 3))
+        # Pictures come through the image proxy, as everything the screen loads does.
+        self.assertTrue(preview["performers"]["items"][0]["performer"]["image_url"].startswith("/images/proxy/"))
         catalog_params = {"provider_key": "tmdb", "provider_id": "703", "media_type": "tv", "group": "2"}
         catalog = self.page("/api/media/catalog/credits/performers", **catalog_params)
         self.assertEqual(len(catalog["items"]), 3)
-        self.assertEqual(self.page("/api/media/catalog/credits/group", **catalog_params)["performers"]["total"], 3)
+        catalog_preview = self.page("/api/media/catalog/credits/group", **catalog_params)
+        self.assertEqual(catalog_preview["performers"]["total"], 3)
+        self.assertTrue(catalog_preview["performers"]["items"][0]["performer"]["image_url"].startswith("/images/proxy/"))
         # A cursor from the work's list does not go on in a season's.
         work = self.page(url)
         self.assertEqual(self.client.get(url, {"cursor": work["next"], "group": "2"}).status_code, 400)

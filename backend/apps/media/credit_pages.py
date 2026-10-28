@@ -6,12 +6,18 @@ from django.core import signing
 
 from apps.media.image_sources import public_image_payload
 from apps.providers.cache import cache_key
-from apps.providers.credits import credit_groups, credit_matches, ref_key
+from apps.providers.credits import credit_groups, credit_matches, public_credits, ref_key
 
 CreditCollection = Literal["characters", "performers"]
 PAGE_SIZE = 50
 CURSOR_SALT = "media.credit-page.v5"
 MAX_CURSOR_LENGTH = 2048
+
+
+def credit_preview(provider_key: str, media_type: str, stored: dict | None) -> dict[str, Any]:
+    """The preview a screen shows of credits the server holds, its pictures served through the image proxy as
+    the pages' are."""
+    return public_image_payload(public_credits(provider_key, media_type, stored))
 
 
 class CreditPageError(ValueError):
