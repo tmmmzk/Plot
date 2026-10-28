@@ -21,6 +21,7 @@ export function SeasonEpisodesSection({
   item,
   items,
   onOpenRelated,
+  onRetry,
   preferences,
   seasonNumber,
   selectedGroup,
@@ -33,6 +34,8 @@ export function SeasonEpisodesSection({
   // This season's episodes, once its own response has arrived.
   items?: StructureItem[];
   onOpenRelated: (work: ItemSummary) => void;
+  // Asks for the season again after its response failed.
+  onRetry: () => void;
   preferences: UserPreferences;
   seasonNumber: number | null;
   selectedGroup: string;
@@ -64,7 +67,7 @@ export function SeasonEpisodesSection({
   if (!structure)
     return (
       <section className={structureStyles.section}>
-        <Notice state="error">{error}</Notice>
+        <Notice state="error">{error}<ActionButton onClick={onRetry}>다시 시도</ActionButton></Notice>
       </section>
     );
   const visibleItems = (items ?? []).slice(0, visibleCount);
@@ -115,7 +118,7 @@ export function SeasonEpisodesSection({
             </ActionButton>
           )}
         </div>
-        {error && <Notice state="error">{error}</Notice>}
+        {error && <Notice state="error">{error}<ActionButton onClick={onRetry}>다시 시도</ActionButton></Notice>}
         {!!structure.related.length && (
           <RelatedMediaRail
             preferences={preferences}

@@ -139,3 +139,16 @@ test("시즌 출연진 실패 → 에피소드와 작품 정보는 그대로, �
   await vi.waitFor(() => expect(screen.queryByText("출연진을 불러오는 중입니다")).not.toBeInTheDocument());
   expect(screen.queryByText("시리즈 배우")).not.toBeInTheDocument();
 });
+
+test("선택한 시즌만 실패 → 빈 목록이 아니라 오류와 다시 시도", async () => {
+  renderSeason();
+  await screen.findByText("선택한 시즌 1 에피소드");
+  vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") =>
+    season === "2" ? Promise.reject(new Error("시즌을 불러오지 못했습니다")) : Promise.resolve(structureFor(season || "1")));
+  await chooseSeason("1", "2");
+  expect(await screen.findByText("시즌을 불러오지 못했습니다")).toBeInTheDocument();
+  expect(screen.queryByText("아직 등록된 에피소드가 없습니다.")).not.toBeInTheDocument();
+  vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") => Promise.resolve(structureFor(season || "1")));
+  await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+  expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
+});

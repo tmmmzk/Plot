@@ -76,7 +76,7 @@ function LibrarySeasonScreen({ mediaId, onOpenCatalog, onOpenSeries, onRemoved, 
       <SeasonEpisodesSection
         error={requestedQuery.error?.message ?? (structure ? undefined : baseQuery.error?.message)}
         fetching={groupQuery.isFetching && current.items !== undefined} item={item} items={current.items}
-        preferences={preferences} seasonNumber={number} selectedGroup={selectedGroup}
+        onRetry={() => void requestedQuery.refetch()} preferences={preferences} seasonNumber={number} selectedGroup={selectedGroup}
         seriesRecordId={model.seriesRecord?.id ?? null} structure={structure}
         onOpenRelated={(work) => onOpenCatalog(summaryToSearchResult(work))}
       />
@@ -101,6 +101,7 @@ function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onOpenSerie
       preferences={preferences} result={result}
     >
       {(openRelated) => <CatalogStructureSection error={requestedQuery.error?.message} items={current.items} loading={!structure}
+        onRetry={() => void requestedQuery.refetch()}
         mediaType={result.media_type} posterUrl={result.images.poster.url} preferences={preferences}
         season={season} structure={structure} workTitles={[result.title, model.enrichedResult.original_title]} onOpenRelated={openRelated} />}
     </CatalogDetailContent>

@@ -15,6 +15,7 @@ export function CatalogStructureSection({
   loading,
   mediaType,
   onOpenRelated,
+  onRetry,
   onOpenSeason,
   posterUrl,
   preferences,
@@ -28,6 +29,8 @@ export function CatalogStructureSection({
   loading: boolean;
   mediaType: string;
   onOpenRelated: (work: ItemSummary) => void;
+  // Asks for what failed again.
+  onRetry?: () => void;
   onOpenSeason?: (season: string) => void;
   posterUrl: string;
   preferences: UserPreferences;
@@ -45,7 +48,9 @@ export function CatalogStructureSection({
   const showGroups = mediaType === "tv" && season === undefined && structure.groups.length > 0;
   const shownItems = season === undefined ? structure.items : items ?? [];
   const visibleItems = showGroups ? [] : shownItems.slice(0, visibleCount);
-  const itemsLoading = season !== undefined && items === undefined && !error;
+  // A season page knows its episodes once its own response has arrived; a failed one leaves them unknown, not none.
+  const itemsKnown = season === undefined || items !== undefined;
+  const itemsLoading = !itemsKnown && !error;
   if (season === undefined && !showGroups && !visibleItems.length && !structure.related.length && !error) return null;
 
   return (
@@ -57,7 +62,7 @@ export function CatalogStructureSection({
         <div className={structureStyles.block}>
           <div className={structureStyles.heading}><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
           {itemsLoading && <EpisodeRowsSkeleton />}
-          {!itemsLoading && !visibleItems.length && <p className={structureStyles.empty}>아직 등록된 에피소드가 없습니다.</p>}
+          {itemsKnown && !visibleItems.length && <p className={structureStyles.empty}>아직 등록된 에피소드가 없습니다.</p>}
           {!!visibleItems.length && <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
             {visibleItems.map((item) => structure.kind === "episodes" ? <EpisodeRow item={item} key={item.id} preferences={preferences} /> : (
               <div key={item.id}>
@@ -74,7 +79,7 @@ export function CatalogStructureSection({
           {visibleCount < shownItems.length && <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}
         </div>
       )}
-      {error && <Notice state="error">{error}</Notice>}
+      {error && <Notice state="error">{error}{onRetry && <ActionButton onClick={onRetry} type="button">다시 시도</ActionButton>}</Notice>}
       {!!structure.related.length && <RelatedMediaRail preferences={preferences} related={structure.related} onOpenRelated={onOpenRelated} />}
     </section>
   );
