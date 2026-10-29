@@ -95,12 +95,19 @@ def refresh_structure_snapshot(
     )
 
 
+def current_structure(media: MediaItem, group: str = "") -> dict[str, Any] | None:
+    """The stored structure while it belongs to the work's current details; none once the details moved on."""
+    snapshot = stored_structure_snapshot(media, group[:40])
+    if snapshot is not None and isinstance(snapshot.payload, dict) and snapshot.revision == structure_revision(media):
+        return snapshot.payload
+    return None
+
+
 def get_or_refresh_structure(media: MediaItem, group: str = "") -> dict[str, Any]:
     group_key = group[:40]
-    snapshot = stored_structure_snapshot(media, group_key)
-    revision = structure_revision(media)
-    if snapshot is not None and isinstance(snapshot.payload, dict) and snapshot.revision == revision:
-        return snapshot.payload
+    structure = current_structure(media, group_key)
+    if structure is not None:
+        return structure
     return refresh_structure_snapshot(
         media,
         group_key,

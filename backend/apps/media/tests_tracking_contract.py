@@ -231,7 +231,7 @@ class TrackingContractTests(TestCase):
         parent.refresh_from_db()
         season.refresh_from_db()
         self.assertEqual((parent.repeats, season.repeats, parent.playthrough, season.playthrough), (8, 5, 1, 1))
-        self.assertEqual((parent.score, season.score), (9, 9))
+        self.assertEqual((parent.score, season.score), (9, None))
         self.assertTrue(EpisodeWatch.objects.filter(pk=watch.pk, entry=season).exists())
         self.assertFalse(TrackingEvent.objects.filter(entry__in=[parent, season], kind="repeats_changed").exists())
 

@@ -8,7 +8,7 @@ test("watching an episode updates the work and home screens that were already lo
 
   // Load the home and the work's detail first so their data is cached when the episode is recorded.
   await page.goto("/");
-  await expect(page.getByRole("button", { name: new RegExp(`^${works.seasons}.*3 / 9`) }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: `${works.seasons}: 시즌 1 · 에피소드 3` }).first()).toBeVisible();
   await page.getByRole("region", { name: "진행 중" }).getByRole("button", { name: new RegExp(`^${works.seasons}(:|$)`) }).click();
   const card = (watched: number) => page.getByRole("region", { name: "시즌" }).getByRole("button", { name: `시즌 1: 진행 중 · 에피소드 ${watched} / 9` });
   await expect(card(3)).toBeVisible();
@@ -30,7 +30,7 @@ test("watching an episode updates the work and home screens that were already lo
   await page.goBack();
   await expect(card(4)).toBeVisible();
   await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: "홈" }).click();
-  await expect(page.getByRole("button", { name: new RegExp(`^${works.seasons}.*4 / 9`) }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: `${works.seasons}: 시즌 1 · 에피소드 4` }).first()).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
 

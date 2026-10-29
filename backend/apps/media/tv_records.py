@@ -1,0 +1,461 @@
+"""TV records: the series record, the season records under it and the series status the seasons move.
+
+Only TMDB TV has seasons. A user keeps one series record per work with its own status, score, notes and dates; its
+progress is counted from the regular seasons. A season counts its own playthroughs, so only watching the same season
+again makes another one. Specials (season 0) are recorded like a season but move nothing on the series.
+Records made before the series record became one per work may still sit under older series records, so seasons are
+read across the user's records of the work and every change goes to the latest series record, whichever of them the
+request named. Call the functions here inside the mutation's transaction unless they say otherwise.
+"""
+from datetime import datetime
+from typing import Any
+
+import httpx
+from django.db import transaction
+from django.db.models import Max
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from ninja.errors import HttpError
+
+from apps.core.models import get_user_preferences
+from apps.providers.types import ProviderSearchError
+
+from .episode_watches import fill_completed_episode_watches, normalize_watched_at, sync_entry_from_episode_watches
+from .locking import lock_episode_watch, lock_tracking_entry
+from .models import EpisodeWatch, MediaItem, TrackingEntry
+from .structures import current_structure, get_or_refresh_structure
+from .tracking_events import record_change_events, tracking_snapshot
+from .tracking_rows import create_tracking_entry
+from .tracking_schemas import TrackingEntryCreateIn
+from .tracking_state import apply_status_invariants, first_int, normalize_progress
+from .tv_tracking import released_season_groups, season_groups
+from .url_validation import normalize_optional_url
+
+STARTED_STATUSES = {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.COMPLETED}
+
+
+def is_tv_series(entry: TrackingEntry) -> bool:
+    return entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is None
+
+
+def load_tv_season_groups(
+    media: MediaItem, *, suppress_errors: bool = True, specials: bool = False,
+) -> list[dict[str, Any]]:
+    """The seasons as the provider gives them now, stored for the transaction that follows. Call it before one; when
+    the provider cannot answer, the transaction knows no seasons (see current_season_groups)."""
+    try:
+        structure = get_or_refresh_structure(media)
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
+        if not suppress_errors:
+            raise
+        return []
+    return season_groups(structure, specials=specials)
+
+
+def current_season_groups(media: MediaItem, *, specials: bool = False) -> list[dict[str, Any]]:
+    """The seasons a change inside the transaction goes by: the stored ones while they belong to the work's current
+    details, else none. With none, nothing is judged from the seasons: the series is not completed by them, the
+    quick control starts no season, completing the series completes none and adding it starts no season 1."""
+    structure = current_structure(media)
+    return season_groups(structure, specials=specials) if structure is not None else []
+
+
+def _released_regular_seasons(media: MediaItem) -> set[int]:
+    return {
+        number
+        for group in released_season_groups(current_season_groups(media), timezone.localdate())
+        if (number := first_int(group.get("number"))) is not None
+    }
+
+
+def _season_group(media: MediaItem, season_number: int) -> dict[str, Any]:
+    return next(
+        (group for group in current_season_groups(media, specials=True) if first_int(group.get("number")) == season_number),
+        {"number": season_number},
+    )
+
+
+def latest_series_entry(user, media: MediaItem) -> TrackingEntry | None:
+    return (
+        TrackingEntry.objects.select_for_update()
+        .filter(user=user, media=media, season_number__isnull=True)
+        .order_by("-playthrough", "-id")
+        .first()
+    )
+
+
+def latest_season_entries(user, media: MediaItem) -> dict[int, TrackingEntry]:
+    """Each season's latest playthrough."""
+    latest: dict[int, TrackingEntry] = {}
+    entries = (
+        TrackingEntry.objects.select_for_update()
+        .filter(user=user, media=media, season_number__isnull=False)
+        .order_by("season_number", "-playthrough", "-id")
+    )
+    for entry in entries:
+        latest.setdefault(entry.season_number, entry)
+    return latest
+
+
+def current_series(entry: TrackingEntry) -> TrackingEntry:
+    """The series record a TV record's changes go to: the latest of the work's, as older ones may remain."""
+    series = latest_series_entry(entry.user, entry.media)
+    if series is None:
+        raise HttpError(409, "시즌 기록을 연결할 상위 기록이 없습니다")
+    series.media = entry.media
+    return series
+
+
+def create_season_entry(
+    series: TrackingEntry,
+    group: dict[str, Any],
+    payload: TrackingEntryCreateIn,
+    *,
+    source: str,
+) -> TrackingEntry:
+    """A season record under the series record; the season's next playthrough when it has one already."""
+    season_number = first_int(group.get("number"))
+    if season_number is None:
+        raise ValueError("Season number is required")
+    return create_tracking_entry(
+        series.user,
+        series.media,
+        payload,
+        parent_entry=series,
+        season_number=season_number,
+        season_title=str(group.get("title") or ("스페셜" if season_number == 0 else f"시즌 {season_number}")),
+        season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
+        season_total=first_int(group.get("item_count")),
+        source=source,
+    )
+
+
+def refresh_series_progress(series: TrackingEntry, *, source: str) -> None:
+    """Each regular season's furthest playthrough, added up. A completed series covers its total."""
+    furthest = (
+        TrackingEntry.objects.filter(user=series.user, media=series.media, season_number__gte=1)
+        .values("season_number")
+        .annotate(value=Max("progress"))
+    )
+    progress = sum(row["value"] for row in furthest)
+    if series.status == TrackingEntry.Status.COMPLETED and series.total is not None:
+        progress = series.total
+    progress = normalize_progress(progress, series.total)
+    if progress == series.progress:
+        return
+    before = tracking_snapshot(series)
+    series.progress = progress
+    series.save(update_fields=["progress", "updated_at"])
+    # Prefixed like every change a season made on its series, so activity counts the season's own change once.
+    record_change_events(series, before, source=f"season_{source}")
+
+
+def _set_series_status(series: TrackingEntry, status: str, season: TrackingEntry, *, source: str) -> None:
+    """The status a season's watching moved the series to, dated by the season when the settings fill dates."""
+    before = tracking_snapshot(series)
+    preferences = get_user_preferences(series.user)
+    series.status = status
+    if status == TrackingEntry.Status.IN_PROGRESS:
+        started_on = season.started_on or timezone.localdate()
+        if (
+            preferences.set_started_on_progress
+            and series.started_on is None
+            and not series.started_on_unknown
+            and (series.finished_on is None or started_on <= series.finished_on)
+        ):
+            series.started_on = started_on
+    if status == TrackingEntry.Status.COMPLETED:
+        finished_on = season.finished_on or timezone.localdate()
+        if (
+            preferences.set_finished_on_complete
+            and series.finished_on is None
+            and not series.finished_on_unknown
+            and (series.started_on is None or series.started_on <= finished_on)
+        ):
+            series.finished_on = finished_on
+        if series.total is not None:
+            series.progress = series.total
+    series.save(update_fields=["status", "progress", "started_on", "finished_on", "updated_at"])
+    record_change_events(series, before, source=f"season_{source}")
+
+
+def follow_season(
+    series: TrackingEntry,
+    season: TrackingEntry,
+    before: dict[str, Any] | None,
+    *,
+    source: str,
+    added_watch: bool = False,
+) -> None:
+    """The series after the user changed one of its seasons; `before` is the season as it was, none when new.
+
+    Completing the last released regular season completes the series; any other watching of a regular season makes
+    it watching again, an episode watched once more included while its season is still being watched. Specials and
+    provider changes never move it, and a status the user set stays until the seasons are watched again. A dropped
+    series stays as the user left it, finished or not.
+    """
+    if season.season_number >= 1 and series.status != TrackingEntry.Status.DROPPED:
+        previous_status = before["status"] if before else None
+        previous_progress = before["progress"] if before else 0
+        watched = (
+            season.progress > previous_progress
+            or (season.status in STARTED_STATUSES and season.status != previous_status)
+            or (added_watch and season.status == TrackingEntry.Status.IN_PROGRESS)
+        )
+        released = _released_regular_seasons(series.media)
+        completed = set(
+            TrackingEntry.objects.filter(
+                user=series.user, media=series.media, season_number__gte=1, status=TrackingEntry.Status.COMPLETED,
+            ).values_list("season_number", flat=True)
+        )
+        if (
+            season.status == TrackingEntry.Status.COMPLETED
+            and previous_status != TrackingEntry.Status.COMPLETED
+            and released
+            and released <= completed
+        ):
+            if series.status != TrackingEntry.Status.COMPLETED:
+                _set_series_status(series, TrackingEntry.Status.COMPLETED, season, source=source)
+        elif watched and series.status != TrackingEntry.Status.IN_PROGRESS:
+            _set_series_status(series, TrackingEntry.Status.IN_PROGRESS, season, source=source)
+    refresh_series_progress(series, source=source)
+
+
+def after_entry_change(entry: TrackingEntry, before: dict[str, Any], *, source: str) -> int:
+    """The other TV records after the user changed this one; returns how many seasons a completed series completed."""
+    if entry.media.media_type != MediaItem.MediaType.TV:
+        return 0
+    if entry.season_number is not None:
+        follow_season(current_series(entry), entry, before, source=source)
+        return 0
+    completed_count = 0
+    if (
+        entry.status == TrackingEntry.Status.COMPLETED
+        and before["status"] != TrackingEntry.Status.COMPLETED
+        and get_user_preferences(entry.user).complete_all_tv_seasons
+    ):
+        series = current_series(entry)
+        completed_count = complete_released_seasons(series)
+        if series.pk != entry.pk:
+            refresh_series_progress(series, source=source)
+    refresh_series_progress(entry, source=source)
+    return completed_count
+
+
+def _set_season_status(season: TrackingEntry, status: str, *, source: str) -> None:
+    before = tracking_snapshot(season)
+    previous_status = season.status
+    season.status = status
+    apply_status_invariants(season, previous_status, get_user_preferences(season.user))
+    season.save(update_fields=["status", "progress", "started_on", "finished_on", "updated_at"])
+    record_change_events(season, before, source=source)
+    fill_completed_episode_watches(season)
+
+
+def complete_released_seasons(series: TrackingEntry) -> int:
+    """The setting that completes every released regular season with the series; returns how many it changed."""
+    latest = latest_season_entries(series.user, series.media)
+    count = 0
+    for group in released_season_groups(current_season_groups(series.media), timezone.localdate()):
+        season_number = first_int(group.get("number"))
+        season = latest.get(season_number)
+        if season is None:
+            create_season_entry(
+                series, group, TrackingEntryCreateIn(status=TrackingEntry.Status.COMPLETED), source="parent_status_sync",
+            )
+        elif season.status != TrackingEntry.Status.COMPLETED:
+            _set_season_status(season, TrackingEntry.Status.COMPLETED, source="parent_status_sync")
+        else:
+            continue
+        count += 1
+    return count
+
+
+def create_first_season(series: TrackingEntry, payload: TrackingEntryCreateIn, groups: list[dict[str, Any]]) -> None:
+    """Season 1 with the status and dates the series was added with; the score and notes stay on the series. The
+    groups are the seasons the addition read; none when it could not, so a stale stored list starts no season."""
+    group = next((group for group in groups if first_int(group.get("number")) == 1), None)
+    if group is None:
+        return
+    create_season_entry(
+        series,
+        group,
+        TrackingEntryCreateIn(
+            status=payload.status,
+            progress=payload.progress,
+            started_on=payload.started_on,
+            finished_on=payload.finished_on,
+            started_on_unknown=payload.started_on_unknown,
+            finished_on_unknown=payload.finished_on_unknown,
+        ),
+        source="initial_season_created",
+    )
+    refresh_series_progress(series, source="initial_season_created")
+
+
+def progress_target(series: TrackingEntry, delta: int) -> TrackingEntry | None:
+    """The season the series' quick progress control moves: the regular season being watched, else the first
+    released one not started yet."""
+    series = current_series(series)
+    latest = {
+        number: season
+        for number, season in latest_season_entries(series.user, series.media).items()
+        if number >= 1
+    }
+    open_seasons = [
+        latest[number]
+        for number in sorted(latest)
+        if latest[number].status not in {TrackingEntry.Status.COMPLETED, TrackingEntry.Status.DROPPED}
+        and (delta > 0 or latest[number].progress > 0)
+    ]
+    for status in (TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PAUSED, TrackingEntry.Status.PLANNED):
+        season = next((season for season in open_seasons if season.status == status), None)
+        if season is not None:
+            return season
+    if delta < 0:
+        return None
+    next_group = next(
+        (
+            group
+            for group in sorted(
+                released_season_groups(current_season_groups(series.media), timezone.localdate()),
+                key=lambda group: first_int(group.get("number")) or 0,
+            )
+            if first_int(group.get("number")) not in latest
+        ),
+        None,
+    )
+    if next_group is None:
+        return None
+    # The caller's progress change moves the series.
+    return create_season_entry(
+        series,
+        next_group,
+        TrackingEntryCreateIn(status=TrackingEntry.Status.IN_PROGRESS),
+        source="parent_progress_adjustment",
+    )
+
+
+def create_season_playthrough(source: TrackingEntry, payload: TrackingEntryCreateIn) -> TrackingEntry:
+    """Watching a season again: its next playthrough under the series record."""
+    series = current_series(source)
+    season = create_season_entry(
+        series,
+        {
+            "number": source.season_number,
+            "title": source.season_title,
+            "poster_url": source.season_poster_url,
+            "item_count": source.total,
+        },
+        payload,
+        source="season_tracking_created",
+    )
+    follow_season(series, season, None, source="season_tracking_created")
+    return season
+
+
+def create_season_tracking(user, entry_id: int, season_number: int, payload: TrackingEntryCreateIn) -> TrackingEntry:
+    """A season record under this TV series record, or the season's next playthrough when it has one."""
+    series = get_object_or_404(
+        TrackingEntry.objects.select_related("media"),
+        id=entry_id,
+        user=user,
+        season_number__isnull=True,
+        media__media_type=MediaItem.MediaType.TV,
+    )
+    if season_number < 0:
+        raise HttpError(400, "Invalid season number")
+    try:
+        groups = load_tv_season_groups(series.media, suppress_errors=False, specials=True)
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
+        raise HttpError(502, "시즌 정보를 불러오지 못했습니다") from exc
+    group = next((group for group in groups if first_int(group.get("number")) == season_number), None)
+    if group is None:
+        raise HttpError(404, "시즌을 찾지 못했습니다")
+    with transaction.atomic():
+        series = current_series(lock_tracking_entry(
+            user, entry_id, season_number__isnull=True, media__media_type=MediaItem.MediaType.TV,
+        ))
+        season = create_season_entry(series, group, payload, source="season_tracking_created")
+        follow_season(series, season, None, source="season_tracking_created")
+    return season
+
+
+def record_episode_watch(
+    user,
+    entry_id: int,
+    season_number: int,
+    *,
+    episode_number: int,
+    provider_episode_id: str,
+    watched_at: datetime | None,
+) -> TrackingEntry:
+    """A watch of one episode under this TV series record; returns the season record it went to."""
+    series = get_object_or_404(
+        TrackingEntry.objects.select_related("media"),
+        id=entry_id,
+        user=user,
+        season_number__isnull=True,
+        media__media_type=MediaItem.MediaType.TV,
+    )
+    if season_number < 0 or episode_number < 1:
+        raise HttpError(400, "Invalid episode number")
+    provider_episode_id = provider_episode_id.strip()
+    if len(provider_episode_id) > 120:
+        raise HttpError(400, "Episode provider ID is too long")
+    load_tv_season_groups(series.media)
+    with transaction.atomic():
+        series = current_series(lock_tracking_entry(
+            user, entry_id, season_number__isnull=True, media__media_type=MediaItem.MediaType.TV,
+        ))
+        season = latest_season_entries(user, series.media).get(season_number)
+        before = tracking_snapshot(season) if season is not None else None
+        if season is None:
+            season = create_season_entry(
+                series,
+                _season_group(series.media, season_number),
+                TrackingEntryCreateIn(status=TrackingEntry.Status.IN_PROGRESS),
+                source="episode_watch",
+            )
+        watch = (
+            EpisodeWatch.objects.select_for_update()
+            .filter(entry=season, episode_number=episode_number, watched_at_unknown=True)
+            .order_by("id")
+            .first()
+        )
+        if watch is None:
+            EpisodeWatch.objects.create(
+                entry=season,
+                episode_number=episode_number,
+                provider_episode_id=provider_episode_id,
+                watched_at=normalize_watched_at(watched_at),
+                watched_at_unknown=False,
+            )
+        else:
+            watch.provider_episode_id = provider_episode_id or watch.provider_episode_id
+            watch.watched_at = normalize_watched_at(watched_at)
+            watch.watched_at_unknown = False
+            watch.save(update_fields=["provider_episode_id", "watched_at", "watched_at_unknown", "updated_at"])
+        sync_entry_from_episode_watches(season, source="episode_watch", resume=True)
+        follow_season(series, season, before, source="episode_watch", added_watch=True)
+    return season
+
+
+@transaction.atomic
+def delete_episode_watch(user, watch_id: int) -> TrackingEntry:
+    """Remove one watch; returns the season record it was under. The series keeps its status."""
+    watch = lock_episode_watch(user, watch_id)
+    season = watch.entry
+    watch.delete()
+    sync_entry_from_episode_watches(season, source="episode_watch_delete", resume=False)
+    refresh_series_progress(current_series(season), source="episode_watch_delete")
+    return season
+
+
+def delete_season(season: TrackingEntry) -> list[int]:
+    """One season playthrough and its watches; the other seasons and the series stay."""
+    series = current_series(season)
+    deleted_ids = [season.id]
+    season.delete()
+    refresh_series_progress(series, source="season_deleted")
+    return deleted_ids

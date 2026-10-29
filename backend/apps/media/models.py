@@ -509,11 +509,6 @@ class TrackingEntry(models.Model):
                 condition=models.Q(season_number__isnull=False),
                 name="unique_user_media_season_playthrough",
             ),
-            models.UniqueConstraint(
-                fields=["parent_entry"],
-                condition=models.Q(parent_entry__isnull=False),
-                name="unique_tracking_parent_entry",
-            ),
             # What a season's (parent_entry, user, media) points at, so a season belongs to a series record of
             # its own user and work. Django cannot declare that foreign key; migration 0061 adds it in SQL.
             models.UniqueConstraint(fields=["series_key", "user", "media"], name="tracking_series_owner"),

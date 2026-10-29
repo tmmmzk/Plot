@@ -12,7 +12,7 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.media.models import EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
-from apps.media.tracking import create_tv_season_tracking
+from apps.media.tv_records import create_season_tracking
 from apps.media.tracking_schemas import TrackingEntryCreateIn
 
 from .data_transfer import export_user_data, import_user_data
@@ -297,10 +297,10 @@ class BackupRestoreTests(SettingsApiTestCase):
             media_type="tv", title="특별편이 있는 드라마", primary_provider="tmdb", primary_provider_id="specials-tv",
         )
         parent = TrackingEntry.objects.create(user=self.user, media=media, status="in_progress")
-        with patch("apps.media.tracking.get_or_refresh_structure", return_value={
+        with patch("apps.media.tv_records.get_or_refresh_structure", return_value={
             "groups": [{"id": "0", "number": 0, "title": "Specials", "item_count": 2}],
         }):
-            specials = create_tv_season_tracking(self.user, parent.pk, 0, TrackingEntryCreateIn())
+            specials = create_season_tracking(self.user, parent.pk, 0, TrackingEntryCreateIn())
         self.assertEqual(specials.season_number, 0)
 
         restored_user = get_user_model().objects.create_user(username="specials-restore")

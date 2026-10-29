@@ -50,6 +50,20 @@ def activity_record(entry: TrackingEntry) -> dict:
     }
 
 
+def _latest_changed_seasons(seasons) -> dict[int, dict]:
+    """Each series record's summary season: the one changed last, which every response names alike. Only a season
+    is linked to a series record (`tracking_linked_record_is_season`)."""
+    latest: dict[int, TrackingEntry] = {}
+    for season in seasons:
+        current = latest.get(season.parent_entry_id)
+        if current is None or (season.updated_at, season.id) > (current.updated_at, current.id):
+            latest[season.parent_entry_id] = season
+    return {
+        parent_id: {"id": season.id, "season_number": season.season_number, "playthrough": season.playthrough}
+        for parent_id, season in latest.items()
+    }
+
+
 def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
     """Load linked seasons in one query when the caller only has parent records."""
     parents = {
@@ -58,19 +72,15 @@ def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
     }
     if not parents:
         return {}
-    return {
-        season["parent_entry_id"]: season
-        for season in TrackingEntry.objects.filter(parent_entry_id__in=parents).values("id", "parent_entry_id", "season_number", "playthrough")
-    }
+    return _latest_changed_seasons(
+        TrackingEntry.objects.filter(parent_entry_id__in=parents)
+        .only("id", "parent_entry_id", "season_number", "playthrough", "updated_at")
+    )
 
 
 def season_scope_map(entries: list[TrackingEntry]) -> dict[int, dict]:
-    """Use an already complete collection of a user's records without querying again. Only a season is linked
-    to a series record (`tracking_linked_record_is_season`)."""
-    return {
-        entry.parent_entry_id: {"id": entry.id, "season_number": entry.season_number, "playthrough": entry.playthrough}
-        for entry in entries if entry.parent_entry_id is not None
-    }
+    """Use an already complete collection of a user's records without querying again."""
+    return _latest_changed_seasons(entry for entry in entries if entry.parent_entry_id is not None)
 
 
 def tracking_scope_payload(entry: TrackingEntry, seasons: dict[int, dict] | None = None) -> dict:
