@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django.db.models import Case, CharField, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Value, When
-from django.db.models.functions import Coalesce, NullIf
+from django.db.models.functions import Coalesce, Greatest, NullIf
 from django.utils import timezone
 
 from apps.providers.genres import rule_genre_keys
@@ -319,13 +319,24 @@ def matching_entries(user, rules: dict[str, Any]):
             output_field=DecimalField(),
         ))
     if "repeats" in fields:
-        # Per work, not per entry: otherwise "1회차 이하" would also match every rewatched work's first entry.
-        entries = entries.annotate(latest_playthrough=Subquery(
-            TrackingEntry.objects.filter(
-                user_id=OuterRef("user_id"),
-                media_id=OuterRef("media_id"),
-                season_number__isnull=True,
-            ).order_by("-playthrough").values("playthrough")[:1]
+        # Per work, not per entry: otherwise "1회차 이하" would also match every rewatched work's first entry. A TV
+        # series record stays at one and its seasons count their own playthroughs, so a TV work compares its
+        # furthest regular season's; specials are not the work watched again.
+        entries = entries.annotate(latest_playthrough=Greatest(
+            Subquery(
+                TrackingEntry.objects.filter(
+                    user_id=OuterRef("user_id"),
+                    media_id=OuterRef("media_id"),
+                    season_number__isnull=True,
+                ).order_by("-playthrough").values("playthrough")[:1]
+            ),
+            Coalesce(
+                Subquery(
+                    TrackingEntry.objects.filter(parent_entry_id=OuterRef("pk"), season_number__gte=1)
+                    .order_by("-playthrough").values("playthrough")[:1]
+                ),
+                1,
+            ),
         ))
     if "category" in fields:
         entries = entries.annotate(effective_category=Coalesce(

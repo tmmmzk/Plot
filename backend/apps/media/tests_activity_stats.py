@@ -585,6 +585,28 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(highlights["busiest_month"], "2025-04")
         self.assertEqual(highlights["binge"], {"media_id": self.binged.id, "date": "2025-04-10", "episodes": 12})
 
+    def test_a_tv_work_is_watched_again_only_when_one_of_its_regular_seasons_is(self):
+        def series(title, *seasons):
+            media = self.work("tv", title)
+            parent = self.record(media, status="in_progress")
+            for number, playthrough, finished_on in seasons:
+                self.record(
+                    media, parent_entry=parent, season_number=number, playthrough=playthrough, status="completed",
+                    finished_on=finished_on,
+                )
+            return media
+
+        # A new season, and a special seen again, are not the work watched again.
+        series("새 시즌을 본 드라마", (1, 1, date(2024, 3, 1)), (2, 1, date(2025, 3, 1)))
+        series("스페셜을 다시 본 드라마", (1, 1, date(2024, 3, 1)), (0, 1, date(2024, 4, 1)), (0, 2, date(2025, 4, 1)))
+        # Season 2 again: first seen when season 2 was, not when season 1 was.
+        again = series("시즌 2를 다시 본 드라마", (1, 1, date(2021, 3, 1)), (2, 1, date(2024, 3, 1)), (2, 2, date(2025, 5, 1)))
+
+        highlights = self.client.get("/api/media/stats/replay", {"year": 2025}).json()["highlights"]
+
+        self.assertEqual(highlights["rewatched"], [{"media_id": again.id, "playthrough": 2, "first_year": 2024}])
+        self.assertEqual(highlights["reunion"], {"media_id": again.id, "first_year": 2024})
+
     def test_too_few_provider_scores_give_no_comparison(self):
         replay = self.a_year_of_records()
         # Two works with a provider score are too few to say the user is kinder or harsher than everyone.
