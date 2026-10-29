@@ -404,6 +404,25 @@ class SmartListMatchingTests(TestCase):
         # Other conditions still look at one playthrough at a time.
         self.assertEqual(titles(2, None, {"field": "status", "values": ["completed"]}), ["Rewatched"])
 
+    def test_playthrough_of_a_tv_work_is_its_furthest_regular_seasons(self):
+        def series(title, *seasons):
+            parent = self.entry(title, "tv", status="in_progress")
+            for number, playthrough in seasons:
+                TrackingEntry.objects.create(
+                    user=self.user, media=parent.media, parent_entry=parent, season_number=number, playthrough=playthrough,
+                )
+
+        series("시즌 1을 다시 본 드라마", (1, 1), (1, 2), (2, 1))
+        # A new season and a special seen again are not the work watched again.
+        series("새 시즌을 본 드라마", (1, 1), (2, 1))
+        series("스페셜을 다시 본 드라마", (1, 1), (0, 1), (0, 2))
+
+        def titles(minimum=None, maximum=None):
+            return self.matched_titles(rules({"field": "repeats", "min": minimum, "max": maximum}, sort="title"))
+
+        self.assertEqual(titles(2), ["시즌 1을 다시 본 드라마"])
+        self.assertEqual(titles(None, 1), ["새 시즌을 본 드라마", "스페셜을 다시 본 드라마"])
+
     def test_season_entries_are_not_listed(self):
         parent = self.entry("Series", "tv", status="in_progress")
         TrackingEntry.objects.create(
