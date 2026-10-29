@@ -63,6 +63,24 @@ class SeasonRecordApiTests(TvApiTestCase):
         self.assertEqual({row["id"] for row in created.json()["trackings"]}, {parent.id, record["id"]})
         self.assertEqual({row["id"] for row in created.json()["library"]}, {parent.id, record["id"]})
 
+    def test_every_response_names_the_season_changed_last(self, fetch_structure):
+        tv = self.make_tv("77")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", total=16)
+        season_one = self.make_season(parent, 1, status="completed", progress=8, total=8)
+        # Season 2 comes later, so it has the later playthrough order; season 1 is changed after it.
+        self.make_season(parent, 2, status="in_progress", progress=1, total=8)
+
+        changed = self.patch_entry({"score": 8}, season_one)
+
+        self.assertEqual(changed.status_code, 200)
+        series_rows = (
+            self.record(changed, parent.id),
+            self.summary(changed, parent.id),
+            next(row for row in self.client.get(f"/api/media/items/{parent.media_id}/trackings").json() if row["id"] == parent.id),
+        )
+        for row in series_rows:
+            self.assertEqual(row["scope"]["summary"]["entry_id"], season_one.id)
+
     def test_watching_a_season_again_counts_only_that_seasons_playthroughs(self, fetch_structure):
         parent, created = self.start_season_two(fetch_structure)
         season_one = self.make_season(parent, 1, status="completed", progress=8, total=8)
