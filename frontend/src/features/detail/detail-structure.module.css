@@ -116,22 +116,6 @@
   -webkit-line-clamp: 2;
 }
 
-.episodeWatchSummary {
-  justify-self: start;
-  max-width: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.4;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .item > .itemActions {
   display: flex;
   align-items: center;
@@ -151,11 +135,6 @@
   text-decoration: none;
 }
 
-.iconButton.isTracked {
-  background: var(--black);
-  color: var(--text-inverse);
-}
-
 .iconButton svg {
   width: 13px;
 }
@@ -164,15 +143,180 @@
   grid-template-columns: 68px 34px minmax(0, 1fr) 34px;
 }
 
+/* A TV episode: a 16:9 still and the copy beside it. The empty rows above and below centre the copy against the
+   still, so the card's padding stays even whichever is taller. */
+.episodeList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.episode {
+  display: grid;
+  grid-template:
+    ". ." 1fr
+    "media copy" auto
+    "media description" auto
+    ". ." 1fr / 192px minmax(0, 1fr);
+  column-gap: var(--space-2);
+  min-width: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+button.episode,
+a.episode {
+  cursor: pointer;
+  transition: background-color var(--motion-hover) var(--ease-ui);
+}
+
+button.episode:hover:not(:disabled),
+a.episode:hover {
+  background: var(--control-focus);
+}
+
+button.episode:disabled {
+  cursor: default;
+}
+
+.episode:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.episodeMedia {
+  position: relative;
+  grid-area: 1 / 1 / -1 / 2;
+  align-self: center;
+  min-width: 0;
+}
+
+/* The still is far shorter than a poster, so its status is a size smaller and sits closer to the corner, leaving
+   more of the picture in view. */
+.episodeState {
+  inset: 6px 6px auto;
+  gap: 6px;
+}
+
+.episodeState > * {
+  min-height: 22px;
+  box-shadow: 0 4px 12px rgba(27, 27, 24, 0.1);
+}
+
+.episodeState > time,
+.episodeRewatch {
+  padding-inline: 8px;
+  font-size: 10px;
+}
+
+.episodeStatusIcon {
+  flex-basis: 22px;
+  width: 22px;
+  height: 22px;
+}
+
+.episodeState svg {
+  font-size: 10px;
+}
+
+.episodeRewatch {
+  gap: 3px;
+}
+
+.episodeRewatch svg {
+  width: 9px;
+}
+
+.episodeStill {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  place-items: center;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--media-placeholder);
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.episodeCopy {
+  display: grid;
+  grid-area: copy;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.episodeNumber {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.episodeTitle {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.episodeFacts {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.episodeFacts > span:not(.episodeScore) + span:not(.episodeScore)::before {
+  margin-inline: var(--space-half);
+  content: "·";
+}
+
+.episodeScore {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding-left: 10px;
+}
+
+.episodeScore svg {
+  width: 10px;
+}
+
+.episodeScore strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* The synopsis reads a step above the facts line, so the two grey lines do not run together. */
+.episodeDescription {
+  display: -webkit-box;
+  grid-area: description;
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--text) 74%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .editions .item > img {
   width: 68px;
   height: 96px;
-}
-
-.skeletonSelect {
-  width: 180px;
-  height: 42px;
-  border-radius: var(--radius-control);
 }
 
 .skeletonMedia {
@@ -208,9 +352,19 @@
   height: 12px;
 }
 
+.skeletonNumberLabel {
+  width: 64px;
+  height: 12px;
+}
+
 .skeletonDescription {
   width: 62%;
   height: 12px;
+}
+
+.episode > .skeletonDescription {
+  grid-area: description;
+  margin-top: 8px;
 }
 
 .skeletonAction {
@@ -224,7 +378,8 @@
 }
 
 @media (max-width: 1180px) {
-  .itemList {
+  .itemList,
+  .episodeList {
     grid-template-columns: 1fr;
   }
 }
@@ -233,6 +388,24 @@
 
   .section {
     padding-top: 38px;
+  }
+
+  /* A phone keeps a small still beside the title and runs the synopsis under both, so a season stays a short
+     list rather than a column of full-width stills. */
+  .episode {
+    grid-template:
+      "media copy" auto
+      "description description" auto / 120px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+  }
+
+  .episodeMedia {
+    grid-area: media;
+  }
+
+  .episodeDescription {
+    margin-top: 10px;
   }
 }
 

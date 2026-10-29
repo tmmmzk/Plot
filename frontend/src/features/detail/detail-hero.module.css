@@ -100,6 +100,22 @@
   min-width: 0;
 }
 
+.headingRow {
+  /* A season picker's menu opens against the row on a narrow screen. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.headingContent {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
 .copy h1 {
   margin: 0;
   max-width: 100%;
@@ -109,6 +125,24 @@
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.03em;
+}
+
+/* A season page's title is its series' and opens it, as a quiet link. */
+.titleButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.titleButton:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.12em;
 }
 
 .originalTitle {
@@ -166,27 +200,57 @@
   color: color-mix(in srgb, var(--genre-point-color) 48%, var(--text));
 }
 
+/* Three lines are kept whatever the synopsis, so the scores under it stay put between seasons. A cut synopsis fades out
+   under its read-more button at the end of the last line, as a long link does under its copy button. */
+.synopsis {
+  --synopsis-line: calc(var(--font-size-copy) * 1.48);
+  --read-more-space: 48px;
+
+  position: relative;
+  display: grid;
+  width: 100%;
+  max-width: 760px;
+}
+
 .synopsisPreview {
   display: -webkit-box;
-  max-width: 760px;
+  min-height: calc(var(--synopsis-line) * 3);
   margin: 12px 0 0;
   overflow: hidden;
   color: var(--text);
   font-size: var(--font-size-copy);
   font-weight: 400;
-  line-height: 1.48;
+  line-height: var(--synopsis-line);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
 
+.synopsisPreview.isClipped {
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to left, transparent var(--read-more-space), #000 calc(var(--read-more-space) + 32px));
+  mask-image: linear-gradient(#000, #000), linear-gradient(to left, transparent var(--read-more-space), #000 calc(var(--read-more-space) + 32px));
+  -webkit-mask-position: top, bottom;
+  mask-position: top, bottom;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% calc(100% - var(--synopsis-line)), 100% var(--synopsis-line);
+  mask-size: 100% calc(100% - var(--synopsis-line)), 100% var(--synopsis-line);
+}
+
+/* As tall as the synopsis' last line, with its smaller label in the middle of it. */
 .readMoreButton {
-  margin-top: var(--space-1);
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  height: var(--synopsis-line);
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--text);
   font-size: var(--font-size-label);
   font-weight: 600;
+  line-height: 1;
 }
 
 .scores {
@@ -280,35 +344,16 @@ button.scoreCard[aria-expanded="true"] {
 }
 
 /* Floats over what follows, so opening it moves nothing; the hero stops clipping while it is open. */
-.hero:has(.scorePopover) {
+.hero:has(.scorePopover),
+.hero:has([data-season-navigation-open]) {
   overflow: visible;
 }
 
 .scorePopover {
-  position: absolute;
   top: calc(100% + var(--space-1));
   left: 0;
-  z-index: 10;
-  display: grid;
   gap: var(--space-1);
   padding: 10px 10px 10px 14px;
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-float);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-4px) scale(0.975);
-  transform-origin: left top;
-  transition:
-    opacity var(--motion-control) var(--ease-ui),
-    transform var(--motion-surface) var(--ease-spring-smooth);
-  will-change: opacity, transform;
-}
-
-.scorePopover.open {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
 }
 
 .scorePopoverRow {
@@ -739,22 +784,21 @@ button.ratingSiteSummary[aria-expanded="true"] {
     font-size: 11px;
   }
 
-  .synopsisPreview,
-.readMoreButton,
+  .synopsis,
 .footer {
     grid-column: 1 / -1;
+  }
+
+  .synopsis {
+    --synopsis-line: calc(15px * 1.55);
   }
 
   .synopsisPreview {
     margin-top: 6px;
     font-size: 15px;
-    line-height: 1.55;
-    -webkit-line-clamp: 3;
   }
 
   .readMoreButton {
-    justify-self: start;
-    margin-top: 0;
     font-size: 13px;
   }
 

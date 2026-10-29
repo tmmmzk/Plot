@@ -36,6 +36,10 @@ credits) or `/catalog/credits/{characters|performers}` (a catalog work's details
 returned `next` back unchanged as `cursor`, with the same `query`; a 400 means the list changed and is
 read again from its start. `state` is `complete` or `limited`: the server holds only part and never
 reads more, as with an AniList work, which keeps its first page and links its whole list at AniList.
+A season page shows its season's own cast instead (a TMDB season's `aggregate_credits`): its preview comes from
+`/items/{id}/credits/group?group=` or `/catalog/credits/group?...&group=`, read apart from the season's structure
+so either can fail alone, and its whole list from the same list requests with `group`. It is not stored with the
+work; a library work's copy is read again once the work is refreshed.
 
 A work's scores at rating sources (`GET /catalog/rating?source=&provider_key=&provider_id=&media_type=`: for each
 site the source tells, its scores, how many gave each score, rankings and counts) are not stored with the work. The
@@ -43,9 +47,8 @@ detail screen asks each source in `source.rating_sources` on its own, only when 
 work gets the list from its details, which return only that field under `source`); the server keeps each answer
 for a day, so a work costs a source at most one request a day.
 
-`GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
-screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only
-as an old link that turns into that address.
+A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only as an
+old link that turns into that address.
 
 Records group their fields: `scope` (playthrough, season, parent record and, for a TV series, the
 season it shows), `progress` (value, total, unit) and `dates` (each `null`, `{date}` or
@@ -67,7 +70,7 @@ gives the same `preview` for a work opened without a search result. Genres
 come as the keys the library's genre filter uses (`getGenreLabel` names them). The provider backdrop is the work's image
 (`images.backdrop`), not an overview fact. Structure seasons give `status` (a release code worked out
 from the episodes), `released_at`, `ended_at` and `rating` as objects; episodes and editions give
-`released_at`. `GET /library?media_id=` returns one work's rows, for a screen that saw the work's
+`released_at`, and a TMDB episode its `rating` too. `GET /library?media_id=` returns one work's rows, for a screen that saw the work's
 details change.
 
 Every response that points at a work names it the same way (`ItemSummaryOut`): `title`,
@@ -95,4 +98,4 @@ and a character's `age` is the provider's own wording.
 No response carries a display subtitle. The line under a title comes from the fields it used to repeat
 (`getMediaByline`): a film or series' `original_title`, a game's `preview.platforms`, a book's
 `preview.creators`. Related works give an IGDB edition's name as `version_title`;
-structure items give an episode's `season_number` and an edition's `publishers` and `pages`.
+structure items give an episode's `season_number` and `rating`, and an edition's `publishers` and `pages`.

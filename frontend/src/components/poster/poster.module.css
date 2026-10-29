@@ -46,7 +46,7 @@
   .cardSlot {
     position: relative;
     display: grid;
-    flex: 0 0 190px;
+    flex: 0 0 var(--poster-card-width, 190px);
     min-width: 0;
   }
 
@@ -193,6 +193,7 @@
     background: transparent;
     color: var(--text);
     text-align: center;
+    text-decoration: none;
   }
 
   /* The status row rises over the picture only, not over anything laid over the card. */
@@ -201,9 +202,10 @@
     isolation: isolate;
     display: block;
     width: 100%;
-    height: 285px;
+    height: var(--poster-artwork-height, 285px);
     overflow: hidden;
-    border-radius: 17px;
+    /* A grid of small cards sets --poster-artwork-radius. */
+    border-radius: var(--poster-artwork-radius, 17px);
     background: var(--media-placeholder);
     transition: box-shadow var(--motion-control) var(--ease-ui);
   }
@@ -306,6 +308,7 @@
   }
 
   .statusMetadata time,
+  .statusMetadata .statusPill,
   .statusIcon {
     display: inline-flex;
     align-items: center;
@@ -345,6 +348,27 @@
     color: var(--danger-text);
   }
 
+  /* Hover and a disabled card (already in the list) keep the same fade, not a stronger or weaker one. */
+  .selected .artwork img,
+  .selected:hover .artwork img {
+    opacity: 0.55;
+  }
+
+  .selected:disabled {
+    opacity: 1;
+  }
+
+  .selectedMark {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-inverse);
+    font-size: 19px;
+    filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.5));
+    pointer-events: none;
+  }
+
   .statusIcon .statusGlyph {
     box-sizing: content-box;
     display: block;
@@ -356,7 +380,8 @@
     opacity: 0.82;
   }
 
-  .statusMetadata time {
+  .statusMetadata time,
+  .statusMetadata .statusPill {
     max-width: calc(100% - 38px);
     margin-left: auto;
     padding: 0 10px;
@@ -406,16 +431,39 @@
     height: 15px;
   }
 
-  .skeletonBadge {
-    flex: 0 0 42px;
-    width: 42px;
-    height: 17px;
-    border-radius: var(--radius-pill);
-  }
-
   .skeletonMeta {
     width: 46%;
     height: 11px;
+  }
+
+  /* Small picker cards: tighter corners and a smaller title and meta line, on every width. */
+  .compact {
+    --poster-artwork-radius: 10px;
+  }
+
+  .compact .cardTitle {
+    height: 16px;
+    margin-top: 8px;
+  }
+
+  .compact .cardTitle > strong {
+    font-size: 12px;
+  }
+
+  .compact .metaRow {
+    margin-top: 2px;
+  }
+
+  .compact .summary {
+    font-size: 11px;
+  }
+
+  .compact .skeletonTitle {
+    height: 12px;
+  }
+
+  .compact .skeletonMeta {
+    height: 10px;
   }
 
   .skeletonQuickMeta .skeletonMeta {
@@ -443,7 +491,7 @@
 
   @media (max-width: 720px) {
     .cardSlot {
-      flex-basis: 158px;
+      flex-basis: var(--poster-card-width, 158px);
     }
 
     .artwork {
@@ -471,7 +519,7 @@
     .grid .artwork {
       height: auto;
       aspect-ratio: 2 / 3;
-      border-radius: 15px;
+      border-radius: var(--poster-artwork-radius, 15px);
     }
 
     .card:hover .artwork {

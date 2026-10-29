@@ -10,6 +10,7 @@ import {
   faHouse,
   faListUl,
   faMagnifyingGlass,
+  faToolbox,
   type IconDefinition
 } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -35,14 +36,19 @@ export const utilityNavigation: NavigationItem[] = [
   { label: "캘린더", icon: faCalendarDays, target: { kind: "calendar" } },
   { label: "타임라인", icon: faClockRotateLeft, target: { kind: "timeline" } },
   { label: "통계", icon: faChartSimple, target: { kind: "stats" } },
+  { label: "도구", icon: faToolbox, target: { kind: "tools" } },
   { label: "설정", icon: faGear, target: { kind: "settings", tab: "account" } }
 ];
-export const tvSeriesNavigation: { label: string; target: Screen } = { label: "TV 시리즈", target: { kind: "tv-series" } };
 
-// Whether a menu item stands for the screen shown; a work's detail stays under its category, and Replay under stats.
+// Whether a menu item stands for the screen shown; a work's detail stays under its category, Replay under stats,
+// and each tool under tools.
 export function isNavigationActive(target: Screen, screen: Screen) {
-  if (target.kind === "category") return (screen.kind === "category" || screen.kind === "detail") && screen.mediaType === target.mediaType;
+  if (target.kind === "category") {
+    if (screen.kind === "season") return screen.target.kind === "library" && target.mediaType === "tv";
+    return (screen.kind === "category" || screen.kind === "detail") && screen.mediaType === target.mediaType;
+  }
   if (target.kind === "stats") return screen.kind === "stats" || screen.kind === "replay";
+  if (target.kind === "tools") return screen.kind === "tools";
   return screen.kind === target.kind;
 }
 
@@ -136,18 +142,10 @@ export function DesktopSidebar({
         </div>
         <div className={styles.categoryNav}>
           {mediaTypes.map((type) => (
-            <div className={type.value === "tv" ? styles.categoryGroup : undefined} key={type.value}>
-              <SidebarItem item={{ target: { kind: "category", mediaType: type.value } }} onNavigate={onNavigate} screen={screen}>
-                <span className={styles.label}><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
-                <span className={styles.count}>{counts[type.value] ?? 0}</span>
-              </SidebarItem>
-              {type.value === "tv" && (
-                <SidebarItem className={styles.subItem} item={tvSeriesNavigation} onNavigate={onNavigate} screen={screen}>
-                  <span className={styles.label}><span className={styles.branch} aria-hidden="true" /><span>{tvSeriesNavigation.label}</span></span>
-                  <span className={styles.count}>{counts.tv ?? 0}</span>
-                </SidebarItem>
-              )}
-            </div>
+            <SidebarItem item={{ target: { kind: "category", mediaType: type.value } }} key={type.value} onNavigate={onNavigate} screen={screen}>
+              <span className={styles.label}><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
+              <span className={styles.count}>{counts[type.value] ?? 0}</span>
+            </SidebarItem>
           ))}
         </div>
       </nav>

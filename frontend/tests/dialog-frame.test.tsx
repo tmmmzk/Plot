@@ -44,6 +44,17 @@ describe("창 틀", () => {
     window.removeEventListener("error", quiet);
   });
 
+  test("autoFocus 입력칸 → 열릴 때 포커스가 창이 아니라 그 칸에 남음", () => {
+    render(
+      <DialogPresence>
+        <DialogFrame onClose={onClose} title="보안 인증">
+          <input aria-label="현재 비밀번호" autoFocus />
+        </DialogFrame>
+      </DialogPresence>
+    );
+    expect(screen.getByLabelText("현재 비밀번호")).toHaveFocus();
+  });
+
   test("제목만 바뀜 → 단계 전환 모션 없음, 단계가 바뀜 → 모션", () => {
     const view = open({ stage: "details", title: "인물" });
     expect(panel()).not.toHaveClass("stageTransitioning");
@@ -110,6 +121,16 @@ describe("닫기 요청", () => {
     request();
     expect(question()).not.toBeNull();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test("직접 닫지 않는 창 → 닫기 버튼 없음, Esc와 배경 클릭 무시, data-dialog-close 버튼만 닫음", () => {
+    open({ dismissible: false });
+    expect(document.querySelector("[role=dialog] [aria-label='닫기']")).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText("제목"), { key: "Escape" });
+    fireEvent.mouseDown(document.querySelector("[role=presentation]")!);
+    expect(onClose).not.toHaveBeenCalled();
+    press("취소");
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   test("저장 중 → 닫기 무시", () => {

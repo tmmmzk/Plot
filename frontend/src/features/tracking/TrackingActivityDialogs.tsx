@@ -1,7 +1,7 @@
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";
 import { sortEpisodeWatches } from "../../lib/librarySelectors";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import { faArrowUpRightFromSquare, faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -88,6 +88,12 @@ export function EpisodeWatchDialog({
           <span>시즌 {seasonNumber} · 에피소드 {episode.number}</span>
           <em>시청 {watches.length}회</em>
         </div>
+        {/* The episode card opens this dialog, so the provider's page is reached from here. */}
+        {episode.external_url && (
+          <a aria-label={`${episode.title} 원본 열기`} className={activityStyles.externalLink} href={episode.external_url} rel="noreferrer" target="_blank" title="원본 열기">
+            <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+          </a>
+        )}
       </div>
 
       {loading && <Notice state="loading">시청 기록을 불러오는 중입니다</Notice>}

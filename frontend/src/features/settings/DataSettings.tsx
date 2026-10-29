@@ -29,8 +29,7 @@ export function DataSettings({ isStaff }: { isStaff: boolean }) {
         queryKeys.providers.search,
         queryKeys.providers.catalog,
         queryKeys.library.structureRoot,
-        queryKeys.providers.catalogStructure,
-        queryKeys.library.structures()
+        queryKeys.providers.catalogStructure
       ])
         queryClient.removeQueries({ queryKey });
       setCacheDeleteConfirmOpen(false);

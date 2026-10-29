@@ -1,7 +1,7 @@
 import { forwardRef, type ReactNode } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -130,25 +130,37 @@ export function PosterGrid({
   );
 }
 
+/**
+ * `selected` marks a work already chosen in a picker: the picture fades and a check sits over it. With `href`
+ * the card is a link that opens the work's page elsewhere in a new tab instead of a button.
+ */
 export function PosterButton({
-  title, posterUrl, placeholder, onOpen, label, badge, children, disabled = false
+  title, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed, selected = false
 }: {
   title: string;
   posterUrl: string;
   placeholder: string;
-  onOpen: () => void;
+  onOpen?: () => void;
+  href?: string;
   label?: string;
-  badge?: string;
   children?: ReactNode;
   disabled?: boolean;
+  pressed?: boolean;
+  selected?: boolean;
 }) {
+  const content = <>
+    <span className={posterStyles.artwork}>
+      {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
+      {selected && <span className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
+      {children}
+    </span>
+    <PosterCardTitle title={title} />
+  </>;
+  const className = cx(posterStyles.card, selected && posterStyles.selected);
+  if (href) return <a aria-label={label ?? title} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
   return (
-    <button disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className={posterStyles.card} onClick={onOpen} type="button">
-      <span className={posterStyles.artwork}>
-        {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
-        {children}
-      </span>
-      <PosterCardTitle badge={badge} title={title} />
+    <button aria-pressed={pressed} disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className={className} onClick={onOpen} type="button">
+      {content}
     </button>
   );
 }
@@ -275,11 +287,10 @@ export function PosterCard({
   );
 }
 
-export function PosterCardTitle({ badge, title }: { badge?: string; title: string }) {
+export function PosterCardTitle({ title }: { title: string }) {
   return (
     <span className={posterStyles.cardTitle}>
       <OverflowText as="strong" focusParent tooltip={title}>{title}</OverflowText>
-      {badge && <span className={posterStyles.seasonBadge}>{badge}</span>}
     </span>
   );
 }

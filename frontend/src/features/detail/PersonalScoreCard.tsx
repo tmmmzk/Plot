@@ -4,14 +4,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { updateTracking } from "../../api/library";
-import { IconButton, Notice } from "../../components/ui";
+import { IconButton, Notice, Popover, type PopoverPanel, usePopover } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import type { TrackingRecord } from "../../types/library";
 import heroStyles from "./detail-hero.module.css";
-import { HeroPopover, type HeroPopoverPanel, useHeroPopover } from "./HeroPopover";
 
 const STAR_COUNT = 10;
 const STEP = 0.5;
@@ -25,7 +24,7 @@ type StarsStyle = CSSProperties & { "--score-fill": string };
 export function PersonalScoreCard({ record }: { record: TrackingRecord | null }) {
   // The score the stars point at or hold, shown on the card until it is saved or dropped.
   const [preview, setPreview] = useState<number | null>(null);
-  const popover = useHeroPopover(() => setPreview(null));
+  const popover = usePopover(() => setPreview(null));
   const value = <ScoreValue score={preview ?? record?.last_score ?? null} />;
 
   if (!record) return <span className={cx(heroStyles.scoreCard, heroStyles.personal)}>{value}</span>;
@@ -77,7 +76,7 @@ function ScoreValue({ score }: { score: number | null }) {
  */
 function ScorePopover({ onPreview, panel, record }: {
   onPreview: (score: number | null) => void;
-  panel: HeroPopoverPanel;
+  panel: PopoverPanel;
   record: TrackingRecord;
 }) {
   const { onClose, open } = panel;
@@ -142,7 +141,7 @@ function ScorePopover({ onPreview, panel, record }: {
   };
 
   return (
-    <HeroPopover busy={mutation.isPending} closeDisabled={mutation.isPending} label="내 평점 매기기" panel={panel}>
+    <Popover busy={mutation.isPending} className={heroStyles.scorePopover} closeDisabled={mutation.isPending} label="내 평점 매기기" panel={panel}>
       <div className={heroStyles.scorePopoverRow}>
         <div
           aria-disabled={mutation.isPending || undefined}
@@ -207,6 +206,6 @@ function ScorePopover({ onPreview, panel, record }: {
         </span>
       </div>
       {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
-    </HeroPopover>
+    </Popover>
   );
 }

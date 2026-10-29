@@ -11,6 +11,7 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, Notice, OverflowText, Reveal, SettingsSection, Switch, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { passwordManagerIgnore } from "../../lib/passwordManagers";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
 import { cx } from "../../lib/cx";
@@ -71,7 +72,7 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
     }
   },
   myanimelist: {
-    credentialDescription: "지금은 애니메이션과 만화 평점에만 씁니다. Client Secret은 필요 없습니다.",
+    credentialDescription: "애니메이션과 만화 평점을 가져오는 데 사용합니다. Client ID만 입력하면 됩니다.",
     credentialFields: [{ key: "client_id", label: "Client ID" }],
     helpLink: {
       href: "https://myanimelist.net/apiconfig",
@@ -134,7 +135,6 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalog }),
         queryClient.invalidateQueries({ queryKey: queryKeys.library.structureRoot }),
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalogStructure }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.library.structures() }),
         // A library work names the rating sources its providers allow, which this change may switch on or off.
         queryClient.invalidateQueries({ queryKey: queryKeys.library.item() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.searchSourceOptions })
@@ -319,17 +319,17 @@ function ProviderSettingsRow({
           <Reveal id={detailsId} open={expanded}>
             <form className={providerStyles.details} onSubmit={submitConfiguration}>
               <div className={providerStyles.credentials}>
-                <div className={providerStyles.credentialHeading}>
-                  <strong>인증 정보</strong>
-                  {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
-                </div>
+                {configuration?.credentialDescription && (
+                  <p className={providerStyles.credentialDescription}>{configuration.credentialDescription}</p>
+                )}
                 <div className={providerStyles.credentialFields}>
                   {credentialFields.map((field, index) => (
                     <FormField key={field.key} label={field.label}>
                       {(controlId) => (
                         <TextInput
-                          autoComplete="new-password"
+                          autoComplete="off"
                           disabled={updatesDisabled}
+                          {...passwordManagerIgnore}
                           id={controlId}
                           ref={index === 0 ? firstCredentialRef : undefined}
                           onChange={(event) => {
@@ -338,7 +338,7 @@ function ProviderSettingsRow({
                               [field.key]: event.target.value
                             }));
                           }}
-                          placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
+                          placeholder={provider.credentials_configured ? "••••••••" : ""}
                           type="password"
                           value={credentials[field.key] ?? ""}
                         />

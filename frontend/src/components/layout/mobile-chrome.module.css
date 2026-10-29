@@ -22,16 +22,6 @@
       text-align: left;
     }
 
-    .libraryBranch {
-      justify-self: center;
-      width: 10px;
-      height: 10px;
-      margin-top: -5px;
-      border-bottom: 1px solid var(--line);
-      border-left: 1px solid var(--line);
-      border-bottom-left-radius: 4px;
-    }
-
     .chrome {
       display: contents;
     }
@@ -231,11 +221,6 @@
       color: var(--muted);
       font-size: 13px;
       font-weight: 500;
-    }
-
-    .libraryNav .librarySubItem {
-      min-height: 36px;
-      font-size: 13px;
     }
 
     .searchScrim {

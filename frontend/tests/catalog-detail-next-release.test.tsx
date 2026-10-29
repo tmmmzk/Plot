@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { getCatalogDetail, getCatalogStructure } from "../src/api/catalog";
+import { SeasonScreen } from "../src/features/detail/SeasonScreen";
 import { CatalogDetailScreen } from "../src/features/detail/CatalogDetailScreen";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import type { CatalogDetail, SearchResult } from "../src/types/media";
@@ -25,8 +26,11 @@ beforeEach(() => {
 function renderDetail(detail: CatalogDetail, result: SearchResult = anime, initialSeason?: string) {
   vi.mocked(getCatalogDetail).mockResolvedValue(detail);
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <CatalogDetailScreen library={[]} result={result} preferences={defaultPreferences} initialSeason={initialSeason}
-      onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onSeasonChanged={vi.fn()} />
+    {initialSeason === undefined
+      ? <CatalogDetailScreen library={[]} result={result} preferences={defaultPreferences}
+          onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onOpenSeason={vi.fn()} />
+      : <SeasonScreen target={{ kind: "catalog", result }} season={initialSeason} library={[]} preferences={defaultPreferences}
+          onSeasonChanged={vi.fn()} onOpenSeries={vi.fn()} onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />}
   </QueryClientProvider>);
 }
 

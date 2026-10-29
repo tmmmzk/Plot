@@ -16,8 +16,9 @@ from apps.providers.types import ProviderSearchError, StructureKind, item_summar
 
 from .detail_types import MAX_RUNTIME_MINUTES
 from .adapters.anilist import ANILIST_TYPES, anilist_payload
-from .cache_policy import structure_cache_ttl
+from .cache_policy import detail_cache_ttl, structure_cache_ttl
 from .catalog_settings import TMDB_FALLBACK_LOCALE, provider_language, tmdb_locale
+from .credits import provider_credits
 from .models import ProviderConfig
 from .relation_types import ANILIST_RELATIONS, RelationCode
 
@@ -61,8 +62,9 @@ def fetch_provider_structure(
     key = cache_key(
         "provider-structure",
         # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles;
-        # v11: related works are work summaries; v12: a season's runtime only when its episodes agree.
-        "v12",
+        # v11: related works are work summaries; v12: a season's runtime only when its episodes agree;
+        # v13: TV episodes carry their rating; v14: a season without a synopsis no longer takes the series'.
+        "v14",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_language(provider.provider_key),
@@ -96,6 +98,41 @@ def fetch_provider_structure(
         structure_cache_ttl(provider.provider_key, media_type, group, structure, detail),
     )
     return structure
+
+
+def fetch_tmdb_season_credits(provider: ProviderConfig, provider_id: str, season: str, *, cache_revision: str = "") -> dict | None:
+    """Everyone who appears in a season's episodes and in how many of them, as stored credits. The season's cast
+    preview and its full list read this one copy, kept as long as the series' details. It is read apart from the
+    season's episodes, so one failing leaves the other. A library work passes its structure revision, so a refresh
+    of the work reads the cast again along with its seasons."""
+    key = cache_key(
+        "provider-season-credits", "v2", provider.provider_key, provider.updated_at.isoformat(),
+        provider_language(provider.provider_key), provider_id, season, cache_revision,
+    )
+    cached = cache_get(key)
+    if isinstance(cached, dict) and "credits" in cached:
+        return cached["credits"]
+    headers, auth_params = tmdb_auth(provider)
+    with client(provider) as http:
+        response = http.get(
+            f"https://api.themoviedb.org/3/tv/{provider_id}/season/{season}/aggregate_credits",
+            params={**auth_params, "language": tmdb_locale()},
+            headers=headers,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    credits = provider_credits("tmdb", "tv", {"aggregate_credits": payload})
+    detail = fetch_provider_detail(provider.provider_key, provider_id, "tv")
+    cache_set(key, {"credits": credits}, detail_cache_ttl(provider.provider_key, "tv", detail))
+    return credits
+
+
+def fetch_group_credits(provider_key: str, provider_id: str, media_type: str, group: str, *, cache_revision: str = "") -> dict | None:
+    """The stored credits of one group of a work: a TMDB season's cast. Other groups have none of their own."""
+    provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
+    if provider is None or provider_key != "tmdb" or media_type != "tv" or not group.isdigit():
+        return None
+    return fetch_tmdb_season_credits(provider, provider_id, group, cache_revision=cache_revision)
 
 
 def fetch_tmdb_structure(
@@ -172,12 +209,9 @@ def fetch_tmdb_structure(
             response.raise_for_status()
             season_detail = response.json()
             selected_group = next((item for item in groups if item["id"] == selected), None)
-            localized_overview = str(
-                season_detail.get("overview")
-                or (selected_group or {}).get("description")
-                or detail.get("overview")
-                or ""
-            )
+            # A season TMDB has no synopsis for in this language takes its synopsis in the fallback language,
+            # never the series' own, which would read as this season's.
+            localized_overview = str(season_detail.get("overview") or (selected_group or {}).get("description") or "")
             if TMDB_FALLBACK_LOCALE != locale and not localized_overview:
                 fallback_response = http.get(
                     f"https://api.themoviedb.org/3/tv/{provider_id}/season/{selected}",
@@ -207,6 +241,7 @@ def fetch_tmdb_structure(
                         else ""
                     ),
                     "duration_minutes": _int_or_none(episode.get("runtime")),
+                    "rating": _rating(episode.get("vote_average")),
                 }
             )
 

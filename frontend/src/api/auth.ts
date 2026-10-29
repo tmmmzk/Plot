@@ -1,6 +1,6 @@
 import type { DataImportResult, LoginResult, User } from "../types/auth";
 import type { UserPreferences, UserPreferencesPatch } from "../types/preferences";
-import { authenticateWithPasskey } from "../lib/passkeys";
+import { authenticateWithPasskey, signalUnknownPasskey } from "../lib/passkeys";
 import { ApiError, apiFetch } from "./client";
 
 export function getMe(): Promise<User> { return apiFetch<User>("/api/auth/me"); }
@@ -13,7 +13,12 @@ export function completeTwoFactorLogin(code: string): Promise<User & { used_reco
 export async function loginWithPasskey(signal?: AbortSignal): Promise<User> {
   const options = await apiFetch<Record<string, unknown>>("/api/auth/passkeys/login/options", { method: "POST", signal });
   const credential = await authenticateWithPasskey(options, signal);
-  return apiFetch<User>("/api/auth/passkeys/login", { method: "POST", signal, body: JSON.stringify({ credential }) });
+  try {
+    return await apiFetch<User>("/api/auth/passkeys/login", { method: "POST", signal, body: JSON.stringify({ credential }) });
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "unknown_passkey") signalUnknownPasskey(String(options.rpId), String(credential.rawId));
+    throw error;
+  }
 }
 export function register(username: string, email: string, password: string): Promise<User> {
   return apiFetch("/api/auth/register", { method: "POST", body: JSON.stringify({ username, email, password }) });

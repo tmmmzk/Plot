@@ -1,0 +1,154 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { beforeEach, expect, test, vi } from "vitest";
+
+import { getCatalogCredits, getCatalogDetail, getCatalogGroupCredits, getCatalogStructure } from "../src/api/catalog";
+import { SeasonScreen } from "../src/features/detail/SeasonScreen";
+import { defaultPreferences } from "../src/lib/mediaDefinitions";
+import type { MediaStructure } from "../src/types/library";
+import { catalogDetail, credits, entity, performer, searchResult } from "./factories";
+
+vi.mock("../src/api/catalog", async (original) => ({
+  ...await original<typeof import("../src/api/catalog")>(),
+  getCatalogCredits: vi.fn(), getCatalogDetail: vi.fn(), getCatalogGroupCredits: vi.fn(), getCatalogStructure: vi.fn()
+}));
+
+const base = searchResult({ media_type: "tv", title: "가상 작품" });
+const result = { ...base, images: { ...base.images, poster: { ...base.images.poster, url: "/series.jpg" } } };
+const groups: MediaStructure["groups"] = [
+  { id: "1", number: 1, title: "가상 작품", description: "첫 시즌 줄거리", poster_url: "/season-1.jpg", item_count: 8 },
+  { id: "2", number: 2, title: "1부: 별도 이름", description: "둘째 시즌 줄거리", poster_url: "/season-2.jpg", item_count: 10 }
+];
+// Each season's cast is its own: one actor per season, and more than the preview so the full list opens.
+const seasonCast = (season: string) => credits({ performers: [performer(entity(`시즌 ${season} 배우`, { id: season }), ["역할"])], performerTotal: 40 });
+const structureFor = (season: string): MediaStructure => ({
+  kind: "episodes", provider: "tmdb", selected_group: season, groups, related: [],
+  items: [{ id: season, number: 1, title: `선택한 시즌 ${season} 에피소드`, description: "", image_url: "", external_url: "", released_at: null, duration_minutes: null, publishers: [] }]
+});
+
+// Requests wait here until the test lets them through: a season's by its number, its cast's as "cast:N".
+let held: Map<string, () => void>;
+const reply = <T,>(key: string, value: () => T) =>
+  held.has(key) ? new Promise<T>((resolve) => held.set(key, () => resolve(value()))) : Promise.resolve(value());
+
+beforeEach(() => {
+  held = new Map();
+  // The series' own cast, which a season page never shows.
+  vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail({ catalog: { ...catalogDetail().catalog, credits: credits({ performers: [performer(entity("시리즈 배우", { id: "99" }), ["역할"])] }) } }));
+  vi.mocked(getCatalogCredits).mockResolvedValue({ items: [], next: null, state: "complete" });
+  vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") => reply(season || "1", () => structureFor(season || "1")));
+  vi.mocked(getCatalogGroupCredits).mockImplementation((_result, season) => reply(`cast:${season}`, () => seasonCast(season)));
+});
+
+// Like the app, the page is not remade for another season.
+function CatalogSeason({ initial = "1", onOpenSeries = vi.fn() }: { initial?: string; onOpenSeries?: () => void }) {
+  const [season, setSeason] = useState(initial);
+  return <SeasonScreen target={{ kind: "catalog", result }} season={season} library={[]}
+    preferences={defaultPreferences} onSeasonChanged={setSeason} onOpenSeries={onOpenSeries}
+    onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />;
+}
+
+function renderSeason(initial?: string, onOpenSeries?: () => void) {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CatalogSeason initial={initial} onOpenSeries={onOpenSeries} /></QueryClientProvider>);
+}
+
+async function chooseSeason(current: string, next: string) {
+  await userEvent.click(screen.getByRole("button", { name: `시즌 선택: 시즌 ${current}` }));
+  await userEvent.click(within(await screen.findByRole("dialog", { name: "시즌 선택" })).getByRole("button", { name: new RegExp(`^시즌 ${next}(,|$)`) }));
+}
+
+test("카탈로그 시즌 전환 → 작품 제목은 유지하고 에피소드는 선택 시즌으로 변경", async () => {
+  renderSeason();
+  expect(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
+  await screen.findByText("선택한 시즌 1 에피소드");
+  await chooseSeason("1", "2");
+  expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^가상 작품$/);
+  expect(screen.getByRole("button", { name: "시즌 선택: 시즌 2" })).toBeInTheDocument();
+  expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
+});
+
+test("시즌 화면 제목 → 시리즈 화면으로 이동", async () => {
+  const onOpenSeries = vi.fn();
+  renderSeason("1", onOpenSeries);
+  await userEvent.click(within(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).getByRole("button"));
+  expect(onOpenSeries).toHaveBeenCalledOnce();
+});
+
+test("아직 받지 않은 시즌으로 전환 → 머리 정보는 시즌 목록으로 바로, 에피소드/작품 정보만 로딩", async () => {
+  renderSeason();
+  await screen.findByText("선택한 시즌 1 에피소드");
+  held.set("2", () => {});
+  await chooseSeason("1", "2");
+
+  // The page stays; the season's poster and synopsis come from the list, not the series.
+  expect(screen.getByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "가상 작품 포스터" })).toHaveAttribute("src", "/season-2.jpg");
+  expect(screen.getByText("둘째 시즌 줄거리")).toBeInTheDocument();
+  // The previous season's episodes and facts are not left under the new season.
+  expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("에피소드 로딩 중")).toBeInTheDocument();
+  expect(screen.getByLabelText("작품 정보 로딩 중")).toBeInTheDocument();
+
+  held.get("2")!();
+  expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
+  expect(screen.queryByLabelText("작품 정보 로딩 중")).not.toBeInTheDocument();
+});
+
+test("시즌 목록 전에 시즌 화면 진입 → 시리즈 포스터/줄거리 대신 로딩", async () => {
+  held.set("1", () => {});
+  held.set("2", () => {});
+  renderSeason("2");
+  expect(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: "가상 작품 포스터" })).not.toBeInTheDocument();
+  expect(screen.queryByText("이미지 없음")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("작품 정보 로딩 중")).toBeInTheDocument();
+
+  held.get("2")!();
+  expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "가상 작품 포스터" })).toHaveAttribute("src", "/season-2.jpg");
+});
+
+test("목록에 없는 시즌 → 찾지 못했다고 표시", async () => {
+  renderSeason("9");
+  expect(await screen.findByText("해당 시즌 정보를 찾지 못했습니다.")).toBeInTheDocument();
+});
+
+test("시즌 출연진 → 시리즈 출연진 대신 그 시즌 것, 전체 목록도 그 시즌으로 요청", async () => {
+  renderSeason();
+  expect(await screen.findByText("시즌 1 배우")).toBeInTheDocument();
+  expect(screen.queryByText("시리즈 배우")).not.toBeInTheDocument();
+  held.set("cast:2", () => {});
+  await chooseSeason("1", "2");
+  // The first season's cast is not left under the second while it loads.
+  expect(screen.queryByText("시즌 1 배우")).not.toBeInTheDocument();
+  expect(screen.getByText("출연진을 불러오는 중입니다")).toBeInTheDocument();
+  held.get("cast:2")!();
+  expect(await screen.findByText("시즌 2 배우")).toBeInTheDocument();
+  await userEvent.click(screen.getAllByRole("button", { name: "전체 보기" })[0]);
+  await vi.waitFor(() => expect(getCatalogCredits).toHaveBeenCalled());
+  expect(vi.mocked(getCatalogCredits).mock.lastCall?.[5]).toBe("2");
+});
+
+test("시즌 출연진 실패 → 에피소드와 작품 정보는 그대로, 출연진만 비움", async () => {
+  vi.mocked(getCatalogGroupCredits).mockRejectedValue(new Error("출연진을 불러오지 못했습니다"));
+  renderSeason();
+  expect(await screen.findByText("선택한 시즌 1 에피소드")).toBeInTheDocument();
+  await vi.waitFor(() => expect(screen.queryByText("출연진을 불러오는 중입니다")).not.toBeInTheDocument());
+  expect(screen.queryByText("시리즈 배우")).not.toBeInTheDocument();
+});
+
+test("선택한 시즌만 실패 → 빈 목록이 아니라 오류와 다시 시도", async () => {
+  renderSeason();
+  await screen.findByText("선택한 시즌 1 에피소드");
+  vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") =>
+    season === "2" ? Promise.reject(new Error("시즌을 불러오지 못했습니다")) : Promise.resolve(structureFor(season || "1")));
+  await chooseSeason("1", "2");
+  expect(await screen.findByText("시즌을 불러오지 못했습니다")).toBeInTheDocument();
+  expect(screen.queryByText("아직 등록된 에피소드가 없습니다.")).not.toBeInTheDocument();
+  vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") => Promise.resolve(structureFor(season || "1")));
+  await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+  expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
+});

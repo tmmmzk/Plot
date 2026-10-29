@@ -150,7 +150,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
               {(controlId) => (
                 <TextInput
                   aria-invalid={isFieldError(profileMutation.error, "username") || undefined}
-                  autoComplete="username"
+                  autoComplete="nickname"
                   id={controlId}
                   name="username"
                   onChange={(event) => setUsername(event.target.value)}

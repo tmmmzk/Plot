@@ -160,11 +160,6 @@
     gap: 3px;
   }
 
-  .categoryGroup {
-    display: grid;
-    gap: 3px;
-  }
-
   .item {
     display: flex;
     align-items: center;
@@ -195,12 +190,6 @@
     padding-left: 12px;
   }
 
-  .categoryNav .subItem {
-    min-height: 36px;
-    padding-left: 38px;
-    font-size: 13px;
-  }
-
   @media (min-width: 721px) and (max-height: 800px) {
     .sidebar {
       padding-block: 20px 16px;
@@ -215,7 +204,6 @@
     }
 
     .categoryNav,
-    .categoryGroup,
     .primaryNav,
     .utilityNav {
       gap: 1px;
@@ -225,10 +213,6 @@
       min-height: 38px;
     }
 
-    .categoryNav .subItem {
-      min-height: 32px;
-    }
-
     .utilityNav {
       padding-top: 18px;
     }
@@ -236,15 +220,6 @@
     .trigger {
       min-height: 48px;
     }
-  }
-
-  .branch {
-    width: 10px;
-    height: 10px;
-    margin-left: -15px;
-    border-bottom: 1px solid var(--line);
-    border-left: 1px solid var(--line);
-    border-bottom-left-radius: 4px;
   }
 
   .label {

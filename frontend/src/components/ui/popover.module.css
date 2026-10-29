@@ -1,0 +1,28 @@
+/* A popover's look and motion; the screen that uses one places it. */
+
+@layer base, components;
+
+@layer components {
+  .popover {
+    position: absolute;
+    z-index: 10;
+    display: grid;
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow-float);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-4px) scale(0.975);
+    transform-origin: left top;
+    transition:
+      opacity var(--motion-control) var(--ease-ui),
+      transform var(--motion-surface) var(--ease-spring-smooth);
+    will-change: opacity, transform;
+  }
+
+  .popover.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+}

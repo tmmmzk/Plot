@@ -1,3 +1,5 @@
+import { SeasonNavigationSkeleton } from "./SeasonNavigation";
+import { PosterCardSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { DetailSection } from "../../components/ui/DetailSection";
 import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
@@ -23,7 +25,32 @@ export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
   );
 }
 
-export function DetailSkeleton({ variant = "library" }: { variant?: "library" | "catalog" }) {
+// Pieces of the hero a season page shows in place while that season has not arrived.
+export function HeroPosterSkeleton() {
+  return <SkeletonBlock className={heroStyles.poster} />;
+}
+
+export function SynopsisSkeleton() {
+  return (
+    <div className={heroStyles.synopsis}>
+      <div className={cx(heroStyles.synopsisPreview, detailStyles.skeletonSynopsis)}>
+        <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
+        <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
+        <SkeletonBlock className={cx(detailStyles.skeletonSynopsisLine, detailStyles.skeletonSynopsisLineShort)} />
+      </div>
+    </div>
+  );
+}
+
+export function ScoreCardsSkeleton({ count = 1 }: { count?: number }) {
+  return (
+    <div className={cx(heroStyles.scores, heroStyles.skeletonScores)}>
+      {Array.from({ length: count }, (_, index) => <SkeletonBlock className={heroStyles.scoreCard} key={index} />)}
+    </div>
+  );
+}
+
+export function DetailSkeleton({ variant = "library", season = false }: { variant?: "library" | "catalog"; season?: boolean }) {
   const isLibrary = variant === "library";
   return (
     <SkeletonRegion as="section" className={detailStyles.screen}>
@@ -31,26 +58,21 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
       <header className={cx(heroStyles.hero, heroStyles.hasBackdrop)}>
         <div aria-hidden="true" className={heroStyles.media}><SkeletonBlock className={detailStyles.skeletonBackdrop} /></div>
         <div className={heroStyles.content}>
-          <SkeletonBlock className={heroStyles.poster} />
+          <HeroPosterSkeleton />
           <div className={heroStyles.copy}>
             <div className={cx(heroStyles.heading, detailStyles.skeletonHeadingCopy)}>
-              <SkeletonBlock className={detailStyles.skeletonTitle} />
+              <div className={heroStyles.headingRow}>
+                <SkeletonBlock className={detailStyles.skeletonTitle} />
+                {season && <div className={heroStyles.headingContent}><SeasonNavigationSkeleton /></div>}
+              </div>
               <SkeletonBlock className={detailStyles.skeletonOriginalTitle} />
             </div>
             <div className={cx(heroStyles.genreList, detailStyles.skeletonGenres)}>
               {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}
             </div>
-            <div className={cx(heroStyles.synopsisPreview, detailStyles.skeletonSynopsis)}>
-              <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
-              <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
-              <SkeletonBlock className={cx(detailStyles.skeletonSynopsisLine, detailStyles.skeletonSynopsisLineShort)} />
-            </div>
-            <SkeletonBlock className={cx(heroStyles.readMoreButton, detailStyles.skeletonReadMore)} />
+            <SynopsisSkeleton />
             <div className={heroStyles.footer}>
-              <div className={cx(heroStyles.scores, heroStyles.skeletonScores)}>
-                <SkeletonBlock className={heroStyles.scoreCard} />
-                {isLibrary && <SkeletonBlock className={heroStyles.scoreCard} />}
-              </div>
+              <ScoreCardsSkeleton count={isLibrary ? 2 : 1} />
               <div className={heroStyles.actions}>
                 <SkeletonBlock className={isLibrary ? cx(heroStyles.status, detailStyles.skeletonStatusAction) : cx(heroStyles.skeletonAction, detailStyles.catalogPrimaryAction, detailStyles.skeletonStatusAction)} />
                 <SkeletonBlock className={detailStyles.skeletonIconAction} />
@@ -119,26 +141,43 @@ function CompactPosterRailSkeleton({
             </>}
         className={cx(detailStyles.relatedMediaRail, detailStyles.relatedMediaSkeletonRail)}
       >
-            {Array.from({ length: count }, (_, index) => (
-              <div aria-hidden="true" className={cx(detailStyles.relatedMediaCard, detailStyles.relatedMediaSkeletonCard)} key={index}>
-                <SkeletonBlock />
-                <strong><SkeletonBlock className={detailStyles.relatedMediaSkeletonTitle} /></strong>
-                <em><SkeletonBlock className={detailStyles.relatedMediaSkeletonMeta} /></em>
-              </div>
-            ))}
+            {Array.from({ length: count }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
           </DragScrollRailSkeleton>
     </div>
   );
 }
 
+// The episode rows alone, for a season whose episodes are still on their way under a heading already shown.
+export function EpisodeRowsSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <SkeletonRegion aria-label="에피소드 로딩 중" className={structureStyles.episodeList}>
+      {Array.from({ length: rows }, (_, index) => (
+        <article className={structureStyles.episode} key={index}>
+          <div className={structureStyles.episodeMedia}>
+            <SkeletonBlock className={structureStyles.episodeStill} />
+          </div>
+          <div className={structureStyles.episodeCopy}>
+            <SkeletonBlock className={structureStyles.skeletonNumberLabel} />
+            <SkeletonBlock className={structureStyles.skeletonTitle} />
+            <SkeletonBlock className={structureStyles.skeletonMeta} />
+          </div>
+          <SkeletonBlock className={structureStyles.skeletonDescription} />
+        </article>
+      ))}
+    </SkeletonRegion>
+  );
+}
+
 function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; rows: number }) {
-  const heading = kind === "episodes" ? "에피소드" : "판본";
+  if (kind === "episodes") return (
+    <div className={structureStyles.block}>
+      <div className={structureStyles.heading}><h2>에피소드</h2></div>
+      <EpisodeRowsSkeleton rows={rows} />
+    </div>
+  );
   return (
     <div className={structureStyles.block}>
-      <div className={structureStyles.heading}>
-        <h2>{heading}</h2>
-        {kind === "episodes" && <SkeletonBlock className={structureStyles.skeletonSelect} />}
-      </div>
+      <div className={structureStyles.heading}><h2>판본</h2></div>
       <div className={structureStyles.itemList}>
         {Array.from({ length: rows }, (_, index) => (
           <article className={structureStyles.item} key={index}>
@@ -150,9 +189,7 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
               <SkeletonBlock className={structureStyles.skeletonDescription} />
             </div>
             <div className={structureStyles.itemActions}>
-              {Array.from({ length: kind === "episodes" ? 2 : 1 }, (_, actionIndex) => (
-                <SkeletonBlock className={structureStyles.skeletonAction} key={actionIndex} />
-              ))}
+              <SkeletonBlock className={structureStyles.skeletonAction} />
             </div>
           </article>
         ))}

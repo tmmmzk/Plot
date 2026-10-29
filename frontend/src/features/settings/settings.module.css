@@ -688,7 +688,12 @@
   gap: 20px;
   align-items: center;
 }
-.totpSetup > img {
+.totpQr {
+  display: block;
+  width: 180px;
+  border-radius: 16px;
+}
+.totpQr > img {
   display: block;
   width: 180px;
   height: 180px;
@@ -700,7 +705,18 @@
   display: grid;
   gap: 12px;
 }
-.totpSetup code {
+.totpSecret {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* The copy button keeps its full target but overhangs the line, so the key's row stays a line of text tall. */
+.totpSecret > button {
+  flex-shrink: 0;
+  margin-block: -9px;
+}
+.totpSecret code {
+  min-width: 0;
   overflow-wrap: anywhere;
   color: var(--text);
   font-size: 12px;
@@ -987,11 +1003,6 @@
   gap: 18px;
 }
 
-.authPosterSourceSwitch {
-  flex: 0 0 auto;
-  width: min(260px, 100%);
-}
-
 .authPosterDialogBody {
   display: flex;
   flex: 1;
@@ -1036,91 +1047,14 @@
   font-weight: 600;
 }
 
+/* App poster cards, sized down for the dialog. */
 .authPosterPickerGrid {
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 16px 10px;
 }
 
-.authPosterPickerChoice {
-  position: relative;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-}
-
-.authPosterPreview {
-  display: grid;
+.authPosterPickerSlot {
   align-content: start;
-  gap: 8px;
-  min-width: 0;
-}
-
-.authPosterArtwork {
-  position: relative;
-  display: block;
-  aspect-ratio: 2 / 3;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--control);
-  box-shadow: 0 0 0 2px transparent;
-}
-
-.authPosterPickerChoice:focus-visible {
-  outline: 0;
-}
-
-.authPosterPickerChoice:focus-visible .authPosterArtwork {
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
-
-.authPosterSelectionMark {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border-radius: var(--radius-circle);
-  background: var(--black);
-  color: var(--text-inverse);
-  font-size: 11px;
-  pointer-events: none;
-}
-
-.authPosterArtwork img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: opacity var(--motion-hover) var(--ease-ui);
-}
-
-.authPosterPickerChoice:hover:not(:disabled) .authPosterArtwork img {
-  opacity: 0.94;
-}
-
-.authPosterPreviewCopy {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.authPosterPreviewCopy strong {
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.authPosterPreviewCopy span {
-  color: var(--muted);
-  font-size: 10px;
 }
 
 .authPosterEmpty {
@@ -1146,22 +1080,24 @@
   gap: 8px;
 }
 
+/* The shared rail edges (scroll.module.css .frame), faded into the dialog's surface. */
 .authPosterPileFrame {
-  position: relative;
   flex: 0 0 auto;
-  min-width: 0;
-  isolation: isolate;
+  --rail-edge-color: var(--panel);
 }
 
-.authPosterPileFrame.hasLeft { --pile-fade-left: min(68px, 35%); }
-.authPosterPileFrame.hasRight { --pile-fade-right: min(68px, 35%); }
+/* Tilted cards reach the pile's bottom edge, so the fades run its full height. */
+.authPosterPileFrame::before,
+.authPosterPileFrame::after {
+  bottom: 0;
+}
 
 .authPosterSelectionPile {
   position: relative;
   cursor: grab;
   user-select: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--pile-fade-left, 0px), #000 calc(100% - var(--pile-fade-right, 0px)), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 var(--pile-fade-left, 0px), #000 calc(100% - var(--pile-fade-right, 0px)), transparent 100%);
+  /* The stacked cards stay below the frame's edge fades. */
+  isolation: isolate;
   min-width: 0;
   height: 142px;
   overflow-x: auto;
@@ -1191,13 +1127,13 @@
   height: 126px;
   z-index: var(--poster-slot);
   transform: translateX(calc(var(--poster-slot) * 70px));
-  transition: transform 180ms cubic-bezier(.22, .61, .36, 1);
-  animation: authPosterFadeIn 160ms ease-out both;
+  transition: transform var(--motion-control) var(--ease-ui);
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
 .authPosterSelectionPile li.isLeaving {
   pointer-events: none;
-  animation: authPosterFadeOut 120ms ease-out both;
+  animation: global(contentDismiss) var(--motion-control) var(--ease-exit) both;
 }
 
 .authPosterSelectionPile button {
@@ -1251,31 +1187,12 @@
   white-space: nowrap;
 }
 
-@keyframes authPosterFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes authPosterFadeOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .authPosterSelectionPile li,
   .authPosterSelectionPile li.isLeaving {
     animation-duration: 1ms;
     transition: none;
   }
-}
-
-.authPosterPickerDialog select {
-  appearance: none;
-  padding-right: 38px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23727272' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 14px center;
-  background-size: 16px 16px;
 }
 
 .helpLink {
@@ -1338,14 +1255,6 @@
     height: 114px;
   }
 
-  .authPosterPickerDialog .authPosterPileFrame.hasLeft {
-    --pile-fade-left: min(26px, 15%);
-  }
-
-  .authPosterPickerDialog .authPosterPileFrame.hasRight {
-    --pile-fade-right: min(26px, 15%);
-  }
-
   .authPosterSelectionSummary {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -1367,10 +1276,6 @@
 
   .authPosterSelectedGrid {
     grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  }
-
-  .authPosterSourceSwitch {
-    width: 100%;
   }
 
   .authPosterManageToggle {
@@ -1443,8 +1348,12 @@
     grid-template-columns: 1fr;
   }
 
-  .totpSetup > img {
+  .totpQr,
+  .totpQr > img {
     width: 160px;
+  }
+
+  .totpQr > img {
     height: 160px;
   }
 
@@ -1598,17 +1507,3 @@
   border-radius: 12px;
 }
 
-.authPosterPickerSkeletonArtwork {
-  aspect-ratio: 2 / 3;
-  border-radius: 10px;
-}
-
-.authPosterPickerSkeletonTitle {
-  width: 78%;
-  height: 12px;
-}
-
-.authPosterPickerSkeletonMeta {
-  width: 44%;
-  height: 10px;
-}

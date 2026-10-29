@@ -6,7 +6,9 @@ from unittest.mock import patch
 import httpx
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import Client, TestCase, override_settings
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from plot.test_client import CatalogClient as Client
 
 from apps.media.image_sources import (
@@ -342,3 +344,26 @@ class AuthPosterImageTests(TestCase):
         self.assertEqual(public.status_code, 200)
         self.assertEqual(b"".join(public.streaming_content), b"preview-cache")
         self.assertEqual(download.call_count, 1)
+
+
+class AuthPosterRevisionMigrationTests(TransactionTestCase):
+    migrate_from = ("core", "0016_userpreferences_show_voice_actor_info")
+    migrate_to = ("core", "0017_authposter_w342_revisions")
+
+    def test_saved_posters_move_to_the_smaller_posters_revisions(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        OldPoster = executor.loader.project_state([self.migrate_from]).apps.get_model("core", "AuthPoster")
+        saved = OldPoster.objects.create(
+            tmdb_id=101, media_type="movie", title="Example Movie", poster_path="/example-poster.jpg",
+            revision="0123456789abcdef0123", position=0,
+        )
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([self.migrate_to])
+            poster = AuthPoster.objects.get(pk=saved.pk)
+            self.assertEqual(poster.revision, auth_poster_revision("/example-poster.jpg"))
+            self.assertEqual(Client().get("/api/auth/posters").json()["posters"], [f"/images/auth-posters/{poster.revision}"])
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())

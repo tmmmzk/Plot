@@ -13,7 +13,7 @@ import type { ReplayWorks } from "./ReplaySections";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { LoadingSpinner, Notice, PageHeading, PageScreen, Select } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import statsStyles from "./stats.module.css";
 import styles from "./replay.module.css";
@@ -82,9 +82,9 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
         actions={(
           <label className={statsStyles.filter} htmlFor={yearId}>
             <span className="srOnly">연도</span>
-            <select aria-label="연도" id={yearId} onChange={(event) => onChangeYear(Number(event.target.value))} value={year}>
+            <Select aria-label="연도" className={statsStyles.filterSelect} id={yearId} onChange={(event) => onChangeYear(Number(event.target.value))} value={year}>
               {years.map((option) => <option key={option} value={option}>{option}년</option>)}
-            </select>
+            </Select>
           </label>
         )}
         title={(

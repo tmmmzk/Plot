@@ -21,6 +21,10 @@ type DiscardState = "idle" | "asking" | "discarded";
  * keyboard on a phone, so only a dialog that exists to type one value marks its field.
  */
 function focusDialogStart(panel: HTMLElement) {
+  // A field that took focus as it mounted, through React's `autoFocus`, keeps it; React leaves no
+  // `autofocus` attribute behind to find.
+  const active = document.activeElement;
+  if (active !== panel && panel.contains(active)) return;
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
   const target = preferred && isVisibleOverlayElement(preferred) ? preferred : panel;
   target.focus({ preventScroll: true });
@@ -36,6 +40,7 @@ export function DialogFrame({
   backLabel = "뒤로가기",
   closeDisabled = false,
   dirty = false,
+  dismissible = true,
   discardDescription = "변경 내용은 저장되지 않습니다.",
   onBack,
   onClose,
@@ -55,6 +60,11 @@ export function DialogFrame({
   closeDisabled?: boolean;
   /** Closing now would lose input, so closing asks before discarding it. */
   dirty?: boolean;
+  /**
+   * False hides the close button and ignores Escape and the backdrop, so only a `data-dialog-close`
+   * control inside closes it, as when the dialog shows something that cannot be seen again.
+   */
+  dismissible?: boolean;
   /** What closing would lose, shown in the discard question. */
   discardDescription?: ReactNode;
   onBack?: () => void;
@@ -112,6 +122,10 @@ export function DialogFrame({
     onClose();
   }, [blocked, closeDisabled, dirty, onClose]);
 
+  const requestDismiss = useCallback(() => {
+    if (dismissible) requestClose();
+  }, [dismissible, requestClose]);
+
   const requestBack = useCallback(() => {
     if (closeDisabled || blocked) return;
     onBack?.();
@@ -128,11 +142,12 @@ export function DialogFrame({
     if (!leaving) presence.setBackdropClassName(backdropClassName);
   }, [backdropClassName, leaving, presence]);
 
-  useEffect(() => {
+  // Registered before paint, so a backdrop click never meets the previous screen's rules.
+  useLayoutEffect(() => {
     if (leaving) return;
-    presence.setBackdropRequest(requestClose);
+    presence.setBackdropRequest(requestDismiss);
     return () => presence.setBackdropRequest(null);
-  }, [leaving, presence, requestClose]);
+  }, [leaving, presence, requestDismiss]);
 
   const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
     const panel = panelRef.current;
@@ -141,11 +156,11 @@ export function DialogFrame({
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      requestClose();
+      requestDismiss();
       return;
     }
     trapOverlayTab(panel, event);
-  }, [requestClose]);
+  }, [requestDismiss]);
 
   // A focused control that turns itself off, such as a button that becomes "added", drops focus to the
   // page, where the panel hears no keys. Keys pressed then still belong to the dialog on top.
@@ -159,14 +174,14 @@ export function DialogFrame({
       if (dialogs[dialogs.length - 1] !== panel) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        requestClose();
+        requestDismiss();
         return;
       }
       trapOverlayTab(panel, event);
     };
     document.addEventListener("keydown", handleLostKeyDown);
     return () => document.removeEventListener("keydown", handleLostKeyDown);
-  }, [leaving, requestClose]);
+  }, [leaving, requestDismiss]);
 
   // The presence returns focus to the opener when the last dialog starts closing.
   useLayoutEffect(() => {
@@ -233,9 +248,11 @@ export function DialogFrame({
           </IconButton>
         )}
         <h2 id={titleId}>{title}</h2>
-        <IconButton className={styles.close} disabled={closeDisabled} label="닫기" onClick={requestClose}>
-          <FontAwesomeIcon icon={faXmark} />
-        </IconButton>
+        {dismissible && (
+          <IconButton className={styles.close} disabled={closeDisabled} label="닫기" onClick={requestClose}>
+            <FontAwesomeIcon icon={faXmark} />
+          </IconButton>
+        )}
       </header>
       {children}
       {layer && shownQuestion && <DialogConfirm

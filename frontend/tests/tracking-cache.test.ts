@@ -52,11 +52,11 @@ describe("기록 변경 반영", () => {
   test("목록을 받기 전 변경 → 목록 다시 받기, 구조 캐시는 그대로", async () => {
     // A list that failed or is still loading has no rows to swap; the work just added must still reach it.
     cache().getQueryCache().build(client, { queryKey: queryKeys.library.all });
-    client.setQueryData(queryKeys.library.structures(), []);
+    client.setQueryData(queryKeys.library.structuresForMedia(12), null);
     await applyTrackingChange(client, change(12, [record(5)], [row(5, 12)]));
     expect(library()).toBeUndefined();
     expect(invalidated(queryKeys.library.all)).toBe(true);
-    expect(invalidated(queryKeys.library.structures())).toBe(false);
+    expect(invalidated(queryKeys.library.structuresForMedia(12))).toBe(false);
   });
 
   test("저장 중 오던 목록/기록 → 옛 값으로 덮지 않고 목록 다시 받기", async () => {

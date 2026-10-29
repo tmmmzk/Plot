@@ -214,14 +214,16 @@ def create_tracking_entry(
     return entry
 
 
-def load_tv_season_groups(media: MediaItem, *, suppress_errors: bool = True) -> list[dict[str, Any]]:
+def load_tv_season_groups(
+    media: MediaItem, *, suppress_errors: bool = True, specials: bool = False,
+) -> list[dict[str, Any]]:
     try:
         structure = get_or_refresh_structure(media)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
         if not suppress_errors:
             raise
         return []
-    return season_groups(structure)
+    return season_groups(structure, specials=specials)
 
 
 def tv_season_groups(media: MediaItem) -> list[dict[str, Any]]:
@@ -291,14 +293,15 @@ def latest_season_entry(parent: TrackingEntry, season_number: int) -> TrackingEn
 def ensure_episode_season_entry(
     parent: TrackingEntry,
     season_number: int,
-    groups: list[dict[str, Any]] | None = None,
+    groups: list[dict[str, Any]],
 ) -> TrackingEntry:
+    """The season record a watch goes to, started from its group when there is none. The groups include the specials,
+    so a special's record has its own title and episode count."""
     entry = latest_season_entry(parent, season_number)
     if entry is not None:
         return entry
-    season_groups = groups if groups is not None else tv_season_groups(parent.media)
     group = next(
-        (item for item in season_groups if first_int(item.get("number")) == season_number),
+        (item for item in groups if first_int(item.get("number")) == season_number),
         None,
     ) or {}
     normalized_group = {

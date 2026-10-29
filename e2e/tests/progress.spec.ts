@@ -64,8 +64,9 @@ test("a TV work's quick + records the next episode of its active season", async 
   expect((await api.entry(works.series, { season: 1 })).progress.value).toBe(3);
   expect((await api.entry(works.series)).progress.value).toBe(3);
 
-  await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^TV 시리즈/ }).click();
-  await expect(page.getByRole("button", { name: `${works.series} · 시즌 1: 에피소드 3 / 5` })).toBeVisible();
+  // The work's detail, opened inside the app, shows the season the + moved.
+  await page.getByRole("region", { name: "진행 중" }).getByRole("button", { name: new RegExp(`^${works.series}(:|$)`) }).click();
+  await expect(page.getByRole("region", { name: "시즌" }).getByRole("button", { name: "시즌 1: 진행 중 · 에피소드 3 / 5" })).toBeVisible();
 });
 
 test("completing a book fills its last page and finish date", async ({ page, api }) => {

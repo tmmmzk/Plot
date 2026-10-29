@@ -7,6 +7,9 @@ import { settingsTabFromPath, type SettingsTab } from "./settingsTabs";
 
 export type CalendarView = "grid" | "list";
 export type NavigationOptions = { preserveScroll?: boolean };
+export type Tool = "collage";
+
+const tools = new Set<Tool>(["collage"]);
 
 export type Screen =
   | { kind: "home" }
@@ -14,9 +17,9 @@ export type Screen =
   | { kind: "not-found" }
   | { kind: "discover"; mediaType: MediaType }
   | { kind: "category"; mediaType: MediaType }
-  | { kind: "tv-series" }
-  | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
-  | { kind: "catalog"; result: SearchResult; season?: string }
+  | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string }
+  | { kind: "catalog"; result: SearchResult }
+  | { kind: "season"; season: string; target: { kind: "library"; slug: string } | { kind: "catalog"; result: SearchResult } }
   | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
   /** editRules is a one-off intent from in-app navigation and is not kept in the URL. */
   | { kind: "lists"; listId?: number; editRules?: boolean }
@@ -25,6 +28,8 @@ export type Screen =
   | { kind: "stats" }
   /** Without a year, this year. */
   | { kind: "replay"; year?: number }
+  /** Without a tool, the page that lists them. */
+  | { kind: "tools"; tool?: Tool }
   | { kind: "settings"; tab: SettingsTab };
 
 const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book"]);
@@ -56,11 +61,18 @@ function titleSlug(value: string) {
     .replace(/^-+|-+$/g, "") || "detail";
 }
 
-function legacyCatalogPath(screen: Extract<Screen, { kind: "catalog" }>) {
-  const path = `/${screen.result.media_type}/${encodeURIComponent(titleSlug(screen.result.title))}`;
-  return screen.result.media_type === "tv" && screen.season !== undefined
-    ? `${path}/season/${encodeURIComponent(screen.season)}`
+function legacyCatalogPath(result: SearchResult, season?: string) {
+  const path = `/${result.media_type}/${encodeURIComponent(titleSlug(result.title))}`;
+  return result.media_type === "tv" && season !== undefined
+    ? `${path}/season/${encodeURIComponent(season)}`
     : path;
+}
+
+export function seasonScreenForItem(
+  item: Pick<LibraryRecord["item"], "slug">,
+  season: string
+): Extract<Screen, { kind: "season" }> {
+  return { kind: "season", season, target: { kind: "library", slug: item.slug } };
 }
 
 // A work's detail screen is named by its type and slug; a record ID only reaches it through old links.
@@ -74,13 +86,13 @@ export function detailScreenForItem(
   };
 }
 
-// A season record opens its season on the work's screen.
+// A season record opens the separate season page.
 export function detailScreenForRecord(
   item: Pick<LibraryRecord["item"], "media_type" | "slug">,
   seasonNumber: number | null
-): Extract<Screen, { kind: "detail" }> {
+): Extract<Screen, { kind: "detail" | "season" }> {
   return item.media_type === "tv" && seasonNumber !== null
-    ? { ...detailScreenForItem(item), season: String(seasonNumber) }
+    ? seasonScreenForItem(item, String(seasonNumber))
     : detailScreenForItem(item);
 }
 
@@ -110,13 +122,18 @@ function savedResult(result: unknown): SearchResult | undefined {
 }
 
 export function screenFromUrl(url: URL, historyState?: unknown): Screen {
-  const state = historyState as { screen?: Screen } | null;
-  const result = state?.screen?.kind === "catalog" ? savedResult(state.screen.result) : undefined;
-  // Preserve old in-app links long enough for App to replace them with a self-contained URL.
-  if (state?.screen?.kind === "catalog" && result) {
-    const screen = result === state.screen.result ? state.screen : { ...state.screen, result };
+  // Older history entries attached a season to the catalog screen.
+  const state = historyState as { screen?: { kind: string; result?: unknown; season?: string; target?: { kind: string; result?: unknown } } } | null;
+  const saved = state?.screen;
+  const catalog = saved?.kind === "catalog" ? saved
+    : saved?.kind === "season" && saved.target?.kind === "catalog" ? { result: saved.target.result, season: saved.season } : undefined;
+  const result = catalog ? savedResult(catalog.result) : undefined;
+  if (catalog && result) {
+    const screen: Screen = result.media_type === "tv" && catalog.season !== undefined
+      ? { kind: "season", season: catalog.season, target: { kind: "catalog", result } }
+      : saved?.kind === "catalog" && result === saved.result ? saved as Extract<Screen, { kind: "catalog" }> : { kind: "catalog", result };
     const currentPath = url.pathname + url.search;
-    if (currentPath === screenPath(screen) || currentPath === legacyCatalogPath(screen)) {
+    if (currentPath === screenPath(screen) || currentPath === legacyCatalogPath(result, catalog.season)) {
       return screen;
     }
   }
@@ -130,8 +147,9 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     const type = mediaType(parts[1]);
     if (parts.length === 1 || type) return { kind: "discover", mediaType: type || "movie" };
   }
+  // The season list that was here is gone; its address opens the TV tab rather than a work called "series".
   if (parts[0] === "tv" && parts[1] === "series" && parts.length === 2) {
-    return { kind: "tv-series" };
+    return { kind: "category", mediaType: "tv" };
   }
   if (parts[0] === "library" && parts[1] === "entry" && parts.length === 3) {
     const entryId = positiveInteger(parts[2]);
@@ -146,7 +164,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   if (parts[0] === "tv" && parts.length === 4 && parts[2] === "season" && parts[1] && parts[3]) {
     const slug = decodeSegment(parts[1]);
     const season = decodeSegment(parts[3]);
-    if (slug && season) return { kind: "detail", mediaType: "tv", slug, season };
+    if (slug && season) return { kind: "season", season, target: { kind: "library", slug } };
   }
   if (parts[0] === "search" && parts.length === 1) {
     const page = Number(url.searchParams.get("page"));
@@ -194,11 +212,11 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
         total: url.searchParams.has("total") && Number.isFinite(Number(url.searchParams.get("total")))
           ? Number(url.searchParams.get("total")) : null
       };
-      return {
-        kind: "catalog",
-        season: type === "tv" ? url.searchParams.get("season") ?? undefined : undefined,
-        result: { ...preview, ...unloadedCatalogFacts(type) }
-      };
+      const result: SearchResult = { ...preview, ...unloadedCatalogFacts(type) };
+      const season = type === "tv" ? url.searchParams.get("season") ?? undefined : undefined;
+      return season !== undefined
+        ? { kind: "season", season, target: { kind: "catalog", result } }
+        : { kind: "catalog", result };
     }
   }
   const rootType = mediaType(parts[0]);
@@ -215,6 +233,8 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     if (year && year <= 9998) return { kind: "replay", year };
   }
   if (parts[0] === "timeline" && parts.length === 1) return { kind: "timeline" };
+  if (parts[0] === "tools" && parts.length === 1) return { kind: "tools" };
+  if (parts[0] === "tools" && parts.length === 2 && tools.has(parts[1] as Tool)) return { kind: "tools", tool: parts[1] as Tool };
   if (parts[0] === "settings" && parts.length <= 2) {
     if (parts.length === 1) return { kind: "settings", tab: "account" };
     const tab = settingsTabFromPath(parts[1]);
@@ -233,12 +253,8 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "not-found") return "/404";
   if (screen.kind === "discover") return screen.mediaType === "movie" ? "/discover" : `/discover/${screen.mediaType}`;
   if (screen.kind === "category") return `/${screen.mediaType}`;
-  if (screen.kind === "tv-series") return "/tv/series";
   if (screen.kind === "detail") {
     if (screen.mediaType && screen.slug) {
-      if (screen.mediaType === "tv" && screen.season) {
-        return `/tv/${encodeURIComponent(screen.slug)}/season/${encodeURIComponent(screen.season)}`;
-      }
       return `/${screen.mediaType}/${encodeURIComponent(screen.slug)}`;
     }
     return `/library/entry/${screen.entryId}`;
@@ -246,6 +262,7 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "stats") return "/stats";
   if (screen.kind === "replay") return screen.year ? `/stats/replay/${screen.year}` : "/stats/replay";
   if (screen.kind === "timeline") return "/timeline";
+  if (screen.kind === "tools") return screen.tool ? `/tools/${screen.tool}` : "/tools";
   if (screen.kind === "lists") return screen.listId ? `/lists/${screen.listId}` : "/lists";
   if (screen.kind === "calendar") {
     const params = new URLSearchParams();
@@ -262,7 +279,15 @@ export function screenPath(screen: Screen) {
     }
     return `/search?${params.toString()}`;
   }
-  const { result } = screen;
+  if (screen.kind === "season") {
+    return screen.target.kind === "library"
+      ? `/tv/${encodeURIComponent(screen.target.slug)}/season/${encodeURIComponent(screen.season)}`
+      : catalogPath(screen.target.result, screen.season);
+  }
+  return catalogPath(screen.result);
+}
+
+function catalogPath(result: SearchResult, season?: string) {
   const path = `/catalog/${result.media_type}/${encodeURIComponent(result.source.provider)}/${encodeURIComponent(result.source.id)}/${encodeURIComponent(titleSlug(result.title))}`;
   const params = new URLSearchParams({ title: result.title });
   const category = mediaType(result.context_category || result.classification?.automatic);
@@ -271,7 +296,7 @@ export function screenPath(screen: Screen) {
   if (result.source.url) params.set("external", result.source.url);
   if (result.release_year !== null) params.set("year", String(result.release_year));
   if (result.total !== null) params.set("total", String(result.total));
-  if (result.media_type === "tv" && screen.season !== undefined) params.set("season", screen.season);
+  if (result.media_type === "tv" && season !== undefined) params.set("season", season);
   return `${path}?${params.toString()}`;
 }
 

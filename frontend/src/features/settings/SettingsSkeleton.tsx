@@ -1,3 +1,4 @@
+import { PosterShelfSkeleton } from "../../components/ui";
 import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
@@ -102,18 +103,5 @@ export function AuthPostersSkeleton({ count = 12 }: { count?: number }) {
 }
 
 export function AuthPosterPickerSkeleton({ count = 12 }: { count?: number }) {
-  return (
-    <SkeletonRegion className={settingsStyles.authPosterPickerGrid}>
-      <LoadingAnnouncement>인기 포스터를 불러오는 중입니다</LoadingAnnouncement>
-      {Array.from({ length: count }, (_, index) => (
-        <div className={settingsStyles.authPosterPreview} key={index}>
-          <SkeletonBlock className={settingsStyles.authPosterPickerSkeletonArtwork} />
-          <span className={settingsStyles.authPosterPreviewCopy}>
-            <SkeletonBlock className={settingsStyles.authPosterPickerSkeletonTitle} />
-            <SkeletonBlock className={settingsStyles.authPosterPickerSkeletonMeta} />
-          </span>
-        </div>
-      ))}
-    </SkeletonRegion>
-  );
+  return <PosterShelfSkeleton compact count={count} gridClassName={settingsStyles.authPosterPickerGrid} />;
 }

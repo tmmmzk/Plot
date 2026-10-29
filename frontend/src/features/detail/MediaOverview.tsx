@@ -6,17 +6,20 @@ import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
 import { getGenreLabel, getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { PosterButton } from "../../components/poster/PosterCards";
+import { PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { MediaItem } from "../../types/library";
 import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { DetailSection, IconButton, OverflowText, Tooltip } from "../../components/ui";
+import { DetailSection, IconButton, Tooltip, useClipped } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 import galleryStyles from "./detail-gallery.module.css";
+import { HeroPosterSkeleton, SynopsisSkeleton } from "./DetailSkeleton";
 import { ProviderScoreCard, type ProviderScoreWork } from "./ProviderScoreCard";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
@@ -27,6 +30,9 @@ export function MediaHero({
   backdrop,
   description,
   genres,
+  headingContent,
+  loading,
+  onOpenTitle,
   onReadMore,
   originalTitle,
   posterUrl,
@@ -38,6 +44,12 @@ export function MediaHero({
   backdrop: { url: string; focusX?: number; focusY?: number };
   description: string;
   genres: string[];
+  headingContent?: ReactNode;
+  // Parts that belong to something still arriving (a season of the work) stand in place rather than show
+  // the work's own.
+  loading?: { poster?: boolean; synopsis?: boolean };
+  // A season page's title is its series', and opens it.
+  onOpenTitle?: () => void;
   onReadMore: () => void;
   originalTitle: string | null;
   posterUrl: string;
@@ -45,6 +57,7 @@ export function MediaHero({
   title: string;
 }) {
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [synopsisRef, synopsisClipped] = useClipped<HTMLParagraphElement>(description, 3);
   const pointColor = artworkPointColor || "";
   const genreStyle: GenreStyle | undefined = /^#[0-9a-f]{6}$/i.test(pointColor)
     ? { "--genre-point-color": pointColor }
@@ -65,7 +78,7 @@ export function MediaHero({
         </div>
       )}
       <div className={heroStyles.content}>
-        {posterUrl ? (
+        {loading?.poster ? <HeroPosterSkeleton /> : posterUrl ? (
           <button
             aria-label={`${title} 이미지 크게 보기`}
             data-hero-poster="" className={cx(heroStyles.poster, galleryStyles.trigger)}
@@ -78,7 +91,10 @@ export function MediaHero({
         ) : <div data-hero-poster="" className={heroStyles.poster}><span>이미지 없음</span></div>}
         <div className={heroStyles.copy}>
           <div className={heroStyles.heading}>
-            <h1>{title}</h1>
+            <div className={heroStyles.headingRow}>
+              <h1>{onOpenTitle ? <button className={heroStyles.titleButton} onClick={onOpenTitle} title="시리즈 보기" type="button">{title}</button> : title}</h1>
+              {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
+            </div>
             {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}
           </div>
           {!!genres.length && (
@@ -98,11 +114,11 @@ export function MediaHero({
               )}
             </div>
           )}
-          {description && (
-            <>
-              <p className={heroStyles.synopsisPreview}>{description}</p>
-              {description.length > 120 && <button className={heroStyles.readMoreButton} onClick={onReadMore} type="button">더보기</button>}
-            </>
+          {loading?.synopsis ? <SynopsisSkeleton /> : (
+            <div className={heroStyles.synopsis}>
+              <p className={cx(heroStyles.synopsisPreview, synopsisClipped && heroStyles.isClipped)} ref={synopsisRef}>{description}</p>
+              {synopsisClipped && <button className={heroStyles.readMoreButton} onClick={onReadMore} type="button">더보기</button>}
+            </div>
           )}
           {(scoreSummary || actions) && (
             <div className={heroStyles.footer}>
@@ -265,19 +281,23 @@ export function RelatedMediaRail({
   return (
     <div className={structureStyles.block}>
       <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>추천 및 연관 작품</h2>} headingClassName={structureStyles.heading} itemCount={related.length} label="추천 및 연관 작품">
-        {related.map((item) => preferences.related_link_behavior === "external" ? (
-          <a className={detailStyles.relatedMediaCard} href={item.source.url || undefined} key={`${item.media_type}:${item.source.id}`} rel="noreferrer" target="_blank">
-            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className={detailStyles.relatedMediaPlaceholder}>{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
-            <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
-            <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
-          </a>
-        ) : (
-          <button className={detailStyles.relatedMediaCard} key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item)} type="button">
-            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className={detailStyles.relatedMediaPlaceholder}>{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
-            <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
-            <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
-          </button>
-        ))}
+        {related.map((item) => {
+          const meta = [getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ");
+          const external = preferences.related_link_behavior === "external";
+          return (
+            <PosterCardSlot inRail key={`${item.media_type}:${item.source.id}`}>
+              <PosterButton
+                href={external ? item.source.url || undefined : undefined}
+                label={meta ? `${item.title}: ${meta}` : item.title}
+                onOpen={() => onOpenRelated(item)}
+                placeholder={getMediaTypeLabel(item.media_type).slice(0, 2)}
+                posterUrl={item.images.poster.url}
+                title={item.title}
+              />
+              <PosterMetaRow><PosterSummary textOnly tooltip={meta}>{meta}</PosterSummary></PosterMetaRow>
+            </PosterCardSlot>
+          );
+        })}
       </DragScrollRail>
     </div>
   );

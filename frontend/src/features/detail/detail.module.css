@@ -259,7 +259,6 @@
   max-width: 100%;
   padding-block: 0 var(--space-1);
   padding-inline-start: 0;
-  scroll-snap-type: x proximity;
 }
 
 .isGameDetail .recordRail {
@@ -354,7 +353,6 @@
   border: 0;
   border-radius: var(--radius);
   background: var(--panel);
-  scroll-snap-align: start;
 }
 
 .recordCard header {
@@ -497,7 +495,7 @@
   display: grid;
   align-content: space-around;
   width: min(760px, 100%);
-  height: calc(var(--font-size-copy) * 1.48 * 3);
+  height: calc(var(--synopsis-line) * 3);
 }
 
 .skeletonSynopsisLine {
@@ -507,11 +505,6 @@
 
 .skeletonSynopsisLineShort {
   width: 68%;
-}
-
-.skeletonReadMore {
-  width: 36px;
-  height: calc(var(--font-size-label) * 1.5);
 }
 
 .skeletonStatusAction {
@@ -595,100 +588,14 @@
   display: none;
 }
 
-.relatedMediaSkeletonCard > strong,
-.relatedMediaSkeletonCard > em {
-  display: block;
-  width: 100%;
-}
-
-.relatedMediaSkeletonTitle {
-  width: 76%;
-  height: 17px;
-  margin: 0 auto;
-}
-
-.relatedMediaSkeletonMeta {
-  width: 58%;
-  height: 14px;
-  margin: 0 auto;
-}
-
+/* Poster cards a little smaller than a home rail's, for the narrower detail column. */
 .relatedMediaRail {
+  --poster-card-width: 150px;
+  --poster-artwork-height: 225px;
   display: flex;
   gap: var(--space-3);
   max-width: 100%;
   padding-bottom: var(--space-1);
-  scroll-snap-type: x proximity;
-}
-
-.relatedMediaCard {
-  display: grid;
-  flex: 0 0 150px;
-  justify-items: center;
-  min-width: 0;
-  color: var(--text);
-  text-align: center;
-  text-decoration: none;
-  scroll-snap-align: start;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-/* The focus ring follows the artwork, inside it, so a rail never cuts it; a light line keeps it apart
-   from dark artwork. */
-.relatedMediaCard:focus-visible {
-  outline: 0;
-}
-
-.relatedMediaCard:focus-visible > span::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring), inset 0 0 0 calc(var(--focus-ring-width) + 1px) var(--panel);
-  content: "";
-  pointer-events: none;
-}
-
-.relatedMediaCard > span {
-  position: relative;
-  display: block;
-  width: 150px;
-  height: 225px;
-  overflow: hidden;
-  border-radius: 16px;
-  background-color: var(--media-placeholder);
-}
-
-.relatedMediaCard img,
-.relatedMediaCard .relatedMediaPlaceholder {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  place-items: center;
-  object-fit: cover;
-}
-
-.relatedMediaCard strong,
-.relatedMediaCard em {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.relatedMediaCard strong {
-  margin-top: var(--space-1);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.relatedMediaCard em {
-  margin-top: var(--space-half);
-  color: var(--muted);
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 500;
 }
 
 @media (max-width: 1380px) {
@@ -759,14 +666,6 @@
 
   .skeletonTitle {
     height: calc(var(--font-size-display) * 1.06);
-  }
-
-  .skeletonSynopsis {
-    height: calc(15px * 1.55 * 3);
-  }
-
-  .skeletonReadMore {
-    height: calc(13px * 1.5);
   }
 
   .skeletonGenres .skeletonGenre {
