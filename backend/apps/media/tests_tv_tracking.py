@@ -317,6 +317,11 @@ class SeriesStatusApiTests(TvApiTestCase):
         self.watch(parent, 2, 1)
         self.assertEqual(parent.status, "dropped")
 
+        # Finishing the last released season leaves it dropped too.
+        self.watch(parent, 2, 8)
+        self.assertEqual(TrackingEntry.objects.get(media=parent.media, season_number=2).status, "completed")
+        self.assertEqual((parent.status, float(parent.progress)), ("dropped", 16))
+
     def test_completing_the_last_released_season_completes_the_series(self, fetch_structure):
         parent, _season_one = self.three_seasons(fetch_structure, "in_progress", started_on=date(2026, 7, 1))
         self.make_season(parent, 2, status="in_progress", progress=7, total=8)

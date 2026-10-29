@@ -32,8 +32,6 @@ from .tv_tracking import released_season_groups, season_groups
 from .url_validation import normalize_optional_url
 
 STARTED_STATUSES = {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.COMPLETED}
-# The series statuses a watch of a regular season moves to watching; a dropped series stays as the user left it.
-RESUMED_SERIES_STATUSES = {TrackingEntry.Status.PLANNED, TrackingEntry.Status.PAUSED, TrackingEntry.Status.COMPLETED}
 
 
 def is_tv_series(entry: TrackingEntry) -> bool:
@@ -192,9 +190,10 @@ def follow_season(
 
     Completing the last released regular season completes the series; any other watching of a regular season makes
     it watching again, an episode watched once more included while its season is still being watched. Specials and
-    provider changes never move it, and a status the user set stays until the seasons are watched again.
+    provider changes never move it, and a status the user set stays until the seasons are watched again. A dropped
+    series stays as the user left it, finished or not.
     """
-    if season.season_number >= 1:
+    if season.season_number >= 1 and series.status != TrackingEntry.Status.DROPPED:
         previous_status = before["status"] if before else None
         previous_progress = before["progress"] if before else 0
         watched = (
@@ -216,7 +215,7 @@ def follow_season(
         ):
             if series.status != TrackingEntry.Status.COMPLETED:
                 _set_series_status(series, TrackingEntry.Status.COMPLETED, season, source=source)
-        elif watched and series.status in RESUMED_SERIES_STATUSES:
+        elif watched and series.status != TrackingEntry.Status.IN_PROGRESS:
             _set_series_status(series, TrackingEntry.Status.IN_PROGRESS, season, source=source)
     refresh_series_progress(series, source=source)
 
