@@ -363,6 +363,19 @@ class SeriesStatusApiTests(TvApiTestCase):
 
         self.assertEqual((parent.status, float(parent.progress), parent.finished_on), ("completed", 26, date(2026, 7, 12)))
 
+    def test_seasons_stored_for_older_details_complete_nothing(self, fetch_structure):
+        parent, _season_one = self.three_seasons(fetch_structure, "in_progress")
+        self.make_season(parent, 2, status="in_progress", progress=7, total=8)
+        # The stored seasons belong to details since refreshed, and reading them again fails.
+        store_structure_snapshot(parent.media, fetch_structure.return_value)
+        MediaStructureSnapshot.objects.filter(media=parent.media, group_key="").update(revision="older")
+        fetch_structure.side_effect = ProviderSearchError("unavailable")
+
+        self.watch(parent, 2, 8)
+
+        self.assertEqual(TrackingEntry.objects.get(media=parent.media, season_number=2).status, "completed")
+        self.assertEqual(parent.status, "in_progress")
+
     def test_a_special_moves_nothing_on_the_series(self, fetch_structure):
         parent, _season_one = self.three_seasons(fetch_structure, "completed", score=9)
 

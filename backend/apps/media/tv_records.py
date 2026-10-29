@@ -23,7 +23,7 @@ from apps.providers.types import ProviderSearchError
 from .episode_watches import fill_completed_episode_watches, normalize_watched_at, sync_entry_from_episode_watches
 from .locking import lock_episode_watch, lock_tracking_entry
 from .models import EpisodeWatch, MediaItem, TrackingEntry
-from .structures import get_or_refresh_structure, stored_structure_snapshot
+from .structures import current_structure, get_or_refresh_structure
 from .tracking_events import record_change_events, tracking_snapshot
 from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
@@ -41,7 +41,8 @@ def is_tv_series(entry: TrackingEntry) -> bool:
 def load_tv_season_groups(
     media: MediaItem, *, suppress_errors: bool = True, specials: bool = False,
 ) -> list[dict[str, Any]]:
-    """The seasons as the provider gives them now, stored for the transaction that follows. Call it before one."""
+    """The seasons as the provider gives them now, stored for the transaction that follows. Call it before one; when
+    the provider cannot answer, the transaction knows no seasons (see current_season_groups)."""
     try:
         structure = get_or_refresh_structure(media)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
@@ -51,25 +52,25 @@ def load_tv_season_groups(
     return season_groups(structure, specials=specials)
 
 
-def tv_season_groups(media: MediaItem, *, specials: bool = False) -> list[dict[str, Any]]:
-    """Read TV groups already collected before the current DB transaction."""
-    snapshot = stored_structure_snapshot(media)
-    if snapshot is None or not isinstance(snapshot.payload, dict):
-        return []
-    return season_groups(snapshot.payload, specials=specials)
+def current_season_groups(media: MediaItem, *, specials: bool = False) -> list[dict[str, Any]]:
+    """The seasons a change inside the transaction goes by: the stored ones while they belong to the work's current
+    details, else none. With none, nothing is judged from the seasons: the series is not completed by them, the
+    quick control starts no season, completing the series completes none and adding it starts no season 1."""
+    structure = current_structure(media)
+    return season_groups(structure, specials=specials) if structure is not None else []
 
 
 def _released_regular_seasons(media: MediaItem) -> set[int]:
     return {
         number
-        for group in released_season_groups(tv_season_groups(media), timezone.localdate())
+        for group in released_season_groups(current_season_groups(media), timezone.localdate())
         if (number := first_int(group.get("number"))) is not None
     }
 
 
 def _season_group(media: MediaItem, season_number: int) -> dict[str, Any]:
     return next(
-        (group for group in tv_season_groups(media, specials=True) if first_int(group.get("number")) == season_number),
+        (group for group in current_season_groups(media, specials=True) if first_int(group.get("number")) == season_number),
         {"number": season_number},
     )
 
@@ -255,7 +256,7 @@ def complete_released_seasons(series: TrackingEntry) -> int:
     """The setting that completes every released regular season with the series; returns how many it changed."""
     latest = latest_season_entries(series.user, series.media)
     count = 0
-    for group in released_season_groups(tv_season_groups(series.media), timezone.localdate()):
+    for group in released_season_groups(current_season_groups(series.media), timezone.localdate()):
         season_number = first_int(group.get("number"))
         season = latest.get(season_number)
         if season is None:
@@ -317,7 +318,7 @@ def progress_target(series: TrackingEntry, delta: int) -> TrackingEntry | None:
         (
             group
             for group in sorted(
-                released_season_groups(tv_season_groups(series.media), timezone.localdate()),
+                released_season_groups(current_season_groups(series.media), timezone.localdate()),
                 key=lambda group: first_int(group.get("number")) or 0,
             )
             if first_int(group.get("number")) not in latest
