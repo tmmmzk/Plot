@@ -141,6 +141,7 @@ def export_user_data(user) -> dict[str, Any]:
                     {
                         "kind": event.kind,
                         "payload": event.payload,
+                        "origin": event.origin,
                         "occurred_at": _datetime_value(event.occurred_at),
                     }
                     for event in entry.export_events

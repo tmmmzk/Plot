@@ -16,7 +16,7 @@ from apps.media.details import migrate_details
 from apps.media.credits import migrate_credits
 from apps.media.titles import migrate_titles
 from apps.media.publication import migrate_publication
-from apps.media.models import TrackingEntry
+from apps.media.models import TrackingEntry, TrackingEvent
 from apps.media.smart_lists import SmartListRuleError, validate_rules
 from apps.media.tracking_state import (
     normalize_notes,
@@ -214,8 +214,9 @@ def _plain(value: Any) -> bool:
     return value is None or isinstance(value, (str, int, bool)) or (isinstance(value, float) and math.isfinite(value))
 
 
-def backup_event(event: Any) -> tuple[str, dict[str, Any]]:
-    """A backup activity event's kind and payload as they can be stored and read.
+def backup_event(event: Any) -> tuple[str, dict[str, Any], str | None]:
+    """A backup activity event's kind, payload and who made it, as they can be stored and read; who made it is none
+    in a backup from before events kept it.
 
     A change's values are plain ones, as responses give them; a progress change's are what
     `progress_change_value` makes of them, as activity queries compare them. Everything else is kept as it is.
@@ -227,7 +228,10 @@ def backup_event(event: Any) -> tuple[str, dict[str, Any]]:
         raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
     if kind == "progress_changed":
         payload.update({key: progress_change_value(payload[key]) for key in ("from", "to") if key in payload})
-    return kind, payload
+    origin = event.get("origin")
+    if origin is not None and origin not in TrackingEvent.Origin.values:
+        raise HttpError(400, "활동 기록의 출처가 올바르지 않습니다")
+    return kind, payload, origin
 
 
 def validate_backup_document(payload: Any) -> BackupDocument:
