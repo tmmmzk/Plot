@@ -350,6 +350,12 @@ class BackupRestoreTests(SettingsApiTestCase):
                 self.assertEqual(kept_values(series), case["kept"])
                 self.assertEqual(series.season_entries.count(), len(case["seasons"]))
 
+        # Restoring the same file again lands on the same records.
+        before = sorted(TrackingEntry.objects.filter(user=self.user).values_list("media__slug", "kind", "season_number", "playthrough"))
+        self.import_backup(self.user, document)
+        after = sorted(TrackingEntry.objects.filter(user=self.user).values_list("media__slug", "kind", "season_number", "playthrough"))
+        self.assertEqual(after, before)
+
     def test_tv_specials_created_in_the_app_survive_a_backup_round_trip(self):
         media = MediaItem.objects.create(
             media_type="tv", title="특별편이 있는 드라마", primary_provider="tmdb", primary_provider_id="specials-tv",

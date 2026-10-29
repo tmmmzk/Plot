@@ -78,10 +78,10 @@ def settle_tv_work(records: list[OldRecord]) -> SettledSeries:
     )
 
 
-def settle_other_work(records: list[OldRecord], *, taken: int = 0) -> dict[int, int]:
-    """The playthrough each record with a season number takes on a work without seasons, after the work's others
-    and `taken`, the highest one already stored elsewhere."""
-    latest = max([taken, *(record.playthrough for record in records if record.season_number is None)])
+def settle_other_work(records: list[OldRecord]) -> dict[int, int]:
+    """The playthrough each record with a season number takes on a work without seasons, after the work's others.
+    It follows from the records alone, so settling the same ones again gives the same playthroughs."""
+    latest = max([0, *(record.playthrough for record in records if record.season_number is None)])
     playthroughs = {}
     for record in sorted((record for record in records if record.season_number is not None), key=lambda r: r.key):
         latest += 1

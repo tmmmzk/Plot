@@ -4,7 +4,7 @@ from typing import Any, Callable
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Q
 from ninja.errors import HttpError
 
 from apps.media.models import (
@@ -196,7 +196,7 @@ def import_user_data(
             raise HttpError(400, "같은 작품과 회차 기록이 중복되었습니다")
         tracking_keys.add(tracking_key)
         records.append((item, media, season_number, playthrough))
-    records = _fitting_records(user, records)
+    records = _fitting_records(records)
     tv_works = _settled_tv_works(records)
 
     series_by_media: dict[int, TrackingEntry] = {}
@@ -332,18 +332,17 @@ def import_user_data(
     }
 
 
-def _fitting_records(user, records):
+def _fitting_records(records):
     """The records as kinds fit them: a season number on a work without seasons, which the importer of the time
-    kept, makes the playthrough `legacy_tv_records` gives it, after the work's stored ones."""
+    kept, makes the playthrough `legacy_tv_records` gives it. It follows from the file alone, so restoring the same
+    file again restores onto the same record."""
     works: dict[int, list[OldRecord]] = {}
     for index, (item, media, season_number, playthrough) in enumerate(records):
         if media.media_type != MediaItem.MediaType.TV:
             works.setdefault(media.pk, []).append(OldRecord(index, season_number, playthrough, str(item.get("status"))))
     playthroughs: dict[int, int] = {}
-    for media_pk, work in works.items():
-        if any(record.season_number is not None for record in work):
-            stored = TrackingEntry.objects.filter(user=user, media_id=media_pk).aggregate(value=Max("playthrough"))["value"]
-            playthroughs.update(settle_other_work(work, taken=stored or 0))
+    for work in works.values():
+        playthroughs.update(settle_other_work(work))
     return [
         ({**item, "season_title": "", "season_poster_url": ""}, media, None, playthroughs[index])
         if index in playthroughs else (item, media, season_number, playthrough)
