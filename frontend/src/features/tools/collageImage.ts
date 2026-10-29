@@ -137,6 +137,10 @@ export async function renderCollage(settings: CollageSettings, cells: Array<Boar
 
   const type = "image/jpeg";
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
+  // iOS Safari keeps a dropped canvas's memory and stops drawing once all of it passes its limit, so each export
+  // shrinks its canvas when done, leaving the next one room.
+  canvas.width = 1;
+  canvas.height = 1;
   if (!blob) throw new Error("이미지를 만들 수 없습니다");
   return blob;
 }
