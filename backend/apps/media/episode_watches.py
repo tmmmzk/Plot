@@ -13,7 +13,7 @@ from apps.core.models import get_user_preferences
 
 from .models import EpisodeWatch, MediaItem, TrackingEntry
 from .tracking_events import record_change_events, tracking_snapshot
-from .tracking_state import normalize_progress, validate_watched_at
+from .tracking_state import fill_finished_on, fill_started_on, normalize_progress, validate_watched_at
 from .tv_tracking import episode_progress_status
 
 MAX_SEASON_EPISODES = 1000
@@ -134,29 +134,12 @@ def sync_entry_from_episode_watches(entry: TrackingEntry, *, source: str, resume
 
     preferences = get_user_preferences(entry.user)
     dated_watches = entry.episode_watches.filter(watched_at__isnull=False)
-    # A date read from the watches fills an empty one only while it keeps the dates in order; a date the user
-    # gave stays, and a watch dated across it is still saved.
-    watched_at = dated_watches.order_by("watched_at").values_list("watched_at", flat=True).first()
-    started_on = watched_at and timezone.localtime(watched_at).date()
-    if (
-        started_on
-        and preferences.set_started_on_progress
-        and entry.started_on is None
-        and not entry.started_on_unknown
-        and (entry.finished_on is None or started_on <= entry.finished_on)
-    ):
-        entry.started_on = started_on
-    latest_watched_at = dated_watches.order_by("-watched_at").values_list("watched_at", flat=True).first()
-    finished_on = latest_watched_at and timezone.localtime(latest_watched_at).date()
-    if (
-        entry.status == TrackingEntry.Status.COMPLETED
-        and finished_on
-        and preferences.set_finished_on_complete
-        and entry.finished_on is None
-        and not entry.finished_on_unknown
-        and (entry.started_on is None or entry.started_on <= finished_on)
-    ):
-        entry.finished_on = finished_on
+    # The watches date the record; a watch dated across a date the user gave is still saved.
+    first_watched_at = dated_watches.order_by("watched_at").values_list("watched_at", flat=True).first()
+    fill_started_on(entry, first_watched_at and timezone.localtime(first_watched_at).date(), preferences)
+    if entry.status == TrackingEntry.Status.COMPLETED:
+        last_watched_at = dated_watches.order_by("-watched_at").values_list("watched_at", flat=True).first()
+        fill_finished_on(entry, last_watched_at and timezone.localtime(last_watched_at).date(), preferences)
     entry.save()
     record_change_events(entry, before, source=source)
     fill_completed_episode_watches(entry)

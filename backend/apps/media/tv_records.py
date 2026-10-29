@@ -26,7 +26,7 @@ from .structures import current_structure, get_or_refresh_structure
 from .tracking_events import record_change_events, tracking_snapshot
 from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
-from .tracking_state import apply_status_invariants, first_int, normalize_progress
+from .tracking_state import apply_status_invariants, fill_finished_on, fill_started_on, first_int, normalize_progress
 from .tracking_totals import provider_total
 from .tv_tracking import released_season_groups, season_groups
 from .url_validation import normalize_optional_url
@@ -172,23 +172,9 @@ def _set_series_status(series: TrackingEntry, status: str, season: TrackingEntry
     preferences = get_user_preferences(series.user)
     series.status = status
     if status == TrackingEntry.Status.IN_PROGRESS:
-        started_on = season.started_on or timezone.localdate()
-        if (
-            preferences.set_started_on_progress
-            and series.started_on is None
-            and not series.started_on_unknown
-            and (series.finished_on is None or started_on <= series.finished_on)
-        ):
-            series.started_on = started_on
+        fill_started_on(series, season.started_on or timezone.localdate(), preferences)
     if status == TrackingEntry.Status.COMPLETED:
-        finished_on = season.finished_on or timezone.localdate()
-        if (
-            preferences.set_finished_on_complete
-            and series.finished_on is None
-            and not series.finished_on_unknown
-            and (series.started_on is None or series.started_on <= finished_on)
-        ):
-            series.finished_on = finished_on
+        fill_finished_on(series, season.finished_on or timezone.localdate(), preferences)
     series.save(update_fields=["status", "started_on", "finished_on", "updated_at"])
     record_change_events(series, before, source=f"season_{source}")
 

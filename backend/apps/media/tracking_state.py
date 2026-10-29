@@ -90,23 +90,38 @@ def validate_watched_at(watched_at: datetime) -> None:
         raise HttpError(400, "아직 오지 않은 시각은 기록할 수 없습니다")
 
 
+def fill_started_on(entry: TrackingEntry, day: date | None, preferences) -> None:
+    """The automatic start date: an empty start, not marked unknown, takes the day when the setting is on and the
+    day keeps the dates in order. A date the user gave stays."""
+    if (
+        day is not None
+        and preferences.set_started_on_progress
+        and entry.started_on is None
+        and not entry.started_on_unknown
+        and (entry.finished_on is None or day <= entry.finished_on)
+    ):
+        entry.started_on = day
+
+
+def fill_finished_on(entry: TrackingEntry, day: date | None, preferences) -> None:
+    """The automatic finish date, as fill_started_on."""
+    if (
+        day is not None
+        and preferences.set_finished_on_complete
+        and entry.finished_on is None
+        and not entry.finished_on_unknown
+        and (entry.started_on is None or entry.started_on <= day)
+    ):
+        entry.finished_on = day
+
+
 def apply_status_invariants(entry: TrackingEntry, previous_status: str | None, preferences) -> None:
-    """Apply the same automatic dates and completion progress on create, patch and TV sync."""
+    """Apply the same automatic dates and completion progress on every create and patch."""
     if entry.status != previous_status:
-        if (
-            entry.status == TrackingEntry.Status.IN_PROGRESS
-            and preferences.set_started_on_progress
-            and entry.started_on is None
-            and not entry.started_on_unknown
-        ):
-            entry.started_on = timezone.localdate()
-        if (
-            entry.status == TrackingEntry.Status.COMPLETED
-            and preferences.set_finished_on_complete
-            and entry.finished_on is None
-            and not entry.finished_on_unknown
-        ):
-            entry.finished_on = timezone.localdate()
+        if entry.status == TrackingEntry.Status.IN_PROGRESS:
+            fill_started_on(entry, timezone.localdate(), preferences)
+        if entry.status == TrackingEntry.Status.COMPLETED:
+            fill_finished_on(entry, timezone.localdate(), preferences)
     if entry.status == TrackingEntry.Status.COMPLETED and entry.total is not None and entry.counts_its_own_total:
         entry.progress = entry.total
     entry.progress = normalize_progress(entry.progress, entry.total)
