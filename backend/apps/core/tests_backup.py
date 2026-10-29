@@ -13,6 +13,7 @@ from ninja.errors import HttpError
 
 from apps.media.models import EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
 from apps.media.tv_records import create_season_tracking
+from apps.media.test_support import OLD_TV_CASES, kept_values, stored_details
 from apps.media.tracking_schemas import TrackingEntryCreateIn
 
 from .data_transfer import export_user_data, import_user_data
@@ -291,6 +292,72 @@ class BackupRestoreTests(SettingsApiTestCase):
     def test_a_restored_unknown_date_holds_no_date_and_skips_the_order_check(self):
         restored = self.restored(started_on="2026-09-28", started_on_unknown=True, finished_on="2026-09-01", finished_on_unknown=False)
         self.assertEqual((restored.started_on, restored.started_on_unknown, restored.finished_on), (None, True, date(2026, 9, 1)))
+
+    def test_a_backup_from_before_one_series_record_restores_as_the_migration_merges(self):
+        # The same records 0066 merges (OLD_TV_CASES), as a backup of the time holds them.
+        media, trackings = [], []
+        for case in OLD_TV_CASES:
+            media.append({
+                "ref": case["slug"], "media_type": "tv", "title": case["slug"], "slug": case["slug"],
+                "primary_provider": "tmdb", "primary_provider_id": case["slug"], "metadata": stored_details(case["episodes"]),
+            })
+            for playthrough, status, score, progress, total, days, source in case["series"]:
+                trackings.append({
+                    "media_ref": case["slug"], "playthrough": playthrough, "status": status, "score": score,
+                    "progress": progress, "total": total,
+                    "created_at": (timezone.now() - timedelta(days=days, hours=1)).isoformat(),
+                    "events": [{"kind": "created", "payload": {"from": None, "to": {}, "source": source}}],
+                })
+            for parent, number, playthrough, status, progress, total in case["seasons"]:
+                trackings.append({
+                    "media_ref": case["slug"], "season_number": number, "playthrough": playthrough,
+                    "parent_playthrough": parent, "status": status, "progress": progress, "total": total,
+                })
+        # Rows no kind fits, which the importer of the time kept: a season number on a book, and a TV season no series
+        # record holds.
+        media += [
+            {"ref": "book", "media_type": "book", "title": "다시 읽은 책", "slug": "reread-book"},
+            {"ref": "unheld", "media_type": "tv", "title": "상위 없는 시즌", "slug": "unheld-season"},
+        ]
+        trackings += [
+            {"media_ref": "book", "playthrough": 1, "status": "completed"},
+            {"media_ref": "book", "season_number": 1, "season_title": "1권", "playthrough": 1, "status": "in_progress"},
+            {
+                "media_ref": "unheld", "season_number": 1, "playthrough": 1, "status": "completed", "score": 7, "progress": 6,
+                "total": 6, "library_category": "anime", "repeats": 2,
+                "created_at": (timezone.now() - timedelta(days=50, hours=1)).isoformat(),
+                "updated_at": (timezone.now() - timedelta(days=40, hours=1)).isoformat(),
+            },
+        ]
+        document = {"format": "plot-data-export", "version": 2, "preferences": {}, "media": media, "trackings": trackings}
+
+        self.import_backup(self.user, document)
+
+        book = TrackingEntry.objects.filter(user=self.user, media__slug="reread-book")
+        self.assertEqual(
+            sorted(book.values_list("kind", "season_number", "playthrough", "status")),
+            [("work", None, 1, "completed"), ("work", None, 2, "in_progress")],
+        )
+        unheld = TrackingEntry.objects.get(user=self.user, media__slug="unheld-season", kind=TrackingEntry.Kind.TV_SEASON)
+        made = unheld.parent_entry
+        self.assertEqual(
+            (made.status, made.score, made.library_category, made.repeats),
+            ("completed", 7, "anime", 2),
+        )
+        # Added when the season was and last changed when it was, not when the restore made the series record.
+        self.assertEqual([(timezone.now() - made.created_at).days, (timezone.now() - made.updated_at).days], [50, 40])
+
+        for case in OLD_TV_CASES:
+            with self.subTest(case=case["slug"]):
+                series = TrackingEntry.objects.get(user=self.user, kind=TrackingEntry.Kind.TV_SERIES, media__slug=case["slug"])
+                self.assertEqual(kept_values(series), case["kept"])
+                self.assertEqual(series.season_entries.count(), len(case["seasons"]))
+
+        # Restoring the same file again lands on the same records.
+        before = sorted(TrackingEntry.objects.filter(user=self.user).values_list("media__slug", "kind", "season_number", "playthrough"))
+        self.import_backup(self.user, document)
+        after = sorted(TrackingEntry.objects.filter(user=self.user).values_list("media__slug", "kind", "season_number", "playthrough"))
+        self.assertEqual(after, before)
 
     def test_tv_specials_created_in_the_app_survive_a_backup_round_trip(self):
         media = MediaItem.objects.create(

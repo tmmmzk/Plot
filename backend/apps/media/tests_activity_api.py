@@ -10,7 +10,7 @@ from plot.test_client import CatalogClient as Client
 
 from .models import EpisodeWatch, MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from .stats import activity_counts_by_day
-from .test_support import MediaApiTestCase
+from .test_support import MediaApiTestCase, tv_season
 from .tracking import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 
@@ -124,7 +124,7 @@ class TimelineApiTests(MediaApiTestCase):
         self.entry.finished_on = self.day - timedelta(days=1)
         self.entry.save(update_fields=["status", "finished_on"])
 
-        self.other_season = TrackingEntry.objects.create(user=self.other_user, media=self.tv, season_number=2)
+        self.other_season = tv_season(self.other_user, self.tv, 2)
         EpisodeWatch.objects.create(entry=self.other_season, episode_number=1, watched_at=watched_at)
 
         response = self.client.get("/api/media/timeline")

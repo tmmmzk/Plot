@@ -86,7 +86,8 @@ class MetadataRefreshTests(TestCase):
                 self.refresh(mode, parent, {"number_of_episodes": 24})
                 parent.refresh_from_db()
                 season.refresh_from_db()
-                self.assertEqual((parent.total, parent.progress, parent.status), (24, 24, "completed"))
+                # Finished with the twelve episodes it had; the ones added since are still to watch.
+                self.assertEqual((parent.total, parent.progress, parent.status), (24, 12, "completed"))
                 self.assertEqual((season.total, season.progress, season.status), (12, 12, "completed"))
                 self.assertFalse(season.events.exists())
 

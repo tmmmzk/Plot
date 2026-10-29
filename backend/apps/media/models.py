@@ -454,12 +454,34 @@ class TrackingStatus(models.TextChoices):
     DROPPED = "dropped", "Dropped"
 
 
+class TrackingKind(models.TextChoices):
+    """What a record is. Only TMDB TV has seasons: a TV work keeps one series record, and its season records under
+    it count their own playthroughs; every other work's records are its playthroughs."""
+    WORK = "work", "Work"
+    TV_SERIES = "tv_series", "TV series"
+    TV_SEASON = "tv_season", "TV season"
+
+
+class SeriesProgress(models.TextChoices):
+    """Where a TV series record's progress comes from. A series counts its regular seasons; one recorded before
+    seasons were, with no regular season since, keeps the progress the user gave it until its first regular season
+    is recorded. Kept on the record, as its seasons coming and going cannot tell."""
+    SEASONS = "seasons", "Seasons"
+    OWN = "own", "Own"
+
+
 class TrackingEntry(models.Model):
-    # Outside the class so Meta's constraints can name it.
+    # Outside the class so Meta's constraints can name them.
     Status = TrackingStatus
+    Kind = TrackingKind
+    SeriesProgress = SeriesProgress
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="tracking_entries", on_delete=models.CASCADE)
     media = models.ForeignKey(MediaItem, related_name="tracking_entries", on_delete=models.CASCADE)
+    # Set when the record is first saved, from its work and season (see save()).
+    kind = models.CharField(max_length=20, choices=Kind.choices, editable=False)
+    # A TV series record's alone; a new series counts its seasons.
+    series_progress = models.CharField(max_length=10, choices=SeriesProgress.choices, blank=True, default="")
     library_category = models.CharField(max_length=20, blank=True, default="", choices=MediaItem.MediaType.choices)
     season_number = models.PositiveIntegerField(null=True, blank=True)
     season_title = models.CharField(max_length=255, blank=True)
@@ -484,10 +506,10 @@ class TrackingEntry(models.Model):
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    # A series record's own id, and null on a season: what a season's parent_entry points at, so a season is
-    # linked only to a series record.
+    # A TV series record's own id, and null on every other record: what a season's parent_entry points at, so a
+    # season is linked only to a TV series record.
     series_key = models.GeneratedField(
-        expression=models.Case(models.When(season_number__isnull=True, then=models.F("id"))),
+        expression=models.Case(models.When(kind=TrackingKind.TV_SERIES, then=models.F("id"))),
         output_field=models.BigIntegerField(),
         db_persist=True,
     )
@@ -509,12 +531,29 @@ class TrackingEntry(models.Model):
                 condition=models.Q(season_number__isnull=False),
                 name="unique_user_media_season_playthrough",
             ),
+            models.UniqueConstraint(
+                fields=["user", "media"],
+                condition=models.Q(kind=TrackingKind.TV_SERIES),
+                name="tracking_one_tv_series",
+            ),
+            # What an episode watch's (entry, kind) points at, so watches belong to TV season records only. Django
+            # cannot declare that foreign key; migration 0067 adds it in SQL.
+            models.UniqueConstraint(fields=["id", "kind"], name="tracking_id_kind"),
             # What a season's (parent_entry, user, media) points at, so a season belongs to a series record of
             # its own user and work. Django cannot declare that foreign key; migration 0061 adds it in SQL.
             models.UniqueConstraint(fields=["series_key", "user", "media"], name="tracking_series_owner"),
+            # A work record and a TV series record stand alone, and a TV series is watched again by season, so it
+            # has one playthrough; a TV season record sits under its series.
             models.CheckConstraint(
-                condition=models.Q(parent_entry__isnull=True) | models.Q(season_number__isnull=False),
-                name="tracking_linked_record_is_season",
+                condition=models.Q(kind=TrackingKind.WORK, parent_entry__isnull=True, season_number__isnull=True)
+                | models.Q(kind=TrackingKind.TV_SERIES, parent_entry__isnull=True, season_number__isnull=True, playthrough=1)
+                | models.Q(kind=TrackingKind.TV_SEASON, parent_entry__isnull=False, season_number__isnull=False),
+                name="tracking_kind_shape",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind=TrackingKind.TV_SERIES, series_progress__in=SeriesProgress.values)
+                | (~models.Q(kind=TrackingKind.TV_SERIES) & models.Q(series_progress="")),
+                name="tracking_series_progress_valid",
             ),
             models.CheckConstraint(
                 condition=models.Q(playthrough__gte=1),
@@ -532,13 +571,15 @@ class TrackingEntry(models.Model):
                 condition=models.Q(progress__gte=0, progress__lte=MAX_PROGRESS), name="tracking_progress_range",
             ),
             models.CheckConstraint(condition=models.Q(total__lte=MAX_PROGRESS), name="tracking_total_range"),
-            # Progress stops at the total, and a completed record has covered all of it.
+            # Progress stops at the total, and a completed record has covered all of it; a TV series counts its
+            # seasons, so it may be finished with episodes added since.
             models.CheckConstraint(
                 condition=models.Q(total__isnull=True) | models.Q(progress__lte=models.F("total")),
                 name="tracking_progress_within_total",
             ),
             models.CheckConstraint(
-                condition=~models.Q(status=TrackingStatus.COMPLETED) | models.Q(total__isnull=True) | models.Q(progress=models.F("total")),
+                condition=~models.Q(status=TrackingStatus.COMPLETED) | models.Q(total__isnull=True)
+                | models.Q(progress=models.F("total")) | models.Q(kind=TrackingKind.TV_SERIES),
                 name="tracking_completed_covers_total",
             ),
             models.CheckConstraint(
@@ -565,6 +606,31 @@ class TrackingEntry(models.Model):
                 name="tracking_notes_length",
             ),
         ]
+
+    def assign_kind(self) -> None:
+        """A new record's kind, from its work and season; a saved record keeps the one it has."""
+        if not self.kind:
+            self.kind = (
+                TrackingKind.TV_SEASON if self.season_number is not None
+                else TrackingKind.TV_SERIES if self.media.media_type == MediaItem.MediaType.TV
+                else TrackingKind.WORK
+            )
+        if self.kind == TrackingKind.TV_SERIES and not self.series_progress:
+            self.series_progress = SeriesProgress.SEASONS
+
+    @property
+    def counts_seasons(self) -> bool:
+        return self.series_progress == SeriesProgress.SEASONS
+
+    @property
+    def counts_its_own_total(self) -> bool:
+        """Whether finishing the record means covering its total. A TV series counts its seasons instead, and is
+        finished with seasons still to come when the work grows."""
+        return self.kind != TrackingKind.TV_SERIES
+
+    def save(self, *args, **kwargs):
+        self.assign_kind()
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.user} - {self.media}"
@@ -631,6 +697,13 @@ class MediaListItem(models.Model):
 
 class EpisodeWatch(models.Model):
     entry = models.ForeignKey(TrackingEntry, related_name="episode_watches", on_delete=models.CASCADE)
+    # Always a TV season: with entry, what migration 0067's foreign key matches against the record's kind, so a
+    # watch is kept only under a TV season record.
+    entry_kind = models.GeneratedField(
+        expression=models.Value(TrackingKind.TV_SEASON.value),
+        output_field=models.CharField(max_length=20),
+        db_persist=True,
+    )
     episode_number = models.PositiveIntegerField()
     provider_episode_id = models.CharField(max_length=120, blank=True)
     watched_at = models.DateTimeField(null=True, blank=True)

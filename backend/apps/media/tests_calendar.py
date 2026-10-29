@@ -109,12 +109,7 @@ class ScheduleEligibilityTests(CalendarTestCase):
         self.assertEqual(latest_schedule_entries()[self.media.id].id, other_entry.id)
         self.assertEqual(latest_schedule_entries(self.user), {})
 
-    def test_season_only_and_unsupported_tracking_are_excluded(self):
-        self.entry.season_number = 1
-        self.entry.save(update_fields=["season_number"])
-        self.assertEqual(latest_schedule_entries(), {})
-        self.entry.season_number = None
-        self.entry.save(update_fields=["season_number"])
+    def test_unsupported_tracking_is_excluded(self):
         self.media.primary_provider = "open-library"
         self.media.media_type = MediaItem.MediaType.BOOK
         self.media.save(update_fields=["primary_provider", "media_type"])

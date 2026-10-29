@@ -21,6 +21,7 @@ from .models import (
     MAX_NOTES_LENGTH, MAX_PROGRESS, EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent,
     latest_day_on_earth, latest_watch_time,
 )
+from .test_support import tv_season
 from .tracking_contract import representative_seasons
 
 
@@ -115,8 +116,8 @@ class TrackingContractTests(TestCase):
 
     def test_parent_scope_names_its_own_linked_season_even_when_numbers_differ(self):
         media = MediaItem.objects.create(title="Series", media_type="tv")
-        standalone = TrackingEntry.objects.create(user=self.user, media=media)
-        parent = TrackingEntry.objects.create(user=self.user, media=media, playthrough=3, repeats=8, progress=2, total=4)
+        standalone = TrackingEntry.objects.create(user=self.user, media=MediaItem.objects.create(title="Film", media_type="movie"))
+        parent = TrackingEntry.objects.create(user=self.user, media=media, repeats=8, progress=2, total=4)
         season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=0, playthrough=2, repeats=5, progress=2, total=4)
         foreign_parent = TrackingEntry.objects.create(user=self.other, media=media)
         TrackingEntry.objects.create(user=self.other, media=media, parent_entry=foreign_parent, season_number=1)
@@ -125,7 +126,7 @@ class TrackingContractTests(TestCase):
         trackings = {item["id"]: item for item in self.client.get(f"/api/media/items/{media.id}/trackings").json()}
         # A library row and the records request give a record's scope the same way.
         self.assertEqual(trackings[parent.id]["scope"], {
-            "kind": "season_summary", "playthrough": 3, "season_number": None, "parent_id": None, "season": None, "summary": expected,
+            "kind": "season_summary", "playthrough": 1, "season_number": None, "parent_id": None, "season": None, "summary": expected,
         })
         self.assertEqual(summary[parent.id]["scope"], trackings[parent.id]["scope"])
         self.assertEqual(trackings[season.id]["scope"]["parent_id"], parent.id)
@@ -196,12 +197,39 @@ class TrackingContractTests(TestCase):
             finished_on_unknown=True,
         )
         # Today wherever it is today, and a watch timed now on a clock a little fast.
-        today_ahead = TrackingEntry.objects.create(
+        TrackingEntry.objects.create(
             user=self.user, media=media, playthrough=3, started_on=latest_day_on_earth(), finished_on=latest_day_on_earth(),
         )
+        today_ahead = tv_season(self.user, MediaItem.objects.create(title="Series", media_type="tv"), 1)
         EpisodeWatch.objects.create(entry=today_ahead, episode_number=1, watched_at=timezone.now() + timedelta(minutes=4))
         with self.assertRaises(IntegrityError), transaction.atomic():
             EpisodeWatch.objects.create(entry=today_ahead, episode_number=2, watched_at=latest_watch_time() + timedelta(minutes=1))
+
+    def test_each_kind_of_record_keeps_its_shape(self):
+        tv = MediaItem.objects.create(title="Series", media_type="tv")
+        book = TrackingEntry.objects.create(user=self.user, media=MediaItem.objects.create(title="Book", media_type="book"))
+        series = TrackingEntry.objects.create(user=self.user, media=tv)
+        season = TrackingEntry.objects.create(user=self.user, media=tv, parent_entry=series, season_number=1)
+        self.assertEqual(
+            (book.kind, series.kind, season.kind),
+            (TrackingEntry.Kind.WORK, TrackingEntry.Kind.TV_SERIES, TrackingEntry.Kind.TV_SEASON),
+        )
+        for make in (
+            # A TV work has one series record, watched again by season.
+            lambda: TrackingEntry.objects.create(user=self.user, media=tv),
+            lambda: TrackingEntry.objects.create(user=self.other, media=tv, playthrough=2),
+            # A season sits under a TV series record, never alone or under another work's record.
+            lambda: TrackingEntry.objects.create(user=self.user, media=tv, season_number=2),
+            lambda: TrackingEntry.objects.create(user=self.user, media=book.media, parent_entry=book, season_number=1),
+            # Watches are a TV season's.
+            lambda: EpisodeWatch.objects.create(entry=book, episode_number=1, watched_at_unknown=True),
+            lambda: EpisodeWatch.objects.create(entry=series, episode_number=1, watched_at_unknown=True),
+        ):
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                make()
+                # The links are checked at commit, which a test never reaches; ask for it now.
+                connection.cursor().execute("SET CONSTRAINTS ALL IMMEDIATE")
+        EpisodeWatch.objects.create(entry=season, episode_number=1, watched_at_unknown=True)
 
     def test_a_progress_change_holds_numbers_or_nothing(self):
         media = MediaItem.objects.create(title="Book", media_type="book")
@@ -237,14 +265,14 @@ class TrackingContractTests(TestCase):
 
     def test_backup_v1_v2_restore_both_legacy_counts_and_original_times_without_new_events(self):
         media = MediaItem.objects.create(title="Series", media_type="tv")
-        parent = TrackingEntry.objects.create(user=self.user, media=media, playthrough=3, repeats=8, library_category="anime")
+        parent = TrackingEntry.objects.create(user=self.user, media=media, repeats=8, library_category="anime")
         season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=0, playthrough=2, repeats=5, library_category="anime")
         original_time = timezone.now() - timedelta(days=30)
         TrackingEntry.objects.filter(pk__in=[parent.id, season.id]).update(created_at=original_time, updated_at=original_time)
         event_payload = {"field": "repeats", "from": 3, "to": 5, "playthrough": 2}
         TrackingEvent.objects.create(entry=season, kind="repeats_changed", payload=event_payload)
         document = export_user_data(self.user)
-        self.assertEqual({item["season_number"]: (item["playthrough"], item["repeats"]) for item in document["trackings"]}, {None: (3, 8), 0: (2, 5)})
+        self.assertEqual({item["season_number"]: (item["playthrough"], item["repeats"]) for item in document["trackings"]}, {None: (1, 8), 0: (2, 5)})
         for version in (1, 2):
             restored = get_user_model().objects.create_user(username=f"restored-tracking-{version}")
             backup = copy.deepcopy(document)
