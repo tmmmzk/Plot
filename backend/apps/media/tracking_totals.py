@@ -1,4 +1,5 @@
-"""Provider-derived totals. TV records attached to seasons follow their season instead."""
+"""Provider-derived totals: a work record's, and a TV series record's whole episode count. A season record keeps the
+count its season had when added."""
 
 from django.db import transaction
 
@@ -18,10 +19,7 @@ def provider_total(media: MediaItem) -> int | None:
 
 
 def _provider_total_entries(media: MediaItem):
-    entries = TrackingEntry.objects.filter(media=media, season_number__isnull=True)
-    if media.media_type == MediaItem.MediaType.TV:
-        entries = entries.filter(season_entries__isnull=True)
-    return entries
+    return TrackingEntry.objects.filter(media=media, season_number__isnull=True)
 
 
 def _set_total(entry: TrackingEntry, total: int, *, source: str) -> None:

@@ -51,7 +51,7 @@ def activity_record(entry: TrackingEntry) -> dict:
 
 
 def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
-    """Load linked seasons in one query when the caller only has parent records."""
+    """Load linked seasons in one query when the caller only has parent records: each series' season changed last."""
     parents = {
         entry.id for entry in entries
         if entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is None
@@ -60,7 +60,9 @@ def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
         return {}
     return {
         season["parent_entry_id"]: season
-        for season in TrackingEntry.objects.filter(parent_entry_id__in=parents).values("id", "parent_entry_id", "season_number", "playthrough")
+        for season in TrackingEntry.objects.filter(parent_entry_id__in=parents)
+        .order_by("updated_at", "id")
+        .values("id", "parent_entry_id", "season_number", "playthrough")
     }
 
 

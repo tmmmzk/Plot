@@ -5,7 +5,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.media.contract import catalog_auth
-from apps.media import tracking
+from apps.media import tracking, tv_records
 from apps.media.api_schemas import (
     DeleteResponseOut,
     EpisodeWatchChangeOut,
@@ -37,7 +37,7 @@ from . import router
 
 @router.post("/trackings/{entry_id}/playthroughs", response=TrackingChangeOut, auth=catalog_auth)
 def create_playthrough(request, entry_id: int, payload: TrackingCreateIn):
-    """Another playthrough after this record; a TV season record starts a new series playthrough."""
+    """Another playthrough after this record; a TV season record starts the season's next one."""
     entry = tracking.create_library_tracking(request.user, entry_id, create_input(payload))
     sync_entry_total(entry)
     return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id)
@@ -46,7 +46,7 @@ def create_playthrough(request, entry_id: int, payload: TrackingCreateIn):
 @router.post("/trackings/{entry_id}/seasons/{season_number}", response=TrackingChangeOut, auth=catalog_auth)
 def create_season_tracking(request, entry_id: int, season_number: int, payload: TrackingCreateIn):
     """A season record under this TV series record."""
-    entry = tracking.create_tv_season_tracking(request.user, entry_id, season_number, create_input(payload))
+    entry = tv_records.create_season_tracking(request.user, entry_id, season_number, create_input(payload))
     return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id)
 
 
@@ -78,7 +78,7 @@ def episode_watches(request, media_id: int, season_number: int):
     auth=catalog_auth,
 )
 def create_episode_watch(request, entry_id: int, season_number: int, payload: EpisodeWatchCreateIn):
-    entry = tracking.record_episode_watch(
+    entry = tv_records.record_episode_watch(
         request.user, entry_id, season_number,
         episode_number=payload.episode_number,
         provider_episode_id=payload.provider_episode_id,
@@ -98,7 +98,7 @@ def _watch_change(user, entry: TrackingEntry) -> dict:
 
 @router.delete("/episode-watches/{watch_id}", response=EpisodeWatchChangeOut, auth=catalog_auth)
 def delete_episode_watch(request, watch_id: int):
-    entry = tracking.delete_episode_watch(request.user, watch_id)
+    entry = tv_records.delete_episode_watch(request.user, watch_id)
     return _watch_change(request.user, entry)
 
 

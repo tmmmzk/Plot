@@ -50,12 +50,12 @@ test.describe("saving only a score keeps everything else", () => {
     expect(await newEventKinds(api, [first], before)).toEqual(["score_changed"]);
   });
 
-  test("a TV record keeps its season's status and episodes", async ({ page, api }) => {
+  test("a TV series keeps its own score apart from its season's", async ({ page, api }) => {
     await api.keepPlaythroughs(works.series, 1);
-    // Set on the parent, the values go to its season and back, as a save from the screen does.
+    // The series counts its progress from the season.
     const kept = { status: "in_progress", progress: 2 };
-    const parent = await api.resetEntry(await api.entry(works.series), { status: kept.status, progress: { value: kept.progress }, score: null });
-    const season = await api.entry(works.series, { season: 1 });
+    const season = await api.resetEntry(await api.entry(works.series, { season: 1 }), { status: kept.status, progress: { value: kept.progress }, score: null });
+    const parent = await api.resetEntry(await api.entry(works.series), { status: kept.status, score: null });
     for (const entry of [parent, season]) {
       expect({ status: entry.status, progress: entry.progress.value }).toEqual(kept);
       expect(await api.legacyRepeats(entry)).toBe(3);
@@ -71,13 +71,14 @@ test.describe("saving only a score keeps everything else", () => {
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
-    // The score is saved on the season and mirrored to its parent, so each record has it and a score
-    // change of its own, and nothing else.
-    for (const [original, saved] of [[parent, await api.entry(works.series)], [season, await api.entry(works.series, { season: 1 })]]) {
-      expect({ status: saved.status, progress: saved.progress.value, score: saved.score })
-        .toEqual({ ...kept, score: 9 });
+    // The work's dialog edits the series; its season keeps its own score and changes nothing.
+    for (const [original, saved, score, kinds] of [
+      [parent, await api.entry(works.series), 9, ["score_changed"]],
+      [season, await api.entry(works.series, { season: 1 }), null, []],
+    ] as const) {
+      expect({ status: saved.status, progress: saved.progress.value, score: saved.score }).toEqual({ ...kept, score });
       expect(await api.legacyRepeats(saved)).toBe(3);
-      expect(await newEventKinds(api, [original], before)).toEqual(["score_changed"]);
+      expect(await newEventKinds(api, [original], before)).toEqual(kinds);
     }
   });
 });
@@ -145,7 +146,7 @@ test.describe("adding a playthrough", () => {
   });
 });
 
-test("deleting a TV playthrough takes its season along and leaves the earlier one on every screen", async ({ page, api }) => {
+test("deleting a TV season playthrough leaves the series and the earlier one on every screen", async ({ page, api }) => {
   await api.keepPlaythroughs(works.deletable, 1);
   const added = await api.addSeasonPlaythrough(works.deletable, 1);
   expect(added.scope.playthrough).toBe(2);
