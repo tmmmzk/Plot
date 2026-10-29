@@ -29,7 +29,7 @@ from apps.providers.normalization import canonical_total
 def old_record(entry) -> OldRecord:
     return OldRecord(
         key=entry.id, season_number=entry.season_number, playthrough=entry.playthrough, status=entry.status,
-        parent=entry.parent_entry_id, created_at=entry.created_at,
+        parent=entry.parent_entry_id, created_at=entry.created_at, updated_at=entry.updated_at,
     )
 
 
@@ -66,8 +66,10 @@ def settle_tv_works(TrackingEntry, TrackingEvent):
         TrackingEntry.objects.filter(id__in=settled.seasons).update(parent_entry_id=series_id)
         TrackingEvent.objects.filter(entry_id__in=settled.merged).update(entry_id=series_id)
         TrackingEntry.objects.filter(id__in=settled.merged).delete()
-        if settled.added_at is not None:
-            TrackingEntry.objects.filter(id=series_id).update(created_at=settled.added_at)
+        times = {"created_at": settled.added_at, "updated_at": settled.updated_at}
+        times = {field: value for field, value in times.items() if value is not None}
+        if times:
+            TrackingEntry.objects.filter(id=series_id).update(**times)
 
 
 def merge_tv_series(apps, schema_editor):

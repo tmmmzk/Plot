@@ -370,6 +370,7 @@ def _settled_tv_works(records) -> dict[int, SettledSeries]:
         works.setdefault(media.pk, []).append(OldRecord(
             index, season_number, playthrough, str(item.get("status")), parent,
             backup_datetime(item.get("created_at"), "기록 생성 시각"),
+            backup_datetime(item.get("updated_at"), "기록 수정 시각"),
         ))
     return {media_pk: settle_tv_work(work) for media_pk, work in works.items()}
 
@@ -384,7 +385,7 @@ def _series_for_seasons(user, media: MediaItem, records, settled: SettledSeries)
     series = TrackingEntry.objects.create(
         user=user, media=media, **series_values(backup_tracking_values(season, counts_its_own_total=False)),
     )
-    _save_original_timestamps(series, created_at=settled.added_at)
+    _save_original_timestamps(series, created_at=settled.added_at, updated_at=settled.updated_at)
     return series
 
 

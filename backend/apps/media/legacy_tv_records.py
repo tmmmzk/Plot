@@ -36,6 +36,7 @@ class OldRecord:
     status: str
     parent: int | None = None
     created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,8 @@ class SettledSeries:
     seasons: tuple[int, ...]
     # When the work was added: its first series record, or its first season when it had none.
     added_at: datetime | None
+    # When a made series record was last changed: when its seasons last were. A kept one keeps its own.
+    updated_at: datetime | None
 
 
 def settle_tv_work(records: list[OldRecord]) -> SettledSeries:
@@ -69,12 +72,14 @@ def settle_tv_work(records: list[OldRecord]) -> SettledSeries:
     if kept is None and seasons:
         made_from = max(seasons, key=lambda season: (season.season_number, season.playthrough, season.key)).key
     dated = [record.created_at for record in (series or seasons) if record.created_at is not None]
+    changed = [season.updated_at for season in seasons if made_from is not None and season.updated_at is not None]
     return SettledSeries(
         kept=kept,
         made_from=made_from,
         merged=tuple(record.key for record in series if record.key != kept),
         seasons=tuple(season.key for season in seasons),
         added_at=min(dated, default=None),
+        updated_at=max(changed, default=None),
     )
 
 
