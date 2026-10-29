@@ -15,7 +15,6 @@ from apps.media.api_schemas import (
     TrackingEventOut,
     TrackingRecordOut,
 )
-from apps.media.locking import lock_episode_watch, lock_tracking_entry
 from apps.media.models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 from apps.media.serializers import (
     episode_watch_payload,
@@ -23,12 +22,6 @@ from apps.media.serializers import (
     tracking_event_payload,
     tracking_records_payload,
     work_entries,
-)
-from apps.media.tracking import (
-    ensure_episode_season_entry,
-    load_tv_season_groups,
-    normalize_watched_at,
-    sync_entry_from_episode_watches,
 )
 from apps.media.tracking_schemas import (
     ProgressAdjustmentIn,
@@ -85,50 +78,13 @@ def episode_watches(request, media_id: int, season_number: int):
     auth=catalog_auth,
 )
 def create_episode_watch(request, entry_id: int, season_number: int, payload: EpisodeWatchCreateIn):
-    parent = get_object_or_404(
-        TrackingEntry.objects.select_related("media"),
-        id=entry_id,
-        user=request.user,
-        season_number__isnull=True,
-        media__media_type=MediaItem.MediaType.TV,
+    entry = tracking.record_episode_watch(
+        request.user, entry_id, season_number,
+        episode_number=payload.episode_number,
+        provider_episode_id=payload.provider_episode_id,
+        watched_at=payload.watched_at,
     )
-    if season_number < 0 or payload.episode_number < 1:
-        raise HttpError(400, "Invalid episode number")
-    provider_episode_id = payload.provider_episode_id.strip()
-    if len(provider_episode_id) > 120:
-        raise HttpError(400, "Episode provider ID is too long")
-    # A special's watch makes the specials' own record, from the season the series lists for them.
-    groups = load_tv_season_groups(parent.media, specials=True)
-    return _create_episode_watch(request.user, entry_id, season_number, payload, provider_episode_id, groups)
-
-
-@transaction.atomic
-def _create_episode_watch(user, entry_id, season_number, payload, provider_episode_id, groups):
-    parent = lock_tracking_entry(
-        user, entry_id, season_number__isnull=True, media__media_type=MediaItem.MediaType.TV,
-    )
-    entry = ensure_episode_season_entry(parent, season_number, groups)
-    watch = (
-        EpisodeWatch.objects.select_for_update()
-        .filter(entry=entry, episode_number=payload.episode_number, watched_at_unknown=True)
-        .order_by("id")
-        .first()
-    )
-    if watch is None:
-        watch = EpisodeWatch.objects.create(
-            entry=entry,
-            episode_number=payload.episode_number,
-            provider_episode_id=provider_episode_id,
-            watched_at=normalize_watched_at(payload.watched_at),
-            watched_at_unknown=False,
-        )
-    else:
-        watch.provider_episode_id = provider_episode_id or watch.provider_episode_id
-        watch.watched_at = normalize_watched_at(payload.watched_at)
-        watch.watched_at_unknown = False
-        watch.save(update_fields=["provider_episode_id", "watched_at", "watched_at_unknown", "updated_at"])
-    sync_entry_from_episode_watches(entry, source="episode_watch", resume=True)
-    return _watch_change(user, entry)
+    return _watch_change(request.user, entry)
 
 
 def _watch_change(user, entry: TrackingEntry) -> dict:
@@ -141,12 +97,8 @@ def _watch_change(user, entry: TrackingEntry) -> dict:
 
 
 @router.delete("/episode-watches/{watch_id}", response=EpisodeWatchChangeOut, auth=catalog_auth)
-@transaction.atomic
 def delete_episode_watch(request, watch_id: int):
-    watch = lock_episode_watch(request.user, watch_id)
-    entry = watch.entry
-    watch.delete()
-    sync_entry_from_episode_watches(entry, source="episode_watch_delete", resume=False)
+    entry = tracking.delete_episode_watch(request.user, watch_id)
     return _watch_change(request.user, entry)
 
 

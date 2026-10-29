@@ -14,7 +14,8 @@ from apps.media.models import MediaItem, TrackingEntry
 from apps.media.release_providers.detail import store_detail_next_episode
 from apps.media.serializers import item_payload, library_records_payload, tracking_change_payload
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
-from apps.media.tracking import create_initial_tv_season, create_tracking_entry
+from apps.media.tracking import create_initial_tv_season
+from apps.media.tracking_rows import create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn, create_input, seed_input
 from apps.media.tracking_totals import sync_entry_total
 from apps.providers.types import ProviderSearchError
