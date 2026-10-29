@@ -735,6 +735,16 @@ class OneSeriesMigrationTests(TransactionTestCase):
         book = Media.objects.create(media_type="book", title="다시 읽은 책", slug="reread-book")
         for playthrough in (1, 2):
             Entry.objects.create(user=user, media=book, playthrough=playthrough)
+        # Rows no kind fits, which the importer of the time kept: a season number on a book, and TV seasons no series
+        # record holds, one of a work with a series record and one of a work without.
+        self.book_season_id = Entry.objects.create(user=user, media=book, season_number=1, season_title="1권").id
+        unheld = Media.objects.create(media_type="tv", title="상위 없는 시즌", slug="unheld-season")
+        self.unheld_id = Entry.objects.create(
+            user=user, media=unheld, season_number=1, status="completed", score=7, progress=6, total=6,
+        ).id
+        held = Media.objects.create(media_type="tv", title="연결이 끊긴 시즌", slug="stray-season")
+        Entry.objects.create(user=user, media=held, status="in_progress")
+        self.stray_id = Entry.objects.create(user=user, media=held, season_number=2, status="in_progress", progress=2, total=22).id
         executor = MigrationExecutor(connection)
         executor.migrate(executor.loader.graph.leaf_nodes())
 
@@ -752,5 +762,17 @@ class OneSeriesMigrationTests(TransactionTestCase):
                 self.assertEqual(sorted(series.season_entries.values_list("id", flat=True)), sorted(self.season_ids[case["slug"]]))
         self.assertEqual(
             list(TrackingEntry.objects.filter(media__media_type="book").values_list("kind", "playthrough").order_by("playthrough")),
-            [("work", 1), ("work", 2)],
+            [("work", 1), ("work", 2), ("work", 3)],
         )
+
+    def test_rows_no_kind_fits_become_ones_that_do(self):
+        book_season = TrackingEntry.objects.get(pk=self.book_season_id)
+        self.assertEqual((book_season.kind, book_season.season_number, book_season.season_title), ("work", None, ""))
+        unheld = TrackingEntry.objects.get(pk=self.unheld_id)
+        self.assertEqual(
+            (unheld.kind, unheld.parent_entry.kind, unheld.parent_entry.status, unheld.parent_entry.score),
+            ("tv_season", "tv_series", "completed", 7),
+        )
+        stray = TrackingEntry.objects.get(pk=self.stray_id)
+        self.assertEqual(stray.parent_entry.media.slug, "stray-season")
+        self.assertEqual(TrackingEntry.objects.filter(kind="tv_series", media__slug="stray-season").count(), 1)

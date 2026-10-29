@@ -4,7 +4,10 @@ from django.db.models import Count, Max
 from apps.media.media_summary import normalized_metadata
 from apps.providers.normalization import canonical_total
 
-# Every record gets its kind, and a user's TV work keeps one series record. Until #266 each new season started
+# Every record gets its kind, and a user's TV work keeps one series record. First the rows no kind fits, which the
+# importer of the time kept as they came and 0058 left when it dropped a season's link to another user's or
+# another work's record: a season number on a work without seasons is that work's next playthrough, and a TV season
+# no series record holds goes under the work's latest one, made from the season when there is none. Until #266 each new season started
 # another series record that copied the season's values, so a work could hold several. The one kept is the latest
 # that a regular season the user had started was under, as its values followed that season (0017 overwrote the
 # series' own values with the season's, so the original ones are gone); else the latest a regular season was under,
@@ -14,20 +17,42 @@ from apps.providers.normalization import canonical_total
 # cover its total, which grows with new seasons), and its total the work's episode count, so both are counted again
 # on every series record with regular seasons, which counts them from now on; its status, score, dates and notes
 # stay as they were. A series record without regular seasons, as one recorded before seasons were or with only
-# specials since, keeps its progress and total as its own until a regular season is recorded. A series record's creation that a season made rather than the user
-# is marked as the season's, as activity reads a series record's changes made by its seasons. Episode watches are
+# specials since, keeps its progress and total as its own until a regular season is recorded. A series record's
+# creation that a season made rather than the user is marked as the season's, as activity reads a series record's changes made by its seasons. Episode watches are
 # a TV season's; no code writes them elsewhere, but an edited backup could have, so any such are removed. The rules
 # are written out here as they stood then. 0067 then adds the other constraints; it runs separately because
 # PostgreSQL cannot alter a table with row changes still waiting for deferred checks in the same transaction.
 
 # The user's own additions, the oldest recorded by 0007 when it gave every record its creation.
 USER_CREATION_SOURCES = {"create", "migration"}
+SERIES_FIELDS = ("status", "progress", "total", "score", "started_on", "finished_on", "started_on_unknown", "finished_on_unknown", "notes")
+
+
+def settle_unfitting_rows(TrackingEntry):
+    for entry in TrackingEntry.objects.filter(season_number__isnull=False).exclude(media__media_type="tv").order_by("id"):
+        latest = TrackingEntry.objects.filter(
+            user_id=entry.user_id, media_id=entry.media_id, season_number__isnull=True,
+        ).aggregate(value=Max("playthrough"))["value"] or 0
+        TrackingEntry.objects.filter(pk=entry.pk).update(
+            season_number=None, season_title="", season_poster_url="", parent_entry=None, playthrough=latest + 1,
+        )
+    unheld = TrackingEntry.objects.filter(season_number__isnull=False, parent_entry__isnull=True, media__media_type="tv")
+    for season in unheld.order_by("-season_number", "-playthrough", "-id"):
+        parent = (
+            TrackingEntry.objects.filter(user_id=season.user_id, media_id=season.media_id, season_number__isnull=True)
+            .order_by("-playthrough", "-id")
+            .first()
+        ) or TrackingEntry.objects.create(
+            user_id=season.user_id, media_id=season.media_id, **{field: getattr(season, field) for field in SERIES_FIELDS},
+        )
+        TrackingEntry.objects.filter(pk=season.pk).update(parent_entry=parent.id)
 
 
 def merge_tv_series(apps, schema_editor):
     TrackingEntry = apps.get_model("media", "TrackingEntry")
     TrackingEvent = apps.get_model("media", "TrackingEvent")
     EpisodeWatch = apps.get_model("media", "EpisodeWatch")
+    settle_unfitting_rows(TrackingEntry)
     TrackingEntry.objects.filter(season_number__isnull=False).update(kind="tv_season")
     TrackingEntry.objects.filter(season_number__isnull=True, media__media_type="tv").update(kind="tv_series")
     TrackingEntry.objects.filter(kind="").update(kind="work")

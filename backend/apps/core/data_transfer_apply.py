@@ -4,7 +4,7 @@ from typing import Any, Callable
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Max, Q
 from ninja.errors import HttpError
 
 from apps.media.models import (
@@ -193,6 +193,7 @@ def import_user_data(
             raise HttpError(400, "같은 작품과 회차 기록이 중복되었습니다")
         tracking_keys.add(tracking_key)
         records.append((item, media, season_number, playthrough))
+    records = _fitting_records(user, records)
     kept_series = _kept_tv_series(records)
     # As migration 0066 keeps it: the work was added when its first series record was.
     series_added_at: dict[int, Any] = {}
@@ -241,9 +242,10 @@ def import_user_data(
             updated_at=backup_datetime(item.get("updated_at"), "기록 수정 시각"),
         )
 
+        # Watches are a TV season's; any a backup holds elsewhere go, as migration 0066 removes stored ones.
         watches = backup_list(item.get("episode_watches", []), "에피소드 기록", maximum=MAX_CHILD_RECORDS)
-        if watches and entry.kind != TrackingEntry.Kind.TV_SEASON:
-            raise HttpError(400, "에피소드 기록은 TV 시즌 기록에만 둘 수 있습니다")
+        if entry.kind != TrackingEntry.Kind.TV_SEASON:
+            watches = []
         entry.episode_watches.all().delete()
         entry.events.all().delete()
         for raw_watch in watches:
@@ -328,6 +330,24 @@ def import_user_data(
         "episode_watch_count": watch_count,
         "event_count": event_count,
     }
+
+
+def _fitting_records(user, records):
+    """The records as kinds fit them, as migration 0066 settles stored ones: the importer of the time kept a season
+    number on a work without seasons, which makes that work's next playthrough. A TV season no series record holds
+    goes under the work's series record (`_series_for_season`)."""
+    fitting = [record for record in records if record[2] is None or record[1].media_type == MediaItem.MediaType.TV]
+    used: dict[int, int] = {}
+    for item, media, season_number, playthrough in fitting:
+        if season_number is None:
+            used[media.pk] = max(playthrough, used.get(media.pk, 0))
+    for item, media, season_number, playthrough in records:
+        if season_number is None or media.media_type == MediaItem.MediaType.TV:
+            continue
+        stored = TrackingEntry.objects.filter(user=user, media=media).aggregate(value=Max("playthrough"))["value"] or 0
+        used[media.pk] = max(used.get(media.pk, 0), stored) + 1
+        fitting.append(({**item, "season_title": "", "season_poster_url": ""}, media, None, used[media.pk]))
+    return fitting
 
 
 def _kept_tv_series(records) -> dict[int, int | None]:

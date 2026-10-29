@@ -313,9 +313,28 @@ class BackupRestoreTests(SettingsApiTestCase):
                     "media_ref": case["slug"], "season_number": number, "playthrough": playthrough,
                     "parent_playthrough": parent, "status": status, "progress": progress, "total": total,
                 })
+        # Rows no kind fits, which the importer of the time kept: a season number on a book, and a TV season no series
+        # record holds.
+        media += [
+            {"ref": "book", "media_type": "book", "title": "다시 읽은 책", "slug": "reread-book"},
+            {"ref": "unheld", "media_type": "tv", "title": "상위 없는 시즌", "slug": "unheld-season"},
+        ]
+        trackings += [
+            {"media_ref": "book", "playthrough": 1, "status": "completed"},
+            {"media_ref": "book", "season_number": 1, "season_title": "1권", "playthrough": 1, "status": "in_progress"},
+            {"media_ref": "unheld", "season_number": 1, "playthrough": 1, "status": "completed", "score": 7, "progress": 6, "total": 6},
+        ]
         document = {"format": "plot-data-export", "version": 2, "preferences": {}, "media": media, "trackings": trackings}
 
         self.import_backup(self.user, document)
+
+        book = TrackingEntry.objects.filter(user=self.user, media__slug="reread-book")
+        self.assertEqual(
+            sorted(book.values_list("kind", "season_number", "playthrough", "status")),
+            [("work", None, 1, "completed"), ("work", None, 2, "in_progress")],
+        )
+        unheld = TrackingEntry.objects.get(user=self.user, media__slug="unheld-season", kind=TrackingEntry.Kind.TV_SEASON)
+        self.assertEqual((unheld.parent_entry.status, unheld.parent_entry.score), ("completed", 7))
 
         for case in OLD_TV_CASES:
             with self.subTest(case=case["slug"]):
