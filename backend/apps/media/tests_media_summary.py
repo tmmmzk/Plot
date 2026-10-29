@@ -400,7 +400,8 @@ class MediaSummaryQueryTests(TestCase):
             title="시리즈 - Series", original_title="Series", media_type="movie", primary_provider="tmdb",
             poster_url="https://image.tmdb.org/t/p/w780/series.jpg",
         )
-        parent = TrackingEntry.objects.create(user=self.user, media=media, total=12)
+        # Recorded as the TV series it becomes below, so its season can be linked to it.
+        parent = TrackingEntry.objects.create(user=self.user, media=media, total=12, kind=TrackingEntry.Kind.TV_SERIES)
         media_list = MediaList.objects.create(user=self.user, title="Watchlist")
         MediaListItem.objects.create(media_list=media_list, media=media, position=0)
         before, movie_queries = self.captured_get(f"/api/media/lists/{media_list.id}")

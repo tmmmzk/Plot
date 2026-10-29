@@ -4,7 +4,7 @@ from typing import Any, Callable
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Q
 from ninja.errors import HttpError
 
 from apps.media.models import (
@@ -12,6 +12,7 @@ from apps.media.models import (
     TrackingEntry, TrackingEvent, next_media_slug,
 )
 from apps.media.smart_lists import set_list_kind
+from apps.media.tv_records import USER_CREATION_SOURCES, restore_series_counts, series_entry
 from apps.providers.search_sources import validate_search_sources
 
 from .data_transfer_validation import (
@@ -179,7 +180,7 @@ def import_user_data(
     watch_count = 0
     event_count = 0
     tracking_keys: set[tuple[int, int | None, int]] = set()
-    pending_parent_links: list[tuple[int, int, int]] = []
+    records = []
     for raw_tracking in tracking_data:
         item = backup_mapping(raw_tracking, "기록")
         media_ref = backup_string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
@@ -191,37 +192,58 @@ def import_user_data(
         if tracking_key in tracking_keys:
             raise HttpError(400, "같은 작품과 회차 기록이 중복되었습니다")
         tracking_keys.add(tracking_key)
-        values = backup_tracking_values(item)
+        records.append((item, media, season_number, playthrough))
+    kept_series = _kept_tv_series(records)
+    # As migration 0066 keeps it: the work was added when its first series record was.
+    series_added_at: dict[int, Any] = {}
+    for item, media, season_number, playthrough in records:
+        added_at = backup_datetime(item.get("created_at"), "기록 생성 시각")
+        if media.media_type == MediaItem.MediaType.TV and season_number is None and added_at is not None:
+            series_added_at[media.pk] = min(added_at, series_added_at.get(media.pk, added_at))
 
-        entry = TrackingEntry.objects.filter(
-            user=user,
-            media=media,
-            season_number=season_number,
-            playthrough=playthrough,
-        ).first() or TrackingEntry(user=user, media=media, season_number=season_number, playthrough=playthrough)
-        entry.parent_entry = None
+    series_by_media: dict[int, TrackingEntry] = {}
+    folded_events: dict[int, list] = {}
+    # A season is saved under its series, so the series records come first.
+    for item, media, season_number, playthrough in sorted(records, key=lambda record: record[2] is not None):
+        is_tv = media.media_type == MediaItem.MediaType.TV
+        values = backup_tracking_values(item, counts_its_own_total=not (is_tv and season_number is None))
+        events = backup_list(item.get("events", []), "활동 기록", maximum=MAX_CHILD_RECORDS)
+        if is_tv and season_number is None and playthrough != kept_series[media.pk]:
+            folded_events.setdefault(media.pk, []).extend(events)
+            continue
+        if is_tv and season_number is None:
+            entry = series_entry(user, media) or TrackingEntry(user=user, media=media)
+        else:
+            entry = TrackingEntry.objects.filter(
+                user=user,
+                media=media,
+                season_number=season_number,
+                playthrough=playthrough,
+            ).first() or TrackingEntry(user=user, media=media, season_number=season_number, playthrough=playthrough)
         for field, value in values.items():
             setattr(entry, field, value)
+        if is_tv and season_number is not None:
+            entry.parent_entry = series_by_media.get(media.pk) or _series_for_season(user, media, values)
+            series_by_media[media.pk] = entry.parent_entry
         try:
             entry.full_clean(validate_unique=False, validate_constraints=False)
         except ValidationError as exc:
             raise HttpError(400, "기록 데이터가 올바르지 않습니다") from exc
         entry.save()
-        if media.media_type == MediaItem.MediaType.TV and season_number is not None:
-            parent_playthrough = backup_integer(
-                item.get("parent_playthrough") or playthrough,
-                "상위 기록 회차",
-                minimum=1,
-            )
-            pending_parent_links.append((entry.pk, media.pk, parent_playthrough))
+        if is_tv and season_number is None:
+            series_by_media[media.pk] = entry
         _save_original_timestamps(
             entry,
-            created_at=backup_datetime(item.get("created_at"), "기록 생성 시각"),
+            created_at=(
+                series_added_at.get(media.pk) if entry.kind == TrackingEntry.Kind.TV_SERIES
+                else backup_datetime(item.get("created_at"), "기록 생성 시각")
+            ),
             updated_at=backup_datetime(item.get("updated_at"), "기록 수정 시각"),
         )
 
         watches = backup_list(item.get("episode_watches", []), "에피소드 기록", maximum=MAX_CHILD_RECORDS)
-        events = backup_list(item.get("events", []), "활동 기록", maximum=MAX_CHILD_RECORDS)
+        if watches and entry.kind != TrackingEntry.Kind.TV_SEASON:
+            raise HttpError(400, "에피소드 기록은 TV 시즌 기록에만 둘 수 있습니다")
         entry.episode_watches.all().delete()
         entry.events.all().delete()
         for raw_watch in watches:
@@ -243,93 +265,11 @@ def import_user_data(
                 updated_at=backup_datetime(watch.get("updated_at"), "시청 기록 수정 시각"),
             )
             watch_count += 1
-        for raw_event in events:
-            kind, event_payload = backup_event(raw_event)
-            tracking_event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=event_payload)
-            occurred_at = backup_datetime(raw_event.get("occurred_at"), "활동 시각")
-            if occurred_at is not None:
-                TrackingEvent.objects.filter(pk=tracking_event.pk).update(occurred_at=occurred_at)
-            event_count += 1
+        event_count += _restore_events(entry, events, season_made=entry.kind == TrackingEntry.Kind.TV_SERIES)
 
-    claimed_parent_ids: set[int] = set()
-    next_parent_playthroughs: dict[int, int] = {}
-    for entry_id, media_id, parent_playthrough in pending_parent_links:
-        entry = TrackingEntry.objects.select_related("media").get(pk=entry_id)
-        parent = TrackingEntry.objects.filter(
-            user=user,
-            media_id=media_id,
-            season_number__isnull=True,
-            playthrough=parent_playthrough,
-        ).first()
-        if (
-            parent is None
-            or parent.id in claimed_parent_ids
-            or parent.season_entries.exists()
-        ):
-            parent = (
-                TrackingEntry.objects.filter(
-                    user=user,
-                    media_id=media_id,
-                    season_number__isnull=True,
-                    season_entries__isnull=True,
-                )
-                .exclude(id__in=claimed_parent_ids)
-                .order_by("playthrough", "id")
-                .first()
-            )
-        if parent is None:
-            if media_id not in next_parent_playthroughs:
-                next_parent_playthroughs[media_id] = (
-                    TrackingEntry.objects.filter(
-                        user=user,
-                        media_id=media_id,
-                        season_number__isnull=True,
-                    ).aggregate(value=Max("playthrough"))["value"]
-                    or 0
-                )
-            next_parent_playthroughs[media_id] += 1
-            parent = TrackingEntry.objects.create(
-                user=user,
-                media_id=media_id,
-                playthrough=next_parent_playthroughs[media_id],
-                status=entry.status,
-                progress=entry.progress,
-                total=entry.total,
-                score=entry.score,
-                repeats=entry.repeats,
-                started_on=entry.started_on,
-                finished_on=entry.finished_on,
-                started_on_unknown=entry.started_on_unknown,
-                finished_on_unknown=entry.finished_on_unknown,
-                notes=entry.notes,
-            )
-        else:
-            parent.status = entry.status
-            parent.progress = entry.progress
-            parent.total = entry.total
-            parent.score = entry.score
-            parent.started_on = entry.started_on
-            parent.finished_on = entry.finished_on
-            parent.started_on_unknown = entry.started_on_unknown
-            parent.finished_on_unknown = entry.finished_on_unknown
-            parent.notes = entry.notes
-            parent.save(
-                update_fields=[
-                    "status",
-                    "progress",
-                    "total",
-                    "score",
-                    "started_on",
-                    "finished_on",
-                    "started_on_unknown",
-                    "finished_on_unknown",
-                    "notes",
-                ]
-            )
-        entry.parent_entry = parent
-        # Restoring a relationship is not a new user edit; keep the backup's timestamps.
-        entry.save(update_fields=["parent_entry"])
-        claimed_parent_ids.add(parent.id)
+    for media_id, series in series_by_media.items():
+        event_count += _restore_events(series, folded_events.get(media_id, []), season_made=True)
+        restore_series_counts(series)
 
     for raw_list in media_list_data:
         item = backup_mapping(raw_list, "리스트")
@@ -388,3 +328,54 @@ def import_user_data(
         "episode_watch_count": watch_count,
         "event_count": event_count,
     }
+
+
+def _kept_tv_series(records) -> dict[int, int | None]:
+    """The series playthrough each TV work keeps. A backup made before a work kept one series record may hold
+    several, each above one season; as migration 0066 does, the latest one a regular season the user started was
+    under is kept, else the latest a regular season was under, else the latest."""
+    series: dict[int, list[int]] = {}
+    with_regular: dict[int, set[int]] = {}
+    with_started: dict[int, set[int]] = {}
+    for item, media, season_number, playthrough in records:
+        if media.media_type != MediaItem.MediaType.TV:
+            continue
+        if season_number is None:
+            series.setdefault(media.pk, []).append(playthrough)
+        elif season_number >= 1:
+            parent = backup_integer(item.get("parent_playthrough") or playthrough, "상위 기록 회차", minimum=1)
+            with_regular.setdefault(media.pk, set()).add(parent)
+            if item.get("status") != TrackingEntry.Status.PLANNED:
+                with_started.setdefault(media.pk, set()).add(parent)
+    kept: dict[int, int | None] = {}
+    for item, media, season_number, playthrough in records:
+        playthroughs = series.get(media.pk, [])
+        started = [value for value in playthroughs if value in with_started.get(media.pk, set())]
+        regular = [value for value in playthroughs if value in with_regular.get(media.pk, set())]
+        kept[media.pk] = max(started or regular or playthroughs, default=None)
+    return kept
+
+
+def _series_for_season(user, media: MediaItem, values: dict[str, Any]) -> TrackingEntry:
+    """A season whose backup holds no series record goes under the work's series record, made from the season's
+    values as the series records of the time followed their season."""
+    series = series_entry(user, media)
+    if series is not None:
+        return series
+    fields = ("status", "progress", "total", "score", "started_on", "finished_on", "started_on_unknown", "finished_on_unknown", "notes")
+    return TrackingEntry.objects.create(user=user, media=media, **{field: values[field] for field in fields if field in values})
+
+
+def _restore_events(entry: TrackingEntry, events: list, *, season_made: bool = False) -> int:
+    """A record's events with their times. On a TV series record, a creation the user did not make was a season's,
+    as when each season started a series record, so it is marked as the season's like the changes it copied."""
+    for raw_event in events:
+        kind, event_payload = backup_event(raw_event)
+        source = str(event_payload.get("source") or "")
+        if season_made and kind == "created" and source not in USER_CREATION_SOURCES and not source.startswith("season_"):
+            event_payload = {**event_payload, "source": f"season_{source}"}
+        tracking_event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=event_payload)
+        occurred_at = backup_datetime(raw_event.get("occurred_at"), "활동 시각")
+        if occurred_at is not None:
+            TrackingEvent.objects.filter(pk=tracking_event.pk).update(occurred_at=occurred_at)
+    return len(events)

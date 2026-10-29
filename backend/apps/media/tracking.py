@@ -19,7 +19,7 @@ from .episode_watches import (
     sync_entry_from_episode_watches,
 )
 from .locking import lock_tracking_entry
-from .models import MediaItem, TrackingEntry
+from .models import TrackingEntry
 from .tracking_events import record_change_events, tracking_snapshot
 from .tracking_rows import create_tracking_entry
 from .tracking_schemas import (
@@ -43,7 +43,7 @@ def create_library_tracking(user, entry_id: int, payload: TrackingEntryCreateIn)
     source_entry = lock_tracking_entry(user, entry_id)
     if tv_records.is_tv_series(source_entry):
         raise HttpError(400, "TV 시청 기록은 시즌을 선택해서 추가해 주세요")
-    if source_entry.media.media_type == MediaItem.MediaType.TV:
+    if source_entry.kind == TrackingEntry.Kind.TV_SEASON:
         return tv_records.create_season_playthrough(source_entry, payload)
     return create_tracking_entry(user, source_entry.media, payload)
 
@@ -56,7 +56,7 @@ def adjust_library_progress(user, entry_id: int, payload: ProgressAdjustmentIn):
         id=entry_id,
         user=user,
     )
-    if current.media.media_type == MediaItem.MediaType.TV:
+    if current.kind != TrackingEntry.Kind.WORK:
         tv_records.load_tv_season_groups(current.media)
     with transaction.atomic():
         return _adjust_library_progress(user, entry_id, payload)
@@ -65,7 +65,7 @@ def adjust_library_progress(user, entry_id: int, payload: ProgressAdjustmentIn):
 def _adjust_library_progress(user, entry_id: int, payload: ProgressAdjustmentIn):
     entry = lock_tracking_entry(user, entry_id)
     target = entry
-    if tv_records.is_tv_series(entry):
+    if tv_records.is_tv_series(entry) and tv_records.counts_seasons(entry):
         # A series' progress is its seasons'; the control moves the season being watched.
         target = tv_records.progress_target(entry, payload.delta)
         if target is None:
@@ -73,7 +73,7 @@ def _adjust_library_progress(user, entry_id: int, payload: ProgressAdjustmentIn)
 
     before = tracking_snapshot(target)
     next_progress = normalize_progress(target.progress + payload.delta, target.total)
-    if target.status == TrackingEntry.Status.COMPLETED and target.total is not None:
+    if target.status == TrackingEntry.Status.COMPLETED and target.total is not None and target.counts_its_own_total:
         next_progress = target.total
     if next_progress != target.progress:
         target.progress = next_progress
@@ -90,7 +90,7 @@ def _adjust_library_progress(user, entry_id: int, payload: ProgressAdjustmentIn)
                 }
             },
         )
-        if target.media.media_type == MediaItem.MediaType.TV:
+        if target.kind == TrackingEntry.Kind.TV_SEASON:
             sync_entry_from_episode_watches(target, source="progress_adjustment", resume=True)
             tv_records.after_entry_change(target, before, source="progress_adjustment")
     if target is not entry:
@@ -105,7 +105,7 @@ def update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
         user=user,
     )
     # The seasons the series follows, read before the transaction: a status or progress change can complete it.
-    if current.media.media_type == MediaItem.MediaType.TV and (
+    if current.kind != TrackingEntry.Kind.WORK and (
         payload.status is not None and payload.status != current.status
         or payload.progress is not None and payload.progress != float(current.progress)
     ):
@@ -121,7 +121,7 @@ def _update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
     for field in ("progress", "started_on_unknown", "finished_on_unknown", "notes"):
         if field in payload_data and payload_data[field] is None:
             raise HttpError(400, f"{field} cannot be null")
-    if tv_records.is_tv_series(entry):
+    if tv_records.is_tv_series(entry) and tv_records.counts_seasons(entry):
         # Counted from the seasons and the provider.
         payload_data.pop("progress", None)
         payload_data.pop("total", None)
@@ -159,7 +159,7 @@ def _update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
     if "progress" in payload_data and payload_data.get("status") != TrackingEntry.Status.COMPLETED:
         requested_progress = normalize_progress(payload_data["progress"], entry.total)
         reconcile_episode_watches_with_progress(entry, before["progress"], requested_progress)
-        if entry.media.media_type == MediaItem.MediaType.TV:
+        if entry.kind == TrackingEntry.Kind.TV_SEASON:
             sync_entry_from_episode_watches(entry, source="progress_patch", resume=False)
     fill_completed_episode_watches(entry)
     synced_season_count = tv_records.after_entry_change(entry, before, source="patch")
@@ -170,7 +170,7 @@ def _update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
 @transaction.atomic
 def delete_library_item(user, entry_id: int):
     entry = lock_tracking_entry(user, entry_id)
-    if entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is not None:
+    if entry.kind == TrackingEntry.Kind.TV_SEASON:
         return tv_records.delete_season(entry)
     deleted_ids = [entry.id, *entry.season_entries.values_list("id", flat=True)]
     entry.delete()

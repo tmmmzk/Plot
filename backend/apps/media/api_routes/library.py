@@ -14,7 +14,7 @@ from apps.media.models import MediaItem, TrackingEntry
 from apps.media.release_providers.detail import store_detail_next_episode
 from apps.media.serializers import item_payload, library_records_payload, tracking_change_payload
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
-from apps.media.tv_records import create_first_season, latest_series_entry
+from apps.media.tv_records import create_first_season, series_entry
 from apps.media.tracking_rows import create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn, create_input, seed_input
 from apps.media.tracking_totals import sync_entry_total
@@ -66,7 +66,7 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
                 raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
             store_structure_snapshot(media, initial_tv_structure)
         is_tv = media.media_type == MediaItem.MediaType.TV
-        if is_tv and latest_series_entry(request.user, media) is not None:
+        if is_tv and series_entry(request.user, media) is not None:
             # A TV work keeps one series record; watching it again goes by season.
             raise HttpError(409, "이미 라이브러리에 있는 작품입니다")
         entry = create_tracking_entry(request.user, media, record)

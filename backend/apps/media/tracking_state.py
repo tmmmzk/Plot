@@ -107,7 +107,7 @@ def apply_status_invariants(entry: TrackingEntry, previous_status: str | None, p
             and not entry.finished_on_unknown
         ):
             entry.finished_on = timezone.localdate()
-    if entry.status == TrackingEntry.Status.COMPLETED and entry.total is not None:
+    if entry.status == TrackingEntry.Status.COMPLETED and entry.total is not None and entry.counts_its_own_total:
         entry.progress = entry.total
     entry.progress = normalize_progress(entry.progress, entry.total)
     validate_date_range(entry.started_on, entry.finished_on)

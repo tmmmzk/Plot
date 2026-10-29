@@ -166,8 +166,9 @@ def backup_tracking_key(item: dict[str, Any]) -> tuple[int | None, int]:
     return season_number, playthrough
 
 
-def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
-    """Tracking fields of a backup record, held to the rules the app applies when saving.
+def backup_tracking_values(item: dict[str, Any], *, counts_its_own_total: bool = True) -> dict[str, Any]:
+    """Tracking fields of a backup record, held to the rules the app applies when saving; a TV series record
+    (`counts_its_own_total` false) may be finished short of its total.
 
     Values the app rejects (score range, date order, total, notes length) are rejected; values it
     quietly adjusts (completed progress, progress beyond the total, score precision, a date marked
@@ -183,7 +184,7 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
     # Kept only as data: nothing reads it any more, so any count the database holds restores.
     repeats = backup_integer(item.get("repeats", 1), "반복 횟수", minimum=0)
     progress = backup_decimal(item.get("progress", 0), "진행도")
-    if status == TrackingEntry.Status.COMPLETED and total is not None:
+    if status == TrackingEntry.Status.COMPLETED and total is not None and counts_its_own_total:
         # Same as apply_status_invariants: a completed record has covered its whole total.
         progress = Decimal(total)
     started_on_unknown = backup_boolean(item.get("started_on_unknown", False), "시작 날짜 상태")

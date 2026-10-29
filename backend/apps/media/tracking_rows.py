@@ -74,6 +74,7 @@ def create_tracking_entry(
         finished_on_unknown=finished_on_unknown,
         notes=normalize_notes(payload.notes),
     )
+    entry.assign_kind()
     apply_status_invariants(entry, None, get_user_preferences(user))
     entry.save(force_insert=True)
     record_created_event(entry, source=source)

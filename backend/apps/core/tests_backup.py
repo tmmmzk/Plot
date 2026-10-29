@@ -13,6 +13,7 @@ from ninja.errors import HttpError
 
 from apps.media.models import EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
 from apps.media.tv_records import create_season_tracking
+from apps.media.test_support import OLD_TV_CASES, kept_values, stored_details
 from apps.media.tracking_schemas import TrackingEntryCreateIn
 
 from .data_transfer import export_user_data, import_user_data
@@ -291,6 +292,36 @@ class BackupRestoreTests(SettingsApiTestCase):
     def test_a_restored_unknown_date_holds_no_date_and_skips_the_order_check(self):
         restored = self.restored(started_on="2026-09-28", started_on_unknown=True, finished_on="2026-09-01", finished_on_unknown=False)
         self.assertEqual((restored.started_on, restored.started_on_unknown, restored.finished_on), (None, True, date(2026, 9, 1)))
+
+    def test_a_backup_from_before_one_series_record_restores_as_the_migration_merges(self):
+        # The same records 0066 merges (OLD_TV_CASES), as a backup of the time holds them.
+        media, trackings = [], []
+        for case in OLD_TV_CASES:
+            media.append({
+                "ref": case["slug"], "media_type": "tv", "title": case["slug"], "slug": case["slug"],
+                "primary_provider": "tmdb", "primary_provider_id": case["slug"], "metadata": stored_details(case["episodes"]),
+            })
+            for playthrough, status, score, progress, total, days, source in case["series"]:
+                trackings.append({
+                    "media_ref": case["slug"], "playthrough": playthrough, "status": status, "score": score,
+                    "progress": progress, "total": total,
+                    "created_at": (timezone.now() - timedelta(days=days, hours=1)).isoformat(),
+                    "events": [{"kind": "created", "payload": {"from": None, "to": {}, "source": source}}],
+                })
+            for parent, number, playthrough, status, progress, total in case["seasons"]:
+                trackings.append({
+                    "media_ref": case["slug"], "season_number": number, "playthrough": playthrough,
+                    "parent_playthrough": parent, "status": status, "progress": progress, "total": total,
+                })
+        document = {"format": "plot-data-export", "version": 2, "preferences": {}, "media": media, "trackings": trackings}
+
+        self.import_backup(self.user, document)
+
+        for case in OLD_TV_CASES:
+            with self.subTest(case=case["slug"]):
+                series = TrackingEntry.objects.get(user=self.user, kind=TrackingEntry.Kind.TV_SERIES, media__slug=case["slug"])
+                self.assertEqual(kept_values(series), case["kept"])
+                self.assertEqual(series.season_entries.count(), len(case["seasons"]))
 
     def test_tv_specials_created_in_the_app_survive_a_backup_round_trip(self):
         media = MediaItem.objects.create(

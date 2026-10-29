@@ -3,6 +3,10 @@
 from datetime import date, timedelta
 from unittest.mock import patch
 
+from django.conf import settings
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
 from django.utils import timezone
 from plot.test_client import CatalogClient as Client
 
@@ -13,7 +17,7 @@ from apps.providers.types import ProviderSearchError
 from .episode_watches import fill_completed_episode_watches
 from .models import MediaItem, MediaStructureSnapshot, TrackingEntry
 from .structures import store_structure_snapshot, structure_revision
-from .test_support import MediaApiTestCase
+from .test_support import OLD_TV_CASES, MediaApiTestCase, kept_values, stored_details
 
 
 def season(number, item_count, released="2020-01-01", **fields):
@@ -95,8 +99,9 @@ class SeasonRecordApiTests(TvApiTestCase):
         parent.refresh_from_db()
         self.assertEqual(parent.playthrough, 1)
         self.assertEqual(TrackingEntry.objects.filter(user=self.user, media=parent.media, season_number__isnull=True).count(), 1)
-        # Season 2 is the only released season the provider lists, so completing it again completes the series.
-        self.assertEqual((parent.status, float(parent.progress)), ("completed", 18))
+        # Season 2 is the only released season the provider lists, so completing it again completes the series; its
+        # progress is still each season's furthest playthrough, season 1's eight and season 2's eight.
+        self.assertEqual((parent.status, float(parent.progress)), ("completed", 16))
 
     def test_deleting_a_season_keeps_the_series_and_its_other_seasons(self, fetch_structure):
         parent, created = self.start_season_two(fetch_structure)
@@ -109,6 +114,20 @@ class SeasonRecordApiTests(TvApiTestCase):
         parent.refresh_from_db()
         self.assertEqual(float(parent.progress), 8)
 
+    def test_a_series_without_seasons_keeps_the_progress_the_user_gave_it(self, _fetch_structure):
+        tv = MediaItem.objects.create(media_type="tv", title="Seasonless TV")
+        series = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", progress=3, total=10)
+
+        for request, progress in (
+            (lambda: self.patch_entry({"score": 8, "notes": "메모"}, series), 3),
+            (lambda: self.post_json(f"/api/media/trackings/{series.id}/progress", {"delta": 1}), 4),
+            (lambda: self.patch_entry({"progress": {"value": 7}}, series), 7),
+        ):
+            self.assertEqual(request().status_code, 200)
+            series.refresh_from_db()
+            self.assertEqual(float(series.progress), progress)
+        self.assertFalse(series.season_entries.exists())
+
     def test_a_series_record_cannot_be_replayed_without_choosing_a_season(self, _fetch_structure):
         tv = MediaItem.objects.create(media_type="tv", title="Season Required TV")
         parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
@@ -118,33 +137,38 @@ class SeasonRecordApiTests(TvApiTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(TrackingEntry.objects.filter(user=self.user, media=tv, season_number__isnull=True).count(), 1)
 
-    def test_deleting_a_series_playthrough_deletes_only_its_own_seasons(self, _fetch_structure):
-        tv = MediaItem.objects.create(media_type="tv", title="Delete Parent Playthrough TV")
-        parent_one = TrackingEntry.objects.create(user=self.user, media=tv, playthrough=1)
-        parent_two = TrackingEntry.objects.create(user=self.user, media=tv, playthrough=2)
-        season_one = TrackingEntry.objects.create(user=self.user, media=tv, parent_entry=parent_one, season_number=1, playthrough=1)
-        season_two = TrackingEntry.objects.create(user=self.user, media=tv, parent_entry=parent_two, season_number=1, playthrough=2)
+    def test_deleting_the_last_season_leaves_the_series_nothing_watched(self, _fetch_structure):
+        tv = MediaItem.objects.create(media_type="tv", title="Last Season TV")
+        series = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", progress=3, total=8)
+        season = self.make_season(series, 1, status="in_progress", progress=3, total=8)
 
-        response = self.client.delete(f"/api/media/trackings/{parent_two.id}", HTTP_X_CSRFTOKEN=self.csrf)
+        response = self.client.delete(f"/api/media/trackings/{season.id}", HTTP_X_CSRFTOKEN=self.csrf)
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(TrackingEntry.objects.filter(id=parent_one.id).exists())
-        self.assertTrue(TrackingEntry.objects.filter(id=season_one.id).exists())
-        self.assertFalse(TrackingEntry.objects.filter(id=parent_two.id).exists())
-        self.assertFalse(TrackingEntry.objects.filter(id=season_two.id).exists())
+        series.refresh_from_db()
+        self.assertEqual(float(series.progress), 0)
+
+    def test_deleting_the_series_deletes_its_seasons(self, _fetch_structure):
+        tv = MediaItem.objects.create(media_type="tv", title="Delete Series TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv)
+        seasons = [self.make_season(parent, 1), self.make_season(parent, 1, playthrough=2), self.make_season(parent, 2)]
+
+        response = self.client.delete(f"/api/media/trackings/{parent.id}", HTTP_X_CSRFTOKEN=self.csrf)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(TrackingEntry.objects.filter(id__in=[parent.id, *(season.id for season in seasons)]).exists())
 
     def test_a_season_keeps_its_own_last_score_apart_from_the_series(self, _fetch_structure):
         tv = MediaItem.objects.create(media_type="tv", title="Season Score TV")
-        parent_one = TrackingEntry.objects.create(user=self.user, media=tv, playthrough=1, score=9)
-        parent_two = TrackingEntry.objects.create(user=self.user, media=tv, playthrough=2)
-        TrackingEntry.objects.create(user=self.user, media=tv, parent_entry=parent_one, season_number=1, playthrough=1, score=7)
-        TrackingEntry.objects.create(user=self.user, media=tv, parent_entry=parent_two, season_number=1, playthrough=2)
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, score=9)
+        self.make_season(parent, 1, score=7)
+        self.make_season(parent, 1, playthrough=2)
 
         records = self.client.get(f"/api/media/items/{tv.id}/trackings").json()
 
         self.assertEqual(
             sorted((record["scope"]["season_number"] or 0, record["scope"]["playthrough"], record["last_score"]) for record in records),
-            [(0, 1, 9.0), (0, 2, 9.0), (1, 1, 7.0), (1, 2, 7.0)],
+            [(0, 1, 9.0), (1, 1, 7.0), (1, 2, 7.0)],
         )
 
     def test_notes_and_score_do_not_load_the_provider_structure(self, fetch_structure):
@@ -286,28 +310,6 @@ class SeriesStatusApiTests(TvApiTestCase):
         parent.refresh_from_db()
         return response
 
-    def test_an_older_series_record_sends_its_changes_to_the_latest(self, fetch_structure):
-        """Works recorded before a series kept one record per work may have several; a request naming an older one
-        still goes to the latest."""
-        older, _season_one = self.three_seasons(fetch_structure, "completed")
-        latest = TrackingEntry.objects.create(user=self.user, media=older.media, playthrough=2, status="in_progress", total=26)
-        preferences = get_user_preferences(self.user)
-        preferences.complete_all_tv_seasons = True
-        preferences.save(update_fields=["complete_all_tv_seasons"])
-
-        self.assertEqual(self.post_json(f"/api/media/trackings/{older.id}/seasons/0", {"status": "planned"}).status_code, 200)
-        self.watch(older, 2, 1)
-        TrackingEntry.objects.filter(pk=older.pk).update(status="paused", progress=8)
-        self.assertEqual(self.patch_entry({"status": "completed"}, older).status_code, 200)
-
-        self.assertEqual(
-            set(TrackingEntry.objects.filter(media=older.media, season_number__in=[0, 2]).values_list("parent_entry", flat=True)),
-            {latest.id},
-        )
-        latest.refresh_from_db()
-        self.assertEqual((latest.status, float(latest.progress)), ("in_progress", 16))
-        self.assertEqual(TrackingEntry.objects.get(media=older.media, season_number=2).status, "completed")
-
     def test_a_status_set_on_the_series_stays_there(self, fetch_structure):
         parent, season_one = self.three_seasons(fetch_structure)
         for status in ("in_progress", "paused", "completed"):
@@ -361,7 +363,8 @@ class SeriesStatusApiTests(TvApiTestCase):
 
         self.watch(parent, 2, 8)
 
-        self.assertEqual((parent.status, float(parent.progress), parent.finished_on), ("completed", 26, date(2026, 7, 12)))
+        # Finished with season 3 still to come, so short of the whole.
+        self.assertEqual((parent.status, float(parent.progress), parent.finished_on), ("completed", 16, date(2026, 7, 12)))
 
     def test_seasons_stored_for_older_details_complete_nothing(self, fetch_structure):
         parent, _season_one = self.three_seasons(fetch_structure, "in_progress")
@@ -381,7 +384,8 @@ class SeriesStatusApiTests(TvApiTestCase):
 
         response = self.watch(parent, 0, 1)
 
-        self.assertEqual((parent.status, float(parent.progress), parent.score), ("completed", 26, 9))
+        # Season 1's eight episodes; the special counts toward none of the series' progress.
+        self.assertEqual((parent.status, float(parent.progress), parent.score), ("completed", 8, 9))
         self.assertEqual(TrackingEntry.objects.filter(user=self.user, media=parent.media, season_number__isnull=True).count(), 1)
         self.assertEqual(self.record(response, parent.id)["status"], "completed")
 
@@ -650,3 +654,62 @@ class SeasonTitleTests(TvApiTestCase):
 
         record.refresh_from_db()
         self.assertEqual(record.season_title, "Season 1")
+
+
+class OneSeriesMigrationTests(TransactionTestCase):
+    """0066 merges the series records each season used to start into one per user and work (OLD_TV_CASES)."""
+
+    migrate_from = ("media", "0065_drop_one_season_per_series")
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        old = executor.loader.project_state([self.migrate_from]).apps
+        Entry = old.get_model("media", "TrackingEntry")
+        Event = old.get_model("media", "TrackingEvent")
+        Media = old.get_model("media", "MediaItem")
+        user = old.get_model(*settings.AUTH_USER_MODEL.split(".")).objects.create(username="merged-series")
+        self.season_ids = {}
+        for case in OLD_TV_CASES:
+            tv = Media.objects.create(
+                media_type="tv", title=case["slug"], slug=case["slug"], primary_provider="tmdb",
+                primary_provider_id=case["slug"], metadata=stored_details(case["episodes"]),
+            )
+            series = {}
+            for playthrough, status, score, progress, total, days, source in case["series"]:
+                entry = Entry.objects.create(
+                    user=user, media=tv, playthrough=playthrough, status=status, score=score, progress=progress, total=total,
+                )
+                Entry.objects.filter(pk=entry.pk).update(created_at=timezone.now() - timedelta(days=days, hours=1))
+                Event.objects.create(entry=entry, kind="created", payload={"from": None, "to": {}, "source": source})
+                series[playthrough] = entry
+            self.season_ids[case["slug"]] = [
+                Entry.objects.create(
+                    user=user, media=tv, parent_entry=series[parent], season_number=number, playthrough=playthrough,
+                    status=status, progress=progress, total=total,
+                ).id
+                for parent, number, playthrough, status, progress, total in case["seasons"]
+            ]
+        book = Media.objects.create(media_type="book", title="다시 읽은 책", slug="reread-book")
+        for playthrough in (1, 2):
+            Entry.objects.create(user=user, media=book, playthrough=playthrough)
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_each_work_keeps_one_series_record_with_all_its_seasons(self):
+        for case in OLD_TV_CASES:
+            with self.subTest(case=case["slug"]):
+                series = TrackingEntry.objects.get(kind=TrackingEntry.Kind.TV_SERIES, media__slug=case["slug"])
+                self.assertEqual(kept_values(series), case["kept"])
+                self.assertEqual(series.playthrough, 1)
+                self.assertEqual(sorted(series.season_entries.values_list("id", flat=True)), sorted(self.season_ids[case["slug"]]))
+        self.assertEqual(
+            list(TrackingEntry.objects.filter(media__media_type="book").values_list("kind", "playthrough").order_by("playthrough")),
+            [("work", 1), ("work", 2)],
+        )

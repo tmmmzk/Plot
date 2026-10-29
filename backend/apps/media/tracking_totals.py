@@ -1,5 +1,6 @@
 """Provider-derived totals: a work record's, and a TV series record's whole episode count. A season record keeps the
-count its season had when added."""
+count its season had when added. A TV series' progress stays its seasons' (or, without seasons, the user's) when
+its total changes, finished or not."""
 
 from django.db import transaction
 
@@ -26,7 +27,7 @@ def _set_total(entry: TrackingEntry, total: int, *, source: str) -> None:
     before = tracking_snapshot(entry)
     entry.total = total
     entry.progress = (
-        total if entry.status == TrackingEntry.Status.COMPLETED
+        total if entry.status == TrackingEntry.Status.COMPLETED and entry.counts_its_own_total
         else normalize_progress(entry.progress, total)
     )
     entry.save(update_fields=["total", "progress", "updated_at"])

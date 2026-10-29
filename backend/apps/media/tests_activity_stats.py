@@ -9,6 +9,7 @@ from django.utils import timezone
 from .details import ingest_details
 from .models import EpisodeWatch, MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .replay import _category_trend, _grown_category, _longest_streak, _peak_hour
+from .test_support import tv_season
 
 
 @override_settings(TIME_ZONE="Asia/Seoul")
@@ -70,10 +71,8 @@ class ActivityCountTests(TestCase):
         # Just after midnight in the server's zone is still that day, the day before in UTC.
         visible.add(self.event(reading, "notes_changed", self.at(0, 0, 30), source="patch", **{"from": "", "to": "메모"}))
 
-        anime = MediaItem.objects.create(media_type="anime", title="회차를 기록한 애니")
-        watched = TrackingEntry.objects.create(
-            user=self.user, media=anime, status="completed", finished_on=self.today - timedelta(days=3),
-        )
+        series = MediaItem.objects.create(media_type="tv", title="회차를 기록한 드라마")
+        watched = tv_season(self.user, series, 1, status="completed", finished_on=self.today - timedelta(days=3))
         # Its dated watches stand for it, so it has no finishing-day activity and its status change counts.
         EpisodeWatch.objects.create(entry=watched, episode_number=1, watched_at=self.at(3, 23))
         visible.add(self.event(watched, "status_changed", self.at(3, 23, 30), source="patch", **{"from": "in_progress", "to": "completed"}))
@@ -85,7 +84,7 @@ class ActivityCountTests(TestCase):
         others = TrackingEntry.objects.create(user=self.other_user, media=book, progress=1)
         self.event(others, "progress_changed", self.at(0, 0), source="patch", **{"from": 0, "to": 1})
         EpisodeWatch.objects.create(
-            entry=TrackingEntry.objects.create(user=self.other_user, media=series, season_number=1),
+            entry=tv_season(self.other_user, series, 1),
             episode_number=1,
             watched_at=self.at(0, 0),
         )
@@ -122,7 +121,7 @@ class ActivityCountTests(TestCase):
         series = MediaItem.objects.create(media_type="tv", title="함께 본 두 시즌")
         moment = self.at(1, 21)
         for season_number in (1, 2):
-            season = TrackingEntry.objects.create(user=self.user, media=series, season_number=season_number)
+            season = tv_season(self.user, series, season_number)
             for number in (1, 2):
                 EpisodeWatch.objects.create(entry=season, episode_number=number, watched_at=moment)
 
@@ -136,9 +135,7 @@ class ActivityCountTests(TestCase):
         self.build_scenario()
         # Just after midnight on the 1st in the server's zone is still the previous month in UTC.
         first_of_month = self.today.day - 1
-        boundary = TrackingEntry.objects.create(
-            user=self.user, media=MediaItem.objects.create(media_type="anime", title="월초에 본 애니"), progress=1,
-        )
+        boundary = tv_season(self.user, MediaItem.objects.create(media_type="tv", title="월초에 본 드라마"), 1, progress=1)
         EpisodeWatch.objects.create(entry=boundary, episode_number=1, watched_at=self.at(first_of_month, 0, 30))
         self.event(boundary, "score_changed", self.at(first_of_month, 0, 40), source="patch", **{"from": None, "to": 7})
         long_ago = TrackingEntry.objects.create(
@@ -228,10 +225,9 @@ class StatsSummaryTests(StatsRecords, TestCase):
         self.record(anime, playthrough=1, status="completed", score=6, progress=12)
         rescored = self.record(anime, playthrough=2, status="completed", score=9, progress=12)
         series = self.work("tv", "시즌별로 본 드라마", 50)
-        first = self.record(series, playthrough=1, status="completed", score=7)
-        self.record(series, parent_entry=first, season_number=1, status="completed", score=7, progress=10)
-        second = self.record(series, playthrough=2, status="in_progress")
-        self.record(series, parent_entry=second, season_number=2, status="in_progress", progress=4)
+        watching = self.record(series, status="in_progress", score=7)
+        self.record(series, parent_entry=watching, season_number=1, status="completed", score=7, progress=10)
+        self.record(series, parent_entry=watching, season_number=2, status="in_progress", progress=4)
         unseasoned = self.work("tv", "시즌 없이 본 드라마", 30)
         self.record(unseasoned, status="in_progress", progress=3)
         game = self.work("game", "오래 한 게임")
@@ -260,7 +256,7 @@ class StatsSummaryTests(StatsRecords, TestCase):
         movie_first = TrackingEntry.objects.get(user=self.user, media=movie, playthrough=1)
         self.assertEqual(
             [(row["id"], row["score"]) for row in summary["score_ranking"]],
-            [(rescored.id, 9), (played.id, 8.5), (movie_first.id, 8), (first.id, 7), (drawn.id, 5)],
+            [(rescored.id, 9), (played.id, 8.5), (movie_first.id, 8), (watching.id, 7), (drawn.id, 5)],
         )
 
     def test_summary_categories_are_the_library_rows_categories(self):
@@ -442,7 +438,7 @@ class ReplayTests(StatsRecords, TestCase):
         # timeline counts them, so three in the day.
         series = self.work("tv", "시즌 셋을 함께 올린 드라마", 50)
         for number in (1, 2, 3):
-            season = self.record(series, season_number=number, status="in_progress", progress=2)
+            season = tv_season(self.user, series, number, status="in_progress", progress=2)
             for episode in (1, 2):
                 EpisodeWatch.objects.create(entry=season, episode_number=episode, watched_at=self.at(date(2025, 5, 1)))
 
