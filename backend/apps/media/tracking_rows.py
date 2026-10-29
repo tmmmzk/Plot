@@ -1,0 +1,81 @@
+"""Making one tracking record: its playthrough, the values it starts with and its created event.
+
+Every kind of record is made here, so the work's records and the TV records above them share it without importing
+each other. Call it inside the mutation's transaction.
+"""
+from django.db.models import Max
+
+from apps.core.models import get_user_preferences
+
+from .episode_watches import fill_completed_episode_watches, fill_progress_episode_watches
+from .models import MediaItem, TrackingEntry
+from .tracking_events import record_created_event
+from .tracking_schemas import TrackingEntryCreateIn
+from .tracking_state import (
+    apply_status_invariants,
+    normalize_notes,
+    normalize_progress,
+    normalize_score,
+    normalize_total,
+    validate_status,
+)
+
+
+def create_tracking_entry(
+    user,
+    media: MediaItem,
+    payload: TrackingEntryCreateIn,
+    *,
+    parent_entry: TrackingEntry | None = None,
+    season_number: int | None = None,
+    season_title: str = "",
+    season_poster_url: str = "",
+    season_total: int | None = None,
+) -> TrackingEntry:
+    # A media-row lock serializes playthrough allocation for every user/media pair.
+    # The database uniqueness constraint remains the final invariant.
+    media = MediaItem.objects.select_for_update().get(id=media.id)
+    category = payload.library_category_override or ""
+    if "library_category_override" not in payload.model_fields_set:
+        category = TrackingEntry.objects.filter(user=user, media=media).exclude(library_category="").values_list("library_category", flat=True).first() or ""
+    else:
+        TrackingEntry.objects.filter(user=user, media=media).update(library_category=category)
+    playthrough = (
+        TrackingEntry.objects.filter(user=user, media=media, season_number=season_number).aggregate(value=Max("playthrough"))["value"] or 0
+    ) + 1
+    total = normalize_total(season_total if season_number is not None else payload.total)
+    status = validate_status(payload.status)
+    started_on = payload.started_on
+    finished_on = payload.finished_on
+    started_on_unknown = payload.started_on_unknown
+    finished_on_unknown = payload.finished_on_unknown
+    if started_on_unknown:
+        started_on = None
+    if finished_on_unknown:
+        finished_on = None
+    progress = normalize_progress(payload.progress, total)
+    entry = TrackingEntry(
+        library_category=category,
+        user=user,
+        media=media,
+        parent_entry=parent_entry,
+        season_number=season_number,
+        season_title=season_title[:255],
+        season_poster_url=season_poster_url,
+        playthrough=playthrough,
+        status=status,
+        progress=progress,
+        total=total,
+        score=normalize_score(payload.score),
+        started_on=started_on,
+        finished_on=finished_on,
+        started_on_unknown=started_on_unknown,
+        finished_on_unknown=finished_on_unknown,
+        notes=normalize_notes(payload.notes),
+    )
+    apply_status_invariants(entry, None, get_user_preferences(user))
+    entry.save(force_insert=True)
+    record_created_event(entry)
+    fill_completed_episode_watches(entry)
+    fill_progress_episode_watches(entry)
+    return entry

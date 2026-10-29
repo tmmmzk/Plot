@@ -19,7 +19,8 @@ from apps.media.release_providers.metadata import sync_metadata_release_events
 from apps.providers.credits import provider_credits
 from apps.media.release_store import persist_release_definitions
 from apps.media.structures import store_structure_snapshot
-from apps.media.tracking import create_initial_tv_season, create_tracking_entry
+from apps.media.tracking import create_initial_tv_season
+from apps.media.tracking_rows import create_tracking_entry
 from apps.media.tracking_schemas import TrackingEntryCreateIn
 from apps.media.tracking_totals import sync_entry_total
 from apps.providers.models import ProviderConfig

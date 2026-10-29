@@ -1,7 +1,7 @@
 """Tracking mutations and TV parent/season synchronization.
 
-A TV season's watches are kept in episode_watches; the entry points here, episode watches included, put them
-together.
+A record is made in tracking_rows and a TV season's watches are kept in episode_watches; the entry points here,
+episode watches included, put them together.
 Mutation entry points own their transaction; helpers run inside that transaction.
 Acquire the media lock before entries or watches (see locking.py).
 HTTP routes serialize the returned records and do not orchestrate synchronization.
@@ -11,7 +11,6 @@ from typing import Any
 
 import httpx
 from django.db import transaction
-from django.db.models import Max
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja.errors import HttpError
@@ -21,7 +20,6 @@ from apps.providers.types import ProviderSearchError
 
 from .episode_watches import (
     fill_completed_episode_watches,
-    fill_progress_episode_watches,
     normalize_watched_at,
     reconcile_episode_watches_with_progress,
     sync_entry_from_episode_watches,
@@ -29,7 +27,8 @@ from .episode_watches import (
 from .locking import lock_episode_watch, lock_tracking_entry
 from .models import EpisodeWatch, MediaItem, TrackingEntry
 from .structures import get_or_refresh_structure, stored_structure_snapshot
-from .tracking_events import record_change_events, record_created_event, tracking_snapshot
+from .tracking_events import record_change_events, tracking_snapshot
+from .tracking_rows import create_tracking_entry
 from .tracking_schemas import (
     ProgressAdjustmentIn,
     TrackingEntryCreateIn,
@@ -58,66 +57,6 @@ TV_PARENT_MIRRORED_FIELDS = (
     "finished_on_unknown",
     "notes",
 )
-
-
-def create_tracking_entry(
-    user,
-    media: MediaItem,
-    payload: TrackingEntryCreateIn,
-    *,
-    parent_entry: TrackingEntry | None = None,
-    season_number: int | None = None,
-    season_title: str = "",
-    season_poster_url: str = "",
-    season_total: int | None = None,
-) -> TrackingEntry:
-    # A media-row lock serializes playthrough allocation for every user/media pair.
-    # The database uniqueness constraint remains the final invariant.
-    media = MediaItem.objects.select_for_update().get(id=media.id)
-    category = payload.library_category_override or ""
-    if "library_category_override" not in payload.model_fields_set:
-        category = TrackingEntry.objects.filter(user=user, media=media).exclude(library_category="").values_list("library_category", flat=True).first() or ""
-    else:
-        TrackingEntry.objects.filter(user=user, media=media).update(library_category=category)
-    playthrough = (
-        TrackingEntry.objects.filter(user=user, media=media, season_number=season_number).aggregate(value=Max("playthrough"))["value"] or 0
-    ) + 1
-    total = normalize_total(season_total if season_number is not None else payload.total)
-    status = validate_status(payload.status)
-    started_on = payload.started_on
-    finished_on = payload.finished_on
-    started_on_unknown = payload.started_on_unknown
-    finished_on_unknown = payload.finished_on_unknown
-    if started_on_unknown:
-        started_on = None
-    if finished_on_unknown:
-        finished_on = None
-    progress = normalize_progress(payload.progress, total)
-    entry = TrackingEntry(
-        library_category=category,
-        user=user,
-        media=media,
-        parent_entry=parent_entry,
-        season_number=season_number,
-        season_title=season_title[:255],
-        season_poster_url=season_poster_url,
-        playthrough=playthrough,
-        status=status,
-        progress=progress,
-        total=total,
-        score=normalize_score(payload.score),
-        started_on=started_on,
-        finished_on=finished_on,
-        started_on_unknown=started_on_unknown,
-        finished_on_unknown=finished_on_unknown,
-        notes=normalize_notes(payload.notes),
-    )
-    apply_status_invariants(entry, None, get_user_preferences(user))
-    entry.save(force_insert=True)
-    record_created_event(entry)
-    fill_completed_episode_watches(entry)
-    fill_progress_episode_watches(entry)
-    return entry
 
 
 def load_tv_season_groups(
