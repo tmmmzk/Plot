@@ -65,7 +65,7 @@ def adjust_library_progress(user, entry_id: int, payload: ProgressAdjustmentIn):
 def _adjust_library_progress(user, entry_id: int, payload: ProgressAdjustmentIn):
     entry = lock_tracking_entry(user, entry_id)
     target = entry
-    if tv_records.is_tv_series(entry) and tv_records.counts_seasons(entry):
+    if entry.counts_seasons:
         # A series' progress is its seasons'; the control moves the season being watched.
         target = tv_records.progress_target(entry, payload.delta)
         if target is None:
@@ -121,7 +121,7 @@ def _update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
     for field in ("progress", "started_on_unknown", "finished_on_unknown", "notes"):
         if field in payload_data and payload_data[field] is None:
             raise HttpError(400, f"{field} cannot be null")
-    if tv_records.is_tv_series(entry) and tv_records.counts_seasons(entry):
+    if entry.counts_seasons:
         # Counted from the seasons and the provider.
         payload_data.pop("progress", None)
         payload_data.pop("total", None)

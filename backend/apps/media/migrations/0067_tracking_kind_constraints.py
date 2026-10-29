@@ -57,6 +57,17 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="trackingentry",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(("kind", "tv_series"), ("series_progress__in", ["seasons", "own"])),
+                    models.Q(models.Q(("kind", "tv_series"), _negated=True), ("series_progress", "")),
+                    _connector="OR",
+                ),
+                name="tracking_series_progress_valid",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="trackingentry",
             constraint=models.UniqueConstraint(
                 condition=models.Q(("kind", "tv_series")), fields=("user", "media"), name="tracking_one_tv_series",
             ),

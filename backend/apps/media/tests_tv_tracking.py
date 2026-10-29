@@ -4,12 +4,14 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 from django.utils import timezone
 from plot.test_client import CatalogClient as Client
 
+from apps.core.data_transfer import export_user_data, import_user_data
 from apps.core.models import get_user_preferences
 from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchError
@@ -114,9 +116,13 @@ class SeasonRecordApiTests(TvApiTestCase):
         parent.refresh_from_db()
         self.assertEqual(float(parent.progress), 8)
 
-    def test_a_series_without_seasons_keeps_the_progress_the_user_gave_it(self, _fetch_structure):
-        tv = MediaItem.objects.create(media_type="tv", title="Seasonless TV")
-        series = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", progress=3, total=10)
+    def test_a_series_keeping_its_own_progress_keeps_it_through_edits_and_specials(self, fetch_structure):
+        tv = self.make_tv("own-progress-tv", "Own Progress TV")
+        series = TrackingEntry.objects.create(
+            user=self.user, media=tv, status="in_progress", progress=3, total=10,
+            series_progress=TrackingEntry.SeriesProgress.OWN,
+        )
+        fetch_structure.return_value = {"groups": [season(0, 2, title="스페셜"), season(1, 8)]}
 
         for request, progress in (
             (lambda: self.patch_entry({"score": 8, "notes": "메모"}, series), 3),
@@ -128,6 +134,26 @@ class SeasonRecordApiTests(TvApiTestCase):
             self.assertEqual(float(series.progress), progress)
         self.assertFalse(series.season_entries.exists())
 
+        # A special watched and its record deleted again leave the series as it was.
+        watched = self.post_json(
+            f"/api/media/trackings/{series.id}/seasons/0/episode-watches",
+            {"episode_number": 1, "watched_at": "2026-07-12T20:00:00+09:00"},
+        )
+        self.assertEqual(watched.status_code, 200)
+        series.refresh_from_db()
+        self.assertEqual((float(series.progress), series.series_progress), (7, "own"))
+        self.client.delete(f"/api/media/trackings/{watched.json()['entry_id']}", HTTP_X_CSRFTOKEN=self.csrf)
+        series.refresh_from_db()
+        self.assertEqual((float(series.progress), series.series_progress), (7, "own"))
+
+        # Its first regular season makes it count its seasons from then on.
+        self.post_json(
+            f"/api/media/trackings/{series.id}/seasons/1/episode-watches",
+            {"episode_number": 2, "watched_at": "2026-07-13T20:00:00+09:00"},
+        )
+        series.refresh_from_db()
+        self.assertEqual((float(series.progress), series.series_progress), (2, "seasons"))
+
     def test_a_series_record_cannot_be_replayed_without_choosing_a_season(self, _fetch_structure):
         tv = MediaItem.objects.create(media_type="tv", title="Season Required TV")
         parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
@@ -137,16 +163,31 @@ class SeasonRecordApiTests(TvApiTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(TrackingEntry.objects.filter(user=self.user, media=tv, season_number__isnull=True).count(), 1)
 
-    def test_deleting_the_last_season_leaves_the_series_nothing_watched(self, _fetch_structure):
-        tv = MediaItem.objects.create(media_type="tv", title="Last Season TV")
+    def test_a_series_counting_its_seasons_keeps_counting_after_its_last_one_is_deleted(self, fetch_structure):
+        tv = self.make_tv("last-season-tv", "Last Season TV")
         series = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", progress=3, total=8)
-        season = self.make_season(series, 1, status="in_progress", progress=3, total=8)
+        fetch_structure.return_value = {"groups": [season(1, 8)]}
+        only = self.make_season(series, 1, status="in_progress", progress=3, total=8)
 
-        response = self.client.delete(f"/api/media/trackings/{season.id}", HTTP_X_CSRFTOKEN=self.csrf)
+        response = self.client.delete(f"/api/media/trackings/{only.id}", HTTP_X_CSRFTOKEN=self.csrf)
 
         self.assertEqual(response.status_code, 200)
         series.refresh_from_db()
-        self.assertEqual(float(series.progress), 0)
+        self.assertEqual((float(series.progress), series.series_progress), (0, "seasons"))
+        # The quick control starts season 1 again rather than counting on the series itself.
+        self.assertEqual(self.post_json(f"/api/media/trackings/{series.id}/progress", {"delta": 1}).status_code, 200)
+        series.refresh_from_db()
+        restarted = TrackingEntry.objects.get(parent_entry=series, season_number=1)
+        self.assertEqual((float(series.progress), float(restarted.progress)), (1, 1))
+
+        # A backup of it restores the same way.
+        restored_user = get_user_model().objects.create_user(username="last-season-restore")
+        import_user_data(
+            restored_user, export_user_data(self.user), validate_home_sections=lambda value: value,
+            validate_avatar=lambda value: value,
+        )
+        restored = TrackingEntry.objects.get(user=restored_user, kind=TrackingEntry.Kind.TV_SERIES, media=tv)
+        self.assertEqual((float(restored.progress), restored.series_progress), (1, "seasons"))
 
     def test_deleting_the_series_deletes_its_seasons(self, _fetch_structure):
         tv = MediaItem.objects.create(media_type="tv", title="Delete Series TV")

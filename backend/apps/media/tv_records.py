@@ -108,10 +108,14 @@ def create_season_entry(
     *,
     source: str,
 ) -> TrackingEntry:
-    """A season record under the series record; the season's next playthrough when it has one already."""
+    """A season record under the series record; the season's next playthrough when it has one already. A series
+    that kept its own progress counts its seasons from its first regular one; the caller then counts them."""
     season_number = first_int(group.get("number"))
     if season_number is None:
         raise ValueError("Season number is required")
+    if season_number >= 1 and not series.counts_seasons:
+        series.series_progress = TrackingEntry.SeriesProgress.SEASONS
+        series.save(update_fields=["series_progress", "updated_at"])
     return create_tracking_entry(
         series.user,
         series.media,
@@ -125,14 +129,8 @@ def create_season_entry(
     )
 
 
-def counts_seasons(series: TrackingEntry) -> bool:
-    """Whether the series' progress is its seasons'. One with no season record, as recorded before seasons were or
-    added while the provider could not list them, keeps the progress and total the user gave it."""
-    return series.season_entries.exists()
-
-
 def counted_series_progress(series: TrackingEntry) -> Decimal:
-    """Each regular season's furthest playthrough, added up, finished or not."""
+    """Each regular season's furthest playthrough, added up, finished or not; none counts nothing."""
     furthest = (
         TrackingEntry.objects.filter(parent_entry=series, season_number__gte=1)
         .values("season_number")
@@ -142,19 +140,22 @@ def counted_series_progress(series: TrackingEntry) -> Decimal:
 
 
 def restore_series_counts(series: TrackingEntry) -> None:
-    """A restored series record's total and progress as the app counts them, whatever a backup copied from a
-    season, as migration 0066 counts stored ones. A restore records no events."""
-    if not counts_seasons(series):
+    """A restored series record's progress basis, total and progress as migration 0066 sets stored ones: a backup
+    of the time does not say where the progress came from, so a series with regular seasons counts them and one
+    without keeps its own. A restore records no events."""
+    regular = series.season_entries.filter(season_number__gte=1).exists()
+    series.series_progress = TrackingEntry.SeriesProgress.SEASONS if regular else TrackingEntry.SeriesProgress.OWN
+    if not series.counts_seasons:
+        series.save(update_fields=["series_progress"])
         return
     series.total = provider_total(series.media)
     series.progress = counted_series_progress(series)
-    series.save(update_fields=["total", "progress"])
+    series.save(update_fields=["series_progress", "total", "progress"])
 
 
-def refresh_series_progress(series: TrackingEntry, *, source: str, counted: bool | None = None) -> None:
-    """The series' progress after its seasons changed; `counted` says it counted its seasons before the change,
-    which a season just deleted leaves the database unable to tell."""
-    if not (counts_seasons(series) if counted is None else counted):
+def refresh_series_progress(series: TrackingEntry, *, source: str) -> None:
+    """The series' progress after its seasons changed, when it counts them."""
+    if not series.counts_seasons:
         return
     progress = counted_series_progress(series)
     if progress == series.progress:
@@ -449,6 +450,5 @@ def delete_season(season: TrackingEntry) -> list[int]:
     series = _series_of(season)
     deleted_ids = [season.id]
     season.delete()
-    # It counted its seasons until now, the last one deleted included, so it counts what is left: none, nothing.
-    refresh_series_progress(series, source="season_deleted", counted=True)
+    refresh_series_progress(series, source="season_deleted")
     return deleted_ids

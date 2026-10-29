@@ -12,8 +12,9 @@ from apps.providers.normalization import canonical_total
 # keep their ids, playthroughs, values and watches and move under it, as do the other series records' events.
 # A series record's progress is now its regular seasons', finished or not (so a finished series no longer has to
 # cover its total, which grows with new seasons), and its total the work's episode count, so both are counted again
-# on every series record with seasons; its status, score, dates and notes stay as they were. A series record
-# without seasons keeps its progress and total. A series record's creation that a season made rather than the user
+# on every series record with regular seasons, which counts them from now on; its status, score, dates and notes
+# stay as they were. A series record without regular seasons, as one recorded before seasons were or with only
+# specials since, keeps its progress and total as its own until a regular season is recorded. A series record's creation that a season made rather than the user
 # is marked as the season's, as activity reads a series record's changes made by its seasons. Episode watches are
 # a TV season's; no code writes them elsewhere, but an edited backup could have, so any such are removed. The rules
 # are written out here as they stood then. 0067 then adds the other constraints; it runs separately because
@@ -58,8 +59,12 @@ def merge_tv_series(apps, schema_editor):
         TrackingEntry.objects.filter(id=kept.id).update(created_at=min(entry.created_at for entry in series))
     TrackingEntry.objects.filter(kind="tv_series").exclude(playthrough=1).update(playthrough=1)
 
-    with_seasons = TrackingEntry.objects.filter(kind="tv_series", season_entries__isnull=False).distinct()
-    for entry in with_seasons.select_related("media"):
+    counting = set(
+        TrackingEntry.objects.filter(kind="tv_season", season_number__gte=1).values_list("parent_entry_id", flat=True)
+    )
+    TrackingEntry.objects.filter(kind="tv_series").update(series_progress="own")
+    TrackingEntry.objects.filter(id__in=counting).update(series_progress="seasons")
+    for entry in TrackingEntry.objects.filter(id__in=counting).select_related("media"):
         media = entry.media
         total = canonical_total(
             media.media_type, normalized_metadata(media.primary_provider, media.media_type, media.metadata),
@@ -99,6 +104,11 @@ class Migration(migrations.Migration):
                 max_length=20,
             ),
             preserve_default=False,
+        ),
+        migrations.AddField(
+            model_name="trackingentry",
+            name="series_progress",
+            field=models.CharField(blank=True, choices=[("seasons", "Seasons"), ("own", "Own")], default="", max_length=10),
         ),
         migrations.RemoveConstraint(model_name="trackingentry", name="tracking_completed_covers_total"),
         migrations.AddConstraint(

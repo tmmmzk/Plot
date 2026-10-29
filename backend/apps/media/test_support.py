@@ -19,7 +19,7 @@ from .models import MediaItem, TrackingEntry
 # them into the same records; both tests read these cases. Each series record is (playthrough, status, score,
 # progress, total, days since added, creation source), each season (series playthrough, number, playthrough,
 # status, progress, total), and `kept` is what the work's one series record holds after: status, score,
-# progress, total, days since added and its creations' sources.
+# progress, total, days since added, its creations' sources and where its progress comes from.
 OLD_TV_CASES = [
     {
         # Season 2 and a special each started a series record; season 2's is kept, with the season 1 added first.
@@ -29,28 +29,35 @@ OLD_TV_CASES = [
             (3, "in_progress", None, 1, 3, 5, "episode_watch"),
         ],
         "seasons": [(1, 1, 1, "completed", 8, 8), (2, 2, 1, "in_progress", 3, 12), (3, 0, 1, "in_progress", 1, 3)],
-        "kept": ("in_progress", 8, 11, 20, 30, ["migration", "season_episode_watch", "season_episode_watch"]),
+        "kept": ("in_progress", 8, 11, 20, 30, ["migration", "season_episode_watch", "season_episode_watch"], "seasons"),
     },
     {
         # Finished and scored, then the coming season added as planned: a season only planned does not speak for it.
         "slug": "waiting-series", "episodes": 17,
         "series": [(1, "completed", 6, 16, 16, 40, "create"), (2, "planned", None, 0, 1, 3, "season_tracking_created")],
         "seasons": [(1, 1, 1, "completed", 16, 16), (2, 2, 1, "planned", 0, 1)],
-        "kept": ("completed", 6, 16, 17, 40, ["create", "season_tracking_created"]),
+        "kept": ("completed", 6, 16, 17, 40, ["create", "season_tracking_created"], "seasons"),
     },
     {
         # Finished, then season 1 watched again and dropped: the work keeps what the user last left it as.
         "slug": "rewatch-dropped", "episodes": 8,
         "series": [(1, "completed", 9, 8, 8, 60, "create"), (2, "dropped", None, 3, 8, 7, "season_tracking_created")],
         "seasons": [(1, 1, 1, "completed", 8, 8), (2, 1, 2, "dropped", 3, 8)],
-        "kept": ("dropped", None, 8, 8, 60, ["create", "season_tracking_created"]),
+        "kept": ("dropped", None, 8, 8, 60, ["create", "season_tracking_created"], "seasons"),
     },
     {
         # Only its first season finished, of a long-running series: finished, as it was, short of the whole.
         "slug": "long-running", "episodes": 816,
         "series": [(1, "completed", None, 13, 13, 90, "migration")],
         "seasons": [(1, 1, 1, "completed", 13, 13)],
-        "kept": ("completed", None, 13, 816, 90, ["migration"]),
+        "kept": ("completed", None, 13, 816, 90, ["migration"], "seasons"),
+    },
+    {
+        # Recorded before seasons were, with only a special since: it keeps the progress the user gave it.
+        "slug": "specials-only", "episodes": 40,
+        "series": [(1, "in_progress", None, 5, 10, 120, "migration")],
+        "seasons": [(1, 0, 1, "in_progress", 1, 3)],
+        "kept": ("in_progress", None, 5, 10, 120, ["migration"], "own"),
     },
 ]
 
@@ -67,6 +74,7 @@ def kept_values(series: TrackingEntry) -> tuple:
         series.status, None if series.score is None else float(series.score), float(series.progress), series.total,
         (timezone.now() - series.created_at).days,
         sorted(series.events.filter(kind="created").values_list("payload__source", flat=True)),
+        series.series_progress,
     )
 
 

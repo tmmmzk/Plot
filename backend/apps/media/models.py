@@ -462,15 +462,26 @@ class TrackingKind(models.TextChoices):
     TV_SEASON = "tv_season", "TV season"
 
 
+class SeriesProgress(models.TextChoices):
+    """Where a TV series record's progress comes from. A series counts its regular seasons; one recorded before
+    seasons were, with no regular season since, keeps the progress the user gave it until its first regular season
+    is recorded. Kept on the record, as its seasons coming and going cannot tell."""
+    SEASONS = "seasons", "Seasons"
+    OWN = "own", "Own"
+
+
 class TrackingEntry(models.Model):
     # Outside the class so Meta's constraints can name them.
     Status = TrackingStatus
     Kind = TrackingKind
+    SeriesProgress = SeriesProgress
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="tracking_entries", on_delete=models.CASCADE)
     media = models.ForeignKey(MediaItem, related_name="tracking_entries", on_delete=models.CASCADE)
     # Set when the record is first saved, from its work and season (see save()).
     kind = models.CharField(max_length=20, choices=Kind.choices, editable=False)
+    # A TV series record's alone; a new series counts its seasons.
+    series_progress = models.CharField(max_length=10, choices=SeriesProgress.choices, blank=True, default="")
     library_category = models.CharField(max_length=20, blank=True, default="", choices=MediaItem.MediaType.choices)
     season_number = models.PositiveIntegerField(null=True, blank=True)
     season_title = models.CharField(max_length=255, blank=True)
@@ -540,6 +551,11 @@ class TrackingEntry(models.Model):
                 name="tracking_kind_shape",
             ),
             models.CheckConstraint(
+                condition=models.Q(kind=TrackingKind.TV_SERIES, series_progress__in=SeriesProgress.values)
+                | (~models.Q(kind=TrackingKind.TV_SERIES) & models.Q(series_progress="")),
+                name="tracking_series_progress_valid",
+            ),
+            models.CheckConstraint(
                 condition=models.Q(playthrough__gte=1),
                 name="tracking_playthrough_gte_1",
             ),
@@ -599,6 +615,12 @@ class TrackingEntry(models.Model):
                 else TrackingKind.TV_SERIES if self.media.media_type == MediaItem.MediaType.TV
                 else TrackingKind.WORK
             )
+        if self.kind == TrackingKind.TV_SERIES and not self.series_progress:
+            self.series_progress = SeriesProgress.SEASONS
+
+    @property
+    def counts_seasons(self) -> bool:
+        return self.series_progress == SeriesProgress.SEASONS
 
     @property
     def counts_its_own_total(self) -> bool:
