@@ -32,9 +32,6 @@ from .tv_tracking import released_season_groups, season_groups
 from .url_validation import normalize_optional_url
 
 STARTED_STATUSES = {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.COMPLETED}
-# The creation event sources the user made, the oldest recorded by migration 0007; a series record's other
-# creations came from its seasons.
-USER_CREATION_SOURCES = {"create", "migration"}
 
 
 def is_tv_series(entry: TrackingEntry) -> bool:

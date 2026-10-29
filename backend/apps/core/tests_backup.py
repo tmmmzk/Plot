@@ -322,7 +322,11 @@ class BackupRestoreTests(SettingsApiTestCase):
         trackings += [
             {"media_ref": "book", "playthrough": 1, "status": "completed"},
             {"media_ref": "book", "season_number": 1, "season_title": "1권", "playthrough": 1, "status": "in_progress"},
-            {"media_ref": "unheld", "season_number": 1, "playthrough": 1, "status": "completed", "score": 7, "progress": 6, "total": 6},
+            {
+                "media_ref": "unheld", "season_number": 1, "playthrough": 1, "status": "completed", "score": 7, "progress": 6,
+                "total": 6, "library_category": "anime", "repeats": 2,
+                "created_at": (timezone.now() - timedelta(days=50, hours=1)).isoformat(),
+            },
         ]
         document = {"format": "plot-data-export", "version": 2, "preferences": {}, "media": media, "trackings": trackings}
 
@@ -334,7 +338,11 @@ class BackupRestoreTests(SettingsApiTestCase):
             [("work", None, 1, "completed"), ("work", None, 2, "in_progress")],
         )
         unheld = TrackingEntry.objects.get(user=self.user, media__slug="unheld-season", kind=TrackingEntry.Kind.TV_SEASON)
-        self.assertEqual((unheld.parent_entry.status, unheld.parent_entry.score), ("completed", 7))
+        made = unheld.parent_entry
+        self.assertEqual(
+            (made.status, made.score, made.library_category, made.repeats, (timezone.now() - made.created_at).days),
+            ("completed", 7, "anime", 2, 50),
+        )
 
         for case in OLD_TV_CASES:
             with self.subTest(case=case["slug"]):

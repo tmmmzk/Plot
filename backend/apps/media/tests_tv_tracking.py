@@ -749,7 +749,9 @@ class OneSeriesMigrationTests(TransactionTestCase):
         unheld = Media.objects.create(media_type="tv", title="상위 없는 시즌", slug="unheld-season")
         self.unheld_id = Entry.objects.create(
             user=user, media=unheld, season_number=1, status="completed", score=7, progress=6, total=6,
+            library_category="anime", repeats=2,
         ).id
+        Entry.objects.filter(pk=self.unheld_id).update(created_at=timezone.now() - timedelta(days=50, hours=1))
         held = Media.objects.create(media_type="tv", title="연결이 끊긴 시즌", slug="stray-season")
         Entry.objects.create(user=user, media=held, status="in_progress")
         self.stray_id = Entry.objects.create(user=user, media=held, season_number=2, status="in_progress", progress=2, total=22).id
@@ -777,10 +779,13 @@ class OneSeriesMigrationTests(TransactionTestCase):
         book_season = TrackingEntry.objects.get(pk=self.book_season_id)
         self.assertEqual((book_season.kind, book_season.season_number, book_season.season_title), ("work", None, ""))
         unheld = TrackingEntry.objects.get(pk=self.unheld_id)
+        made = unheld.parent_entry
         self.assertEqual(
-            (unheld.kind, unheld.parent_entry.kind, unheld.parent_entry.status, unheld.parent_entry.score),
-            ("tv_season", "tv_series", "completed", 7),
+            (unheld.kind, made.kind, made.status, made.score, made.library_category, made.repeats),
+            ("tv_season", "tv_series", "completed", 7, "anime", 2),
         )
+        # The work was added when the season was, not when the series record was made.
+        self.assertEqual((timezone.now() - made.created_at).days, 50)
         stray = TrackingEntry.objects.get(pk=self.stray_id)
         self.assertEqual(stray.parent_entry.media.slug, "stray-season")
         self.assertEqual(TrackingEntry.objects.filter(kind="tv_series", media__slug="stray-season").count(), 1)

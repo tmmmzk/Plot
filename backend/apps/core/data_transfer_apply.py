@@ -12,7 +12,10 @@ from apps.media.models import (
     TrackingEntry, TrackingEvent, next_media_slug,
 )
 from apps.media.smart_lists import set_list_kind
-from apps.media.tv_records import USER_CREATION_SOURCES, restore_series_counts, series_entry
+from apps.media.legacy_tv_records import (
+    OldRecord, SettledSeries, series_creation_source, series_values, settle_other_work, settle_tv_work,
+)
+from apps.media.tv_records import restore_series_counts, series_entry
 from apps.providers.search_sources import validate_search_sources
 
 from .data_transfer_validation import (
@@ -194,23 +197,17 @@ def import_user_data(
         tracking_keys.add(tracking_key)
         records.append((item, media, season_number, playthrough))
     records = _fitting_records(user, records)
-    kept_series = _kept_tv_series(records)
-    # As migration 0066 keeps it: the work was added when its first series record was.
-    series_added_at: dict[int, Any] = {}
-    for item, media, season_number, playthrough in records:
-        added_at = backup_datetime(item.get("created_at"), "기록 생성 시각")
-        if media.media_type == MediaItem.MediaType.TV and season_number is None and added_at is not None:
-            series_added_at[media.pk] = min(added_at, series_added_at.get(media.pk, added_at))
+    tv_works = _settled_tv_works(records)
 
     series_by_media: dict[int, TrackingEntry] = {}
     series_progress: dict[int, str] = {}
     folded_events: dict[int, list] = {}
     # A season is saved under its series, so the series records come first.
-    for item, media, season_number, playthrough in sorted(records, key=lambda record: record[2] is not None):
+    for index, (item, media, season_number, playthrough) in sorted(enumerate(records), key=lambda pair: pair[1][2] is not None):
         is_tv = media.media_type == MediaItem.MediaType.TV
         values = backup_tracking_values(item, counts_its_own_total=not (is_tv and season_number is None))
         events = backup_list(item.get("events", []), "활동 기록", maximum=MAX_CHILD_RECORDS)
-        if is_tv and season_number is None and playthrough != kept_series[media.pk]:
+        if is_tv and season_number is None and index != tv_works[media.pk].kept:
             folded_events.setdefault(media.pk, []).extend(events)
             continue
         if is_tv and season_number is None:
@@ -225,8 +222,9 @@ def import_user_data(
         for field, value in values.items():
             setattr(entry, field, value)
         if is_tv and season_number is not None:
-            entry.parent_entry = series_by_media.get(media.pk) or _series_for_season(user, media, values)
-            series_by_media[media.pk] = entry.parent_entry
+            if media.pk not in series_by_media:
+                series_by_media[media.pk] = _series_for_seasons(user, media, records, tv_works[media.pk])
+            entry.parent_entry = series_by_media[media.pk]
         try:
             entry.full_clean(validate_unique=False, validate_constraints=False)
         except ValidationError as exc:
@@ -238,7 +236,7 @@ def import_user_data(
         _save_original_timestamps(
             entry,
             created_at=(
-                series_added_at.get(media.pk) if entry.kind == TrackingEntry.Kind.TV_SERIES
+                tv_works[media.pk].added_at if entry.kind == TrackingEntry.Kind.TV_SERIES
                 else backup_datetime(item.get("created_at"), "기록 생성 시각")
             ),
             updated_at=backup_datetime(item.get("updated_at"), "기록 수정 시각"),
@@ -335,57 +333,60 @@ def import_user_data(
 
 
 def _fitting_records(user, records):
-    """The records as kinds fit them, as migration 0066 settles stored ones: the importer of the time kept a season
-    number on a work without seasons, which makes that work's next playthrough. A TV season no series record holds
-    goes under the work's series record (`_series_for_season`)."""
-    fitting = [record for record in records if record[2] is None or record[1].media_type == MediaItem.MediaType.TV]
-    used: dict[int, int] = {}
-    for item, media, season_number, playthrough in fitting:
-        if season_number is None:
-            used[media.pk] = max(playthrough, used.get(media.pk, 0))
-    for item, media, season_number, playthrough in records:
-        if season_number is None or media.media_type == MediaItem.MediaType.TV:
-            continue
-        stored = TrackingEntry.objects.filter(user=user, media=media).aggregate(value=Max("playthrough"))["value"] or 0
-        used[media.pk] = max(used.get(media.pk, 0), stored) + 1
-        fitting.append(({**item, "season_title": "", "season_poster_url": ""}, media, None, used[media.pk]))
-    return fitting
+    """The records as kinds fit them: a season number on a work without seasons, which the importer of the time
+    kept, makes the playthrough `legacy_tv_records` gives it, after the work's stored ones."""
+    works: dict[int, list[OldRecord]] = {}
+    for index, (item, media, season_number, playthrough) in enumerate(records):
+        if media.media_type != MediaItem.MediaType.TV:
+            works.setdefault(media.pk, []).append(OldRecord(index, season_number, playthrough, str(item.get("status"))))
+    playthroughs: dict[int, int] = {}
+    for media_pk, work in works.items():
+        if any(record.season_number is not None for record in work):
+            stored = TrackingEntry.objects.filter(user=user, media_id=media_pk).aggregate(value=Max("playthrough"))["value"]
+            playthroughs.update(settle_other_work(work, taken=stored or 0))
+    return [
+        ({**item, "season_title": "", "season_poster_url": ""}, media, None, playthroughs[index])
+        if index in playthroughs else (item, media, season_number, playthrough)
+        for index, (item, media, season_number, playthrough) in enumerate(records)
+    ]
 
 
-def _kept_tv_series(records) -> dict[int, int | None]:
-    """The series playthrough each TV work keeps. A backup made before a work kept one series record may hold
-    several, each above one season; as migration 0066 does, the latest one a regular season the user started was
-    under is kept, else the latest a regular season was under, else the latest."""
-    series: dict[int, list[int]] = {}
-    with_regular: dict[int, set[int]] = {}
-    with_started: dict[int, set[int]] = {}
-    for item, media, season_number, playthrough in records:
+def _settled_tv_works(records) -> dict[int, SettledSeries]:
+    """Each TV work's records settled as migration 0066 settles stored ones (`legacy_tv_records`), named by their
+    place in `records`. A season was under the series record of its parent playthrough, which a backup from before
+    that was written names by the season's own."""
+    series: dict[tuple[int, int], int] = {
+        (media.pk, playthrough): index
+        for index, (_, media, season_number, playthrough) in enumerate(records)
+        if media.media_type == MediaItem.MediaType.TV and season_number is None
+    }
+    works: dict[int, list[OldRecord]] = {}
+    for index, (item, media, season_number, playthrough) in enumerate(records):
         if media.media_type != MediaItem.MediaType.TV:
             continue
-        if season_number is None:
-            series.setdefault(media.pk, []).append(playthrough)
-        elif season_number >= 1:
-            parent = backup_integer(item.get("parent_playthrough") or playthrough, "상위 기록 회차", minimum=1)
-            with_regular.setdefault(media.pk, set()).add(parent)
-            if item.get("status") != TrackingEntry.Status.PLANNED:
-                with_started.setdefault(media.pk, set()).add(parent)
-    kept: dict[int, int | None] = {}
-    for item, media, season_number, playthrough in records:
-        playthroughs = series.get(media.pk, [])
-        started = [value for value in playthroughs if value in with_started.get(media.pk, set())]
-        regular = [value for value in playthroughs if value in with_regular.get(media.pk, set())]
-        kept[media.pk] = max(started or regular or playthroughs, default=None)
-    return kept
+        parent = None
+        if season_number is not None:
+            parent_playthrough = backup_integer(item.get("parent_playthrough") or playthrough, "상위 기록 회차", minimum=1)
+            parent = series.get((media.pk, parent_playthrough))
+        works.setdefault(media.pk, []).append(OldRecord(
+            index, season_number, playthrough, str(item.get("status")), parent,
+            backup_datetime(item.get("created_at"), "기록 생성 시각"),
+        ))
+    return {media_pk: settle_tv_work(work) for media_pk, work in works.items()}
 
 
-def _series_for_season(user, media: MediaItem, values: dict[str, Any]) -> TrackingEntry:
-    """A season whose backup holds no series record goes under the work's series record, made from the season's
-    values as the series records of the time followed their season."""
+def _series_for_seasons(user, media: MediaItem, records, settled: SettledSeries) -> TrackingEntry:
+    """The series record a work's seasons go under when its backup holds none: the one stored, else one made from
+    the season `settled` names, as migration 0066 makes one."""
     series = series_entry(user, media)
     if series is not None:
         return series
-    fields = ("status", "progress", "total", "score", "started_on", "finished_on", "started_on_unknown", "finished_on_unknown", "notes")
-    return TrackingEntry.objects.create(user=user, media=media, **{field: values[field] for field in fields if field in values})
+    season = records[settled.made_from][0]
+    series = TrackingEntry.objects.create(
+        user=user, media=media, **series_values(backup_tracking_values(season, counts_its_own_total=False)),
+    )
+    _save_original_timestamps(series, created_at=settled.added_at)
+    return series
 
 
 def _restore_events(entry: TrackingEntry, events: list, *, season_made: bool = False) -> int:
@@ -394,8 +395,8 @@ def _restore_events(entry: TrackingEntry, events: list, *, season_made: bool = F
     for raw_event in events:
         kind, event_payload = backup_event(raw_event)
         source = str(event_payload.get("source") or "")
-        if season_made and kind == "created" and source not in USER_CREATION_SOURCES and not source.startswith("season_"):
-            event_payload = {**event_payload, "source": f"season_{source}"}
+        if season_made and kind == "created":
+            event_payload = {**event_payload, "source": series_creation_source(source)}
         tracking_event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=event_payload)
         occurred_at = backup_datetime(raw_event.get("occurred_at"), "활동 시각")
         if occurred_at is not None:
