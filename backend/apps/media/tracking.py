@@ -1,11 +1,12 @@
 """Tracking mutations and TV parent/season synchronization.
 
+A TV season's watches are kept in episode_watches; the entry points here, episode watches included, put them
+together.
 Mutation entry points own their transaction; helpers run inside that transaction.
 Acquire the media lock before entries or watches (see locking.py).
 HTTP routes serialize the returned records and do not orchestrate synchronization.
 """
 from datetime import datetime
-from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -18,7 +19,14 @@ from ninja.errors import HttpError
 from apps.core.models import get_user_preferences
 from apps.providers.types import ProviderSearchError
 
-from .locking import lock_tracking_entry
+from .episode_watches import (
+    fill_completed_episode_watches,
+    fill_progress_episode_watches,
+    normalize_watched_at,
+    reconcile_episode_watches_with_progress,
+    sync_entry_from_episode_watches,
+)
+from .locking import lock_episode_watch, lock_tracking_entry
 from .models import EpisodeWatch, MediaItem, TrackingEntry
 from .structures import get_or_refresh_structure, stored_structure_snapshot
 from .tracking_events import record_change_events, record_created_event, tracking_snapshot
@@ -27,7 +35,6 @@ from .tracking_schemas import (
     TrackingEntryCreateIn,
     TrackingEntryPatchIn,
 )
-
 from .tracking_state import (
     apply_status_invariants,
     first_int,
@@ -36,13 +43,9 @@ from .tracking_state import (
     normalize_score,
     normalize_total,
     validate_status,
-    validate_watched_at,
 )
-from .tv_tracking import episode_progress_status, released_season_groups, season_groups
+from .tv_tracking import released_season_groups, season_groups
 from .url_validation import normalize_optional_url
-
-MAX_SEASON_EPISODES = 1000
-
 
 TV_PARENT_MIRRORED_FIELDS = (
     "status",
@@ -55,103 +58,6 @@ TV_PARENT_MIRRORED_FIELDS = (
     "finished_on_unknown",
     "notes",
 )
-
-
-def fill_completed_episode_watches(entry: TrackingEntry) -> int:
-    if (
-        entry.season_number is None
-        or entry.status != TrackingEntry.Status.COMPLETED
-        or entry.total is None
-        or entry.total < 1
-        or entry.total > MAX_SEASON_EPISODES
-    ):
-        return 0
-    existing_numbers = set(entry.episode_watches.values_list("episode_number", flat=True))
-    missing = [
-        EpisodeWatch(
-            entry=entry,
-            episode_number=episode_number,
-            watched_at=None,
-            watched_at_unknown=True,
-        )
-        for episode_number in range(1, entry.total + 1)
-        if episode_number not in existing_numbers
-    ]
-    if missing:
-        EpisodeWatch.objects.bulk_create(missing, batch_size=250)
-    return len(missing)
-
-
-def fill_progress_episode_watches(entry: TrackingEntry) -> int:
-    if (
-        entry.media.media_type != MediaItem.MediaType.TV
-        or entry.season_number is None
-        or entry.status == TrackingEntry.Status.COMPLETED
-        or entry.progress < 1
-    ):
-        return 0
-    progress = min(int(entry.progress), MAX_SEASON_EPISODES)
-    existing_numbers = set(entry.episode_watches.values_list("episode_number", flat=True))
-    missing = [
-        EpisodeWatch(
-            entry=entry,
-            episode_number=episode_number,
-            watched_at=None,
-            watched_at_unknown=True,
-        )
-        for episode_number in range(1, progress + 1)
-        if episode_number not in existing_numbers
-    ]
-    if missing:
-        EpisodeWatch.objects.bulk_create(missing, batch_size=250)
-    return len(missing)
-
-
-def reconcile_episode_watches_with_progress(
-    entry: TrackingEntry,
-    previous_progress: Decimal,
-    next_progress: Decimal,
-) -> None:
-    if entry.media.media_type != MediaItem.MediaType.TV or entry.season_number is None:
-        return
-    previous_episode = max(int(previous_progress), 0)
-    next_episode = max(int(next_progress), 0)
-    if next_episode > previous_episode:
-        watched_at = timezone.now()
-        existing_numbers = set(
-            entry.episode_watches.filter(
-                episode_number__gt=previous_episode,
-                episode_number__lte=next_episode,
-            ).values_list("episode_number", flat=True)
-        )
-        unknown_by_number = {
-            watch.episode_number: watch
-            for watch in entry.episode_watches.select_for_update().filter(
-                episode_number__gt=previous_episode,
-                episode_number__lte=next_episode,
-                watched_at_unknown=True,
-            ).order_by("episode_number", "id")
-        }
-        to_create = []
-        for episode_number in range(previous_episode + 1, next_episode + 1):
-            unknown = unknown_by_number.get(episode_number)
-            if unknown is not None:
-                unknown.watched_at = watched_at
-                unknown.watched_at_unknown = False
-                unknown.save(update_fields=["watched_at", "watched_at_unknown", "updated_at"])
-            elif episode_number not in existing_numbers:
-                to_create.append(
-                    EpisodeWatch(
-                        entry=entry,
-                        episode_number=episode_number,
-                        watched_at=watched_at,
-                        watched_at_unknown=False,
-                    )
-                )
-        if to_create:
-            EpisodeWatch.objects.bulk_create(to_create, batch_size=250)
-    elif next_episode < previous_episode:
-        entry.episode_watches.filter(episode_number__gt=next_episode).delete()
 
 
 def create_tracking_entry(
@@ -273,12 +179,6 @@ def create_synced_season_entry(
     return entry
 
 
-def normalize_watched_at(value: datetime | None) -> datetime:
-    watched_at = value or timezone.now()
-    if timezone.is_naive(watched_at):
-        watched_at = timezone.make_aware(watched_at, timezone.get_current_timezone())
-    validate_watched_at(watched_at)
-    return watched_at
 
 
 def latest_season_entry(parent: TrackingEntry, season_number: int) -> TrackingEntry | None:
@@ -325,41 +225,6 @@ def ensure_episode_season_entry(
     )
 
 
-def sync_entry_from_episode_watches(entry: TrackingEntry, *, source: str, resume: bool) -> None:
-    before = tracking_snapshot(entry)
-    progress = entry.episode_watches.aggregate(value=Max("episode_number"))["value"] or 0
-    entry.progress = normalize_progress(progress, entry.total)
-    entry.status = episode_progress_status(entry.status, progress, entry.total, resume=resume)
-
-    preferences = get_user_preferences(entry.user)
-    dated_watches = entry.episode_watches.filter(watched_at__isnull=False)
-    # A date read from the watches fills an empty one only while it keeps the dates in order; a date the user
-    # gave stays, and a watch dated across it is still saved.
-    watched_at = dated_watches.order_by("watched_at").values_list("watched_at", flat=True).first()
-    started_on = watched_at and timezone.localtime(watched_at).date()
-    if (
-        started_on
-        and preferences.set_started_on_progress
-        and entry.started_on is None
-        and not entry.started_on_unknown
-        and (entry.finished_on is None or started_on <= entry.finished_on)
-    ):
-        entry.started_on = started_on
-    latest_watched_at = dated_watches.order_by("-watched_at").values_list("watched_at", flat=True).first()
-    finished_on = latest_watched_at and timezone.localtime(latest_watched_at).date()
-    if (
-        entry.status == TrackingEntry.Status.COMPLETED
-        and finished_on
-        and preferences.set_finished_on_complete
-        and entry.finished_on is None
-        and not entry.finished_on_unknown
-        and (entry.started_on is None or entry.started_on <= finished_on)
-    ):
-        entry.finished_on = finished_on
-    entry.save()
-    record_change_events(entry, before, source=source)
-    fill_completed_episode_watches(entry)
-    sync_tv_parent_from_seasons(entry.user, entry.media, source=source)
 
 
 def latest_tv_season_entries(user, media: MediaItem) -> dict[int, TrackingEntry]:
@@ -633,6 +498,70 @@ def create_library_tracking(user, entry_id: int, payload: TrackingEntryCreateIn)
     return entry
 
 
+def record_episode_watch(
+    user,
+    entry_id: int,
+    season_number: int,
+    *,
+    episode_number: int,
+    provider_episode_id: str,
+    watched_at: datetime | None,
+) -> TrackingEntry:
+    """A watch of one episode under this TV series record; returns the season record it went to."""
+    parent = get_object_or_404(
+        TrackingEntry.objects.select_related("media"),
+        id=entry_id,
+        user=user,
+        season_number__isnull=True,
+        media__media_type=MediaItem.MediaType.TV,
+    )
+    if season_number < 0 or episode_number < 1:
+        raise HttpError(400, "Invalid episode number")
+    provider_episode_id = provider_episode_id.strip()
+    if len(provider_episode_id) > 120:
+        raise HttpError(400, "Episode provider ID is too long")
+    # A special's watch makes the specials' own record, from the season the series lists for them.
+    groups = load_tv_season_groups(parent.media, specials=True)
+    with transaction.atomic():
+        parent = lock_tracking_entry(
+            user, entry_id, season_number__isnull=True, media__media_type=MediaItem.MediaType.TV,
+        )
+        entry = ensure_episode_season_entry(parent, season_number, groups)
+        watch = (
+            EpisodeWatch.objects.select_for_update()
+            .filter(entry=entry, episode_number=episode_number, watched_at_unknown=True)
+            .order_by("id")
+            .first()
+        )
+        if watch is None:
+            EpisodeWatch.objects.create(
+                entry=entry,
+                episode_number=episode_number,
+                provider_episode_id=provider_episode_id,
+                watched_at=normalize_watched_at(watched_at),
+                watched_at_unknown=False,
+            )
+        else:
+            watch.provider_episode_id = provider_episode_id or watch.provider_episode_id
+            watch.watched_at = normalize_watched_at(watched_at)
+            watch.watched_at_unknown = False
+            watch.save(update_fields=["provider_episode_id", "watched_at", "watched_at_unknown", "updated_at"])
+        sync_entry_from_episode_watches(entry, source="episode_watch", resume=True)
+        sync_tv_parent_from_seasons(entry.user, entry.media, source="episode_watch")
+    return entry
+
+
+@transaction.atomic
+def delete_episode_watch(user, watch_id: int) -> TrackingEntry:
+    """Remove one watch; returns the season record it was under."""
+    watch = lock_episode_watch(user, watch_id)
+    entry = watch.entry
+    watch.delete()
+    sync_entry_from_episode_watches(entry, source="episode_watch_delete", resume=False)
+    sync_tv_parent_from_seasons(entry.user, entry.media, source="episode_watch_delete")
+    return entry
+
+
 def create_tv_season_tracking(user, entry_id: int, season_number: int, payload: TrackingEntryCreateIn):
     parent_entry = get_object_or_404(
         TrackingEntry.objects.select_related("media"),
@@ -721,6 +650,7 @@ def _adjust_library_progress(
         )
         if target.media.media_type == MediaItem.MediaType.TV and target.season_number is not None:
             sync_entry_from_episode_watches(target, source="progress_adjustment", resume=True)
+            sync_tv_parent_from_seasons(target.user, target.media, source="progress_adjustment")
     if is_tv_parent:
         entry.refresh_from_db()
     return entry
@@ -807,6 +737,7 @@ def _update_library_item(
         reconcile_episode_watches_with_progress(entry, before["progress"], requested_progress)
         if entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is not None:
             sync_entry_from_episode_watches(entry, source="progress_patch", resume=False)
+            sync_tv_parent_from_seasons(entry.user, entry.media, source="progress_patch")
     fill_completed_episode_watches(entry)
     synced_season_count = 0
     if entry.status != previous_status and requested_entry.season_number is None:
