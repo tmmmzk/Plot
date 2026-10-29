@@ -47,7 +47,7 @@ def tracking_snapshot(entry: TrackingEntry) -> dict[str, Any]:
     }
 
 
-def record_created_event(entry: TrackingEntry) -> None:
+def record_created_event(entry: TrackingEntry, *, source: str = "create") -> None:
     TrackingEvent.objects.create(
         entry=entry,
         kind="created",
@@ -55,7 +55,7 @@ def record_created_event(entry: TrackingEntry) -> None:
             "field": "tracking",
             "from": None,
             "to": tracking_snapshot(entry),
-            "source": "create",
+            "source": source,
         },
     )
 

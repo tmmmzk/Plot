@@ -31,6 +31,7 @@ def create_tracking_entry(
     season_title: str = "",
     season_poster_url: str = "",
     season_total: int | None = None,
+    source: str = "create",
 ) -> TrackingEntry:
     # A media-row lock serializes playthrough allocation for every user/media pair.
     # The database uniqueness constraint remains the final invariant.
@@ -75,7 +76,7 @@ def create_tracking_entry(
     )
     apply_status_invariants(entry, None, get_user_preferences(user))
     entry.save(force_insert=True)
-    record_created_event(entry)
+    record_created_event(entry, source=source)
     fill_completed_episode_watches(entry)
     fill_progress_episode_watches(entry)
     return entry
