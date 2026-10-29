@@ -174,6 +174,14 @@ class SeasonRecordApiTests(TvApiTestCase):
         self.assertEqual(response.status_code, 200)
         series.refresh_from_db()
         self.assertEqual((float(series.progress), series.series_progress), (0, "seasons"))
+        # A backup keeps where its progress comes from, though it has no season to show it.
+        between_user = get_user_model().objects.create_user(username="no-season-restore")
+        import_user_data(
+            between_user, export_user_data(self.user), validate_home_sections=lambda value: value,
+            validate_avatar=lambda value: value,
+        )
+        between = TrackingEntry.objects.get(user=between_user, kind=TrackingEntry.Kind.TV_SERIES, media=tv)
+        self.assertEqual((float(between.progress), between.series_progress), (0, "seasons"))
         # The quick control starts season 1 again rather than counting on the series itself.
         self.assertEqual(self.post_json(f"/api/media/trackings/{series.id}/progress", {"delta": 1}).status_code, 200)
         series.refresh_from_db()

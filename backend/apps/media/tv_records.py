@@ -139,12 +139,15 @@ def counted_series_progress(series: TrackingEntry) -> Decimal:
     return normalize_progress(sum(row["value"] for row in furthest), series.total)
 
 
-def restore_series_counts(series: TrackingEntry) -> None:
-    """A restored series record's progress basis, total and progress as migration 0066 sets stored ones: a backup
-    of the time does not say where the progress came from, so a series with regular seasons counts them and one
+def restore_series_counts(series: TrackingEntry, *, series_progress: str) -> None:
+    """A restored series record's progress basis, total and progress. The basis is the backup's; one from before
+    the basis was kept is set as migration 0066 sets stored ones: a series with regular seasons counts them and one
     without keeps its own. A restore records no events."""
-    regular = series.season_entries.filter(season_number__gte=1).exists()
-    series.series_progress = TrackingEntry.SeriesProgress.SEASONS if regular else TrackingEntry.SeriesProgress.OWN
+    if series_progress in TrackingEntry.SeriesProgress.values:
+        series.series_progress = series_progress
+    else:
+        regular = series.season_entries.filter(season_number__gte=1).exists()
+        series.series_progress = TrackingEntry.SeriesProgress.SEASONS if regular else TrackingEntry.SeriesProgress.OWN
     if not series.counts_seasons:
         series.save(update_fields=["series_progress"])
         return

@@ -203,6 +203,7 @@ def import_user_data(
             series_added_at[media.pk] = min(added_at, series_added_at.get(media.pk, added_at))
 
     series_by_media: dict[int, TrackingEntry] = {}
+    series_progress: dict[int, str] = {}
     folded_events: dict[int, list] = {}
     # A season is saved under its series, so the series records come first.
     for item, media, season_number, playthrough in sorted(records, key=lambda record: record[2] is not None):
@@ -233,6 +234,7 @@ def import_user_data(
         entry.save()
         if is_tv and season_number is None:
             series_by_media[media.pk] = entry
+            series_progress[media.pk] = str(item.get("series_progress") or "")
         _save_original_timestamps(
             entry,
             created_at=(
@@ -271,7 +273,7 @@ def import_user_data(
 
     for media_id, series in series_by_media.items():
         event_count += _restore_events(series, folded_events.get(media_id, []), season_made=True)
-        restore_series_counts(series)
+        restore_series_counts(series, series_progress=series_progress.get(media_id, ""))
 
     for raw_list in media_list_data:
         item = backup_mapping(raw_list, "리스트")
