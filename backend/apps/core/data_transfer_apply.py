@@ -15,6 +15,7 @@ from apps.media.smart_lists import set_list_kind
 from apps.media.legacy_tv_records import (
     OldRecord, SettledSeries, series_creation_source, series_values, settle_other_work, settle_tv_work,
 )
+from apps.media.tracking_events import legacy_event_origin
 from apps.media.tv_records import restore_series_counts, series_entry
 from apps.providers.search_sources import validate_search_sources
 
@@ -267,10 +268,10 @@ def import_user_data(
                 updated_at=backup_datetime(watch.get("updated_at"), "시청 기록 수정 시각"),
             )
             watch_count += 1
-        event_count += _restore_events(entry, events, season_made=entry.kind == TrackingEntry.Kind.TV_SERIES)
+        event_count += _restore_events(entry, events, document.version.version, season_made=entry.kind == TrackingEntry.Kind.TV_SERIES)
 
     for media_id, series in series_by_media.items():
-        event_count += _restore_events(series, folded_events.get(media_id, []), season_made=True)
+        event_count += _restore_events(series, folded_events.get(media_id, []), document.version.version, season_made=True)
         restore_series_counts(series, series_progress=series_progress.get(media_id, ""))
 
     for raw_list in media_list_data:
@@ -389,15 +390,19 @@ def _series_for_seasons(user, media: MediaItem, records, settled: SettledSeries)
     return series
 
 
-def _restore_events(entry: TrackingEntry, events: list, *, season_made: bool = False) -> int:
-    """A record's events with their times. On a TV series record, a creation the user did not make was a season's,
-    as when each season started a series record, so it is marked as the season's like the changes it copied."""
+def _restore_events(entry: TrackingEntry, events: list, version: int, *, season_made: bool = False) -> int:
+    """A record's events with their times and who made them. A backup from before events kept that gives it as
+    migration 0068 does for stored ones (`legacy_event_origin`); there, on a TV series record, a creation the user
+    did not make was a season's, as when each season started a series record, so it is marked as the season's like
+    the changes it copied."""
     for raw_event in events:
-        kind, event_payload = backup_event(raw_event)
-        source = str(event_payload.get("source") or "")
-        if season_made and kind == "created":
-            event_payload = {**event_payload, "source": series_creation_source(source)}
-        tracking_event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=event_payload)
+        kind, event_payload, origin = backup_event(raw_event, version)
+        if origin is None:
+            source = str(event_payload.get("source") or "")
+            if season_made and kind == "created":
+                event_payload = {**event_payload, "source": series_creation_source(source)}
+            origin = legacy_event_origin(entry.kind, str(event_payload.get("source") or ""))
+        tracking_event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=event_payload, origin=origin)
         occurred_at = backup_datetime(raw_event.get("occurred_at"), "활동 시각")
         if occurred_at is not None:
             TrackingEvent.objects.filter(pk=tracking_event.pk).update(occurred_at=occurred_at)

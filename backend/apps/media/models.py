@@ -739,9 +739,17 @@ class EpisodeWatch(models.Model):
 
 
 class TrackingEvent(models.Model):
+    class Origin(models.TextChoices):
+        """Who made the change: the user, the series record following its season, or the provider's data."""
+
+        USER = "user", "User"
+        SEASON = "season", "Season"
+        PROVIDER = "provider", "Provider"
+
     entry = models.ForeignKey(TrackingEntry, related_name="events", on_delete=models.CASCADE)
     kind = models.CharField(max_length=80)
     payload = models.JSONField(default=dict, blank=True)
+    origin = models.CharField(max_length=10, choices=Origin.choices, default=Origin.USER)
     occurred_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -751,6 +759,9 @@ class TrackingEvent(models.Model):
                 fields=["entry", "-occurred_at"],
                 name="tracking_event_entry_time",
             )
+        ]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(origin__in=["user", "season", "provider"]), name="tracking_event_origin"),
         ]
         # The payload is an object whose change values are plain, and a progress change's `from` and `to` are
         # numbers from 0 to MAX_PROGRESS or null. CHECKs in SQL (migration 0059) keep it so, as Django cannot

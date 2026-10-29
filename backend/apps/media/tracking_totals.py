@@ -8,7 +8,7 @@ from apps.providers.normalization import canonical_total
 
 from .locking import lock_tracking_entry
 from .media_summary import normalized_metadata
-from .models import MediaItem, TrackingEntry
+from .models import MediaItem, TrackingEntry, TrackingEvent
 from .tracking_events import record_change_events, tracking_snapshot
 from .tracking_state import normalize_progress
 
@@ -31,7 +31,7 @@ def _set_total(entry: TrackingEntry, total: int, *, source: str) -> None:
         else normalize_progress(entry.progress, total)
     )
     entry.save(update_fields=["total", "progress", "updated_at"])
-    record_change_events(entry, before, source=source)
+    record_change_events(entry, before, source=source, origin=TrackingEvent.Origin.PROVIDER)
 
 
 def reconcile_entry_totals(media: MediaItem, previous_total: int | None) -> None:

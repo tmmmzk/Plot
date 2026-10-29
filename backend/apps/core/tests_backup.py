@@ -71,7 +71,7 @@ class BackupFileApiTests(SettingsApiTestCase):
         exported = self.a_library_to_back_up()
         self.assertIn("attachment;", exported["Content-Disposition"])
         payload = json.loads(exported.content)
-        self.assertEqual((payload["format"], payload["version"]), ("plot-data-export", 2))
+        self.assertEqual((payload["format"], payload["version"]), ("plot-data-export", 3))
         self.assertEqual(payload["preferences"]["locale"], "ja-JP")
         self.assertEqual(payload["preferences"]["library_sort"], "progress")
         self.assertEqual((len(payload["media"]), len(payload["trackings"])), (1, 2))
@@ -312,6 +312,9 @@ class BackupRestoreTests(SettingsApiTestCase):
                 trackings.append({
                     "media_ref": case["slug"], "season_number": number, "playthrough": playthrough,
                     "parent_playthrough": parent, "status": status, "progress": progress, "total": total,
+                    # The user added season 2 themselves, as migration 0066's cases have it.
+                    "events": [{"kind": "created", "payload": {"from": None, "to": {}, "source": "season_tracking_created"}}]
+                    if (case["slug"], number) == ("merged-series", 2) else [],
                 })
         # Rows no kind fits, which the importer of the time kept: a season number on a book, and a TV season no series
         # record holds.
@@ -353,11 +356,58 @@ class BackupRestoreTests(SettingsApiTestCase):
                 self.assertEqual(kept_values(series), case["kept"])
                 self.assertEqual(series.season_entries.count(), len(case["seasons"]))
 
+        # Events kept who made them as the migration gives stored ones.
+        self.assertEqual(
+            sorted(
+                TrackingEvent.objects.filter(entry__user=self.user, entry__media__slug="merged-series", kind="created")
+                .values_list("entry__kind", "payload__source", "origin")
+            ),
+            [
+                ("tv_season", "season_tracking_created", "user"), ("tv_series", "migration", "user"),
+                ("tv_series", "season_episode_watch", "season"), ("tv_series", "season_episode_watch", "season"),
+            ],
+        )
+
         # Restoring the same file again lands on the same records.
         before = sorted(TrackingEntry.objects.filter(user=self.user).values_list("media__slug", "kind", "season_number", "playthrough"))
         self.import_backup(self.user, document)
         after = sorted(TrackingEntry.objects.filter(user=self.user).values_list("media__slug", "kind", "season_number", "playthrough"))
         self.assertEqual(after, before)
+
+    def test_who_made_each_event_survives_a_backup_round_trip(self):
+        media = MediaItem.objects.create(media_type="tv", title="출처를 남긴 드라마", primary_provider="tmdb", primary_provider_id="origin-tv")
+        series = TrackingEntry.objects.create(user=self.user, media=media, status="in_progress", progress=1, total=2)
+        # The series following its season keeps the user's own source, which only its origin tells apart.
+        for origin, source in (("user", "patch"), ("season", "patch"), ("provider", "metadata_sync")):
+            TrackingEvent.objects.create(entry=series, kind="total_changed", payload={"from": 1, "to": 2, "source": source}, origin=origin)
+
+        restored_user = get_user_model().objects.create_user(username="origin-restore")
+        self.import_backup(restored_user, export_user_data(self.user))
+
+        self.assertEqual(
+            sorted(TrackingEvent.objects.filter(entry__user=restored_user).values_list("payload__source", "origin")),
+            [("metadata_sync", "provider"), ("patch", "season"), ("patch", "user")],
+        )
+        with self.assertRaisesMessage(HttpError, "활동 기록의 출처가 올바르지 않습니다"):
+            validate_backup_document(self.backup_with_tracking(events=[{"kind": "created", "payload": {}, "origin": "admin"}]))
+
+    def test_each_backup_version_tells_who_made_an_event_its_own_way(self):
+        legacy = {"kind": "status_changed", "payload": {"from": "planned", "to": "completed", "source": "metadata_sync"}}
+        # Versions 1 and 2 told it by the source, so a file without it gets it as migration 0068 gives stored events.
+        for version in (1, 2):
+            with self.subTest(version=version):
+                self.assertEqual(self.restored_events({**self.backup_with_tracking(events=[legacy]), "version": version}), ["provider"])
+        # Version 3 says it on each event, and a file of it that does not is not one.
+        self.assertEqual(self.restored_events({**self.backup_with_tracking(events=[{**legacy, "origin": "user"}]), "version": 3}), ["user"])
+        with self.assertRaisesMessage(HttpError, "활동 기록의 출처가 올바르지 않습니다"):
+            validate_backup_document({**self.backup_with_tracking(events=[legacy]), "version": 3})
+        # A version this importer does not know is refused, as older importers refuse 3.
+        with self.assertRaisesMessage(HttpError, "지원하지 않는 백업 파일입니다"):
+            validate_backup_document({**self.backup_with_tracking(), "version": 4})
+
+    def restored_events(self, document):
+        self.import_backup(self.user, document)
+        return list(TrackingEvent.objects.filter(entry__user=self.user, entry__media__title="복원할 영화").values_list("origin", flat=True))
 
     def test_tv_specials_created_in_the_app_survive_a_backup_round_trip(self):
         media = MediaItem.objects.create(

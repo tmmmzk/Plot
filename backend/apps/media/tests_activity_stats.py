@@ -26,8 +26,8 @@ class ActivityCountTests(TestCase):
         day = self.today - timedelta(days=days_ago)
         return timezone.make_aware(datetime.combine(day, time(hour, minute)), timezone.get_current_timezone())
 
-    def event(self, entry, kind, occurred_at, **payload):
-        event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=payload)
+    def event(self, entry, kind, occurred_at, origin="user", **payload):
+        event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=payload, origin=origin)
         TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=occurred_at)
         return event
 
@@ -48,7 +48,7 @@ class ActivityCountTests(TestCase):
             self.event(season, "progress_changed", self.at(1, 22, 2), source="patch", **{"from": 3, "to": 4}),
             self.event(season, "status_changed", self.at(1, 22, 3), source="episode_watch", **{"from": "in_progress", "to": "completed"}),
             # The series record copies its season.
-            self.event(parent, "status_changed", self.at(1, 22, 4), source="season_patch", **{"from": "in_progress", "to": "completed"}),
+            self.event(parent, "status_changed", self.at(1, 22, 4), "season", source="patch", **{"from": "in_progress", "to": "completed"}),
         }
         visible = {
             self.event(season, "progress_changed", self.at(0, 9), source="patch", **{"from": 4, "to": 2}),
@@ -66,7 +66,7 @@ class ActivityCountTests(TestCase):
 
         book = MediaItem.objects.create(media_type="book", title="읽는 중인 책")
         reading = TrackingEntry.objects.create(user=self.user, media=book, status="in_progress", progress=30)
-        hidden.add(self.event(reading, "progress_changed", self.at(2, 8), source="metadata_sync", **{"from": 0, "to": 30}))
+        hidden.add(self.event(reading, "progress_changed", self.at(2, 8), "provider", source="metadata_sync", **{"from": 0, "to": 30}))
         visible.add(self.event(reading, "progress_changed", self.at(3, 8), source="patch", **{"from": 10, "to": 30}))
         # Just after midnight in the server's zone is still that day, the day before in UTC.
         visible.add(self.event(reading, "notes_changed", self.at(0, 0, 30), source="patch", **{"from": "", "to": "메모"}))
@@ -293,8 +293,10 @@ class ReplayTests(StatsRecords, TestCase):
     def at(self, day, hour=21):
         return timezone.make_aware(datetime.combine(day, time(hour)), timezone.get_current_timezone())
 
-    def change(self, entry, occurred_on, before, after, source="patch"):
-        event = TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload={"from": before, "to": after, "source": source})
+    def change(self, entry, occurred_on, before, after, source="patch", origin="user"):
+        event = TrackingEvent.objects.create(
+            entry=entry, kind="progress_changed", payload={"from": before, "to": after, "source": source}, origin=origin,
+        )
         TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=self.at(occurred_on))
 
     def test_replay_counts_what_was_finished_started_and_made_in_the_year(self):
@@ -306,7 +308,7 @@ class ReplayTests(StatsRecords, TestCase):
         self.change(anime, date(2024, 12, 31), 0, 3)
         self.change(anime, date(2025, 1, 5), 3, 7)
         self.change(anime, date(2025, 3, 1), 7, 6)
-        self.change(anime, date(2025, 4, 1), 6, 12, source="metadata_sync")
+        self.change(anime, date(2025, 4, 1), 6, 12, source="metadata_sync", origin="provider")
         rewound = self.record(self.work("anime", "되감은 애니", 24), status="in_progress", progress=4)
         self.change(rewound, date(2024, 6, 1), 0, 10)
         self.change(rewound, date(2025, 1, 10), 10, 4)

@@ -21,7 +21,7 @@ from apps.providers.types import ProviderSearchError
 
 from .episode_watches import fill_completed_episode_watches, normalize_watched_at, sync_entry_from_episode_watches
 from .locking import lock_episode_watch, lock_tracking_entry
-from .models import EpisodeWatch, MediaItem, TrackingEntry
+from .models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 from .structures import current_structure, get_or_refresh_structure
 from .tracking_events import record_change_events, tracking_snapshot
 from .tracking_rows import create_tracking_entry
@@ -163,8 +163,8 @@ def refresh_series_progress(series: TrackingEntry, *, source: str) -> None:
     before = tracking_snapshot(series)
     series.progress = progress
     series.save(update_fields=["progress", "updated_at"])
-    # Prefixed like every change a season made on its series, so activity counts the season's own change once.
-    record_change_events(series, before, source=f"season_{source}")
+    # The season's change, which activity counts on the season once.
+    record_change_events(series, before, source=source, origin=TrackingEvent.Origin.SEASON)
 
 
 def _set_series_status(series: TrackingEntry, status: str, season: TrackingEntry, *, source: str) -> None:
@@ -177,7 +177,7 @@ def _set_series_status(series: TrackingEntry, status: str, season: TrackingEntry
     if status == TrackingEntry.Status.COMPLETED:
         fill_finished_on(series, season.finished_on or timezone.localdate(), preferences)
     series.save(update_fields=["status", "started_on", "finished_on", "updated_at"])
-    record_change_events(series, before, source=f"season_{source}")
+    record_change_events(series, before, source=source, origin=TrackingEvent.Origin.SEASON)
 
 
 def follow_season(

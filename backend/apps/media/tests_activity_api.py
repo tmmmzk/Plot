@@ -222,14 +222,14 @@ class ActivityHeatmapApiTests(MediaApiTestCase):
     def test_a_users_own_activity_is_counted_by_local_day(self):
         today = timezone.localdate()
 
-        def create_event_on(target_date, *, entry=self.entry, source="patch"):
-            event = TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload={"source": source})
+        def create_event_on(target_date, *, entry=self.entry, source="patch", origin="user"):
+            event = TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload={"source": source}, origin=origin)
             TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=at_local_hour(target_date, 12))
 
         create_event_on(today)
         create_event_on(today)
         create_event_on(today - timedelta(days=1))
-        create_event_on(today, source="metadata_sync")
+        create_event_on(today, source="metadata_sync", origin="provider")
         create_event_on(today - timedelta(days=371))
         create_event_on(today, entry=TrackingEntry.objects.create(user=self.other_user, media=self.media, progress=1))
 

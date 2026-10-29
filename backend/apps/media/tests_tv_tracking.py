@@ -17,7 +17,8 @@ from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchError
 
 from .episode_watches import fill_completed_episode_watches
-from .models import MediaItem, MediaStructureSnapshot, TrackingEntry
+from .activity import user_events
+from .models import MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from .structures import store_structure_snapshot, structure_revision
 from .test_support import OLD_TV_CASES, MediaApiTestCase, kept_values, stored_details
 
@@ -86,6 +87,22 @@ class SeasonRecordApiTests(TvApiTestCase):
         )
         for row in series_rows:
             self.assertEqual(row["scope"]["summary"]["entry_id"], season_one.id)
+
+    def test_a_season_the_user_adds_is_their_activity_and_the_series_following_it_is_not(self, fetch_structure):
+        tv = self.make_tv("added-season-tv")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        fetch_structure.return_value = {"kind": "episodes", "provider": "tmdb", "groups": [season(2, 8, released="2025-01-01")]}
+        created = self.post_json(f"/api/media/trackings/{parent.id}/seasons/2", {"status": "in_progress", "progress": {"value": 3}})
+        self.assertEqual(created.status_code, 200)
+
+        # Each carries what the user did; who made the change is the origin alone.
+        events = TrackingEvent.objects.filter(entry__media=tv)
+        self.assertEqual(set(events.values_list("entry__kind", "origin")), {("tv_season", "user"), ("tv_series", "season")})
+        self.assertEqual(set(events.values_list("payload__source", flat=True)), {"season_tracking_created"})
+        self.assertEqual(
+            list(user_events(self.user).filter(entry__media=tv).values_list("entry_id", "kind")),
+            [(self.record(created)["id"], "created")],
+        )
 
     def test_watching_a_season_again_counts_only_that_seasons_playthroughs(self, fetch_structure):
         parent, created = self.start_season_two(fetch_structure)
@@ -740,6 +757,12 @@ class OneSeriesMigrationTests(TransactionTestCase):
                 ).id
                 for parent, number, playthrough, status, progress, total in case["seasons"]
             ]
+        # The user added the season themselves: its source shares the prefix a series record's changes its season
+        # made had.
+        Event.objects.create(
+            entry_id=self.season_ids["merged-series"][1], kind="created",
+            payload={"from": None, "to": {}, "source": "season_tracking_created"},
+        )
         book = Media.objects.create(media_type="book", title="다시 읽은 책", slug="reread-book")
         for playthrough in (1, 2):
             Entry.objects.create(user=user, media=book, playthrough=playthrough)
@@ -775,6 +798,18 @@ class OneSeriesMigrationTests(TransactionTestCase):
         self.assertEqual(
             list(TrackingEntry.objects.filter(media__media_type="book").values_list("kind", "playthrough").order_by("playthrough")),
             [("work", 1), ("work", 2), ("work", 3)],
+        )
+
+    def test_each_event_keeps_who_made_it(self):
+        self.assertEqual(
+            sorted(
+                TrackingEvent.objects.filter(entry__media__slug="merged-series", kind="created")
+                .values_list("entry__kind", "payload__source", "origin")
+            ),
+            [
+                ("tv_season", "season_tracking_created", "user"), ("tv_series", "migration", "user"),
+                ("tv_series", "season_episode_watch", "season"), ("tv_series", "season_episode_watch", "season"),
+            ],
         )
 
     def test_rows_no_kind_fits_become_ones_that_do(self):
