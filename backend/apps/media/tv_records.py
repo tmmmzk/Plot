@@ -196,41 +196,35 @@ def _set_series_status(series: TrackingEntry, status: str, season: TrackingEntry
 def follow_season(
     series: TrackingEntry,
     season: TrackingEntry,
-    before: dict[str, Any] | None,
     *,
+    previous_status: str | None,
+    viewed: bool,
     source: str,
-    added_watch: bool = False,
 ) -> None:
-    """The series after the user changed one of its seasons; `before` is the season as it was, none when new.
+    """The series after the user changed one of its seasons: `previous_status` is the season's before, none when
+    it is new, and `viewed` whether the change was watching some of it.
 
-    Completing the last released regular season completes the series; any other watching of a regular season makes
-    it watching again, an episode watched once more included while its season is still being watched. Specials and
-    provider changes never move it, and a status the user set stays until the seasons are watched again. A dropped
-    series stays as the user left it, finished or not.
+    Completing the last released regular season completes the series; any other watching of a regular season that
+    leaves it being watched or finished makes the series watching again. Specials and provider changes never move
+    it, and a status the user set stays until the seasons are watched again. A dropped series stays as the user left
+    it, finished or not.
     """
     if season.season_number >= 1 and series.status != TrackingEntry.Status.DROPPED:
-        previous_status = before["status"] if before else None
-        previous_progress = before["progress"] if before else 0
-        watched = (
-            season.progress > previous_progress
-            or (season.status in STARTED_STATUSES and season.status != previous_status)
-            or (added_watch and season.status == TrackingEntry.Status.IN_PROGRESS)
-        )
+        finished = season.status == TrackingEntry.Status.COMPLETED and previous_status != TrackingEntry.Status.COMPLETED
         released = _released_regular_seasons(series.media)
         completed = set(
             TrackingEntry.objects.filter(
                 user=series.user, media=series.media, season_number__gte=1, status=TrackingEntry.Status.COMPLETED,
             ).values_list("season_number", flat=True)
         )
-        if (
-            season.status == TrackingEntry.Status.COMPLETED
-            and previous_status != TrackingEntry.Status.COMPLETED
-            and released
-            and released <= completed
-        ):
+        if finished and released and released <= completed:
             if series.status != TrackingEntry.Status.COMPLETED:
                 _set_series_status(series, TrackingEntry.Status.COMPLETED, season, source=source)
-        elif watched and series.status != TrackingEntry.Status.IN_PROGRESS:
+        elif (
+            viewed
+            and (finished or season.status == TrackingEntry.Status.IN_PROGRESS)
+            and series.status != TrackingEntry.Status.IN_PROGRESS
+        ):
             _set_series_status(series, TrackingEntry.Status.IN_PROGRESS, season, source=source)
     refresh_series_progress(series, source=source)
 
@@ -240,7 +234,10 @@ def after_entry_change(entry: TrackingEntry, before: dict[str, Any], *, source: 
     if entry.kind == TrackingEntry.Kind.WORK:
         return 0
     if entry.kind == TrackingEntry.Kind.TV_SEASON:
-        follow_season(_series_of(entry), entry, before, source=source)
+        viewed = entry.progress > before["progress"] or (
+            entry.status in STARTED_STATUSES and entry.status != before["status"]
+        )
+        follow_season(_series_of(entry), entry, previous_status=before["status"], viewed=viewed, source=source)
         return 0
     completed_count = 0
     if (
@@ -360,7 +357,9 @@ def create_season_playthrough(source: TrackingEntry, payload: TrackingEntryCreat
         payload,
         source="season_tracking_created",
     )
-    follow_season(series, season, None, source="season_tracking_created")
+    follow_season(
+        series, season, previous_status=None, viewed=season.status in STARTED_STATUSES, source="season_tracking_created",
+    )
     return season
 
 
@@ -384,7 +383,10 @@ def create_season_tracking(user, entry_id: int, season_number: int, payload: Tra
     with transaction.atomic():
         series = lock_tracking_entry(user, entry_id, kind=TrackingEntry.Kind.TV_SERIES)
         season = create_season_entry(series, group, payload, source="season_tracking_created")
-        follow_season(series, season, None, source="season_tracking_created")
+        follow_season(
+            series, season, previous_status=None, viewed=season.status in STARTED_STATUSES,
+            source="season_tracking_created",
+        )
     return season
 
 
@@ -413,7 +415,7 @@ def record_episode_watch(
     with transaction.atomic():
         series = lock_tracking_entry(user, entry_id, kind=TrackingEntry.Kind.TV_SERIES)
         season = latest_season_entries(user, series.media).get(season_number)
-        before = tracking_snapshot(season) if season is not None else None
+        previous_status = season.status if season is not None else None
         if season is None:
             season = create_season_entry(
                 series,
@@ -441,7 +443,7 @@ def record_episode_watch(
             watch.watched_at_unknown = False
             watch.save(update_fields=["provider_episode_id", "watched_at", "watched_at_unknown", "updated_at"])
         sync_entry_from_episode_watches(season, source="episode_watch", resume=True)
-        follow_season(series, season, before, source="episode_watch", added_watch=True)
+        follow_season(series, season, previous_status=previous_status, viewed=True, source="episode_watch")
     return season
 
 
