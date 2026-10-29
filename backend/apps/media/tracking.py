@@ -57,7 +57,7 @@ def adjust_library_progress(user, entry_id: int, payload: ProgressAdjustmentIn):
         user=user,
     )
     if current.kind != TrackingEntry.Kind.WORK:
-        tv_records.load_tv_season_groups(current.media)
+        tv_records.refresh_season_groups(current.media)
     with transaction.atomic():
         return _adjust_library_progress(user, entry_id, payload)
 
@@ -109,7 +109,7 @@ def update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
         payload.status is not None and payload.status != current.status
         or payload.progress is not None and payload.progress != float(current.progress)
     ):
-        tv_records.load_tv_season_groups(current.media)
+        tv_records.refresh_season_groups(current.media)
     with transaction.atomic():
         return _update_library_item(user, entry_id, payload)
 

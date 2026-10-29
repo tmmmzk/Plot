@@ -41,18 +41,18 @@ def is_tv_series(entry: TrackingEntry) -> bool:
     return entry.kind == TrackingEntry.Kind.TV_SERIES
 
 
-def load_tv_season_groups(
-    media: MediaItem, *, suppress_errors: bool = True, specials: bool = False,
-) -> list[dict[str, Any]]:
-    """The seasons as the provider gives them now, stored for the transaction that follows. Call it before one; when
+def fetch_season_groups(media: MediaItem) -> list[dict[str, Any]]:
+    """The seasons, specials included, as the provider gives them now; raises when it cannot answer."""
+    return season_groups(get_or_refresh_structure(media), specials=True)
+
+
+def refresh_season_groups(media: MediaItem) -> None:
+    """Store the seasons as the provider gives them now for the transaction that follows; call it before one. When
     the provider cannot answer, the transaction knows no seasons (see current_season_groups)."""
     try:
-        structure = get_or_refresh_structure(media)
+        get_or_refresh_structure(media)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
-        if not suppress_errors:
-            raise
-        return []
-    return season_groups(structure, specials=specials)
+        pass
 
 
 def current_season_groups(media: MediaItem, *, specials: bool = False) -> list[dict[str, Any]]:
@@ -360,7 +360,7 @@ def create_season_tracking(user, entry_id: int, season_number: int, payload: Tra
     if season_number < 0:
         raise HttpError(400, "Invalid season number")
     try:
-        groups = load_tv_season_groups(series.media, suppress_errors=False, specials=True)
+        groups = fetch_season_groups(series.media)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "시즌 정보를 불러오지 못했습니다") from exc
     group = next((group for group in groups if first_int(group.get("number")) == season_number), None)
@@ -397,7 +397,7 @@ def record_episode_watch(
     provider_episode_id = provider_episode_id.strip()
     if len(provider_episode_id) > 120:
         raise HttpError(400, "Episode provider ID is too long")
-    load_tv_season_groups(series.media)
+    refresh_season_groups(series.media)
     with transaction.atomic():
         series = lock_tracking_entry(user, entry_id, kind=TrackingEntry.Kind.TV_SERIES)
         season = latest_season_entries(user, series.media).get(season_number)
