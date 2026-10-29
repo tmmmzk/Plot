@@ -270,9 +270,10 @@ def complete_released_seasons(series: TrackingEntry) -> int:
     return count
 
 
-def create_first_season(series: TrackingEntry, payload: TrackingEntryCreateIn) -> None:
-    """Season 1 with the status and dates the series was added with; the score and notes stay on the series."""
-    group = next((group for group in tv_season_groups(series.media) if first_int(group.get("number")) == 1), None)
+def create_first_season(series: TrackingEntry, payload: TrackingEntryCreateIn, groups: list[dict[str, Any]]) -> None:
+    """Season 1 with the status and dates the series was added with; the score and notes stay on the series. The
+    groups are the seasons the addition read; none when it could not, so a stale stored list starts no season."""
+    group = next((group for group in groups if first_int(group.get("number")) == 1), None)
     if group is None:
         return
     create_season_entry(

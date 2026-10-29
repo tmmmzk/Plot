@@ -18,6 +18,7 @@ from apps.media.tv_records import create_first_season, latest_series_entry
 from apps.media.tracking_rows import create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn, create_input, seed_input
 from apps.media.tracking_totals import sync_entry_total
+from apps.media.tv_tracking import season_groups
 from apps.providers.types import ProviderSearchError
 
 from . import router
@@ -71,7 +72,9 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
         entry = create_tracking_entry(request.user, media, record)
         sync_entry_total(entry)
         if is_tv:
-            create_first_season(entry, record)
+            create_first_season(
+                entry, record, season_groups(initial_tv_structure) if initial_tv_structure is not None else [],
+            )
         store_detail_next_episode(media, trusted_detail)
         poster_source = media.poster_url
         backdrop = backdrop_source(media.primary_provider, media.media_type, media.metadata or {})

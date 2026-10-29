@@ -8,6 +8,7 @@ from plot.test_client import CatalogClient as Client
 
 from apps.core.models import get_user_preferences
 from apps.providers.models import ProviderConfig
+from apps.providers.types import ProviderSearchError
 
 from .episode_watches import fill_completed_episode_watches
 from .models import MediaItem, MediaStructureSnapshot, TrackingEntry
@@ -205,6 +206,20 @@ class SeriesAdditionApiTests(TvApiTestCase):
         self.assertEqual(MediaStructureSnapshot.objects.get(media=media, group_key="").payload, latest)
         self.assertTrue(MediaStructureSnapshot.objects.filter(media=media, group_key="2").exists())
         self.assertEqual(TrackingEntry.objects.filter(media=media, season_number=1).latest("id").total, 15)
+
+    def test_adding_without_the_current_seasons_starts_no_season(self, fetch_structure):
+        self.add_synced_tv(fetch_structure)
+        media = MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="501")
+        TrackingEntry.objects.filter(user=self.user, media=media).delete()
+        # The stored seasons belong to an older revision of the work, and reading them again fails.
+        MediaStructureSnapshot.objects.filter(media=media, group_key="").update(revision="older")
+        fetch_structure.side_effect = ProviderSearchError("unavailable")
+
+        response = self.add_entry({"provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": media.title})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(TrackingEntry.objects.filter(user=self.user, media=media, season_number__isnull=True).exists())
+        self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=media, season_number__isnull=False).exists())
 
     def test_adding_is_refused_when_the_work_changes_while_its_seasons_are_read(self, fetch_structure):
         self.add_synced_tv(fetch_structure)
