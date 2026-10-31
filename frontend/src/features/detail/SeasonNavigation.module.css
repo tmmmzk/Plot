@@ -102,12 +102,6 @@
   font-size: 12px;
 }
 
-.skeleton {
-  width: 76px;
-  max-width: 100%;
-  height: 18px;
-}
-
 @media (max-width: 720px) {
   /* A touch target; the poster beside the heading sets its height here. */
   .navigation,

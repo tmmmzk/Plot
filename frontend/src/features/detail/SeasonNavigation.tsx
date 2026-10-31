@@ -3,7 +3,6 @@ import { type KeyboardEvent, useEffect, useRef } from "react";
 
 import { Popover, usePopover } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { SkeletonBlock } from "../../components/ui/Skeleton";
 import type { StructureGroup } from "../../types/library";
 import { seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { seasonName } from "./seasonOverview";
@@ -77,8 +76,4 @@ export function SeasonNavigation({ groups, onChange, season, workTitles }: {
       </div>
     </nav>
   );
-}
-
-export function SeasonNavigationSkeleton() {
-  return <div className={styles.navigation}><SkeletonBlock className={styles.skeleton} /></div>;
 }

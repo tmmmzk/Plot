@@ -675,14 +675,6 @@ button.ratingSiteSummary[aria-expanded="true"] {
   width: var(--button-height-large);
 }
 
-/* Stands in for a text button while the page loads. */
-.actions > .skeletonAction {
-  min-width: var(--button-min-width, auto);
-  min-height: var(--button-height);
-  padding: 0 var(--button-padding-inline);
-  border-radius: var(--button-radius);
-}
-
 .libraryAddToListButton,
 .metadataRefreshButton {
   display: grid;
