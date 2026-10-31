@@ -69,6 +69,26 @@ test("a TV work's quick + records the next episode of its active season", async 
   await expect(page.getByRole("region", { name: "시즌" }).getByRole("button", { name: "시즌 1: 진행 중 · 에피소드 3 / 5" })).toBeVisible();
 });
 
+test("watching a finished TV season again, the quick + moves that season", async ({ page, api }) => {
+  await api.keepPlaythroughs(works.series, 1);
+  await api.resetEntry(await api.entry(works.series, { season: 1 }), { status: "completed", progress: { value: 5 } });
+  await api.addSeasonPlaythrough(works.series, 1);
+  await api.resetEntry(await api.entry(works.series, { season: 1 }), { status: "in_progress", progress: { value: 2 } });
+  await api.resetEntry(await api.entry(works.series), { status: "in_progress" });
+  await page.goto("/");
+
+  const { more } = quickButtons(page, works.series);
+  const group = page.getByRole("region", { name: "진행 중" }).getByRole("group", { name: `${works.series} 진행량 빠른 변경` });
+  await expect(page.getByRole("region", { name: "진행 중" }).getByRole("button", { name: new RegExp(`^${works.series}: 시즌 1`) })).toBeVisible();
+  await expect(group).toContainText("에피소드");
+  await press(page, more);
+
+  const again = await api.entry(works.series, { season: 1 });
+  expect([again.scope.playthrough, again.progress.value]).toEqual([2, 3]);
+  expect((await api.entry(works.series, { season: 1, playthrough: 1 })).progress.value).toBe(5);
+  await api.keepPlaythroughs(works.series, 1);
+});
+
 test("completing a book fills its last page and finish date", async ({ page, api }) => {
   const entry = await api.resetEntry(await api.entry(works.reading), { status: "in_progress", progress: { value: 120 }, dates: { finished: null } });
   expect(entry.dates.finished).toBeNull();

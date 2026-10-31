@@ -55,21 +55,29 @@ export function getProgressUnit(work: { media_type: string; progress_unit?: Prog
   return progressUnitLabels[work.progress_unit || progressUnits[work.media_type as MediaType] || "item"];
 }
 export function getRowProgressUnit(row: LibraryRecord) { return getProgressUnit({ media_type: row.item.media_type, progress_unit: row.progress.unit }); }
+// The progress a row shows and its quick control moves: a TV series' season being watched, else the record's own.
+export function getRowProgress(row: LibraryRecord) { return row.progress_target?.progress ?? row.progress; }
+// A series with seasons and none open has nothing for the control to take back, whatever its seasons add up to.
+export function canLowerProgress(row: LibraryRecord) { return getRowProgress(row).value > 0 && (row.progress_target !== null || !row.scope.summary); }
+// The season a TV series row stands for: the one being watched, else the one its record names.
+export function getRowSeasonLabel(row: LibraryRecord) {
+  const season = row.progress_target ?? row.scope.summary;
+  return season ? `시즌 ${season.season_number}` : null;
+}
 export function getProgressText(row: LibraryRecord) {
-  const unit = getRowProgressUnit(row); const { value, total } = row.progress;
+  const unit = getRowProgressUnit(row); const { value, total } = getRowProgress(row);
   if (row.item.media_type === "game" && total === null) return formatHours(value);
   return total !== null ? `${unit} ${value} / ${total}` : `${unit} ${value}`;
 }
 export function getRecordProgressText({ progress }: TrackingRecord) { const unit = progressUnitLabels[progress.unit]; return progress.total !== null ? `${unit} ${progress.value} / ${progress.total}` : `${unit} ${progress.value}`; }
 export function getSeasonTrackingSummary(record: TrackingRecord) { const status = getStatusLabel(record.status); return record.status === "planned" || record.status === "completed" || record.progress.value <= 0 ? status : `${status} · ${getRecordProgressText(record)}`; }
 export function getShortProgress(item: LibraryRecord, { includeStatus = true }: { includeStatus?: boolean } = {}) {
-  const status = getStatusLabel(item.status); if (item.status === "planned" || item.status === "completed" || item.progress.value <= 0) return includeStatus ? status : "";
+  const status = getStatusLabel(item.status); if (item.status === "planned" || item.status === "completed" || getRowProgress(item).value <= 0) return includeStatus ? status : "";
   const progress = getProgressText(item); return item.status === "paused" || item.status === "dropped" ? includeStatus ? `${status} · ${progress}` : progress : progress;
 }
 export function getPosterSummaryText(item: LibraryRecord, trackingNumber?: number, { includeScore = true, includeStatus = true }: { includeScore?: boolean; includeStatus?: boolean } = {}) {
   const parts: string[] = [];
   const mediaType = item.item.media_type;
-  if (item.scope.summary) parts.push(`시즌 ${item.scope.summary.season_number}`);
   if (mediaType !== "game" && trackingNumber && trackingNumber > 1) parts.push(`${trackingNumber}회차`);
   const progress = getShortProgress(item, { includeStatus }); if (progress) parts.push(progress);
   if (item.status === "completed" && mediaType === "game" && item.progress.value > 0) parts.push(formatHours(item.progress.value));
@@ -77,7 +85,7 @@ export function getPosterSummaryText(item: LibraryRecord, trackingNumber?: numbe
 }
 /** What a record of the kind is called: read, played, or watched. The detail screen names its records and their buttons by it. */
 export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book" || mediaType === "manga") return "독서 기록"; if (mediaType === "game") return "플레이 기록"; return "시청 기록"; }
-export function getProgressPercent(item: LibraryRecord) { const { value, total } = item.progress; if (!total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(value / total * 100, 0), 100); }
+export function getProgressPercent(item: Pick<LibraryRecord, "progress" | "status">) { const { value, total } = item.progress; if (!total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(value / total * 100, 0), 100); }
 export function sortRecords(records: TrackingRecord[]) { return [...records].sort((a, b) => b.scope.playthrough - a.scope.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }
 export function episodeWatchTimestamp(watch: EpisodeWatch) {
   return watch.watched_at_unknown || !watch.watched_at ? Number.NEGATIVE_INFINITY : dateTime(watch.watched_at);

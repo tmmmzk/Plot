@@ -1,11 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { getPosterSummaryText, getShortProgress, getTrackingNumbers } from "../src/lib/librarySelectors";
+import { canLowerProgress, getPosterSummaryText, getRowProgress, getRowSeasonLabel, getShortProgress } from "../src/lib/librarySelectors";
 import { libraryRecord, workScope } from "./factories";
 
 // An anime at episode 3 of 12.
 const watching = (overrides: Parameters<typeof libraryRecord>[0] = {}) =>
   libraryRecord({ item: { media_type: "anime" }, progress: { value: 3, total: 12, unit: "episode" }, ...overrides });
+
+const series = (overrides: Parameters<typeof libraryRecord>[0] = {}) => watching({ item: { media_type: "tv" }, ...overrides });
 
 describe("포스터 요약", () => {
   test("상태별 묶음 + 진행 없음 → 빈 요약", () => {
@@ -30,13 +32,26 @@ describe("포스터 요약", () => {
     expect(getShortProgress(watching({ status: "paused" }))).toBe("중단 · 에피소드 3 / 12");
   });
 
-  test("TV 부모 → 대표 시즌과 그 시즌의 회차", () => {
-    const parent = watching({
-      id: 1, item: { media_type: "tv" },
-      scope: workScope({ kind: "season_summary", playthrough: 3, summary: { entry_id: 2, season_number: 0, playthrough: 2 } })
+  test("다시 보는 TV 시리즈 → 시리즈 전체가 아니라 보고 있는 시즌의 진행", () => {
+    const parent = series({
+      progress: { value: 20, total: 20, unit: "episode" },
+      scope: workScope({ kind: "season_summary", summary: { entry_id: 3, season_number: 2, playthrough: 1 } }),
+      progress_target: { entry_id: 2, season_number: 1, playthrough: 2, progress: { value: 3, total: 10, unit: "episode" } }
     });
-    const trackingNumber = getTrackingNumbers([parent]).get(parent.id);
-    expect(trackingNumber).toBe(2);
-    expect(getPosterSummaryText(parent, trackingNumber)).toBe("시즌 0 · 2회차 · 에피소드 3 / 12");
+    expect(getRowProgress(parent)).toEqual({ value: 3, total: 10, unit: "episode" });
+    expect(getRowSeasonLabel(parent)).toBe("시즌 1");
+    expect(getPosterSummaryText(parent)).toBe("에피소드 3 / 10");
+  });
+
+  test("빠른 감소 → 열린 시즌이 없는 시리즈에서는 되돌릴 것이 없음", () => {
+    const summary = workScope({ kind: "season_summary", summary: { entry_id: 2, season_number: 1, playthrough: 1 } });
+    const target = { entry_id: 2, season_number: 1, playthrough: 1 };
+    expect(canLowerProgress(series({ scope: summary }))).toBe(false);
+    expect(canLowerProgress(series({ scope: summary, progress_target: { ...target, progress: { value: 1, total: 10, unit: "episode" } } }))).toBe(true);
+    expect(canLowerProgress(series({ scope: summary, progress_target: { ...target, progress: { value: 0, total: 10, unit: "episode" } } }))).toBe(false);
+    expect(getRowSeasonLabel(watching())).toBeNull();
+    // Without seasons a series moves its own progress, as any other work does.
+    expect(canLowerProgress(series())).toBe(true);
+    expect(canLowerProgress(watching())).toBe(true);
   });
 });

@@ -8,11 +8,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adjustTrackingProgress } from "../../api/library";
 import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
 import {
+  canLowerProgress,
   getNextRelease,
   getPosterDate,
   getPosterSummaryText,
   getProgressPercent,
+  getRowProgress,
   getRowProgressUnit,
+  getRowSeasonLabel,
   getTrackingNumber
 } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
@@ -135,9 +138,11 @@ export function PosterGrid({
  * the card is a link that opens the work's page elsewhere in a new tab instead of a button.
  */
 export function PosterButton({
-  title, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed, selected = false
+  title, badge, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed, selected = false
 }: {
   title: string;
+  /** A few words beside the title that stay whole when the title is cut short. */
+  badge?: string | null;
   posterUrl: string;
   placeholder: string;
   onOpen?: () => void;
@@ -154,7 +159,7 @@ export function PosterButton({
       {selected && <span className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
       {children}
     </span>
-    <PosterCardTitle title={title} />
+    <PosterCardTitle badge={badge} title={title} />
   </>;
   const className = cx(posterStyles.card, selected && posterStyles.selected);
   if (href) return <a aria-label={label ?? title} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
@@ -192,7 +197,8 @@ export function PosterCard({
   trackingNumber?: number;
 }) {
   const queryClient = useQueryClient();
-  const progress = getProgressPercent(item);
+  const rowProgress = getRowProgress(item);
+  const progress = getProgressPercent({ ...item, progress: rowProgress });
   const posterDate = getPosterDate(item, preferences);
   const progressMutation = useMutation({
     mutationFn: (delta: -1 | 1) => adjustTrackingProgress(item.id, delta),
@@ -214,10 +220,12 @@ export function PosterCard({
     ? `에피소드 ${nextRelease.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
     : "";
   const { title } = item.item;
+  const season = getRowSeasonLabel(item);
+  const description = [season, summaryText].filter(Boolean).join(" · ");
   return (
     <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)}>
-      <PosterButton title={title} posterUrl={item.item.images.poster.url} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
-        label={`${title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
+      <PosterButton badge={season} title={title} posterUrl={item.item.images.poster.url} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
+        label={`${title}${description ? `: ${description}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
           {nextReleaseText ? (
             <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease)}>
@@ -254,7 +262,7 @@ export function PosterCard({
               aria-busy={progressMutation.isPending && progressMutation.variables === -1 || undefined}
               aria-label={`${title} 진행량 1 감소`}
               className={posterStyles.quickProgress}
-              disabled={progressMutation.isPending || item.progress.value <= 0}
+              disabled={progressMutation.isPending || !canLowerProgress(item)}
               onClick={() => progressMutation.mutate(-1)}
               type="button"
             >
@@ -273,7 +281,7 @@ export function PosterCard({
               aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
               aria-label={`${title} 진행량 1 증가`}
               className={posterStyles.quickProgress}
-              disabled={progressMutation.isPending || (item.progress.total !== null && item.progress.value >= item.progress.total)}
+              disabled={progressMutation.isPending || (rowProgress.total !== null && rowProgress.value >= rowProgress.total)}
               onClick={() => progressMutation.mutate(1)}
               type="button"
             >
@@ -287,10 +295,11 @@ export function PosterCard({
   );
 }
 
-export function PosterCardTitle({ title }: { title: string }) {
+export function PosterCardTitle({ badge, title }: { badge?: string | null; title: string }) {
   return (
     <span className={posterStyles.cardTitle}>
       <OverflowText as="strong" focusParent tooltip={title}>{title}</OverflowText>
+      {badge && <span className={posterStyles.seasonBadge}>{badge}</span>}
     </span>
   );
 }
@@ -313,6 +322,7 @@ export function PosterTrackingSummary({ item, playthrough, showStatus = true, tr
 }
 
 export function PosterProgressValue({ item }: { item: LibraryRecord }) {
+  const { value, total } = getRowProgress(item);
   return (
     <span className={posterStyles.progressValue}>
       <span>{getRowProgressUnit(item)}</span>
@@ -322,10 +332,10 @@ export function PosterProgressValue({ item }: { item: LibraryRecord }) {
         opacityTiming={numberFlowOpacityTiming}
         spinTiming={numberFlowTransformTiming}
         transformTiming={numberFlowTransformTiming}
-        value={item.progress.value}
+        value={value}
         willChange
       />
-      {item.progress.total !== null && (
+      {total !== null && (
         <>
           <span>/</span>
           <NumberFlow
@@ -333,7 +343,7 @@ export function PosterProgressValue({ item }: { item: LibraryRecord }) {
             opacityTiming={numberFlowOpacityTiming}
             spinTiming={numberFlowTransformTiming}
             transformTiming={numberFlowTransformTiming}
-            value={item.progress.total}
+            value={total}
           />
         </>
       )}
