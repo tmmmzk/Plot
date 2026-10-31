@@ -104,7 +104,7 @@ class MetadataRefreshTests(TestCase):
 
     def test_unattached_tv_record_can_still_follow_provider_total(self):
         media = self.make_media("unattached", tv=True)
-        entry = TrackingEntry.objects.create(user=self.user, media=media, total=12, progress=3)
+        entry = TrackingEntry.objects.create(user=self.user, media=media, total=12, progress=3, series_progress="own")
         self.refresh("detail", entry, {"number_of_episodes": 24})
         entry.refresh_from_db()
         self.assertEqual((entry.total, entry.progress), (24, 3))

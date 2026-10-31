@@ -470,6 +470,20 @@ class BackupRestoreTests(SettingsApiTestCase):
         self.import_backup(self.user, document)
         self.assertEqual(self.without_export_time(export_user_data(self.user)), self.without_export_time(document))
 
+    def test_a_season_started_after_a_backup_keeps_counting_through_its_restore(self):
+        media = self.provider_work("tv", "own-then-seasons", metadata=stored_details(20))
+        series = TrackingEntry.objects.create(
+            user=self.user, media=media, status="in_progress", total=20, progress=4, series_progress="own",
+        )
+        document = export_user_data(self.user)
+        with patch("apps.media.tv_records.get_or_refresh_structure", return_value={"groups": [{"number": 1, "item_count": 10}]}):
+            create_season_tracking(self.user, series.id, 1, TrackingEntryCreateIn(status="in_progress", progress=2))
+
+        self.import_backup(self.user, document)
+
+        series.refresh_from_db()
+        self.assertEqual((series.series_progress, series.total, float(series.progress)), ("seasons", 20, 2))
+
     def test_who_made_each_event_survives_a_backup_round_trip(self):
         media = MediaItem.objects.create(media_type="tv", title="출처를 남긴 드라마", primary_provider="tmdb", primary_provider_id="origin-tv")
         series = TrackingEntry.objects.create(user=self.user, media=media, status="in_progress", progress=1, total=2)

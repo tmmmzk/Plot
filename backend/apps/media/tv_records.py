@@ -1,17 +1,17 @@
 """TV records: the series record, the season records under it and the series status the seasons move.
 
 Only TMDB TV has seasons. A user keeps one series record per work (`tracking_one_tv_series`) with its own status,
-score, notes and dates; its progress is counted from the regular seasons. A season counts its own playthroughs, so
-only watching the same season again makes another one. Specials (season 0) are recorded like a season but move
-nothing on the series. Call the functions here inside the mutation's transaction unless they say otherwise.
+score, notes and dates; its progress is counted from the regular seasons. One with a regular season always counts
+them; one with none holds nothing to count, unless it keeps a number of its own (`SeriesProgress.OWN`). A season
+counts its own playthroughs, so only watching the same season again makes another one. Specials (season 0) are
+recorded like a season but move nothing on the series. Call the functions here inside the mutation's transaction
+unless they say otherwise.
 """
 from datetime import datetime
-from decimal import Decimal
 from typing import Any
 
 import httpx
 from django.db import transaction
-from django.db.models import Max
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja.errors import HttpError
@@ -27,8 +27,8 @@ from .tracking_events import record_change_events, tracking_snapshot
 from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .tracking_state import apply_status_invariants, fill_finished_on, fill_started_on, first_int, normalize_progress
-from .tracking_totals import provider_total
-from .tv_tracking import open_season, released_season_groups, season_groups
+from .tracking_totals import counted_series_progress, follow_provider_total, provider_total
+from .tv_tracking import open_season, released_season_groups, season_group_title, season_groups
 from .url_validation import normalize_optional_url
 
 STARTED_STATUSES = {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.COMPLETED}
@@ -106,45 +106,41 @@ def create_season_entry(
     source: str,
 ) -> TrackingEntry:
     """A season record under the series record; the season's next playthrough when it has one already. A series
-    that kept its own progress counts its seasons from its first regular one; the caller then counts them."""
+    that kept its own progress counts its seasons from its first regular one, with the provider's total; the caller
+    then counts them."""
     season_number = first_int(group.get("number"))
     if season_number is None:
         raise ValueError("Season number is required")
-    if season_number >= 1 and not series.counts_seasons:
+    starts_counting = season_number >= 1 and not series.counts_seasons
+    if starts_counting:
         series.series_progress = TrackingEntry.SeriesProgress.SEASONS
         series.save(update_fields=["series_progress", "updated_at"])
-    return create_tracking_entry(
+    season = create_tracking_entry(
         series.user,
         series.media,
         payload,
         parent_entry=series,
         season_number=season_number,
-        season_title=str(group.get("title") or ("스페셜" if season_number == 0 else f"시즌 {season_number}")),
+        season_title=season_group_title(group, season_number),
         season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
         season_total=first_int(group.get("item_count")),
         source=source,
     )
-
-
-def counted_series_progress(series: TrackingEntry) -> Decimal:
-    """Each regular season's furthest playthrough, added up, finished or not; none counts nothing."""
-    furthest = (
-        TrackingEntry.objects.filter(parent_entry=series, season_number__gte=1)
-        .values("season_number")
-        .annotate(value=Max("progress"))
-    )
-    return normalize_progress(sum(row["value"] for row in furthest), series.total)
+    if starts_counting:
+        follow_provider_total(series)
+    return season
 
 
 def restore_series_counts(series: TrackingEntry, *, series_progress: str) -> None:
-    """A restored series record's progress basis, total and progress. The basis is the backup's; one from before
-    the basis was kept is set as migration 0066 sets stored ones: a series with regular seasons counts them and one
-    without keeps its own. A restore records no events."""
-    if series_progress in TrackingEntry.SeriesProgress.values:
+    """A restored series record's progress basis, total and progress. One with regular seasons counts them, also
+    when the backup is older than a season the restore left in place. One without has the backup's basis, or as
+    migration 0066 sets it its own when the backup is from before the basis was kept. A restore records no events."""
+    if series.season_entries.filter(season_number__gte=1).exists():
+        series.series_progress = TrackingEntry.SeriesProgress.SEASONS
+    elif series_progress in TrackingEntry.SeriesProgress.values:
         series.series_progress = series_progress
     else:
-        regular = series.season_entries.filter(season_number__gte=1).exists()
-        series.series_progress = TrackingEntry.SeriesProgress.SEASONS if regular else TrackingEntry.SeriesProgress.OWN
+        series.series_progress = TrackingEntry.SeriesProgress.OWN
     if not series.counts_seasons:
         series.save(update_fields=["series_progress"])
         return
@@ -268,9 +264,13 @@ def complete_released_seasons(series: TrackingEntry) -> int:
 
 def create_first_season(series: TrackingEntry, payload: TrackingEntryCreateIn, groups: list[dict[str, Any]]) -> None:
     """Season 1 with the status and dates the series was added with; the score and notes stay on the series. The
-    groups are the seasons the addition read; none when it could not, so a stale stored list starts no season."""
+    groups are the seasons the addition read; none when it could not, so a stale stored list starts no season. With
+    no season to hold the progress it was added with, the series keeps that as its own until it has a regular one."""
     group = next((group for group in groups if first_int(group.get("number")) == 1), None)
     if group is None:
+        if series.progress > 0:
+            series.series_progress = TrackingEntry.SeriesProgress.OWN
+            series.save(update_fields=["series_progress", "updated_at"])
         return
     create_season_entry(
         series,

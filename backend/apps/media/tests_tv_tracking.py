@@ -21,6 +21,10 @@ from .activity import user_events
 from .models import MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from .structures import store_structure_snapshot, structure_revision
 from .test_support import OLD_TV_CASES, MediaApiTestCase, kept_values, stored_details
+from .tracking_rows import create_tracking_entry
+from .tracking_schemas import TrackingEntryCreateIn
+from .tracking_totals import reconcile_entry_totals
+from .tv_records import create_first_season, create_season_entry
 from .tracking_contract import representative_seasons
 
 
@@ -638,6 +642,92 @@ class SeriesStatusApiTests(TvApiTestCase):
         self.assertEqual(representative_seasons([series])[series.id]["id"], regular.id)
 
 
+class SeriesTotalTests(TvApiTestCase):
+    """A series that counts its seasons has the provider's whole episode count, whatever else came with it."""
+
+    def make_series(self, provider_id, episodes=20, **fields):
+        tv = MediaItem.objects.create(
+            media_type="tv", title="A Series", primary_provider="tmdb", primary_provider_id=provider_id, metadata=stored_details(episodes),
+        )
+        return TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", **fields)
+
+    def test_a_season_added_after_the_series_was_recorded_reaches_its_total_and_progress(self):
+        for stored, seasons, counted in ((10, (9, 1), 10), (10, (8, 7), 15)):
+            with self.subTest(seasons=seasons):
+                series = self.make_series(f"grown-{counted}", total=stored, progress=min(sum(seasons), stored))
+                for number, progress in enumerate(seasons, start=1):
+                    self.make_season(series, number, status="in_progress", progress=progress, total=10)
+
+                # A total that matches no provider total the work ever had is still no choice of the user's here.
+                reconcile_entry_totals(series.media, previous_total=None)
+
+                series.refresh_from_db()
+                self.assertEqual((series.total, float(series.progress)), (20, counted))
+                self.assertEqual(series.events.get(kind="total_changed").origin, TrackingEvent.Origin.PROVIDER)
+
+    def add_with_seasons_unread(self, provider_id, progress):
+        media = MediaItem.objects.create(
+            media_type="tv", title="Added", primary_provider="tmdb", primary_provider_id=provider_id, metadata=stored_details(20),
+        )
+        payload = TrackingEntryCreateIn(status="in_progress", progress=progress)
+        series = create_tracking_entry(self.user, media, payload)
+        create_first_season(series, payload, [])
+        return series
+
+    def test_a_series_added_with_seasons_unread_keeps_the_progress_it_was_added_with(self):
+        series = self.add_with_seasons_unread("seasons-unread", 3)
+        self.assertEqual(series.series_progress, "own")
+
+        self.assertEqual(self.patch_entry({"status": "paused"}, series).status_code, 200)
+        series.media.metadata = stored_details(24)
+        series.media.save(update_fields=["metadata"])
+        reconcile_entry_totals(series.media, previous_total=20)
+        restored_user = get_user_model().objects.create_user(username="unread-restore")
+        import_user_data(
+            restored_user, export_user_data(self.user), validate_home_sections=lambda value: value,
+            validate_avatar=lambda value: value,
+        )
+
+        series.refresh_from_db()
+        restored = TrackingEntry.objects.get(user=restored_user, media=series.media)
+        for record in (series, restored):
+            self.assertEqual((record.series_progress, record.total, float(record.progress)), ("own", 24, 3))
+
+    def test_a_series_added_with_nothing_watched_waits_for_its_seasons(self):
+        series = self.add_with_seasons_unread("nothing-watched", 0)
+
+        self.assertTrue(series.counts_seasons)
+
+    def test_a_total_the_user_keeps_stays_where_no_seasons_are_counted(self):
+        series = self.make_series("own-total", total=5, progress=2, series_progress="own")
+        movie = MediaItem.objects.create(media_type="movie", title="Film", metadata=stored_details(20))
+        film = TrackingEntry.objects.create(user=self.user, media=movie, total=5)
+
+        reconcile_entry_totals(series.media, previous_total=None)
+        reconcile_entry_totals(movie, previous_total=None)
+
+        series.refresh_from_db()
+        film.refresh_from_db()
+        self.assertEqual((series.total, float(series.progress), film.total), (5, 2, 5))
+
+    def test_a_series_starting_to_count_seasons_takes_the_providers_total(self):
+        series = self.make_series("first-season", total=5, progress=2, series_progress="own")
+
+        create_season_entry(series, {"number": 1, "item_count": 10}, TrackingEntryCreateIn(status="in_progress", progress=3), source="test")
+
+        series.refresh_from_db()
+        self.assertEqual((series.series_progress, series.total, float(series.progress)), ("seasons", 20, 3))
+
+    def test_adding_a_series_keeps_no_total_the_screen_sent(self):
+        media = MediaItem.objects.create(
+            media_type="tv", title="Added", primary_provider="tmdb", primary_provider_id="added", metadata=stored_details(20),
+        )
+
+        entry = create_tracking_entry(self.user, media, TrackingEntryCreateIn(status="planned", progress=9, total=10))
+
+        self.assertEqual((entry.total, float(entry.progress)), (20, 9))
+
+
 class EpisodeWatchApiTests(TvApiTestCase):
     def three_episode_season(self):
         tv = self.make_tv("episode-tv", "Episode TV")
@@ -806,6 +896,33 @@ class SeasonTitleTests(TvApiTestCase):
                 record.refresh_from_db()
                 # A season without a title is named by its number, as when it was added.
                 self.assertEqual(record.season_title, "시즌 1")
+
+    def test_a_structure_fetched_again_brings_a_season_the_poster_it_has_since(self):
+        tv = self.make_tv("poster-later")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        record = self.make_season(parent)
+        poster = "https://image.tmdb.org/t/p/w342/aired.jpg"
+
+        store_structure_snapshot(tv, self.structure(season(1, 8, poster_url=poster)))
+        record.refresh_from_db()
+        self.assertEqual(record.season_poster_url, poster)
+
+        # A structure without one leaves it, whichever request brought that.
+        store_structure_snapshot(tv, self.structure(season(1, 8)))
+        record.refresh_from_db()
+        self.assertEqual(record.season_poster_url, poster)
+
+    def test_a_structure_fetched_again_reaches_specials_too(self):
+        tv = self.make_tv("special-later")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        record = self.make_season(parent, 0, status="in_progress")
+        TrackingEntry.objects.filter(pk=record.pk).update(season_title="Specials")
+        poster = "https://image.tmdb.org/t/p/w342/special.jpg"
+
+        store_structure_snapshot(tv, self.structure(season(0, 2, title="", poster_url=poster)))
+
+        record.refresh_from_db()
+        self.assertEqual((record.season_title, record.season_poster_url), ("스페셜", poster))
 
     def test_a_single_seasons_structure_leaves_the_titles_alone(self):
         tv = self.make_tv("89")
