@@ -21,6 +21,10 @@ from .activity import user_events
 from .models import MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from .structures import store_structure_snapshot, structure_revision
 from .test_support import OLD_TV_CASES, MediaApiTestCase, kept_values, stored_details
+from .tracking_rows import create_tracking_entry
+from .tracking_schemas import TrackingEntryCreateIn
+from .tracking_totals import reconcile_entry_totals
+from .tv_records import create_season_entry
 from .tracking_contract import representative_seasons
 
 
@@ -636,6 +640,68 @@ class SeriesStatusApiTests(TvApiTestCase):
         special.save()
         self.assertEqual(self.library_row(series)["scope"]["summary"]["entry_id"], regular.id)
         self.assertEqual(representative_seasons([series])[series.id]["id"], regular.id)
+
+
+class SeriesTotalTests(TvApiTestCase):
+    """A series that counts its seasons has the provider's whole episode count, whatever else came with it."""
+
+    def make_series(self, provider_id, episodes=20, **fields):
+        tv = MediaItem.objects.create(
+            media_type="tv", title="A Series", primary_provider="tmdb", primary_provider_id=provider_id, metadata=stored_details(episodes),
+        )
+        return TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", **fields)
+
+    def test_a_season_added_after_the_series_was_recorded_reaches_its_total_and_progress(self):
+        for stored, seasons, counted in ((10, (9, 1), 10), (10, (8, 7), 15)):
+            with self.subTest(seasons=seasons):
+                series = self.make_series(f"grown-{counted}", total=stored, progress=min(sum(seasons), stored))
+                for number, progress in enumerate(seasons, start=1):
+                    self.make_season(series, number, status="in_progress", progress=progress, total=10)
+
+                # A total that matches no provider total the work ever had is still no choice of the user's here.
+                reconcile_entry_totals(series.media, previous_total=None)
+
+                series.refresh_from_db()
+                self.assertEqual((series.total, float(series.progress)), (20, counted))
+                self.assertEqual(series.events.get(kind="total_changed").origin, TrackingEvent.Origin.PROVIDER)
+
+    def test_a_series_with_no_season_yet_keeps_the_progress_it_was_added_with(self):
+        series = self.make_series("seasons-unread", total=10, progress=3)
+        self.assertTrue(series.counts_seasons)
+
+        reconcile_entry_totals(series.media, previous_total=None)
+
+        series.refresh_from_db()
+        self.assertEqual((series.total, float(series.progress)), (20, 3))
+
+    def test_a_total_the_user_keeps_stays_where_no_seasons_are_counted(self):
+        series = self.make_series("own-total", total=5, progress=2, series_progress="own")
+        movie = MediaItem.objects.create(media_type="movie", title="Film", metadata=stored_details(20))
+        film = TrackingEntry.objects.create(user=self.user, media=movie, total=5)
+
+        reconcile_entry_totals(series.media, previous_total=None)
+        reconcile_entry_totals(movie, previous_total=None)
+
+        series.refresh_from_db()
+        film.refresh_from_db()
+        self.assertEqual((series.total, float(series.progress), film.total), (5, 2, 5))
+
+    def test_a_series_starting_to_count_seasons_takes_the_providers_total(self):
+        series = self.make_series("first-season", total=5, progress=2, series_progress="own")
+
+        create_season_entry(series, {"number": 1, "item_count": 10}, TrackingEntryCreateIn(status="in_progress", progress=3), source="test")
+
+        series.refresh_from_db()
+        self.assertEqual((series.series_progress, series.total, float(series.progress)), ("seasons", 20, 3))
+
+    def test_adding_a_series_keeps_no_total_the_screen_sent(self):
+        media = MediaItem.objects.create(
+            media_type="tv", title="Added", primary_provider="tmdb", primary_provider_id="added", metadata=stored_details(20),
+        )
+
+        entry = create_tracking_entry(self.user, media, TrackingEntryCreateIn(status="planned", progress=9, total=10))
+
+        self.assertEqual((entry.total, float(entry.progress)), (20, 9))
 
 
 class EpisodeWatchApiTests(TvApiTestCase):

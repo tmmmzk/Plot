@@ -1,8 +1,13 @@
 """Provider-derived totals: a work record's, and a TV series record's whole episode count. A season record keeps the
-count its season had when added. A TV series' progress stays its seasons' (or, without seasons, the user's) when
-its total changes, finished or not."""
+count its season had when added. A series that counts its seasons has the provider's total whatever else was stored,
+and the progress of its regular seasons is counted again under it, finished or not; before any is recorded, as when
+its seasons could not be read at adding, it keeps the progress the user gave. A series that keeps its own progress
+has the user's total, as a work's is once it differs from the provider's."""
+
+from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Max
 
 from apps.providers.normalization import canonical_total
 
@@ -23,13 +28,25 @@ def _provider_total_entries(media: MediaItem):
     return TrackingEntry.objects.filter(media=media, season_number__isnull=True)
 
 
+def counted_series_progress(series: TrackingEntry) -> Decimal:
+    """Each regular season's furthest playthrough, added up, finished or not; none counts nothing."""
+    furthest = (
+        TrackingEntry.objects.filter(parent_entry=series, season_number__gte=1)
+        .values("season_number")
+        .annotate(value=Max("progress"))
+    )
+    return normalize_progress(sum(row["value"] for row in furthest), series.total)
+
+
 def _set_total(entry: TrackingEntry, total: int, *, source: str) -> None:
     before = tracking_snapshot(entry)
     entry.total = total
-    entry.progress = (
-        total if entry.status == TrackingEntry.Status.COMPLETED and entry.counts_its_own_total
-        else normalize_progress(entry.progress, total)
-    )
+    if entry.season_entries.filter(season_number__gte=1).exists():
+        entry.progress = counted_series_progress(entry)
+    elif entry.status == TrackingEntry.Status.COMPLETED and entry.counts_its_own_total:
+        entry.progress = total
+    else:
+        entry.progress = normalize_progress(entry.progress, total)
     entry.save(update_fields=["total", "progress", "updated_at"])
     record_change_events(entry, before, source=source, origin=TrackingEvent.Origin.PROVIDER)
 
@@ -38,16 +55,26 @@ def reconcile_entry_totals(media: MediaItem, previous_total: int | None) -> None
     """Called while the detail update holds the media lock, in the same transaction.
 
     Shared metadata changes apply to all users. Preserve totals that differ from
-    the old provider total, since those may have been set by the user.
+    the old provider total, since those may have been set by the user; a series
+    that counts its seasons has none of the user's.
     """
     total = provider_total(media)
     if total is None:
         return
     entries = _provider_total_entries(media).select_for_update(of=("self",)).order_by("pk")
     for entry in entries:
-        if entry.total == total or (entry.total is not None and entry.total != previous_total):
+        if entry.total == total or (
+            entry.total is not None and entry.total != previous_total and not entry.counts_seasons
+        ):
             continue
         _set_total(entry, total, source="metadata_refresh")
+
+
+def follow_provider_total(series: TrackingEntry) -> None:
+    """A series starting to count its seasons leaves the total the user kept for the provider's."""
+    total = provider_total(series.media)
+    if total is not None and total != series.total:
+        _set_total(series, total, source="metadata_sync")
 
 
 def sync_entry_total(entry: TrackingEntry) -> None:

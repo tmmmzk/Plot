@@ -19,6 +19,7 @@ from .tracking_state import (
     normalize_total,
     validate_status,
 )
+from .tracking_totals import provider_total
 
 
 def create_tracking_entry(
@@ -45,6 +46,9 @@ def create_tracking_entry(
         TrackingEntry.objects.filter(user=user, media=media, season_number=season_number).aggregate(value=Max("playthrough"))["value"] or 0
     ) + 1
     total = normalize_total(season_total if season_number is not None else payload.total)
+    # A TV series counts its seasons, over the provider's whole episode count rather than what the screen showed.
+    if media.media_type == MediaItem.MediaType.TV and season_number is None:
+        total = provider_total(media) or total
     status = validate_status(payload.status)
     started_on = payload.started_on
     finished_on = payload.finished_on

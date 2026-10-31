@@ -6,12 +6,10 @@ only watching the same season again makes another one. Specials (season 0) are r
 nothing on the series. Call the functions here inside the mutation's transaction unless they say otherwise.
 """
 from datetime import datetime
-from decimal import Decimal
 from typing import Any
 
 import httpx
 from django.db import transaction
-from django.db.models import Max
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja.errors import HttpError
@@ -27,7 +25,7 @@ from .tracking_events import record_change_events, tracking_snapshot
 from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .tracking_state import apply_status_invariants, fill_finished_on, fill_started_on, first_int, normalize_progress
-from .tracking_totals import provider_total
+from .tracking_totals import counted_series_progress, follow_provider_total, provider_total
 from .tv_tracking import open_season, released_season_groups, season_group_title, season_groups
 from .url_validation import normalize_optional_url
 
@@ -106,14 +104,16 @@ def create_season_entry(
     source: str,
 ) -> TrackingEntry:
     """A season record under the series record; the season's next playthrough when it has one already. A series
-    that kept its own progress counts its seasons from its first regular one; the caller then counts them."""
+    that kept its own progress counts its seasons from its first regular one, with the provider's total; the caller
+    then counts them."""
     season_number = first_int(group.get("number"))
     if season_number is None:
         raise ValueError("Season number is required")
-    if season_number >= 1 and not series.counts_seasons:
+    starts_counting = season_number >= 1 and not series.counts_seasons
+    if starts_counting:
         series.series_progress = TrackingEntry.SeriesProgress.SEASONS
         series.save(update_fields=["series_progress", "updated_at"])
-    return create_tracking_entry(
+    season = create_tracking_entry(
         series.user,
         series.media,
         payload,
@@ -124,16 +124,9 @@ def create_season_entry(
         season_total=first_int(group.get("item_count")),
         source=source,
     )
-
-
-def counted_series_progress(series: TrackingEntry) -> Decimal:
-    """Each regular season's furthest playthrough, added up, finished or not; none counts nothing."""
-    furthest = (
-        TrackingEntry.objects.filter(parent_entry=series, season_number__gte=1)
-        .values("season_number")
-        .annotate(value=Max("progress"))
-    )
-    return normalize_progress(sum(row["value"] for row in furthest), series.total)
+    if starts_counting:
+        follow_provider_total(series)
+    return season
 
 
 def restore_series_counts(series: TrackingEntry, *, series_progress: str) -> None:
