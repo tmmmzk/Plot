@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { canLowerProgress, getPosterSummaryText, getRowProgress, getRowSeasonLabel, getShortProgress } from "../src/lib/librarySelectors";
+import { canLowerProgress, getPosterSummaryText, getRowProgress, getRowSeasonLabel, getShortProgress, getTrackingNumbers } from "../src/lib/librarySelectors";
 import { libraryRecord, workScope } from "./factories";
 
 // An anime at episode 3 of 12.
@@ -30,6 +30,14 @@ describe("포스터 요약", () => {
   test("묶지 않은 목록 → 상태 포함", () => {
     expect(getShortProgress(watching({ status: "planned", progress: { value: 0, total: 12, unit: "episode" } }))).toBe("계획됨");
     expect(getShortProgress(watching({ status: "paused" }))).toBe("중단 · 에피소드 3 / 12");
+  });
+
+  test("TV 시리즈 → 대표 시즌을 쓰고 회차는 쓰지 않음", () => {
+    const parent = series({ scope: workScope({ kind: "season_summary", summary: { entry_id: 2, season_number: 3, playthrough: 2 } }) });
+    const trackingNumber = getTrackingNumbers([parent]).get(parent.id);
+    expect(trackingNumber).toBe(1);
+    expect(getRowSeasonLabel(parent)).toBe("시즌 3");
+    expect(getPosterSummaryText(parent, trackingNumber)).toBe("에피소드 3 / 12");
   });
 
   test("다시 보는 TV 시리즈 → 시리즈 전체가 아니라 보고 있는 시즌의 진행", () => {

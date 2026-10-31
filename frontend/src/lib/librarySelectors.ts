@@ -40,8 +40,8 @@ export function getLatestEntriesByMedia(entries: LibraryRecord[]) {
   }
   return [...latestByMedia.values()];
 }
-// The playthrough a record shows: a TV series record shows its season's.
-export function getTrackingNumber(entry: LibraryRecord) { return entry.scope.summary?.playthrough ?? entry.scope.playthrough; }
+// The playthrough a record shows. A TV series has one: only its seasons are watched again, which their screen shows.
+export function getTrackingNumber(entry: LibraryRecord) { return entry.scope.playthrough; }
 export function getTrackingNumbers(entries: LibraryRecord[]) { const numbers = new Map<number, number>(); entries.forEach((entry) => numbers.set(entry.id, getTrackingNumber(entry))); return numbers; }
 export function getPosterDate(item: LibraryRecord, preferences: UserPreferences) {
   const { started, finished } = item.dates;
