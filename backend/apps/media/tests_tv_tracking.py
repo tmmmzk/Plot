@@ -21,6 +21,7 @@ from .activity import user_events
 from .models import MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from .structures import store_structure_snapshot, structure_revision
 from .test_support import OLD_TV_CASES, MediaApiTestCase, kept_values, stored_details
+from .tracking_contract import representative_seasons
 
 
 def season(number, item_count, released="2020-01-01", **fields):
@@ -540,6 +541,23 @@ class SeriesStatusApiTests(TvApiTestCase):
         season_one.refresh_from_db()
         self.assertEqual(float(season_one.progress), 0)
         self.assertFalse(season_one.episode_watches.exists())
+
+    def library_row(self, entry):
+        return next(row for row in self.client.get("/api/media/library").json() if row["id"] == entry.id)
+
+    def test_a_special_is_never_the_season_a_series_shows(self, fetch_structure):
+        series = TrackingEntry.objects.create(user=self.user, media=self.make_tv("special-summary"), status="in_progress")
+        special = self.make_season(series, 0, status="in_progress")
+
+        records = self.client.get(f"/api/media/items/{series.media_id}/trackings").json()
+        for record in (self.library_row(series), next(record for record in records if record["id"] == series.id)):
+            self.assertEqual((record["scope"]["kind"], record["scope"]["summary"]), ("work", None))
+
+        regular = self.make_season(series, status="in_progress")
+        special.progress = 1
+        special.save()
+        self.assertEqual(self.library_row(series)["scope"]["summary"]["entry_id"], regular.id)
+        self.assertEqual(representative_seasons([series])[series.id]["id"], regular.id)
 
 
 class EpisodeWatchApiTests(TvApiTestCase):

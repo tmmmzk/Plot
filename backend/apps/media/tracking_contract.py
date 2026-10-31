@@ -51,10 +51,12 @@ def activity_record(entry: TrackingEntry) -> dict:
 
 
 def _latest_changed_seasons(seasons) -> dict[int, dict]:
-    """Each series record's summary season: the one changed last, which every response names alike. Only a season
-    is linked to a series record (`tracking_linked_record_is_season`)."""
+    """Each series record's summary season: the regular one changed last, which every response names alike; a special
+    speaks for no series. Only a season is linked to a series record (`tracking_linked_record_is_season`)."""
     latest: dict[int, TrackingEntry] = {}
     for season in seasons:
+        if season.season_number < 1:
+            continue
         current = latest.get(season.parent_entry_id)
         if current is None or (season.updated_at, season.id) > (current.updated_at, current.id):
             latest[season.parent_entry_id] = season

@@ -118,10 +118,10 @@ class TrackingContractTests(TestCase):
         media = MediaItem.objects.create(title="Series", media_type="tv")
         standalone = TrackingEntry.objects.create(user=self.user, media=MediaItem.objects.create(title="Film", media_type="movie"))
         parent = TrackingEntry.objects.create(user=self.user, media=media, repeats=8, progress=2, total=4)
-        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=0, playthrough=2, repeats=5, progress=2, total=4)
+        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=3, playthrough=2, repeats=5, progress=2, total=4)
         foreign_parent = TrackingEntry.objects.create(user=self.other, media=media)
         TrackingEntry.objects.create(user=self.other, media=media, parent_entry=foreign_parent, season_number=1)
-        expected = {"entry_id": season.id, "season_number": 0, "playthrough": 2}
+        expected = {"entry_id": season.id, "season_number": 3, "playthrough": 2}
         summary = {item["id"]: item for item in self.client.get("/api/media/library").json()}
         trackings = {item["id"]: item for item in self.client.get(f"/api/media/items/{media.id}/trackings").json()}
         # A library row and the records request give a record's scope the same way.
@@ -165,7 +165,7 @@ class TrackingContractTests(TestCase):
         # A record linked to a series record is one of its seasons.
         with self.assertRaises(IntegrityError), transaction.atomic():
             TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent)
-        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=0)
+        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=1)
         self.assertEqual(representative_seasons([parent])[parent.id]["id"], season.id)
         # A season is no series record to link another season to.
         with self.assertRaises(IntegrityError), transaction.atomic():
