@@ -18,9 +18,13 @@ def season_groups(structure: dict[str, Any], *, specials: bool = False) -> list[
     ]
 
 
+def season_label(number: int) -> str:
+    return "스페셜" if number == 0 else f"시즌 {number}"
+
+
 def season_group_title(group: dict[str, Any], number: int) -> str:
     """A season's name as a record keeps it; one the provider leaves unnamed goes by its number."""
-    return str(group.get("title") or ("스페셜" if number == 0 else f"시즌 {number}"))[:255]
+    return str(group.get("title") or season_label(number))[:255]
 
 
 def open_season(seasons: Iterable[TrackingEntry]) -> TrackingEntry | None:

@@ -133,8 +133,9 @@ class ActivityCountTests(TestCase):
 
     def test_month_headings_count_the_timeline_records_of_each_month(self):
         self.build_scenario()
-        # Just after midnight on the 1st in the server's zone is still the previous month in UTC.
-        first_of_month = self.today.day - 1
+        # Just after midnight on the 1st in the server's zone is still the previous month in UTC. Last month's 1st
+        # has passed at any hour the test runs; a watch can never be ahead of now.
+        first_of_month = (self.today - (self.today.replace(day=1) - timedelta(days=1)).replace(day=1)).days
         boundary = tv_season(self.user, MediaItem.objects.create(media_type="tv", title="월초에 본 드라마"), 1, progress=1)
         EpisodeWatch.objects.create(entry=boundary, episode_number=1, watched_at=self.at(first_of_month, 0, 30))
         self.event(boundary, "score_changed", self.at(first_of_month, 0, 40), source="patch", **{"from": None, "to": 7})

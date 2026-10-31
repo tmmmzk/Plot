@@ -1,5 +1,5 @@
 import { findCatalogEntry, sortRecords } from "../../lib/librarySelectors";
-import { emptyCatalog, getPublicationTotal } from "../../lib/mediaDefinitions";
+import { emptyCatalog, getPublicationTotal, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
 import type { Catalog, CatalogDetail, SearchResult } from "../../types/media";
 import type { LibraryRecord, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
@@ -24,7 +24,7 @@ export function createLibraryDetailModel({
     .sort((left, right) => left.number - right.number)
     .map((group) => ({
       number: group.number,
-      title: group.title || `시즌 ${group.number}`,
+      title: group.title || seasonNumberLabel(group.number),
       total: group.item_count,
       nextPlaythrough: Math.max(0, ...records.filter((record) => record.scope.season_number === group.number).map((record) => record.scope.playthrough)) + 1
     }));

@@ -362,10 +362,6 @@
   gap: var(--space-1);
 }
 
-.recordCard header.recordCardSeasonHeading {
-  justify-content: flex-start;
-}
-
 .recordCard > header > strong {
   font-size: var(--font-size-card-title);
   font-weight: 600;

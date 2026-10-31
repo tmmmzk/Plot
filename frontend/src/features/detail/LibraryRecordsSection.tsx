@@ -1,6 +1,5 @@
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
-import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { DetailSection, IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -14,22 +13,10 @@ import detailStyles from "./detail.module.css";
 import statusStyles from "./tracking-status.module.css";
 
 function RecordCardHeading({ record }: { record: TrackingRecord }) {
-  const status = getStatusLabel(record.status);
-  const summary = record.scope.summary;
-  if (summary) {
-    return (
-      <header className={detailStyles.recordCardSeasonHeading}>
-        <PosterSeasonBadge>시즌 {summary.season_number}</PosterSeasonBadge>
-        <strong>
-          {status} · {summary.playthrough}회차
-        </strong>
-      </header>
-    );
-  }
   return (
     <header>
       <strong>
-        {status}
+        {getStatusLabel(record.status)}
         {record.scope.playthrough > 1 ? ` · ${record.scope.playthrough}회차` : ""}
       </strong>
     </header>

@@ -19,8 +19,8 @@ from apps.media.models import (
 from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking_contract import (
-    activity_change, activity_record, classification_payload, season_scope_map, stored_item_summary,
-    tracking_scope_payload,
+    activity_change, activity_record, classification_payload, series_with_seasons, stored_item_summary,
+    tracking_scope_kind,
 )
 from apps.media.tracking_events import activity_value
 from apps.media.tracking_state import first_int
@@ -270,20 +270,19 @@ def _record_progress(entry: TrackingEntry) -> dict[str, Any]:
 
 def tracking_record_payload(
     entry: TrackingEntry,
-    seasons: dict[int, dict] | None = None,
+    grouping: set[int] | None = None,
     last_scores: dict[tuple[int, int | None], float] | None = None,
     *,
     notes: bool = True,
 ) -> dict[str, Any]:
     """One record; the library list reads records without their notes and leaves them out."""
-    scope = tracking_scope_payload(entry, seasons)
     if last_scores is None:
         last_scores = last_score_map([entry])
     media = entry.media
     record = {
         "id": entry.id,
         "scope": {
-            "kind": scope["kind"],
+            "kind": tracking_scope_kind(entry, grouping),
             "playthrough": entry.playthrough,
             "season_number": entry.season_number,
             "parent_id": entry.parent_entry_id,
@@ -295,11 +294,7 @@ def tracking_record_payload(
                 if entry.season_number is not None
                 else None
             ),
-            "summary": (
-                {key: scope[key] for key in ("entry_id", "season_number", "playthrough")}
-                if scope["kind"] == "season_summary"
-                else None
-            ),
+            "counts_seasons": entry.counts_seasons,
         },
         "status": entry.status,
         "progress": _record_progress(entry),
@@ -326,9 +321,9 @@ def work_entries(user, media_id: int) -> list[TrackingEntry]:
 
 
 def tracking_records_payload(entries: list[TrackingEntry]) -> list[dict[str, Any]]:
-    seasons = season_scope_map(entries)
+    grouping = series_with_seasons(entries)
     last_scores = last_score_map(entries)
-    return [tracking_record_payload(entry, seasons, last_scores) for entry in entries]
+    return [tracking_record_payload(entry, grouping, last_scores) for entry in entries]
 
 
 def tracking_change_payload(
@@ -357,7 +352,7 @@ def library_record_payload(
     artwork=ARTWORK_UNSET,
     *,
     next_release: dict[str, Any] | None = None,
-    seasons: dict[int, dict] | None = None,
+    grouping: set[int] | None = None,
     last_scores: dict[tuple[int, int | None], float] | None = None,
 ) -> dict[str, Any]:
     """A row of the library list: the record, without notes, and its work."""
@@ -365,7 +360,7 @@ def library_record_payload(
     metadata = source_metadata if source_metadata is not None else media_summary(media)
     summary = stored_item_summary(media, resolved_artwork(entry, metadata, entry_artwork(entry, artwork))[0])
     return {
-        **tracking_record_payload(entry, seasons, last_scores, notes=False),
+        **tracking_record_payload(entry, grouping, last_scores, notes=False),
         "item": {
             **summary,
             "id": media.id,
@@ -391,7 +386,7 @@ def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     artworks = user_artwork_map(user.id, (entry.media_id for entry in entries))
     summaries = {entry.media_id: media_summary(entry.media) for entry in entries}
     next_releases = next_release_payload_map(entries, summaries)
-    seasons = season_scope_map(entries)
+    grouping = series_with_seasons(entries)
     last_scores = last_score_map(entries)
     return [
         library_record_payload(
@@ -399,7 +394,7 @@ def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
             summaries[entry.media_id],
             artworks.get(entry.media_id),
             next_release=next_releases.get(entry.id),
-            seasons=seasons,
+            grouping=grouping,
             last_scores=last_scores,
         )
         for entry in entries

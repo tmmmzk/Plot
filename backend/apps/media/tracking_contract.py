@@ -50,49 +50,19 @@ def activity_record(entry: TrackingEntry) -> dict:
     }
 
 
-def _latest_changed_seasons(seasons) -> dict[int, dict]:
-    """Each series record's summary season: the regular one changed last, which every response names alike; a special
-    speaks for no series. Only a season is linked to a series record (`tracking_linked_record_is_season`)."""
-    latest: dict[int, TrackingEntry] = {}
-    for season in seasons:
-        if season.season_number < 1:
-            continue
-        current = latest.get(season.parent_entry_id)
-        if current is None or (season.updated_at, season.id) > (current.updated_at, current.id):
-            latest[season.parent_entry_id] = season
-    return {
-        parent_id: {"id": season.id, "season_number": season.season_number, "playthrough": season.playthrough}
-        for parent_id, season in latest.items()
-    }
+def series_with_seasons(entries: list[TrackingEntry]) -> set[int]:
+    """The series records among an already complete collection of a user's records that group regular seasons."""
+    return {entry.parent_entry_id for entry in entries if entry.parent_entry_id is not None and entry.season_number >= 1}
 
 
-def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
-    """Load linked seasons in one query when the caller only has parent records."""
-    parents = {
-        entry.id for entry in entries
-        if entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is None
-    }
-    if not parents:
-        return {}
-    return _latest_changed_seasons(
-        TrackingEntry.objects.filter(parent_entry_id__in=parents)
-        .only("id", "parent_entry_id", "season_number", "playthrough", "updated_at")
-    )
-
-
-def season_scope_map(entries: list[TrackingEntry]) -> dict[int, dict]:
-    """Use an already complete collection of a user's records without querying again."""
-    return _latest_changed_seasons(entry for entry in entries if entry.parent_entry_id is not None)
-
-
-def tracking_scope_payload(entry: TrackingEntry, seasons: dict[int, dict] | None = None) -> dict:
+def tracking_scope_kind(entry: TrackingEntry, grouping: set[int] | None = None) -> str:
+    """A season, a series grouping regular seasons, or a work; a series without any stands for itself like a work."""
     if entry.season_number is not None:
-        return {"kind": "season", "entry_id": entry.id, "season_number": entry.season_number, "playthrough": entry.playthrough}
+        return "season"
     if entry.media.media_type != MediaItem.MediaType.TV:
-        return {"kind": "work"}
-    if seasons is None:
-        seasons = representative_seasons([entry])
-    season = seasons.get(entry.id)
-    if season is not None:
-        return {"kind": "season_summary", "entry_id": season["id"], "season_number": season["season_number"], "playthrough": season["playthrough"]}
-    return {"kind": "work"}
+        return "work"
+    if grouping is None:
+        groups = TrackingEntry.objects.filter(parent_entry=entry, season_number__gte=1).exists()
+    else:
+        groups = entry.id in grouping
+    return "season_summary" if groups else "work"

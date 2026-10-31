@@ -5,7 +5,7 @@ import { getTimeline } from "../../api/activity";
 import { LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen } from "../../components/ui";
 import { formatMonthDay } from "../../lib/format";
 import { withParticle } from "../../lib/korean";
-import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Timeline, TimelineItem, TimelineMonthSummary, TimelineRecord } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
@@ -145,7 +145,7 @@ function timelineActionText(records: TimelineActivity[]) {
   const first = records[0];
   if (first.kind === "episode") return episodeActionText(records);
   if (first.kind === "completed") {
-    return first.record.season_number === null ? "작품을 완료했어요" : `${withParticle(`시즌 ${first.record.season_number}`, "을")} 완료했어요`;
+    return first.record.season_number === null ? "작품을 완료했어요" : `${withParticle(seasonNumberLabel(first.record.season_number), "을")} 완료했어요`;
   }
   return activityEventText(first, first.item);
 }
@@ -156,7 +156,7 @@ function episodeActionText(records: TimelineActivity[]) {
     .map((record) => record.episode?.number)
     .filter((number): number is number => number !== undefined))]
     .sort((left, right) => left - right);
-  const season = first.record.season_number === null ? "" : `시즌 ${first.record.season_number} `;
+  const season = first.record.season_number === null ? "" : `${seasonNumberLabel(first.record.season_number)} `;
   if (numbers.length === 0) return `${season}에피소드를 봤어요`;
   if (numbers.length === 1) return `${season}${numbers[0]}화를 봤어요`;
   const consecutive = numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);

@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import release_day
 from apps.media.releases import latest_schedule_entries
+from apps.media.tv_tracking import season_label
 
 from .models import (
     DigestNotificationDelivery,
@@ -30,7 +31,7 @@ class DispatchResult:
 
 def _event_descriptor(event: ReleaseEvent) -> str:
     if event.kind == ReleaseEvent.Kind.EPISODE:
-        season = f"시즌 {event.season_number} " if event.season_number is not None else ""
+        season = f"{season_label(event.season_number)} " if event.season_number is not None else ""
         return f"{season}에피소드 {event.episode_number}"
     return event.label or "공개"
 

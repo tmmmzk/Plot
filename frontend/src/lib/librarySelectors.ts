@@ -1,7 +1,7 @@
 import type { EpisodeWatch, LibraryRecord, TrackingRecord } from "../types/library";
 import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
-import { getStatusLabel, mediaTypes, progressUnits } from "./mediaDefinitions";
+import { getStatusLabel, mediaTypes, progressUnits, seasonNumberLabel } from "./mediaDefinitions";
 import { isNextReleaseAhead } from "./nextRelease";
 import type { ItemSummary, MediaType, ProgressUnit } from "../types/media";
 
@@ -61,9 +61,8 @@ export function getProgressUnit(work: { media_type: string; progress_unit?: Prog
   return progressUnitLabels[work.progress_unit || progressUnits[work.media_type as MediaType] || "item"];
 }
 export function getRowProgressUnit(row: LibraryRecord) { return getProgressUnit({ media_type: row.item.media_type, progress_unit: row.progress.unit }); }
-export function getSeasonLabel(seasonNumber: number) { return seasonNumber === 0 ? "스페셜" : `시즌 ${seasonNumber}`; }
 // The season a card stands for; none on the card of a work or a series.
-export function getRowSeasonLabel({ scope }: LibraryRecord) { return scope.season_number === null ? null : getSeasonLabel(scope.season_number); }
+export function getRowSeasonLabel({ scope }: LibraryRecord) { return scope.season_number === null ? null : seasonNumberLabel(scope.season_number); }
 // A season's own poster where it has one.
 export function getRowPoster(row: LibraryRecord) { return row.scope.season?.poster_url || row.item.images.poster.url; }
 export function getProgressText(row: LibraryRecord) {

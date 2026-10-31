@@ -15,10 +15,9 @@ import {
   getRowPoster,
   getRowProgressUnit,
   getRowSeasonLabel,
-  getSeasonLabel,
   getTrackingNumber
 } from "../../lib/librarySelectors";
-import { getMediaTypeLabel, getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, getStatusIcon, getStatusLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -219,7 +218,7 @@ export function PosterCard({
   const nextReleaseSeason = nextRelease?.season_number ?? null;
   const otherSeason = item.scope.season_number !== null && nextReleaseSeason !== null && nextReleaseSeason !== item.scope.season_number;
   const nextReleaseText = showNextRelease && nextRelease
-    ? `${otherSeason ? `${getSeasonLabel(nextReleaseSeason)} ` : ""}에피소드 ${nextRelease.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
+    ? `${otherSeason ? `${seasonNumberLabel(nextReleaseSeason)} ` : ""}에피소드 ${nextRelease.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
     : "";
   const { title } = item.item;
   const season = getRowSeasonLabel(item);

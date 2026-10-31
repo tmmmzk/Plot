@@ -112,7 +112,7 @@ describe("작품 목록", () => {
     // A collage shows works, so a series gives its whole progress and names no season.
     const series = cellRecords([libraryRecord({
       status: "in_progress", progress: { value: 10, total: 20, unit: "episode" },
-      scope: workScope({ kind: "season_summary", summary: { entry_id: 2, season_number: 2, playthrough: 1 } }),
+      scope: workScope({ kind: "season_summary", counts_seasons: true }),
       item: { ...item, id: 8, source: { provider: "anilist", id: "8", url: "" } }
     })]);
     expect(series.get("anilist:anime:8")?.summary).toMatch(/^진행 중 · .*10 \/ 20$/);

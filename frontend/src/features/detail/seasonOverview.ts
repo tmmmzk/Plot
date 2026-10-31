@@ -4,11 +4,6 @@ import type { MediaStructure, StructureItem } from "../../types/library";
 
 type Group = MediaStructure["groups"][number];
 
-// TMDB's season 0 holds a series' specials, whatever it is called.
-export function seasonNumberLabel(number: string | number) {
-  return Number(number) === 0 ? "스페셜" : `시즌 ${number}`;
-}
-
 // The provider's name for a season, shown under its number where it says something of its own. Only the
 // names that say nothing are left out: TMDB's own "시즌 N" (or an untranslated "Season N") for a season it has no
 // name for, and the work's own title. Every other name is shown as the provider wrote it.

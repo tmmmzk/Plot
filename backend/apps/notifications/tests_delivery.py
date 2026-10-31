@@ -12,7 +12,7 @@ from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import date_only_fields
 from apps.media.releases import latest_schedule_entries
 
-from .delivery import dispatch_due_release_notifications
+from .delivery import _event_descriptor, dispatch_due_release_notifications
 from .models import DigestNotificationDelivery, NotificationChannel, NotificationRule, ReleaseNotificationDelivery
 from .test_support import NotificationTestCase
 
@@ -199,6 +199,12 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual(delivery.attempt_count, 2)
         self.assertEqual(delivery.status, ReleaseNotificationDelivery.Status.FAILED)
         self.assertEqual(send.call_count, 2)
+
+    def test_an_episode_names_its_season_and_a_special_as_one(self):
+        for season_number, expected in ((None, "에피소드 3"), (2, "시즌 2 에피소드 3"), (0, "스페셜 에피소드 3")):
+            with self.subTest(season_number=season_number):
+                event = ReleaseEvent(kind=ReleaseEvent.Kind.EPISODE, season_number=season_number, episode_number=3)
+                self.assertEqual(_event_descriptor(event), expected)
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_late_notification_is_sent_until_the_release_but_not_after(self, send):

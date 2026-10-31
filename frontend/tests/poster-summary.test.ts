@@ -39,7 +39,7 @@ describe("포스터 요약", () => {
     expect(getPosterSummaryText(season(2, 3), 3)).toBe("3회차 · 에피소드 3 / 12");
     expect(getRowSeasonLabel(season(0))).toBe("스페셜");
     expect(getRowSeasonLabel(watching())).toBeNull();
-    expect(getRowSeasonLabel(series({ scope: workScope({ kind: "season_summary", summary: { entry_id: 2, season_number: 3, playthrough: 2 } }) }))).toBeNull();
+    expect(getRowSeasonLabel(series({ scope: workScope({ kind: "season_summary", counts_seasons: true }) }))).toBeNull();
     expect(getTrackingNumbers([series()]).get(1)).toBe(1);
   });
 
