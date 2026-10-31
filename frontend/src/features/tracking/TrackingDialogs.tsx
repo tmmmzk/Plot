@@ -13,7 +13,7 @@ import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, FormFieldGroup, Notice, OverflowText, Select, TextArea, TextInput } from "../../components/ui";
 import { getMediaByline } from "../../lib/mediaByline";
-import { getMediaTypeLabel, mediaTypes, statusLabels, statusOrder, type TrackingStatus } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, mediaTypes, seasonNumberLabel, statusLabels, statusOrder, type TrackingStatus } from "../../lib/mediaDefinitions";
 import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
 import styles from "./tracking.module.css";
@@ -46,7 +46,7 @@ function initialDraft({ createNew = false, item, record, result }: {
   const automaticCategory = item?.classification.automatic || result?.classification?.automatic || result?.media_type || "book";
   const contextCategory = result?.context_category;
   const isNew = createNew || !!result;
-  const playthrough = record?.scope.summary?.playthrough ?? record?.scope.playthrough ?? 1;
+  const playthrough = record?.scope.playthrough ?? 1;
   const started = isNew ? null : record?.dates.started;
   const finished = isNew ? null : record?.dates.finished;
   return {
@@ -148,9 +148,8 @@ export function TrackingEditDialog({
 }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const trackedSeason = createNew
-    ? addingSeason
-    : record?.scope.summary?.season_number ?? record?.scope.season_number ?? null;
+  const trackedSeason = createNew ? addingSeason : record?.scope.season_number ?? null;
+  const editingSeries = !createNew && item.media_type === "tv" && trackedSeason === null;
   const isTopTVCreation = createNew && item.media_type === "tv" && addingSeason === null;
   const defaultSeason = [...seasonOptions].sort((a, b) => a.nextPlaythrough - b.nextPlaythrough || a.number - b.number)[0];
   const [seasonNumber, setSeasonNumber] = useState<number | null>(defaultSeason?.number ?? null);
@@ -229,7 +228,7 @@ export function TrackingEditDialog({
       question={confirmingDelete ? {
         confirmLabel: "기록 삭제",
         subject: item.title,
-        description: <>이 기록을 삭제하면 되돌릴 수 없습니다.{item.media_type === "tv" && " 연결된 시즌과 시청 기록도 함께 삭제될 수 있습니다."}</>,
+        description: <>이 기록을 삭제하면 되돌릴 수 없습니다.{item.media_type === "tv" && (editingSeries ? " 모든 시즌과 시청 기록도 함께 삭제됩니다." : " 이 회차의 시청 기록도 함께 삭제됩니다.")}</>,
         error: deleteMutation.error?.message,
         loading: deleteMutation.isPending,
         loadingLabel: "기록 삭제 중",
@@ -257,9 +256,11 @@ export function TrackingEditDialog({
           }
           </FormField>
         ) : <Notice className={styles.seasonNotice} state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : trackedSeason !== null ? (
-          <FormField label="시즌">{(controlId) => <TextInput id={controlId} readOnly value={`시즌 ${trackedSeason}`} />}</FormField>
+          <FormField label="시즌">{(controlId) => <TextInput id={controlId} readOnly value={seasonNumberLabel(trackedSeason)} />}</FormField>
         ) : undefined}
+        progressReadOnly={!createNew && !!record?.scope.counts_seasons}
         showDelete={!createNew && !!record}
+        showPlaythrough={!editingSeries}
         submitDisabled={isTopTVCreation && seasonNumber === null}
         onDelete={() => setConfirmingDelete(true)}
         onSubmit={() => mutation.mutate()}
@@ -330,9 +331,11 @@ function TrackingForm({
   onSubmit,
   pending,
   preferences,
+  progressReadOnly = false,
   seasonField,
   submitDisabled = false,
-  showDelete = false
+  showDelete = false,
+  showPlaythrough = true
 }: {
   error?: string;
   form: ReturnType<typeof useTrackingDraft>;
@@ -342,12 +345,16 @@ function TrackingForm({
   onSubmit: () => void;
   pending: boolean;
   preferences: UserPreferences;
+  /** Progress the record counts from its seasons, shown but not edited. */
+  progressReadOnly?: boolean;
   seasonField?: ReactNode;
   showDelete?: boolean;
+  showPlaythrough?: boolean;
   submitDisabled?: boolean;
 }) {
   const { draft, update, changeStatus } = form;
   const isGame = mediaType === "game";
+  const hasPlaythrough = !isGame && showPlaythrough;
   const maxProgress = draft.total === "" ? undefined : Math.max(Number(draft.total) || 0, 0);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -376,20 +383,21 @@ function TrackingForm({
               inputMode={mediaType === "game" ? "decimal" : "numeric"}
               max={maxProgress}
               min={0}
+              readOnly={progressReadOnly}
               step={mediaType === "game" ? "0.1" : "1"}
               type="number"
               value={draft.progress}
               onChange={(event) => update("progress", event.target.value)}
             />
-            {!isGame && <><span aria-hidden="true">/</span><TextInput aria-label="전체 진행량" min={0} placeholder="전체" type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
+            {!isGame && <><span aria-hidden="true">/</span><TextInput aria-label="전체 진행량" min={0} placeholder="전체" readOnly={progressReadOnly} type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
           </span>
         </FormFieldGroup>
-        <div className={cx(styles.scoreRepeatRow, isGame && styles.scoreOnly)}>
+        <div className={cx(styles.scoreRepeatRow, !hasPlaythrough && styles.scoreOnly)}>
           <FormField label="점수">{(controlId) =>
             <TextInput id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
           }
           </FormField>
-          {!isGame && (
+          {hasPlaythrough && (
             <FormField label="회차">{(controlId) =>
               <TextInput aria-readonly="true" id={controlId} min={1} readOnly type="number" value={draft.playthrough} />
             }

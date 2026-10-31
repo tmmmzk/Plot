@@ -171,20 +171,15 @@ class SeasonInfoOut(Schema):
     poster_url: str
 
 
-class RecordSummaryOut(Schema):
-    # The season record a TV series record shows.
-    entry_id: int
-    season_number: int
-    playthrough: int
-
-
 class TrackingScopeOut(Schema):
+    # A season, a TV series grouping regular seasons, or a work. A series without any stands for itself like a work.
     kind: Literal["work", "season", "season_summary"]
     playthrough: int
     season_number: int | None
     parent_id: int | None
     season: SeasonInfoOut | None
-    summary: RecordSummaryOut | None
+    # A TV series whose progress and total come from its seasons and the provider, so neither can be edited on it.
+    counts_seasons: bool
 
 
 class RecordProgressOut(Schema):

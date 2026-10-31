@@ -25,7 +25,6 @@ from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .tracking_totals import reconcile_entry_totals
 from .tv_records import create_first_season, create_season_entry
-from .tracking_contract import representative_seasons
 
 
 def season(number, item_count, released="2020-01-01", **fields):
@@ -91,7 +90,7 @@ class SeasonRecordApiTests(TvApiTestCase):
             next(row for row in self.client.get(f"/api/media/items/{parent.media_id}/trackings").json() if row["id"] == parent.id),
         )
         for row in series_rows:
-            self.assertEqual(row["scope"]["summary"]["entry_id"], season_one.id)
+            self.assertEqual((row["scope"]["kind"], row["scope"]["counts_seasons"]), ("season_summary", True))
 
     def test_a_season_the_user_adds_is_their_activity_and_the_series_following_it_is_not(self, fetch_structure):
         tv = self.make_tv("added-season-tv")
@@ -529,8 +528,7 @@ class SeriesStatusApiTests(TvApiTestCase):
         self.assertEqual(incremented.status_code, 200)
         self.assertEqual(incremented.json()["entry_id"], parent.id)
         self.assertEqual(self.record(incremented)["progress"]["value"], 1)
-        # The series record shows the season it moved, and the library gets both summaries.
-        self.assertEqual(self.record(incremented)["scope"]["summary"]["entry_id"], season_one.id)
+        # The library gets both summaries.
         self.assertEqual({summary["id"] for summary in incremented.json()["library"]}, {parent.id, season_one.id})
         season_one.refresh_from_db()
         self.assertEqual(float(season_one.progress), 1)
@@ -608,17 +606,14 @@ class SeriesStatusApiTests(TvApiTestCase):
 
     def test_a_special_is_never_the_season_a_series_shows(self, fetch_structure):
         series = TrackingEntry.objects.create(user=self.user, media=self.make_tv("special-summary"), status="in_progress")
-        special = self.make_season(series, 0, status="in_progress")
+        self.make_season(series, 0, status="in_progress")
 
         records = self.client.get(f"/api/media/items/{series.media_id}/trackings").json()
         for record in (self.library_row(series), next(record for record in records if record["id"] == series.id)):
-            self.assertEqual((record["scope"]["kind"], record["scope"]["summary"]), ("work", None))
+            self.assertEqual(record["scope"]["kind"], "work")
 
-        regular = self.make_season(series, status="in_progress")
-        special.progress = 1
-        special.save()
-        self.assertEqual(self.library_row(series)["scope"]["summary"]["entry_id"], regular.id)
-        self.assertEqual(representative_seasons([series])[series.id]["id"], regular.id)
+        self.make_season(series, status="in_progress")
+        self.assertEqual(self.library_row(series)["scope"]["kind"], "season_summary")
 
 
 class SeriesTotalTests(TvApiTestCase):

@@ -6,7 +6,7 @@ import type {
 } from "../src/types/media";
 
 export function workScope(overrides: Partial<RecordScope> = {}): RecordScope {
-  return { kind: "work", playthrough: 1, season_number: null, parent_id: null, season: null, summary: null, ...overrides };
+  return { kind: "work", playthrough: 1, season_number: null, parent_id: null, season: null, counts_seasons: false, ...overrides };
 }
 
 export function trackingRecord(overrides: Partial<TrackingRecord> = {}): TrackingRecord {

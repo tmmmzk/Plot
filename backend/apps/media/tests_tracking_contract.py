@@ -22,7 +22,6 @@ from .models import (
     latest_day_on_earth, latest_watch_time,
 )
 from .test_support import tv_season
-from .tracking_contract import representative_seasons
 
 
 class TrackingContractTests(TestCase):
@@ -121,18 +120,17 @@ class TrackingContractTests(TestCase):
         season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=3, playthrough=2, repeats=5, progress=2, total=4)
         foreign_parent = TrackingEntry.objects.create(user=self.other, media=media)
         TrackingEntry.objects.create(user=self.other, media=media, parent_entry=foreign_parent, season_number=1)
-        expected = {"entry_id": season.id, "season_number": 3, "playthrough": 2}
         summary = {item["id"]: item for item in self.client.get("/api/media/library").json()}
         trackings = {item["id"]: item for item in self.client.get(f"/api/media/items/{media.id}/trackings").json()}
         # A library row and the records request give a record's scope the same way.
         self.assertEqual(trackings[parent.id]["scope"], {
-            "kind": "season_summary", "playthrough": 1, "season_number": None, "parent_id": None, "season": None, "summary": expected,
+            "kind": "season_summary", "playthrough": 1, "season_number": None, "parent_id": None, "season": None, "counts_seasons": True,
         })
         self.assertEqual(summary[parent.id]["scope"], trackings[parent.id]["scope"])
         self.assertEqual(trackings[season.id]["scope"]["parent_id"], parent.id)
         for item in [summary[parent.id], trackings[parent.id]]:
             self.assertNotIn("repeats", item)
-        self.assertEqual((summary[standalone.id]["scope"]["kind"], summary[standalone.id]["scope"]["summary"]), ("work", None))
+        self.assertEqual((summary[standalone.id]["scope"]["kind"], summary[standalone.id]["scope"]["counts_seasons"]), ("work", False))
         self.assertEqual((summary[season.id]["scope"]["kind"], summary[season.id]["scope"]["parent_id"]), ("season", parent.id))
         self.assertNotIn("notes", summary[parent.id])
         self.assertNotIn(foreign_parent.id, summary)
@@ -166,7 +164,6 @@ class TrackingContractTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent)
         season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=1)
-        self.assertEqual(representative_seasons([parent])[parent.id]["id"], season.id)
         # A season is no series record to link another season to.
         with self.assertRaises(IntegrityError), transaction.atomic():
             TrackingEntry.objects.create(user=self.user, media=media, parent_entry=season, season_number=1)
