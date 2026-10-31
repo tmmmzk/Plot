@@ -20,6 +20,7 @@ import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, useClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
 import styles from "./calendar.module.css";
@@ -86,7 +87,7 @@ function eventDescriptor(event: ReleaseEvent, compact = false) {
       ? `EP ${event.episode_number}`
       : `S${String(event.season_number).padStart(2, "0")}E${String(event.episode_number).padStart(2, "0")}`;
   }
-  const season = event.season_number === null ? "" : `시즌 ${event.season_number} `;
+  const season = event.season_number === null ? "" : `${seasonNumberLabel(event.season_number)} `;
   return `${season}에피소드 ${event.episode_number}`;
 }
 

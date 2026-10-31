@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { seasonData, seasonName, seasonNumberLabel, seasonOverview, type SeasonData } from "../src/features/detail/seasonOverview";
-import { emptyCatalog, emptyContributors } from "../src/lib/mediaDefinitions";
+import { seasonData, seasonName, seasonOverview, type SeasonData } from "../src/features/detail/seasonOverview";
+import { emptyCatalog, emptyContributors, seasonNumberLabel } from "../src/lib/mediaDefinitions";
 import type { Catalog } from "../src/types/media";
 import type { MediaStructure, StructureGroup } from "../src/types/library";
 
