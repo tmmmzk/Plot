@@ -499,7 +499,6 @@ export interface components {
             /** Last Score */
             last_score: number | null;
             progress: components["schemas"]["RecordProgressOut"];
-            progress_target: components["schemas"]["ProgressTargetOut"] | null;
             scope: components["schemas"]["TrackingScopeOut"];
             /** Score */
             score: number | null;
@@ -809,16 +808,6 @@ export interface components {
         PosterOut: {
             /** Url */
             url: string;
-        };
-        /** ProgressTargetOut */
-        ProgressTargetOut: {
-            /** Entry Id */
-            entry_id: number;
-            /** Playthrough */
-            playthrough: number;
-            progress: components["schemas"]["RecordProgressOut"];
-            /** Season Number */
-            season_number: number;
         };
         /** Publication */
         Publication: {
@@ -1916,4 +1905,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-3,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-1,classification-1,summary-1,watches-1,library-2,preview-1,activity-1,people-1,ratings-5";
+export const CATALOG_CONTRACT = "credits-3,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-1,classification-1,summary-1,watches-1,library-3,preview-1,activity-1,people-1,ratings-5";
