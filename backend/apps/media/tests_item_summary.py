@@ -145,7 +145,8 @@ class LibraryRecordShapeTests(TestCase):
         record = self.client.get(f"/api/media/items/{media.id}/trackings").json()[0]
         row = self.client.get("/api/media/library").json()[0]
 
-        self.assertEqual({key: value for key, value in record.items() if key != "notes"}, {key: value for key, value in row.items() if key != "item"})
+        self.assertEqual({key: value for key, value in record.items() if key != "notes"}, {key: value for key, value in row.items() if key not in {"item", "progress_target"}})
+        self.assertIsNone(row["progress_target"])
         self.assertTrue(SUMMARY_KEYS <= row["item"].keys())
         self.assertEqual((row["item"]["id"], row["item"]["slug"]), (media.id, "recorded"))
         self.assertEqual(row["item"]["source"], {"provider": "tmdb", "id": "3", "url": "https://www.themoviedb.org/movie/3"})

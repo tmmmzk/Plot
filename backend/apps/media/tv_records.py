@@ -28,7 +28,7 @@ from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .tracking_state import apply_status_invariants, fill_finished_on, fill_started_on, first_int, normalize_progress
 from .tracking_totals import provider_total
-from .tv_tracking import released_season_groups, season_groups
+from .tv_tracking import open_season, released_season_groups, season_groups
 from .url_validation import normalize_optional_url
 
 STARTED_STATUSES = {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.COMPLETED}
@@ -291,23 +291,10 @@ def create_first_season(series: TrackingEntry, payload: TrackingEntryCreateIn, g
 def progress_target(series: TrackingEntry, delta: int) -> TrackingEntry | None:
     """The season the quick progress control of a series that counts its seasons moves: the regular season being
     watched, else the first released one not started yet."""
-    latest = {
-        number: season
-        for number, season in latest_season_entries(series.user, series.media).items()
-        if number >= 1
-    }
-    open_seasons = [
-        latest[number]
-        for number in sorted(latest)
-        if latest[number].status not in {TrackingEntry.Status.COMPLETED, TrackingEntry.Status.DROPPED}
-        and (delta > 0 or latest[number].progress > 0)
-    ]
-    for status in (TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PAUSED, TrackingEntry.Status.PLANNED):
-        season = next((season for season in open_seasons if season.status == status), None)
-        if season is not None:
-            return season
-    if delta < 0:
-        return None
+    latest = latest_season_entries(series.user, series.media)
+    season = open_season(latest.values(), delta)
+    if season is not None or delta < 0:
+        return season
     next_group = next(
         (
             group

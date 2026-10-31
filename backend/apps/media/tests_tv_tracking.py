@@ -545,6 +545,66 @@ class SeriesStatusApiTests(TvApiTestCase):
     def library_row(self, entry):
         return next(row for row in self.client.get("/api/media/library").json() if row["id"] == entry.id)
 
+    def test_the_library_names_the_season_the_quick_control_moves(self, fetch_structure):
+        fetch_structure.return_value = {"groups": [season(1, 10), season(2, 10)]}
+        done = {"status": "completed", "progress": 10}
+        cases = {
+            "watching again": ({(1, 1): done, (1, 2): {"status": "in_progress", "progress": 3}, (2, 1): done}, (1, 2)),
+            "the next season": ({(1, 1): done, (2, 1): {"status": "in_progress", "progress": 4}}, (2, 1)),
+            "the watched one first": (
+                {(1, 1): {"status": "planned"}, (2, 1): {"status": "paused", "progress": 2}}, (2, 1),
+            ),
+            "an older playthrough left open": (
+                {(1, 1): {"status": "paused", "progress": 2}, (1, 2): done, (2, 1): done}, None,
+            ),
+            "a dropped season": ({(1, 1): {"status": "dropped", "progress": 2}, (2, 1): done}, None),
+            "only a special open": ({(0, 1): {"status": "in_progress", "progress": 1}, (1, 1): done, (2, 1): done}, None),
+        }
+        for index, (name, (seasons, expected)) in enumerate(cases.items()):
+            with self.subTest(name):
+                tv = self.make_tv(f"quick-{index}")
+                series = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", total=20)
+                records = {
+                    key: self.make_season(series, key[0], playthrough=key[1], total=10, **fields)
+                    for key, fields in seasons.items()
+                }
+                target = self.library_row(series)["progress_target"]
+                if expected is None:
+                    self.assertIsNone(target)
+                else:
+                    record = records[expected]
+                    self.assertEqual(target, {
+                        "entry_id": record.id,
+                        "season_number": expected[0],
+                        "playthrough": expected[1],
+                        "progress": {"value": float(record.progress), "total": 10, "unit": "episode"},
+                    })
+
+                before = {record.id: record.progress for record in records.values()}
+                self.assertEqual(self.post_json(f"/api/media/trackings/{series.id}/progress", {"delta": 1}).status_code, 200)
+                moved = [
+                    record.id for record in TrackingEntry.objects.filter(id__in=before)
+                    if record.progress != before[record.id]
+                ]
+                self.assertEqual(moved, [] if expected is None else [records[expected].id])
+
+    def test_a_series_with_no_open_season_leaves_starting_the_next_to_the_control(self, fetch_structure):
+        fetch_structure.return_value = {"groups": [season(1, 10), season(2, 10)]}
+        series = TrackingEntry.objects.create(user=self.user, media=self.make_tv("next-season"), status="in_progress", total=20)
+        self.make_season(series, status="completed", progress=10, total=10)
+
+        self.assertIsNone(self.library_row(series)["progress_target"])
+        self.assertEqual(self.post_json(f"/api/media/trackings/{series.id}/progress", {"delta": 1}).status_code, 200)
+        target = self.library_row(series)["progress_target"]
+        self.assertEqual((target["season_number"], target["progress"]["value"]), (2, 1))
+
+    def test_a_series_that_counts_its_own_progress_has_no_season_to_move(self, fetch_structure):
+        series = TrackingEntry.objects.create(
+            user=self.user, media=self.make_tv("own-progress"), status="in_progress", series_progress="own",
+        )
+        self.make_season(series, status="in_progress")
+        self.assertIsNone(self.library_row(series)["progress_target"])
+
     def test_a_special_is_never_the_season_a_series_shows(self, fetch_structure):
         series = TrackingEntry.objects.create(user=self.user, media=self.make_tv("special-summary"), status="in_progress")
         special = self.make_season(series, 0, status="in_progress")
