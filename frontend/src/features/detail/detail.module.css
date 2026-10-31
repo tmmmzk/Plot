@@ -574,10 +574,6 @@
   width: 52%;
 }
 
-.relatedMediaSkeletonRail {
-  overflow-y: hidden;
-}
-
 .relatedMediaSkeletonControl {
   width: var(--rail-control-size);
   height: var(--rail-control-size);

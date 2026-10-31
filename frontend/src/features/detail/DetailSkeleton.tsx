@@ -139,7 +139,8 @@ function CompactPosterRailSkeleton({
               <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
               <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
             </>}
-        className={cx(detailStyles.relatedMediaRail, detailStyles.relatedMediaSkeletonRail)}
+        className={detailStyles.relatedMediaRail}
+        locked
       >
             {Array.from({ length: count }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
           </DragScrollRailSkeleton>
@@ -218,7 +219,7 @@ export function StructureSkeleton({
           </>
         ) : (
           <>
-            <CompactPosterRailSkeleton controls="responsive" count={5} title="TV 시즌" />
+            <CompactPosterRailSkeleton controls="responsive" count={5} title="시즌" />
             <CompactPosterRailSkeleton title="추천 및 연관 작품" />
           </>
         )
