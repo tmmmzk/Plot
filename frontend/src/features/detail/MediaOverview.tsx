@@ -19,7 +19,8 @@ import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 import galleryStyles from "./detail-gallery.module.css";
-import { HeroPosterSkeleton, SynopsisSkeleton } from "./DetailSkeleton";
+import type { DetailLoading } from "./detailModels";
+import { BackdropSkeleton, GenresSkeleton, HeroPosterSkeleton, OriginalTitleSkeleton, SynopsisSkeleton } from "./DetailSkeleton";
 import { ProviderScoreCard, type ProviderScoreWork } from "./ProviderScoreCard";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
@@ -45,9 +46,9 @@ export function MediaHero({
   description: string;
   genres: string[];
   headingContent?: ReactNode;
-  // Parts that belong to something still arriving (a season of the work) stand in place rather than show
-  // the work's own.
-  loading?: { poster?: boolean; synopsis?: boolean };
+  // Parts that belong to something still arriving (the work's details, or a season of the work) stand in
+  // place rather than show the work's own.
+  loading?: DetailLoading;
   // A season page's title is its series', and opens it.
   onOpenTitle?: () => void;
   onReadMore: () => void;
@@ -62,7 +63,7 @@ export function MediaHero({
   const genreStyle: GenreStyle | undefined = /^#[0-9a-f]{6}$/i.test(pointColor)
     ? { "--genre-point-color": pointColor }
     : undefined;
-  const hasBackdrop = Boolean(backdrop.url);
+  const hasBackdrop = Boolean(backdrop.url) || !!loading?.backdrop;
   const backdropPosition = [
     `${artworkFocusCoordinate(backdrop.focusX) * 100}%`,
     `${artworkFocusCoordinate(backdrop.focusY) * 100}%`
@@ -74,7 +75,7 @@ export function MediaHero({
     <header className={cx(heroStyles.hero, hasBackdrop ? heroStyles.hasBackdrop : heroStyles.noBackdrop)}>
       {hasBackdrop && (
         <div className={heroStyles.media} aria-hidden="true">
-          <img alt="" src={backdrop.url} style={{ objectPosition: backdropPosition }} />
+          {backdrop.url ? <img alt="" src={backdrop.url} style={{ objectPosition: backdropPosition }} /> : <BackdropSkeleton />}
         </div>
       )}
       <div className={heroStyles.content}>
@@ -95,9 +96,9 @@ export function MediaHero({
               <h1>{onOpenTitle ? <button className={heroStyles.titleButton} onClick={onOpenTitle} title="시리즈 보기" type="button">{title}</button> : title}</h1>
               {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
             </div>
-            {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}
+            {originalTitle ? <p className={heroStyles.originalTitle}>{originalTitle}</p> : loading?.originalTitle && <OriginalTitleSkeleton />}
           </div>
-          {!!genres.length && (
+          {loading?.genres ? <GenresSkeleton /> : !!genres.length && (
             <div className={cx(heroStyles.genreList, genreStyle ? heroStyles.hasPointColor : "")} style={genreStyle}>
               {visibleGenres.map((genre) => <span className={heroStyles.genreBadge} key={genre}>{genre}</span>)}
               {hiddenGenreCount > 0 && (

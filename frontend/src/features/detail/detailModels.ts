@@ -4,6 +4,25 @@ import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
 import type { Catalog, CatalogDetail, SearchResult } from "../../types/media";
 import type { LibraryRecord, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
+import { expectedCreditKind } from "./characterPresentation";
+import type { SeasonLoading } from "./seasonOverview";
+
+// The parts of a work's page that stand in place while they are on their way.
+export type DetailLoading = Partial<SeasonLoading> & { actions?: boolean; backdrop?: boolean; genres?: boolean; originalTitle?: boolean };
+
+// What a work's page waits for from its details: the result it opened from already gives the title and poster.
+export function catalogDetailLoading(result: SearchResult): DetailLoading {
+  return {
+    actions: true,
+    backdrop: true,
+    cast: expectedCreditKind(result) !== null,
+    facts: true,
+    genres: true,
+    originalTitle: true,
+    score: true,
+    synopsis: true
+  };
+}
 
 export function createLibraryDetailModel({
   events,
