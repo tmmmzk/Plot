@@ -96,7 +96,7 @@ def progress_target_map(entries: list[TrackingEntry]) -> dict[int, TrackingEntry
             seasons.setdefault(entry.parent_entry_id, []).append(entry)
     targets = {}
     for entry in entries:
-        if entry.counts_seasons and (season := open_season(seasons.get(entry.id, []), 1)) is not None:
+        if entry.counts_seasons and (season := open_season(seasons.get(entry.id, []))) is not None:
             targets[entry.id] = season
     return targets
 

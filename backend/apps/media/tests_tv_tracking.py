@@ -588,6 +588,24 @@ class SeriesStatusApiTests(TvApiTestCase):
                 ]
                 self.assertEqual(moved, [] if expected is None else [records[expected].id])
 
+    def test_the_quick_control_lowers_only_the_season_it_shows(self, fetch_structure):
+        fetch_structure.return_value = {"groups": [season(1, 10), season(2, 10)]}
+        series = TrackingEntry.objects.create(user=self.user, media=self.make_tv("lower-shown"), status="in_progress", total=20)
+        shown = self.make_season(series, status="in_progress", total=10)
+        paused = self.make_season(series, 2, status="paused", progress=3, total=10)
+        self.assertEqual(self.library_row(series)["progress_target"]["entry_id"], shown.id)
+
+        self.assertEqual(self.post_json(f"/api/media/trackings/{series.id}/progress", {"delta": -1}).status_code, 200)
+        paused.refresh_from_db()
+        self.assertEqual(float(paused.progress), 3)
+
+        # Moved by its own record, as the card does, a season moves the series like the series' control does.
+        response = self.post_json(f"/api/media/trackings/{shown.id}/progress", {"delta": 1})
+        self.assertEqual(response.status_code, 200)
+        shown.refresh_from_db()
+        self.assertEqual((float(shown.progress), shown.episode_watches.count()), (1, 1))
+        self.assertEqual(self.record(response, series.id)["progress"]["value"], 4)
+
     def test_a_series_with_no_open_season_leaves_starting_the_next_to_the_control(self, fetch_structure):
         fetch_structure.return_value = {"groups": [season(1, 10), season(2, 10)]}
         series = TrackingEntry.objects.create(user=self.user, media=self.make_tv("next-season"), status="in_progress", total=20)

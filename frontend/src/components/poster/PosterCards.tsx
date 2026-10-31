@@ -201,7 +201,7 @@ export function PosterCard({
   const progress = getProgressPercent({ ...item, progress: rowProgress });
   const posterDate = getPosterDate(item, preferences);
   const progressMutation = useMutation({
-    mutationFn: (delta: -1 | 1) => adjustTrackingProgress(item.id, delta),
+    mutationFn: (delta: -1 | 1) => adjustTrackingProgress(item.progress_target?.entry_id ?? item.id, delta),
     onSuccess: (change) => void applyTrackingChange(queryClient, change)
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
