@@ -1,4 +1,3 @@
-import { DetailSkeleton } from "../features/detail/DetailSkeleton";
 import { lazy, Suspense } from "react";
 
 import { workKey } from "../lib/mediaDefinitions";
@@ -30,7 +29,6 @@ const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").th
 type AppScreensProps = {
   catalogEntry?: LibraryRecord;
   detailEntry?: LibraryRecord;
-  libraryLoading: boolean;
   model: AppLibraryModel;
   navigate: Navigate;
   onOpenCatalog: (result: SearchResult) => void;
@@ -43,7 +41,6 @@ type AppScreensProps = {
 export function AppScreens({
   catalogEntry,
   detailEntry,
-  libraryLoading,
   model,
   navigate,
   onOpenCatalog,
@@ -67,7 +64,6 @@ export function AppScreens({
       {screen.kind === "home" && (
         <HomeScreen
           library={model.cards}
-          loading={libraryLoading}
           preferences={preferences}
           onOpenCatalog={onOpenCatalog}
           onOpenDiscover={() => navigate({ kind: "discover", mediaType: "movie" })}
@@ -85,7 +81,6 @@ export function AppScreens({
       {screen.kind === "category" && (
         <CategoryScreen
           library={model.cardEntries}
-          loading={libraryLoading}
           mediaType={screen.mediaType}
           preferences={preferences}
           onOpenDiscover={() => navigate({ kind: "discover", mediaType: screen.mediaType })}
@@ -126,8 +121,7 @@ export function AppScreens({
           onRemoved={() => navigate({ kind: "home" }, true)}
         />
       )}
-      {(screen.kind === "detail" || screen.kind === "season" && screen.target.kind === "library") && !detailEntry && libraryLoading && <DetailSkeleton season={screen.kind === "season"} />}
-      {(screen.kind === "detail" || screen.kind === "season" && screen.target.kind === "library") && !detailEntry && !libraryLoading && (
+      {(screen.kind === "detail" || screen.kind === "season" && screen.target.kind === "library") && !detailEntry && (
         <NotFoundScreen
           kind="library-item"
           posterItems={model.library}
@@ -188,7 +182,6 @@ export function AppScreens({
           key={screen.listId ?? "index"}
           library={model.library}
           listId={screen.listId}
-          loadingLibrary={libraryLoading}
           preferences={preferences}
           startEditingRules={screen.editRules}
           onNavigate={(listId, options) => navigate({ kind: "lists", listId, editRules: options?.editRules })}
@@ -202,7 +195,7 @@ export function AppScreens({
       )}
       {screen.kind === "tools" && !screen.tool && <ToolsScreen onOpenTool={(tool) => navigate({ kind: "tools", tool })} />}
       {screen.kind === "tools" && screen.tool === "collage" && (
-        <CollageScreen library={model.library} loadingLibrary={libraryLoading} userId={user.id} />
+        <CollageScreen library={model.library} userId={user.id} />
       )}
       {screen.kind === "replay" && (
         <ReplayScreen

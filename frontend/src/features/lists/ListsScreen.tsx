@@ -38,10 +38,9 @@ type ListDialog =
   | { kind: "share" }
   | { kind: "rules" };
 
-export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: ListItemOpeners & {
+export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: ListItemOpeners & {
   library: LibraryRecord[];
   listId?: number;
-  loadingLibrary: boolean;
   onNavigate: (listId?: number, options?: { editRules?: boolean }) => void;
   preferences: UserPreferences;
   startEditingRules?: boolean;
@@ -204,7 +203,6 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       key={dialogKey}
       current={selectedList.items}
       library={library}
-      loadingLibrary={loadingLibrary}
       preferences={preferences}
       pendingKey={addLibraryMutation.isPending
         ? `media:${addLibraryMutation.variables?.mediaId}`

@@ -28,7 +28,7 @@ type RangeKey = Exclude<keyof typeof collageRanges, "grid">;
 
 const gridSizes = Array.from({ length: collageRanges.grid.max - collageRanges.grid.min + 1 }, (_, index) => collageRanges.grid.min + index);
 
-export function CollageScreen({ library, loadingLibrary, userId }: { library: LibraryRecord[]; loadingLibrary: boolean; userId: number }) {
+export function CollageScreen({ library, userId }: { library: LibraryRecord[]; userId: number }) {
   const { showToast } = useToast();
   const [draft] = useState(() => loadCollageDraft(userId));
   const [settings, setSettings] = useState<CollageSettings>(draft.settings);
@@ -114,7 +114,6 @@ export function CollageScreen({ library, loadingLibrary, userId }: { library: Li
           <WorkShelf
             className={cx(styles.shelfPanel, sidePanel !== "works" && styles.sideHidden)}
             library={library}
-            loadingLibrary={loadingLibrary}
             onFill={fill}
             onToggle={toggle}
             placedKeys={placedKeys}

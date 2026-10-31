@@ -1,5 +1,6 @@
 /* Placeholder blocks shown while content loads. A caller's class sizes and shapes each block, and a
-   container can tint the blocks with --skeleton-background. */
+   container can tint the blocks with --skeleton-background. They stay hidden for --skeleton-delay, so a
+   quick answer replaces them before they can flash. */
 
 @layer base, components;
 
@@ -7,6 +8,7 @@
   /* Zero specificity, so the caller's classes win whatever order the stylesheets load in. */
   :where(.region) {
     min-width: 0;
+    animation: global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards;
   }
 
   :where(.block) {
@@ -18,7 +20,9 @@
       var(--skeleton-background, var(--surface-muted));
     background-position: 130% 0;
     background-size: 250% 100%;
-    animation: shimmer 1.45s ease-in-out infinite;
+    animation:
+      global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards,
+      shimmer 1.45s ease-in-out infinite;
   }
 }
 

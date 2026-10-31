@@ -53,7 +53,7 @@ export function ScoreCardsSkeleton({ count = 1 }: { count?: number }) {
 export function DetailSkeleton({ variant = "library", season = false }: { variant?: "library" | "catalog"; season?: boolean }) {
   const isLibrary = variant === "library";
   return (
-    <SkeletonRegion as="section" className={detailStyles.screen}>
+    <SkeletonRegion as="section" className={cx(detailStyles.screen, detailStyles.skeletonScreen)}>
       <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>
       <header className={cx(heroStyles.hero, heroStyles.hasBackdrop)}>
         <div aria-hidden="true" className={heroStyles.media}><SkeletonBlock className={detailStyles.skeletonBackdrop} /></div>

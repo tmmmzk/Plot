@@ -20,10 +20,9 @@ type ShelfView = ShelfGrouping | `list:${number}`;
  * The library's or a list's works, filtered by title, to place on a board. Pressing a work adds it or takes it off,
  * dragging places it, and each group fills the empty cells in the order it shows.
  */
-export function WorkShelf({ className, library, loadingLibrary, onFill, onToggle, placedKeys }: {
+export function WorkShelf({ className, library, onFill, onToggle, placedKeys }: {
   className?: string;
   library: LibraryRecord[];
-  loadingLibrary: boolean;
   onFill: (works: BoardWork[]) => void;
   onToggle: (work: BoardWork) => void;
   placedKeys: Set<string>;
@@ -67,16 +66,15 @@ export function WorkShelf({ className, library, loadingLibrary, onFill, onToggle
         )}
       </div>
       <div className={styles.shelfScroll}>
-        {listId !== null ? listQuery.isPending ? <LoadingState label="리스트를 불러오는 중입니다" />
-          : listQuery.error ? <Notice state="error">{listQuery.error.message}</Notice> : null
-          : loadingLibrary ? <LoadingState label="라이브러리를 불러오는 중입니다" /> : null}
+        {listId !== null && (listQuery.isPending ? <LoadingState label="리스트를 불러오는 중입니다" />
+          : listQuery.error && <Notice state="error">{listQuery.error.message}</Notice>)}
         {groups.map((group) => (
           <FoldSection action={group.works.length > 0 && fillButton(group.works)} count={group.works.length} key={group.key} title={group.label}>
             {group.works.length ? grid(group.works) : <Notice>{term ? "일치하는 작품이 없습니다" : "리스트에 작품이 없습니다"}</Notice>}
           </FoldSection>
         ))}
-        {listId === null && !loadingLibrary && !groups.length && !term && <Notice>라이브러리에 작품이 없습니다.</Notice>}
-        {listId === null && !loadingLibrary && !groups.length && term && <Notice>일치하는 작품이 없습니다</Notice>}
+        {listId === null && !groups.length && !term && <Notice>라이브러리에 작품이 없습니다.</Notice>}
+        {listId === null && !groups.length && term && <Notice>일치하는 작품이 없습니다</Notice>}
       </div>
     </section>
   );

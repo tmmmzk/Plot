@@ -16,7 +16,7 @@ import type { ListItemOpeners } from "../lists/openListItem";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { HomeListSection } from "./HomeListSection";
 import { homeSectionId, isListSection } from "./homeSections";
-import { LoadingState, PageHeading, PageHeadingAction, PageScreen, PosterShelfSkeleton } from "../../components/ui";
+import { LoadingState, PageHeading, PageHeadingAction, PageScreen } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useOverArtwork } from "../../components/artwork/overArtwork";
 import { cx } from "../../lib/cx";
@@ -78,7 +78,6 @@ function useSectionsOverBackground() {
 
 export function HomeScreen({
   library,
-  loading,
   onOpenCatalog,
   onOpenDiscover,
   onOpenDetail,
@@ -86,7 +85,6 @@ export function HomeScreen({
   preferences
 }: ListItemOpeners & {
   library: LibraryRecord[];
-  loading: boolean;
   onOpenDiscover: () => void;
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
@@ -142,21 +140,9 @@ export function HomeScreen({
         actions={<PageHeadingAction label="홈 구성 편집" onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></PageHeadingAction>}
         title="홈"
       />
-      {loading && sections.slice(0, 2).map((section, index) => (
-        <PosterShelfSkeleton
-          announce={index === 0}
-          className={sectionClassName(homeSectionId(section))}
-          count={7}
-          key={homeSectionId(section)}
-          layout="rail"
-          quickProgress={!isListSection(section)}
-          ref={sectionRef(homeSectionId(section))}
-          title={isListSection(section) ? undefined : getHomeSectionLabel(section.key)}
-        />
-      ))}
-      {!loading && !library.length && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
+      {!library.length && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
       {/* A list can hold works outside the library, so its section shows even when the library is empty. */}
-      {!loading && sections.filter((section) => library.length || isListSection(section)).map((section) => isListSection(section) ? (
+      {sections.filter((section) => library.length || isListSection(section)).map((section) => isListSection(section) ? (
         <HomeListSection
           className={sectionClassName(homeSectionId(section))}
           key={homeSectionId(section)}
@@ -171,7 +157,6 @@ export function HomeScreen({
           emptyLabel="항목이 없습니다"
           items={(sectionItems.get(section.key) ?? []).slice(0, section.limit)}
           key={section.key}
-          loading={false}
           preferences={preferences}
           quickProgress
           ref={sectionRef(section.key)}

@@ -4,7 +4,7 @@ import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 import { PosterGrid, PosterShelf } from "../../components/poster/PosterCards";
-import { Notice, PageHeading, PageScreen, PosterShelfSkeleton } from "../../components/ui";
+import { Notice, PageHeading, PageScreen } from "../../components/ui";
 import libraryStyles from "./library.module.css";
 import { dateTime } from "../../lib/format";
 import { compareWorkSeasons, getLatestEntries, getProgressPercent, getTrackingNumbers } from "../../lib/librarySelectors";
@@ -18,14 +18,12 @@ import { LibraryEmptyState } from "./LibraryEmptyState";
 
 export function CategoryScreen({
   library,
-  loading,
   mediaType,
   onOpenDiscover,
   onOpenDetail,
   preferences
 }: {
   library: LibraryRecord[];
-  loading: boolean;
   mediaType: MediaType;
   onOpenDiscover: () => void;
   onOpenDetail: (entryId: number) => void;
@@ -58,24 +56,22 @@ export function CategoryScreen({
     <PageScreen className={libraryStyles.emptyStateScreen}>
       <PageHeading
         actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={(value) => preferenceMutation.mutate({ library_sort: value })} />}
-        subtitle={loading ? "라이브러리를 불러오는 중" : duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 항목 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
+        subtitle={duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 항목 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
         title={getMediaTypeLabel(mediaType)}
       />
-      {loading && <PosterShelfSkeleton count={10} layout="grid" showStatusMetadata />}
-      {!loading && !allOfType.length && (
+      {!allOfType.length && (
         <LibraryEmptyState
           description={`${getMediaTypeLabel(mediaType)} 둘러보기에서 작품을 찾아 라이브러리에 추가해 보세요.`}
           onOpenDiscover={onOpenDiscover}
           title={`${getMediaTypeLabel(mediaType)} 라이브러리가 비어 있어요`}
         />
       )}
-      {!loading && !!visible.length && grouping === "status" && grouped.map((group) => (
+      {!!visible.length && grouping === "status" && grouped.map((group) => (
         <PosterShelf
           emptyLabel=""
           items={group.items}
           key={group.status}
           layout="grid"
-          loading={false}
           preferences={preferences}
           showDateMetadata
           showStatusSummary={false}
@@ -85,7 +81,7 @@ export function CategoryScreen({
           onOpenDetail={onOpenDetail}
         />
       ))}
-      {!loading && !!visible.length && grouping === "none" && (
+      {!!visible.length && grouping === "none" && (
         <PosterGrid
           items={visible}
           preferences={preferences}
