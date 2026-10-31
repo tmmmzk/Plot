@@ -193,11 +193,6 @@ class RecordProgressOut(Schema):
     unit: ProgressUnit
 
 
-class ProgressTargetOut(RecordSummaryOut):
-    # The season record a TV series' quick progress control moves, and where it stands.
-    progress: RecordProgressOut
-
-
 class RecordDateOut(Schema):
     # Either a date, or unknown: true for one the user knows happened but not when.
     date: CalendarDate | None = None
@@ -236,14 +231,13 @@ class LibraryItemOut(ItemSummaryOut):
     classification: LibraryClassificationOut
     release_status: ReleaseCode | None
     duration_minutes: int | None
-    # The work's next episode, given while one of its series records is planned or in progress.
+    # The work's next episode, on the one record that shows it while that is planned or in progress: the episode's
+    # season, or the last regular season when that season has no record.
     next_release: NextReleaseOut | None
 
 
 class LibraryRecordOut(RecordOut):
     """A row of the library list: a record without its notes, and its work."""
-    # null for a record that is no TV series, and for a series with no season open: its control goes by its progress.
-    progress_target: ProgressTargetOut | None
     item: LibraryItemOut
 
 

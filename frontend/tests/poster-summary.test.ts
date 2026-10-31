@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { canLowerProgress, getPosterSummaryText, getRowProgress, getRowSeasonLabel, getShortProgress, getTrackingNumbers } from "../src/lib/librarySelectors";
+import { compareWorkSeasons, getNextRelease, getPosterSummaryText, getRowPoster, getRowSeasonLabel, getShortProgress, getTrackingNumbers } from "../src/lib/librarySelectors";
 import { libraryRecord, workScope } from "./factories";
 
 // An anime at episode 3 of 12.
@@ -32,34 +32,38 @@ describe("포스터 요약", () => {
     expect(getShortProgress(watching({ status: "paused" }))).toBe("중단 · 에피소드 3 / 12");
   });
 
-  test("TV 시리즈 → 대표 시즌을 쓰고 회차는 쓰지 않음", () => {
-    const parent = series({ scope: workScope({ kind: "season_summary", summary: { entry_id: 2, season_number: 3, playthrough: 2 } }) });
-    const trackingNumber = getTrackingNumbers([parent]).get(parent.id);
-    expect(trackingNumber).toBe(1);
-    expect(getRowSeasonLabel(parent)).toBe("시즌 3");
-    expect(getPosterSummaryText(parent, trackingNumber)).toBe("에피소드 3 / 12");
-  });
-
-  test("다시 보는 TV 시리즈 → 시리즈 전체가 아니라 보고 있는 시즌의 진행", () => {
-    const parent = series({
-      progress: { value: 20, total: 20, unit: "episode" },
-      scope: workScope({ kind: "season_summary", summary: { entry_id: 3, season_number: 2, playthrough: 1 } }),
-      progress_target: { entry_id: 2, season_number: 1, playthrough: 2, progress: { value: 3, total: 10, unit: "episode" } }
-    });
-    expect(getRowProgress(parent)).toEqual({ value: 3, total: 10, unit: "episode" });
-    expect(getRowSeasonLabel(parent)).toBe("시즌 1");
-    expect(getPosterSummaryText(parent)).toBe("에피소드 3 / 10");
-  });
-
-  test("빠른 감소 → 열린 시즌이 없는 시리즈에서는 되돌릴 것이 없음", () => {
-    const summary = workScope({ kind: "season_summary", summary: { entry_id: 2, season_number: 1, playthrough: 1 } });
-    const target = { entry_id: 2, season_number: 1, playthrough: 1 };
-    expect(canLowerProgress(series({ scope: summary }))).toBe(false);
-    expect(canLowerProgress(series({ scope: summary, progress_target: { ...target, progress: { value: 1, total: 10, unit: "episode" } } }))).toBe(true);
-    expect(canLowerProgress(series({ scope: summary, progress_target: { ...target, progress: { value: 0, total: 10, unit: "episode" } } }))).toBe(false);
+  test("시즌 카드 → 제목 옆에 시즌을 쓰고 회차는 요약에 둠", () => {
+    const season = (season_number: number, playthrough = 1) => series({ scope: workScope({ kind: "season", season_number, playthrough, parent_id: 1 }) });
+    expect(getRowSeasonLabel(season(1))).toBe("시즌 1");
+    expect(getRowSeasonLabel(season(2, 3))).toBe("시즌 2");
+    expect(getPosterSummaryText(season(2, 3), 3)).toBe("3회차 · 에피소드 3 / 12");
+    expect(getRowSeasonLabel(season(0))).toBe("스페셜");
     expect(getRowSeasonLabel(watching())).toBeNull();
-    // Without seasons a series moves its own progress, as any other work does.
-    expect(canLowerProgress(series())).toBe(true);
-    expect(canLowerProgress(watching())).toBe(true);
+    expect(getRowSeasonLabel(series({ scope: workScope({ kind: "season_summary", summary: { entry_id: 2, season_number: 3, playthrough: 2 } }) }))).toBeNull();
+    expect(getTrackingNumbers([series()]).get(1)).toBe(1);
+  });
+
+  test("제목이 같은 작품 → 시즌이 섞이지 않고 작품마다 모임", () => {
+    const card = (id: number, work: number, season_number: number, playthrough = 1) =>
+      libraryRecord({ id, item: { id: work, media_type: "tv" }, scope: workScope({ kind: "season", season_number, playthrough, parent_id: work }) });
+    const cards = [card(1, 20, 2), card(2, 10, 2), card(3, 20, 1), card(4, 10, 1, 2), card(5, 10, 1)];
+    expect([...cards].sort(compareWorkSeasons).map((row) => row.id)).toEqual([5, 4, 2, 3, 1]);
+  });
+
+  test("시즌 포스터 → 있으면 시즌 것, 없으면 작품 것", () => {
+    const item = { media_type: "tv", images: { poster: { url: "/series.jpg" } } } as const;
+    const season = (poster_url: string) => libraryRecord({ item, scope: workScope({ kind: "season", season_number: 1, parent_id: 1, season: { title: "시즌 1", poster_url } }) });
+    expect(getRowPoster(season("/season.jpg"))).toBe("/season.jpg");
+    expect(getRowPoster(season(""))).toBe("/series.jpg");
+    expect(getRowPoster(libraryRecord({ item }))).toBe("/series.jpg");
+  });
+
+  test("다음 일정 → 기다리는 기록에만", () => {
+    const next_release = { season_number: 2, episode_number: 3, precision: "datetime", airs_at: "2099-03-02T14:00:00Z", release_date: null } as const;
+    const media = { media_type: "tv", next_release } as const;
+    expect(getNextRelease(libraryRecord({ status: "in_progress", item: media }))).toEqual(next_release);
+    expect(getNextRelease(libraryRecord({ status: "planned", item: media }))).toEqual(next_release);
+    expect(getNextRelease(libraryRecord({ status: "paused", item: media }))).toBeNull();
+    expect(getNextRelease(libraryRecord({ status: "in_progress", item: { ...media, next_release: { ...next_release, airs_at: "2000-01-01T00:00:00Z" } } }))).toBeNull();
   });
 });

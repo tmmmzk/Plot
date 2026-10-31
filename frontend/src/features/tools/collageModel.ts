@@ -1,4 +1,4 @@
-import { getPosterSummaryText, getRowProgress, getRowSeasonLabel } from "../../lib/librarySelectors";
+import { getPosterSummaryText } from "../../lib/librarySelectors";
 import { getStatusLabel, workKey } from "../../lib/mediaDefinitions";
 import type { LibraryRecord } from "../../types/library";
 import { type BoardWork, latestLibraryRecords } from "./workShelfModel";
@@ -60,7 +60,7 @@ export function cellRecords(library: LibraryRecord[]) {
   const records = new Map<string, CellRecord>();
   for (const row of latestLibraryRecords(library)) {
     const key = workKey(row.item);
-    const summary = [row.status === "in_progress" && getRowProgress(row).value > 0 && getStatusLabel(row.status), getRowSeasonLabel(row), getPosterSummaryText(row, undefined, { includeScore: false })].filter(Boolean).join(" · ");
+    const summary = [row.status === "in_progress" && row.progress.value > 0 && getStatusLabel(row.status), getPosterSummaryText(row, undefined, { includeScore: false })].filter(Boolean).join(" · ");
     records.set(key, { summary, score: row.last_score });
   }
   return records;

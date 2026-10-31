@@ -572,18 +572,6 @@ class SeriesStatusApiTests(TvApiTestCase):
                     key: self.make_season(series, key[0], playthrough=key[1], total=10, **fields)
                     for key, fields in seasons.items()
                 }
-                target = self.library_row(series)["progress_target"]
-                if expected is None:
-                    self.assertIsNone(target)
-                else:
-                    record = records[expected]
-                    self.assertEqual(target, {
-                        "entry_id": record.id,
-                        "season_number": expected[0],
-                        "playthrough": expected[1],
-                        "progress": {"value": float(record.progress), "total": 10, "unit": "episode"},
-                    })
-
                 before = {record.id: record.progress for record in records.values()}
                 self.assertEqual(self.post_json(f"/api/media/trackings/{series.id}/progress", {"delta": 1}).status_code, 200)
                 moved = [
@@ -597,7 +585,6 @@ class SeriesStatusApiTests(TvApiTestCase):
         series = TrackingEntry.objects.create(user=self.user, media=self.make_tv("lower-shown"), status="in_progress", total=20)
         shown = self.make_season(series, status="in_progress", total=10)
         paused = self.make_season(series, 2, status="paused", progress=3, total=10)
-        self.assertEqual(self.library_row(series)["progress_target"]["entry_id"], shown.id)
 
         self.assertEqual(self.post_json(f"/api/media/trackings/{series.id}/progress", {"delta": -1}).status_code, 200)
         paused.refresh_from_db()
@@ -615,17 +602,9 @@ class SeriesStatusApiTests(TvApiTestCase):
         series = TrackingEntry.objects.create(user=self.user, media=self.make_tv("next-season"), status="in_progress", total=20)
         self.make_season(series, status="completed", progress=10, total=10)
 
-        self.assertIsNone(self.library_row(series)["progress_target"])
         self.assertEqual(self.post_json(f"/api/media/trackings/{series.id}/progress", {"delta": 1}).status_code, 200)
-        target = self.library_row(series)["progress_target"]
-        self.assertEqual((target["season_number"], target["progress"]["value"]), (2, 1))
-
-    def test_a_series_that_counts_its_own_progress_has_no_season_to_move(self, fetch_structure):
-        series = TrackingEntry.objects.create(
-            user=self.user, media=self.make_tv("own-progress"), status="in_progress", series_progress="own",
-        )
-        self.make_season(series, status="in_progress")
-        self.assertIsNone(self.library_row(series)["progress_target"])
+        started = TrackingEntry.objects.get(parent_entry=series, season_number=2)
+        self.assertEqual((started.status, float(started.progress)), ("in_progress", 1))
 
     def test_a_special_is_never_the_season_a_series_shows(self, fetch_structure):
         series = TrackingEntry.objects.create(user=self.user, media=self.make_tv("special-summary"), status="in_progress")

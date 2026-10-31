@@ -8,14 +8,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adjustTrackingProgress } from "../../api/library";
 import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
 import {
-  canLowerProgress,
   getNextRelease,
   getPosterDate,
   getPosterSummaryText,
   getProgressPercent,
-  getRowProgress,
+  getRowPoster,
   getRowProgressUnit,
   getRowSeasonLabel,
+  getSeasonLabel,
   getTrackingNumber
 } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
@@ -197,11 +197,10 @@ export function PosterCard({
   trackingNumber?: number;
 }) {
   const queryClient = useQueryClient();
-  const rowProgress = getRowProgress(item);
-  const progress = getProgressPercent({ ...item, progress: rowProgress });
+  const progress = getProgressPercent(item);
   const posterDate = getPosterDate(item, preferences);
   const progressMutation = useMutation({
-    mutationFn: (delta: -1 | 1) => adjustTrackingProgress(item.progress_target?.entry_id ?? item.id, delta),
+    mutationFn: (delta: -1 | 1) => adjustTrackingProgress(item.id, delta),
     onSuccess: (change) => void applyTrackingChange(queryClient, change)
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
@@ -216,15 +215,19 @@ export function PosterCard({
     ? formatNextRelease(nextRelease, preferences)
     : null;
   const nextReleaseTime = nextRelease ? nextReleaseWhen(nextRelease) : undefined;
+  // A last season's card can wait for the next season, which is then named.
+  const nextReleaseSeason = nextRelease?.season_number ?? null;
+  const otherSeason = item.scope.season_number !== null && nextReleaseSeason !== null && nextReleaseSeason !== item.scope.season_number;
   const nextReleaseText = showNextRelease && nextRelease
-    ? `에피소드 ${nextRelease.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
+    ? `${otherSeason ? `${getSeasonLabel(nextReleaseSeason)} ` : ""}에피소드 ${nextRelease.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
     : "";
   const { title } = item.item;
   const season = getRowSeasonLabel(item);
+  const controlName = season ? `${title} ${season}` : title;
   const description = [season, summaryText].filter(Boolean).join(" · ");
   return (
     <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)}>
-      <PosterButton badge={season} title={title} posterUrl={item.item.images.poster.url} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
+      <PosterButton badge={season} title={title} posterUrl={getRowPoster(item)} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
         label={`${title}${description ? `: ${description}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
           {nextReleaseText ? (
@@ -253,16 +256,16 @@ export function PosterCard({
       </PosterButton>
       {(showQuickProgress || summaryText) && (
         <div
-          aria-label={showQuickProgress ? `${title} 진행량 빠른 변경` : undefined}
+          aria-label={showQuickProgress ? `${controlName} 진행량 빠른 변경` : undefined}
           className={cx(posterStyles.metaRow, showQuickProgress ? posterStyles.hasQuickProgress : "")}
           role={showQuickProgress ? "group" : undefined}
         >
           {showQuickProgress && (
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === -1 || undefined}
-              aria-label={`${title} 진행량 1 감소`}
+              aria-label={`${controlName} 진행량 1 감소`}
               className={posterStyles.quickProgress}
-              disabled={progressMutation.isPending || !canLowerProgress(item)}
+              disabled={progressMutation.isPending || item.progress.value <= 0}
               onClick={() => progressMutation.mutate(-1)}
               type="button"
             >
@@ -279,9 +282,9 @@ export function PosterCard({
           {showQuickProgress && (
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
-              aria-label={`${title} 진행량 1 증가`}
+              aria-label={`${controlName} 진행량 1 증가`}
               className={posterStyles.quickProgress}
-              disabled={progressMutation.isPending || (rowProgress.total !== null && rowProgress.value >= rowProgress.total)}
+              disabled={progressMutation.isPending || (item.progress.total !== null && item.progress.value >= item.progress.total)}
               onClick={() => progressMutation.mutate(1)}
               type="button"
             >
@@ -322,7 +325,7 @@ export function PosterTrackingSummary({ item, playthrough, showStatus = true, tr
 }
 
 export function PosterProgressValue({ item }: { item: LibraryRecord }) {
-  const { value, total } = getRowProgress(item);
+  const { value, total } = item.progress;
   return (
     <span className={posterStyles.progressValue}>
       <span>{getRowProgressUnit(item)}</span>

@@ -6,7 +6,7 @@ import { collageLayout, textColorOn } from "../src/features/tools/collageLayout"
 import { cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, placeWork, swapCells, trimCells } from "../src/features/tools/collageModel";
 import { type BoardWork, libraryShelfGroups, listShelfGroup } from "../src/features/tools/workShelfModel";
 import type { MediaListItem } from "../src/types/lists";
-import { libraryRecord } from "./factories";
+import { libraryRecord, workScope } from "./factories";
 
 const work = (key: string): BoardWork => ({ key, title: key, posterUrl: "" });
 
@@ -109,13 +109,13 @@ describe("작품 목록", () => {
     expect(records.get("anilist:anime:6")?.summary).toMatch(/^진행 중 · .*3/);
     expect(records.get("anilist:anime:7")?.summary).toBe("진행 중");
 
-    // A series goes by the season being watched, so one not started yet says its status once.
+    // A collage shows works, so a series gives its whole progress and names no season.
     const series = cellRecords([libraryRecord({
       status: "in_progress", progress: { value: 10, total: 20, unit: "episode" },
-      progress_target: { entry_id: 2, season_number: 2, playthrough: 1, progress: { value: 0, total: 10, unit: "episode" } },
+      scope: workScope({ kind: "season_summary", summary: { entry_id: 2, season_number: 2, playthrough: 1 } }),
       item: { ...item, id: 8, source: { provider: "anilist", id: "8", url: "" } }
     })]);
-    expect(series.get("anilist:anime:8")?.summary).toBe("시즌 2 · 진행 중");
+    expect(series.get("anilist:anime:8")?.summary).toMatch(/^진행 중 · .*10 \/ 20$/);
   });
 });
 
