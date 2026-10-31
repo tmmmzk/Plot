@@ -24,7 +24,7 @@ from .test_support import OLD_TV_CASES, MediaApiTestCase, kept_values, stored_de
 from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .tracking_totals import reconcile_entry_totals
-from .tv_records import create_season_entry
+from .tv_records import create_first_season, create_season_entry
 from .tracking_contract import representative_seasons
 
 
@@ -665,14 +665,38 @@ class SeriesTotalTests(TvApiTestCase):
                 self.assertEqual((series.total, float(series.progress)), (20, counted))
                 self.assertEqual(series.events.get(kind="total_changed").origin, TrackingEvent.Origin.PROVIDER)
 
-    def test_a_series_with_no_season_yet_keeps_the_progress_it_was_added_with(self):
-        series = self.make_series("seasons-unread", total=10, progress=3)
-        self.assertTrue(series.counts_seasons)
+    def add_with_seasons_unread(self, provider_id, progress):
+        media = MediaItem.objects.create(
+            media_type="tv", title="Added", primary_provider="tmdb", primary_provider_id=provider_id, metadata=stored_details(20),
+        )
+        payload = TrackingEntryCreateIn(status="in_progress", progress=progress)
+        series = create_tracking_entry(self.user, media, payload)
+        create_first_season(series, payload, [])
+        return series
 
-        reconcile_entry_totals(series.media, previous_total=None)
+    def test_a_series_added_with_seasons_unread_keeps_the_progress_it_was_added_with(self):
+        series = self.add_with_seasons_unread("seasons-unread", 3)
+        self.assertEqual(series.series_progress, "own")
+
+        self.assertEqual(self.patch_entry({"status": "paused"}, series).status_code, 200)
+        series.media.metadata = stored_details(24)
+        series.media.save(update_fields=["metadata"])
+        reconcile_entry_totals(series.media, previous_total=20)
+        restored_user = get_user_model().objects.create_user(username="unread-restore")
+        import_user_data(
+            restored_user, export_user_data(self.user), validate_home_sections=lambda value: value,
+            validate_avatar=lambda value: value,
+        )
 
         series.refresh_from_db()
-        self.assertEqual((series.total, float(series.progress)), (20, 3))
+        restored = TrackingEntry.objects.get(user=restored_user, media=series.media)
+        for record in (series, restored):
+            self.assertEqual((record.series_progress, record.total, float(record.progress)), ("own", 24, 3))
+
+    def test_a_series_added_with_nothing_watched_waits_for_its_seasons(self):
+        series = self.add_with_seasons_unread("nothing-watched", 0)
+
+        self.assertTrue(series.counts_seasons)
 
     def test_a_total_the_user_keeps_stays_where_no_seasons_are_counted(self):
         series = self.make_series("own-total", total=5, progress=2, series_progress="own")

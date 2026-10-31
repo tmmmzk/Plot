@@ -1,8 +1,7 @@
 """Provider-derived totals: a work record's, and a TV series record's whole episode count. A season record keeps the
 count its season had when added. A series that counts its seasons has the provider's total whatever else was stored,
-and the progress of its regular seasons is counted again under it, finished or not; before any is recorded, as when
-its seasons could not be read at adding, it keeps the progress the user gave. A series that keeps its own progress
-has the user's total, as a work's is once it differs from the provider's."""
+and the progress of its regular seasons is counted again under it, finished or not. A series that keeps its own
+progress has the user's total, as a work's is once it differs from the provider's."""
 
 from decimal import Decimal
 
@@ -41,7 +40,7 @@ def counted_series_progress(series: TrackingEntry) -> Decimal:
 def _set_total(entry: TrackingEntry, total: int, *, source: str) -> None:
     before = tracking_snapshot(entry)
     entry.total = total
-    if entry.season_entries.filter(season_number__gte=1).exists():
+    if entry.counts_seasons:
         entry.progress = counted_series_progress(entry)
     elif entry.status == TrackingEntry.Status.COMPLETED and entry.counts_its_own_total:
         entry.progress = total
