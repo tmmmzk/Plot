@@ -4,6 +4,7 @@ import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSk
 import { DetailSection } from "../../components/ui/DetailSection";
 import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
+import type { MediaType } from "../../types/media";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
@@ -17,6 +18,13 @@ function FactSkeletonRows({ rows }: { rows: number }) {
   ));
 }
 
+// About as many rows as a work of each kind fills, so the page below moves little when they arrive.
+const typicalFactRows: Record<MediaType, number> = { anime: 11, book: 9, game: 8, manga: 9, movie: 10, tv: 11 };
+
+export function factRowsFor(mediaType: MediaType) {
+  return typicalFactRows[mediaType];
+}
+
 export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
   return (
     <SkeletonRegion aria-label="작품 정보 로딩 중" as="dl" className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
@@ -25,9 +33,25 @@ export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
   );
 }
 
-// Pieces of the hero a season page shows in place while that season has not arrived.
+// Pieces of the hero a page shows in place while the work's details or a season have not arrived.
+export function BackdropSkeleton() {
+  return <SkeletonBlock className={detailStyles.skeletonBackdrop} />;
+}
+
 export function HeroPosterSkeleton() {
   return <SkeletonBlock className={heroStyles.poster} />;
+}
+
+export function OriginalTitleSkeleton() {
+  return <SkeletonBlock className={detailStyles.skeletonOriginalTitle} />;
+}
+
+export function GenresSkeleton() {
+  return (
+    <div className={cx(heroStyles.genreList, detailStyles.skeletonGenres)}>
+      {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}
+    </div>
+  );
 }
 
 export function SynopsisSkeleton() {
@@ -56,7 +80,7 @@ export function DetailSkeleton({ variant = "library", season = false }: { varian
     <SkeletonRegion as="section" className={cx(detailStyles.screen, detailStyles.skeletonScreen)}>
       <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>
       <header className={cx(heroStyles.hero, heroStyles.hasBackdrop)}>
-        <div aria-hidden="true" className={heroStyles.media}><SkeletonBlock className={detailStyles.skeletonBackdrop} /></div>
+        <div aria-hidden="true" className={heroStyles.media}><BackdropSkeleton /></div>
         <div className={heroStyles.content}>
           <HeroPosterSkeleton />
           <div className={heroStyles.copy}>
@@ -65,11 +89,9 @@ export function DetailSkeleton({ variant = "library", season = false }: { varian
                 <SkeletonBlock className={detailStyles.skeletonTitle} />
                 {season && <div className={heroStyles.headingContent}><SeasonNavigationSkeleton /></div>}
               </div>
-              <SkeletonBlock className={detailStyles.skeletonOriginalTitle} />
+              <OriginalTitleSkeleton />
             </div>
-            <div className={cx(heroStyles.genreList, detailStyles.skeletonGenres)}>
-              {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}
-            </div>
+            <GenresSkeleton />
             <SynopsisSkeleton />
             <div className={heroStyles.footer}>
               <ScoreCardsSkeleton count={isLibrary ? 2 : 1} />
