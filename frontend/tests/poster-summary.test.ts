@@ -58,12 +58,10 @@ describe("포스터 요약", () => {
     expect(getRowPoster(libraryRecord({ item }))).toBe("/series.jpg");
   });
 
-  test("다음 일정 → 기다리는 기록에만", () => {
+  test("다음 일정 → 이미 지난 일정은 뺌", () => {
     const next_release = { season_number: 2, episode_number: 3, precision: "datetime", airs_at: "2099-03-02T14:00:00Z", release_date: null } as const;
     const media = { media_type: "tv", next_release } as const;
-    expect(getNextRelease(libraryRecord({ status: "in_progress", item: media }))).toEqual(next_release);
-    expect(getNextRelease(libraryRecord({ status: "planned", item: media }))).toEqual(next_release);
-    expect(getNextRelease(libraryRecord({ status: "paused", item: media }))).toBeNull();
-    expect(getNextRelease(libraryRecord({ status: "in_progress", item: { ...media, next_release: { ...next_release, airs_at: "2000-01-01T00:00:00Z" } } }))).toBeNull();
+    expect(getNextRelease(libraryRecord({ item: media }))).toEqual(next_release);
+    expect(getNextRelease(libraryRecord({ item: { ...media, next_release: { ...next_release, airs_at: "2000-01-01T00:00:00Z" } } }))).toBeNull();
   });
 });
