@@ -108,6 +108,14 @@ describe("작품 목록", () => {
     expect(records.get("anilist:anime:5")?.score).toBeNull();
     expect(records.get("anilist:anime:6")?.summary).toMatch(/^진행 중 · .*3/);
     expect(records.get("anilist:anime:7")?.summary).toBe("진행 중");
+
+    // A series goes by the season being watched, so one not started yet says its status once.
+    const series = cellRecords([libraryRecord({
+      status: "in_progress", progress: { value: 10, total: 20, unit: "episode" },
+      progress_target: { entry_id: 2, season_number: 2, playthrough: 1, progress: { value: 0, total: 10, unit: "episode" } },
+      item: { ...item, id: 8, source: { provider: "anilist", id: "8", url: "" } }
+    })]);
+    expect(series.get("anilist:anime:8")?.summary).toBe("시즌 2 · 진행 중");
   });
 });
 

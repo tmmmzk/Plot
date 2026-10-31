@@ -290,10 +290,13 @@ def create_first_season(series: TrackingEntry, payload: TrackingEntryCreateIn, g
 
 def progress_target(series: TrackingEntry, delta: int) -> TrackingEntry | None:
     """The season the quick progress control of a series that counts its seasons moves: the regular season being
-    watched, else the first released one not started yet."""
+    watched, else when raising the first released one not started yet. Lowering takes back only what that season
+    holds, as no other is on the control."""
     latest = latest_season_entries(series.user, series.media)
-    season = open_season(latest.values(), delta)
-    if season is not None or delta < 0:
+    season = open_season(latest.values())
+    if delta < 0:
+        return season if season is not None and season.progress > 0 else None
+    if season is not None:
         return season
     next_group = next(
         (

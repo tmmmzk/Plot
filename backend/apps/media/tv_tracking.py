@@ -18,9 +18,9 @@ def season_groups(structure: dict[str, Any], *, specials: bool = False) -> list[
     ]
 
 
-def open_season(seasons: Iterable[TrackingEntry], delta: int) -> TrackingEntry | None:
-    """Among a series' season records, the one its quick progress control moves: the latest playthrough of the regular
-    season being watched. Lowering needs one with progress to take back."""
+def open_season(seasons: Iterable[TrackingEntry]) -> TrackingEntry | None:
+    """Among a series' season records, the one its quick progress control shows and moves, up or down: the latest
+    playthrough of the regular season being watched."""
     latest: dict[int, TrackingEntry] = {}
     for season in seasons:
         current = latest.get(season.season_number)
@@ -30,7 +30,6 @@ def open_season(seasons: Iterable[TrackingEntry], delta: int) -> TrackingEntry |
         latest[number]
         for number in sorted(latest)
         if latest[number].status not in {TrackingEntry.Status.COMPLETED, TrackingEntry.Status.DROPPED}
-        and (delta > 0 or latest[number].progress > 0)
     ]
     for status in (TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PAUSED, TrackingEntry.Status.PLANNED):
         season = next((season for season in candidates if season.status == status), None)
