@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .types import PartialDate, ReleaseCode, ReleaseStatus
+from .types import PartialDate, ReleaseStatus
 
 
 class PublicationValue(BaseModel):

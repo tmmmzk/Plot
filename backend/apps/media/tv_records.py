@@ -26,7 +26,7 @@ from .structures import current_structure, get_or_refresh_structure
 from .tracking_events import record_change_events, tracking_snapshot
 from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
-from .tracking_state import apply_status_invariants, fill_finished_on, fill_started_on, first_int, normalize_progress
+from .tracking_state import apply_status_invariants, fill_finished_on, fill_started_on, first_int
 from .tracking_totals import counted_series_progress, follow_provider_total, provider_total
 from .tv_tracking import open_season, released_season_groups, season_group_title, season_groups
 from .url_validation import normalize_optional_url

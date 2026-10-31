@@ -55,14 +55,8 @@ def series_with_seasons(entries: list[TrackingEntry]) -> set[int]:
     return {entry.parent_entry_id for entry in entries if entry.parent_entry_id is not None and entry.season_number >= 1}
 
 
-def tracking_scope_kind(entry: TrackingEntry, grouping: set[int] | None = None) -> str:
+def tracking_scope_kind(entry: TrackingEntry, grouping: set[int]) -> str:
     """A season, a series grouping regular seasons, or a work; a series without any stands for itself like a work."""
     if entry.season_number is not None:
         return "season"
-    if entry.media.media_type != MediaItem.MediaType.TV:
-        return "work"
-    if grouping is None:
-        groups = TrackingEntry.objects.filter(parent_entry=entry, season_number__gte=1).exists()
-    else:
-        groups = entry.id in grouping
-    return "season_summary" if groups else "work"
+    return "season_summary" if entry.id in grouping else "work"

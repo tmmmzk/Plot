@@ -2,7 +2,6 @@ import { getLatestEntries, getMediaCounts } from "../lib/librarySelectors";
 import type { LibraryRecord } from "../types/library";
 
 export type AppLibraryModel = {
-  allEntries: LibraryRecord[];
   /** Each work's record, for finding a work and for the screens that show works. */
   library: LibraryRecord[];
   /** What the home and library show: a card per record, a TV season's rather than the series that groups it. */
@@ -19,7 +18,6 @@ export function buildAppLibraryModel(allEntries: LibraryRecord[]): AppLibraryMod
   const cards = getLatestEntries(cardEntries);
 
   return {
-    allEntries,
     library,
     cardEntries,
     cards,

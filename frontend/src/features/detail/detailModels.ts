@@ -18,7 +18,6 @@ export function createLibraryDetailModel({
 }) {
   const sortedRelated = sortRecords(records.filter((record) => record.scope.season_number === null));
   const latest = sortedRelated[0] ?? null;
-  const seriesRecord = latest;
   const seasonOptions = item.media_type !== "tv" || !structure ? [] : structure.groups
     .filter((group): group is typeof group & { number: number } => (group.number ?? 0) > 0)
     .sort((left, right) => left.number - right.number)
@@ -28,25 +27,24 @@ export function createLibraryDetailModel({
       total: group.item_count,
       nextPlaythrough: Math.max(0, ...records.filter((record) => record.scope.season_number === group.number).map((record) => record.scope.playthrough)) + 1
     }));
-  const displayItem = item;
   const facts: DetailRowsSource = {
-    catalog: displayItem.catalog,
+    catalog: item.catalog,
     classification: item.classification,
     media_type: item.media_type,
     provider: item.source.provider,
-    release_year: displayItem.release_year,
-    title: displayItem.title,
+    release_year: item.release_year,
+    title: item.title,
     total: latest?.progress.total ?? null
   };
   const isGame = item.media_type === "game";
   return {
     credits: item.catalog.credits,
-    displayItem,
+    displayItem: item,
     facts,
     isGame,
     latest,
     seasonOptions,
-    seriesRecord,
+    seriesRecord: latest,
     visibleEvents: events.filter((event) => sortedRelated.some((record) => record.id === event.record.id)),
     visibleRecords: isGame ? (latest ? [latest] : []) : sortedRelated
   };
