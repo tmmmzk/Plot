@@ -11,8 +11,9 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterPresentation, PosterSummary } from "../../components/poster/PosterLayout";
+import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
 import { SearchResultAction } from "../../components/search/SearchLayout";
-import { ActionButton, ButtonRow, IconButton, Notice, PosterShelfSkeleton, SegmentedControl, TextInput } from "../../components/ui";
+import { ActionButton, ButtonRow, IconButton, Notice, SegmentedControl, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
@@ -94,7 +95,7 @@ export function AddListItemsDialog({
           {!searchTerm && <Notice>라이브러리에 없는 작품도 제목으로 검색해 추가할 수 있습니다.</Notice>}
           {!catalogQuery.isFetching && searchTerm && !catalogQuery.error && !results.length && <Notice>검색 결과가 없습니다</Notice>}
           {!!catalogQuery.data?.problems.length && <Notice state="warning">{catalogQuery.data.problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>}
-          {catalogQuery.isFetching ? <div className={styles.pickerScroll}><PosterShelfSkeleton count={6} layout="grid" showAction /></div> : (
+          {catalogQuery.isFetching ? <PosterGridSkeleton className={styles.pickerScroll} count={6} showAction slotClassName={styles.pickerSlot} /> : (
             <PosterGridFrame className={styles.pickerScroll}>
               {results.map((result) => {
                 const key = workKey(result);
