@@ -28,7 +28,7 @@ from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .tracking_state import apply_status_invariants, fill_finished_on, fill_started_on, first_int, normalize_progress
 from .tracking_totals import provider_total
-from .tv_tracking import open_season, released_season_groups, season_groups
+from .tv_tracking import open_season, released_season_groups, season_group_title, season_groups
 from .url_validation import normalize_optional_url
 
 STARTED_STATUSES = {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.COMPLETED}
@@ -119,7 +119,7 @@ def create_season_entry(
         payload,
         parent_entry=series,
         season_number=season_number,
-        season_title=str(group.get("title") or ("스페셜" if season_number == 0 else f"시즌 {season_number}")),
+        season_title=season_group_title(group, season_number),
         season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
         season_total=first_int(group.get("item_count")),
         source=source,

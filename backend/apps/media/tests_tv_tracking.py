@@ -807,6 +807,33 @@ class SeasonTitleTests(TvApiTestCase):
                 # A season without a title is named by its number, as when it was added.
                 self.assertEqual(record.season_title, "시즌 1")
 
+    def test_a_structure_fetched_again_brings_a_season_the_poster_it_has_since(self):
+        tv = self.make_tv("poster-later")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        record = self.make_season(parent)
+        poster = "https://image.tmdb.org/t/p/w342/aired.jpg"
+
+        store_structure_snapshot(tv, self.structure(season(1, 8, poster_url=poster)))
+        record.refresh_from_db()
+        self.assertEqual(record.season_poster_url, poster)
+
+        # A structure without one leaves it, whichever request brought that.
+        store_structure_snapshot(tv, self.structure(season(1, 8)))
+        record.refresh_from_db()
+        self.assertEqual(record.season_poster_url, poster)
+
+    def test_a_structure_fetched_again_reaches_specials_too(self):
+        tv = self.make_tv("special-later")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        record = self.make_season(parent, 0, status="in_progress")
+        TrackingEntry.objects.filter(pk=record.pk).update(season_title="Specials")
+        poster = "https://image.tmdb.org/t/p/w342/special.jpg"
+
+        store_structure_snapshot(tv, self.structure(season(0, 2, title="", poster_url=poster)))
+
+        record.refresh_from_db()
+        self.assertEqual((record.season_title, record.season_poster_url), ("스페셜", poster))
+
     def test_a_single_seasons_structure_leaves_the_titles_alone(self):
         tv = self.make_tv("89")
         parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress")
