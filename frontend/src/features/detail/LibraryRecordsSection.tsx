@@ -9,6 +9,7 @@ import { getStatusLabel } from "../../lib/mediaDefinitions";
 import type { MediaItem, TrackingRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
+import { RecordCardSkeleton } from "./DetailSkeleton";
 import detailStyles from "./detail.module.css";
 import statusStyles from "./tracking-status.module.css";
 
@@ -28,6 +29,7 @@ export function LibraryRecordsSection({
   error,
   isGame,
   item,
+  loading = false,
   preferences,
   records,
   onCreate,
@@ -38,6 +40,7 @@ export function LibraryRecordsSection({
   error?: string;
   isGame: boolean;
   item: MediaItem;
+  loading?: boolean;
   preferences: UserPreferences;
   records: TrackingRecord[];
   onCreate: () => void;
@@ -55,7 +58,7 @@ export function LibraryRecordsSection({
               활동 히스토리
             </button>
             {!isGame && (
-              <IconButton className={detailStyles.headingButton} disabled={createDisabled} label="기록 추가" onClick={onCreate}>
+              <IconButton className={detailStyles.headingButton} disabled={createDisabled || loading} label="기록 추가" onClick={onCreate}>
                 <FontAwesomeIcon icon={faPlus} />
               </IconButton>
             )}
@@ -64,10 +67,11 @@ export function LibraryRecordsSection({
         className={detailStyles.recordRail}
         heading={<h2>{label}</h2>}
         headingClassName={detailStyles.sectionHeading}
-        hideEmpty
+        hideEmpty={!loading}
         itemCount={records.length}
         label={label}
       >
+        {loading && <RecordCardSkeleton />}
         {records.map((entry) =>
           isGame ? (
             <article className={cx(detailStyles.recordCard, detailStyles.gameRecordCard)} key={entry.id}>
@@ -122,7 +126,7 @@ export function LibraryRecordsSection({
         )}
       </DragScrollRail>
       {error && <Notice state="error">{error}</Notice>}
-      {!records.length && (
+      {!loading && !records.length && (
         <div className={detailStyles.emptyRecordsNotice}>
           <Notice>아직 기록이 없습니다</Notice>
         </div>

@@ -8,12 +8,14 @@ import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
 import { untilNextReleaseEnds } from "../../lib/nextRelease";
 import { queryKeys } from "../../lib/queryKeys";
 import { applyItemChange, refetchLibraryRows } from "../../lib/trackingCache";
-import type { MediaItem } from "../../types/library";
+import type { LibraryItem, MediaItem } from "../../types/library";
 import type { SearchResult } from "../../types/media";
+import { libraryItemPreview } from "./detailModels";
 import { useCatalogDetailStructure, useLibraryDetailStructure } from "./useDetailStructure";
 
 // The work, its records and its structure are all read by the work's ID, so they load together.
-export function useLibraryDetailData(mediaId: number, requestedGroup: string | undefined, activityOpen: boolean) {
+export function useLibraryDetailData(work: LibraryItem, requestedGroup: string | undefined, activityOpen: boolean) {
+  const mediaId = work.id;
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   // Reading the work fetches its details once they are due, days apart; until then coming back to the work
@@ -21,6 +23,7 @@ export function useLibraryDetailData(mediaId: number, requestedGroup: string | u
   const itemQuery = useQuery({
     queryKey: queryKeys.library.item(mediaId),
     queryFn: ({ signal }) => getMediaItem(mediaId, signal),
+    placeholderData: libraryItemPreview(work),
     staleTime: (query) => untilNextReleaseEnds(catalogCacheTtl(query.state.data?.catalog), query.state.data?.next_release),
     gcTime: MEDIA_GC_TIME_MS
   });

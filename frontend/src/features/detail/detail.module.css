@@ -451,23 +451,10 @@
 
 /* Loading placeholders mirror the rendered detail layout. */
 
-.skeletonScreen {
-  animation-delay: var(--skeleton-delay);
-}
-
 .skeletonBackdrop {
   width: 100%;
   height: 100%;
   border-radius: 0;
-}
-
-.skeletonHeadingCopy {
-  width: min(760px, 100%);
-}
-
-.skeletonTitle {
-  width: min(520px, 74%);
-  height: calc(var(--font-size-display) * 1.08);
 }
 
 .skeletonOriginalTitle {
@@ -511,46 +498,19 @@
   width: 138px;
 }
 
-.skeletonIconAction {
-  flex: 0 0 var(--button-height-large);
-  width: var(--button-height-large);
-  height: var(--button-height-large);
-  border-radius: var(--button-radius-large);
-}
-
-.skeletonSectionTitle {
-  width: 116px;
-  height: 19px;
-}
-
-.skeletonHistoryAction {
-  width: 104px;
-  height: 36px;
-  border-radius: var(--radius-control);
-}
-
-.skeletonSquareAction {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-control);
-}
-
-.skeletonRecordRail {
-  overflow: hidden;
-}
-
+/* The card's own surface waits as long as the blocks inside it. */
 .skeletonRecordCard {
-  min-height: var(--detail-card-min-height);
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards;
 }
 
 .skeletonRecordTitle {
   width: 58%;
-  height: 16px;
+  height: 19px;
 }
 
 .skeletonRecordText {
   width: 86%;
-  height: 14px;
+  height: 16px;
 }
 
 .skeletonRecordTextShort {
@@ -658,10 +618,6 @@
 
   .factsSection {
     padding: 22px 20px;
-  }
-
-  .skeletonTitle {
-    height: calc(var(--font-size-display) * 1.06);
   }
 
   .skeletonGenres .skeletonGenre {
