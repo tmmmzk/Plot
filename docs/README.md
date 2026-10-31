@@ -14,11 +14,9 @@
 
 | 문서 | 상태 |
 | --- | --- |
-| [시즌 화면](plans/season-screen-plan.md) | 에피소드 목록 개편은 #258에서 끝남. 시즌 페이지 분리(#260), 번호 표시·시즌 전환·시즌 출연진 구현 완료. 나머지 화면·기록 입력 개선은 후속 |
 | [도구](plans/tools-plan.md) | 도구 메뉴와 정사각 격자 콜라주는 #253에서 끝남. 순위형 콜라주 → 티어리스트 |
 | [통계와 Replay](plans/stats-plan.md) | 통계 일원화와 연간 화면은 v0.21.0에서 끝남. 카드 보기 → 공유 이미지 |
 | [스마트 리스트](plans/smart-lists-plan.md) | 공유 공개 범위·추천 템플릿 연결과 선택 정리만 남음 |
-| [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 구현한 검증 범위와 하지 않기로 한 검증 |
 | [구조 전수 조사](plans/structure-audit.md) | S01–S35의 처리 상태, 남은 UI·규칙 중복 작업, 주변 작업 때 정리할 것 |
 
 ## 참고
@@ -27,7 +25,7 @@
 | --- | --- |
 | [구조 원칙](reference/structure-principles.md) | 고칠 때의 기준, 지금 유지하는 설계, 정리를 멈출 기준 |
 | [통계와 Replay](reference/stats.md) | 계산 위치와 API, 집계 원칙, 기록 값의 DB 제약, 세는 기준, Replay 집계·카드 기준·서버 판단, 연도 전환 성능 |
-| [TV 기록](reference/tv-records.md) | 기록 단위와 회차, 작품 상태, 진행 출처, 스페셜, 시즌 카드, 저장 계약, 백업 |
+| [TV 기록](reference/tv-records.md) | 기록 단위와 회차, 작품 상태, 진행 출처, 스페셜, 시즌 카드, 시즌 화면, 저장 계약, 백업 |
 | [리스트와 스마트 리스트](reference/lists.md) | 조건·결과·정렬·저장 규칙, 조건 편집 화면, 홈 리스트 섹션, 성능 기준 |
 | [공급자 분류와 검색 계약](reference/provider-classification-implementation.md) | 작품 식별, 보관 분류, 공급자별 규칙, 검색 페이지네이션, 평점 출처 |
 | [출판 정보 계약](reference/catalog-publication.md) | 작품·선택 판본의 범위, 날짜·수량·언어·ISBN, 추가·갱신·백업·이행 규칙 |
@@ -54,4 +52,4 @@
 | [프로젝트 README](../README.md) | 설치·운영·업데이트·백업·복구 |
 | [프론트엔드 안내](../frontend/README.md) | 개발·단위 및 상태 통합 테스트 |
 | [프론트엔드 API 계약](../frontend/src/api/README.md) | API 모듈 경계, 생성 타입과 계약 표식 |
-| [브라우저 테스트 실행](../e2e/README.md) | 격리 스택 실행·디버깅, 원칙, 테스트 작성 규칙, 주의할 점 |
+| [브라우저 테스트 실행](../e2e/README.md) | 격리 스택 실행·디버깅, 원칙, 테스트 작성 규칙, 주의할 점, 하지 않기로 한 검증 |

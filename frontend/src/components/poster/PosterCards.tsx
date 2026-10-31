@@ -41,7 +41,7 @@ export const PosterShelf = forwardRef<HTMLElement, {
   showStatusIcon?: boolean;
   showStatusSummary?: boolean;
   trackingNumbers?: Map<number, number>;
-  /** Shows each card's playthrough number in its summary line from the second on, for cards standing for their works. */
+  /** Shows each card's playthrough number in its summary line from the second on, when only each one's latest is listed. */
   showPlaythrough?: boolean;
 }>(function PosterShelf({
   className,
@@ -308,7 +308,7 @@ export function PosterCardTitle({ badge, title }: { badge?: string | null; title
 
 export function PosterTrackingSummary({ item, playthrough, showStatus = true, trackingNumber }: {
   item: LibraryRecord;
-  /** The work's playthrough number, for a card standing for its work; shown from the second on. */
+  /** The record's playthrough number, when only its latest is listed; shown from the second on. */
   playthrough?: number | null;
   showStatus?: boolean;
   trackingNumber?: number;

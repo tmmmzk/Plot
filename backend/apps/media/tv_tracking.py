@@ -28,7 +28,7 @@ def season_group_title(group: dict[str, Any], number: int) -> str:
 
 
 def open_season(seasons: Iterable[TrackingEntry]) -> TrackingEntry | None:
-    """Among a series' season records, the one its quick progress control shows and moves, up or down: the latest
+    """Among a series' season records, the one a quick progress control on the series moves, up or down: the latest
     playthrough of the regular season being watched."""
     latest: dict[int, TrackingEntry] = {}
     for season in seasons:
