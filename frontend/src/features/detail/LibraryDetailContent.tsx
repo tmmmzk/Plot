@@ -1,5 +1,5 @@
 import { CharacterSection, CharacterSectionSkeleton } from "./CharacterSection";
-import { hasCredits } from "./characterPresentation";
+import { expectedCreditKind, hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faImages, faListUl, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { type ComponentProps, type ReactNode, useState } from "react";
@@ -13,15 +13,15 @@ import type { MediaItem, TrackingChange, TrackingRecord } from "../../types/libr
 import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton } from "../../components/ui";
+import { LoadingAnnouncement } from "../../components/ui/Skeleton";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
-import { ScoreCardsSkeleton } from "./DetailSkeleton";
+import { ScoreCardsSkeleton, StatusActionSkeleton } from "./DetailSkeleton";
 import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { MediaArtworkDialog } from "./MediaArtworkDialog";
 import { PersonalScoreCard } from "./PersonalScoreCard";
 import { AddToListDialog } from "../lists/AddToListDialog";
-import type { createLibraryDetailModel } from "./detailModels";
-import type { SeasonLoading } from "./seasonOverview";
+import type { createLibraryDetailModel, DetailLoading } from "./detailModels";
 import type { useLibraryDetailData } from "./useDetailData";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -63,8 +63,8 @@ export function LibraryDetailContent({
   createWhenEmpty?: boolean;
   data: Pick<ReturnType<typeof useLibraryDetailData>, "eventsQuery" | "refreshMutation" | "trackingsQuery">;
   item: MediaItem;
-  // A season page's parts that wait for that season.
-  loading?: SeasonLoading;
+  // The parts that wait for the work's details and records, or on a season page for that season.
+  loading?: DetailLoading;
   model: ReturnType<typeof createLibraryDetailModel>;
   onOpenCatalog: (result: SearchResult) => void;
   onRemoved: () => void;
@@ -94,13 +94,14 @@ export function LibraryDetailContent({
     if (!change.trackings.some((record) => record.scope.season_number === null)) onRemoved();
   };
   return (
-    <section className={detailStyles.screen}>
+    <section aria-busy={loading?.actions || undefined} className={detailStyles.screen}>
+      {loading?.actions && <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>}
       <MediaHero
         actions={
           <>
             {latest ? (
               <StatusControls mediaType={item.media_type} record={latest} onEdit={() => openTrackingEditor(latest)} />
-            ) : (
+            ) : loading?.records ? <StatusActionSkeleton /> : (
               createWhenEmpty && (
                 <ActionButton onClick={() => setCreatingRecord(true)} type="button">
                   <FontAwesomeIcon icon={faPlus} />
@@ -110,6 +111,7 @@ export function LibraryDetailContent({
             )}
             <IconButton
               className={heroStyles.libraryAddToListButton}
+              disabled={loading?.actions}
               label="리스트에 추가"
               onClick={() => setAddingToList(true)}
               title="리스트에 추가"
@@ -119,6 +121,7 @@ export function LibraryDetailContent({
             {artworkEditable && (
               <IconButton
                 className={heroStyles.artworkEditButton}
+                disabled={loading?.actions}
                 label="포스터와 배경 이미지 변경"
                 onClick={() => setArtworkOpen(true)}
                 title="이미지 변경"
@@ -126,9 +129,10 @@ export function LibraryDetailContent({
                 <FontAwesomeIcon icon={faImages} />
               </IconButton>
             )}
-            {item.source.supports_refresh && (
+            {(item.source.supports_refresh || loading?.actions) && (
               <IconButton
                 className={heroStyles.metadataRefreshButton}
+                disabled={loading?.actions}
                 label="작품 정보 새로 고침"
                 loading={refreshMutation.isPending}
                 loadingLabel="작품 정보 새로 고침 중"
@@ -166,6 +170,7 @@ export function LibraryDetailContent({
             error={trackingsQuery.error?.message}
             isGame={isGame}
             item={item}
+            loading={!!loading?.records}
             preferences={preferences}
             records={visibleRecords}
             onCreate={() => setCreatingRecord(true)}
@@ -174,7 +179,7 @@ export function LibraryDetailContent({
           />
 
           {hasTimeToBeat && <GameTimeToBeatSection game={item.catalog.game} />}
-          {loading?.cast ? <CharacterSectionSkeleton /> : hasCredits(credits) && (
+          {loading?.cast ? <CharacterSectionSkeleton kind={expectedCreditKind(item) ?? "person"} /> : hasCredits(credits) && (
             <CharacterSection
               credits={credits}
               onOpenRelated={openRelated}
@@ -189,6 +194,7 @@ export function LibraryDetailContent({
           item={item}
           loading={!!loading?.facts}
           preferences={preferences}
+          season={creditGroup !== undefined}
         />
       </div>
       {children}

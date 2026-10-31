@@ -3,7 +3,7 @@ import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { CatalogDetailContent } from "./CatalogDetailContent";
 import { CatalogStructureSection } from "./CatalogStructureSection";
-import { catalogDetailLoading, createCatalogDetailModel } from "./detailModels";
+import { workDetailLoading, createCatalogDetailModel } from "./detailModels";
 import { useCatalogDetailData } from "./useDetailData";
 
 export function CatalogDetailScreen({ library, onOpenCatalog, onOpenDetail, onOpenSeason, preferences, result }: {
@@ -18,7 +18,7 @@ export function CatalogDetailScreen({ library, onOpenCatalog, onOpenDetail, onOp
   const model = createCatalogDetailModel({ detail: detailQuery.data, library, preferences, result });
   return (
     <CatalogDetailContent artworkPointColor={detailQuery.data?.images.point_color}
-      error={detailQuery.error?.message} loading={detailQuery.isLoading ? catalogDetailLoading(result) : undefined}
+      error={detailQuery.error?.message} loading={detailQuery.isLoading ? workDetailLoading(result) : undefined}
       model={model} nextRelease={detailQuery.data?.next_release}
       onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} preferences={preferences} result={result}
     >

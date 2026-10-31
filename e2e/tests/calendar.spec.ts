@@ -121,6 +121,8 @@ for (const browser of browsers) {
       await expect(nextRelease).toContainText("에피소드 12");
       const when = nextRelease.getByText("3일 후");
       await expect(when).toBeVisible();
+      // The page draws from the library row first and shifts once a work without a backdrop arrives.
+      await expect(page.getByRole("button", { name: "리스트에 추가" })).toBeEnabled();
       await when.hover();
       await expect(page.getByRole("tooltip")).toHaveText(day);
 

@@ -1,34 +1,28 @@
-import { SeasonNavigationSkeleton } from "./SeasonNavigation";
 import { PosterCardSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
-import { DetailSection } from "../../components/ui/DetailSection";
 import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
-import type { MediaType } from "../../types/media";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 
-function FactSkeletonRows({ rows }: { rows: number }) {
-  return Array.from({ length: rows }, (_, index) => (
-    <div key={index}>
-      <dt><SkeletonBlock className={detailStyles.skeletonFactLabel} /></dt>
-      <dd><SkeletonBlock className={detailStyles.skeletonFactValue} /></dd>
-    </div>
-  ));
-}
-
 // About as many rows as a work of each kind fills, so the page below moves little when they arrive.
-const typicalFactRows: Record<MediaType, number> = { anime: 11, book: 9, game: 8, manga: 9, movie: 10, tv: 11 };
+const typicalFactRows: Record<string, number> = { anime: 11, book: 9, game: 8, manga: 9, movie: 10, tv: 11 };
 
-export function factRowsFor(mediaType: MediaType) {
-  return typicalFactRows[mediaType];
+// A season has only some of its series' facts.
+export function factRowsFor(mediaType: string, season: boolean) {
+  return season ? 7 : typicalFactRows[mediaType] ?? 9;
 }
 
 export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
   return (
     <SkeletonRegion aria-label="작품 정보 로딩 중" as="dl" className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
-      <FactSkeletonRows rows={rows} />
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index}>
+          <dt><SkeletonBlock className={detailStyles.skeletonFactLabel} /></dt>
+          <dd><SkeletonBlock className={detailStyles.skeletonFactValue} /></dd>
+        </div>
+      ))}
     </SkeletonRegion>
   );
 }
@@ -57,7 +51,7 @@ export function GenresSkeleton() {
 export function SynopsisSkeleton() {
   return (
     <div className={heroStyles.synopsis}>
-      <div className={cx(heroStyles.synopsisPreview, detailStyles.skeletonSynopsis)}>
+      <div className={heroStyles.synopsisSkeleton}>
         <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
         <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
         <SkeletonBlock className={cx(detailStyles.skeletonSynopsisLine, detailStyles.skeletonSynopsisLineShort)} />
@@ -66,79 +60,26 @@ export function SynopsisSkeleton() {
   );
 }
 
+export function StatusActionSkeleton() {
+  return <SkeletonBlock className={cx(heroStyles.status, detailStyles.skeletonStatusAction)} />;
+}
+
+// A record card, drawn in the records section's own rail while the work's records are on their way.
+export function RecordCardSkeleton() {
+  return (
+    <article aria-hidden="true" className={cx(detailStyles.recordCard, detailStyles.skeletonRecordCard)}>
+      <SkeletonBlock className={detailStyles.skeletonRecordTitle} />
+      <SkeletonBlock className={detailStyles.skeletonRecordText} />
+      <SkeletonBlock className={cx(detailStyles.skeletonRecordText, detailStyles.skeletonRecordTextShort)} />
+    </article>
+  );
+}
+
 export function ScoreCardsSkeleton({ count = 1 }: { count?: number }) {
   return (
     <div className={cx(heroStyles.scores, heroStyles.skeletonScores)}>
       {Array.from({ length: count }, (_, index) => <SkeletonBlock className={heroStyles.scoreCard} key={index} />)}
     </div>
-  );
-}
-
-export function DetailSkeleton({ variant = "library", season = false }: { variant?: "library" | "catalog"; season?: boolean }) {
-  const isLibrary = variant === "library";
-  return (
-    <SkeletonRegion as="section" className={cx(detailStyles.screen, detailStyles.skeletonScreen)}>
-      <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>
-      <header className={cx(heroStyles.hero, heroStyles.hasBackdrop)}>
-        <div aria-hidden="true" className={heroStyles.media}><BackdropSkeleton /></div>
-        <div className={heroStyles.content}>
-          <HeroPosterSkeleton />
-          <div className={heroStyles.copy}>
-            <div className={cx(heroStyles.heading, detailStyles.skeletonHeadingCopy)}>
-              <div className={heroStyles.headingRow}>
-                <SkeletonBlock className={detailStyles.skeletonTitle} />
-                {season && <div className={heroStyles.headingContent}><SeasonNavigationSkeleton /></div>}
-              </div>
-              <OriginalTitleSkeleton />
-            </div>
-            <GenresSkeleton />
-            <SynopsisSkeleton />
-            <div className={heroStyles.footer}>
-              <ScoreCardsSkeleton count={isLibrary ? 2 : 1} />
-              <div className={heroStyles.actions}>
-                <SkeletonBlock className={isLibrary ? cx(heroStyles.status, detailStyles.skeletonStatusAction) : cx(heroStyles.skeletonAction, detailStyles.catalogPrimaryAction, detailStyles.skeletonStatusAction)} />
-                <SkeletonBlock className={detailStyles.skeletonIconAction} />
-                {isLibrary && <>
-                  <SkeletonBlock className={detailStyles.skeletonIconAction} />
-                  <SkeletonBlock className={detailStyles.skeletonIconAction} />
-                </>}
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div className={cx(detailStyles.body, isLibrary ? detailStyles.libraryDetailBody : detailStyles.catalogDetailBody)}>
-        {isLibrary && <div className={detailStyles.primary}>
-          <DetailSection className={detailStyles.recordsSection}>
-            <div className={detailStyles.sectionHeading}>
-              <SkeletonBlock className={detailStyles.skeletonSectionTitle} />
-              <div className={detailStyles.headingActions}>
-                <SkeletonBlock className={detailStyles.skeletonHistoryAction} />
-                <SkeletonBlock className={detailStyles.skeletonSquareAction} />
-              </div>
-            </div>
-            <div className={cx(detailStyles.recordRail, detailStyles.skeletonRecordRail)}>
-              {Array.from({ length: 3 }, (_, index) => (
-                <article className={cx(detailStyles.recordCard, detailStyles.skeletonRecordCard)} key={index}>
-                  <SkeletonBlock className={detailStyles.skeletonRecordTitle} />
-                  <SkeletonBlock className={detailStyles.skeletonRecordText} />
-                  <SkeletonBlock className={cx(detailStyles.skeletonRecordText, detailStyles.skeletonRecordTextShort)} />
-                </article>
-              ))}
-            </div>
-          </DetailSection>
-        </div>}
-        <div className={detailStyles.aside}>
-          <DetailSection className={detailStyles.factsSection}>
-            <SkeletonBlock className={detailStyles.skeletonSectionTitle} />
-            <dl className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
-              <FactSkeletonRows rows={7} />
-            </dl>
-          </DetailSection>
-        </div>
-      </div>
-    </SkeletonRegion>
   );
 }
 

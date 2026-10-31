@@ -2,13 +2,21 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { LibraryRecordsSection } from "../src/features/detail/LibraryRecordsSection";
-import { createCatalogDetailModel, createLibraryDetailModel } from "../src/features/detail/detailModels";
+import { createCatalogDetailModel, createLibraryDetailModel, workDetailLoading } from "../src/features/detail/detailModels";
 import { createCatalogSeasonModel, createLibrarySeasonModel } from "../src/features/detail/seasonModels";
 import { seasonData } from "../src/features/detail/seasonOverview";
 import { getMediaByline } from "../src/lib/mediaByline";
 import { defaultPreferences as preferences, emptyCatalog, emptyPreview } from "../src/lib/mediaDefinitions";
 import type { MediaStructure } from "../src/types/library";
 import { catalogDetail, mediaItem, searchResult, trackingRecord, workScope } from "./factories";
+
+test.each([
+  ["book", { backdrop: false, genres: false, originalTitle: false }],
+  ["game", { backdrop: true, genres: true, originalTitle: false }],
+  ["movie", { backdrop: true, genres: true, originalTitle: true }]
+] as const)("상세 응답 전 자리: %s → 그 종류가 주는 값만", (media_type, expected) => {
+  expect(workDetailLoading(searchResult({ media_type }))).toMatchObject(expected);
+});
 
 describe("카탈로그 상세 모델", () => {
   const known = searchResult({ original_title: "검색 원제" });

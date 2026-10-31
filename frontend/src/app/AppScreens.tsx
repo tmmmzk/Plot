@@ -114,8 +114,8 @@ export function AppScreens({
       {screen.kind === "detail" && detailEntry && (
         <DetailScreen
           key={detailEntry.item.id}
-          mediaId={detailEntry.item.id}
           preferences={preferences}
+          work={detailEntry.item}
           onOpenCatalog={onOpenCatalog}
           onOpenSeason={(season) => navigate(seasonScreenForItem(detailEntry.item, season))}
           onRemoved={() => navigate({ kind: "home" }, true)}
@@ -133,8 +133,9 @@ export function AppScreens({
       )}
       {screen.kind === "catalog" && catalogEntry && (
         <DetailScreen
-          mediaId={catalogEntry.item.id}
+          key={catalogEntry.item.id}
           preferences={preferences}
+          work={catalogEntry.item}
           onOpenCatalog={onOpenCatalog}
           onOpenSeason={(season) => navigate(seasonScreenForItem(catalogEntry.item, season))}
           onRemoved={() => navigate({ kind: "home" }, true)}
@@ -143,7 +144,7 @@ export function AppScreens({
       {screen.kind === "season" && seasonEntry && (
         <SeasonScreen
           key={seasonEntry.item.id}
-          target={{ kind: "library", mediaId: seasonEntry.item.id }}
+          target={{ kind: "library", work: seasonEntry.item }}
           season={screen.season}
           library={model.library}
           preferences={preferences}

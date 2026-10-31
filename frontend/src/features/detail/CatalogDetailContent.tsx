@@ -139,7 +139,7 @@ export function CatalogDetailContent({
           )}
           <DetailSection className={detailStyles.factsSection}>
             <h2>작품 정보</h2>
-            {loading?.facts ? <FactsSkeleton rows={factRowsFor(result.media_type)} /> : (
+            {loading?.facts ? <FactsSkeleton rows={factRowsFor(result.media_type, creditGroup !== undefined)} /> : (
               <dl className={detailStyles.factList}>
                 {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 <div>
