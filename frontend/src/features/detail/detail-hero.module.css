@@ -225,6 +225,15 @@
   -webkit-line-clamp: 3;
 }
 
+/* Stands in for three lines of the synopsis, each block in the middle of its line. */
+.synopsisSkeleton {
+  display: grid;
+  grid-auto-rows: var(--synopsis-line);
+  align-items: center;
+  margin-top: 12px;
+  font-size: var(--font-size-copy);
+}
+
 .synopsisPreview.isClipped {
   -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to left, transparent var(--read-more-space), #000 calc(var(--read-more-space) + 32px));
   mask-image: linear-gradient(#000, #000), linear-gradient(to left, transparent var(--read-more-space), #000 calc(var(--read-more-space) + 32px));
@@ -785,7 +794,8 @@ button.ratingSiteSummary[aria-expanded="true"] {
     --synopsis-line: calc(15px * 1.55);
   }
 
-  .synopsisPreview {
+  .synopsisPreview,
+  .synopsisSkeleton {
     margin-top: 6px;
     font-size: 15px;
   }

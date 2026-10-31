@@ -51,7 +51,7 @@ export function GenresSkeleton() {
 export function SynopsisSkeleton() {
   return (
     <div className={heroStyles.synopsis}>
-      <div className={cx(heroStyles.synopsisPreview, detailStyles.skeletonSynopsis)}>
+      <div className={heroStyles.synopsisSkeleton}>
         <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
         <SkeletonBlock className={detailStyles.skeletonSynopsisLine} />
         <SkeletonBlock className={cx(detailStyles.skeletonSynopsisLine, detailStyles.skeletonSynopsisLineShort)} />
