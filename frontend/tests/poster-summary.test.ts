@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { getNextRelease, getPosterSummaryText, getRowPoster, getRowSeasonLabel, getShortProgress, getTrackingNumbers } from "../src/lib/librarySelectors";
+import { compareWorkSeasons, getNextRelease, getPosterSummaryText, getRowPoster, getRowSeasonLabel, getShortProgress, getTrackingNumbers } from "../src/lib/librarySelectors";
 import { libraryRecord, workScope } from "./factories";
 
 // An anime at episode 3 of 12.
@@ -41,6 +41,13 @@ describe("포스터 요약", () => {
     expect(getRowSeasonLabel(watching())).toBeNull();
     expect(getRowSeasonLabel(series({ scope: workScope({ kind: "season_summary", summary: { entry_id: 2, season_number: 3, playthrough: 2 } }) }))).toBeNull();
     expect(getTrackingNumbers([series()]).get(1)).toBe(1);
+  });
+
+  test("제목이 같은 작품 → 시즌이 섞이지 않고 작품마다 모임", () => {
+    const card = (id: number, work: number, season_number: number, playthrough = 1) =>
+      libraryRecord({ id, item: { id: work, media_type: "tv" }, scope: workScope({ kind: "season", season_number, playthrough, parent_id: work }) });
+    const cards = [card(1, 20, 2), card(2, 10, 2), card(3, 20, 1), card(4, 10, 1, 2), card(5, 10, 1)];
+    expect([...cards].sort(compareWorkSeasons).map((row) => row.id)).toEqual([5, 4, 2, 3, 1]);
   });
 
   test("시즌 포스터 → 있으면 시즌 것, 없으면 작품 것", () => {

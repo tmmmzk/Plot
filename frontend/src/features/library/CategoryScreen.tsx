@@ -7,7 +7,7 @@ import { PosterGrid, PosterShelf } from "../../components/poster/PosterCards";
 import { Notice, PageHeading, PageScreen, PosterShelfSkeleton } from "../../components/ui";
 import libraryStyles from "./library.module.css";
 import { dateTime } from "../../lib/format";
-import { getLatestEntries, getProgressPercent, getTrackingNumbers } from "../../lib/librarySelectors";
+import { compareWorkSeasons, getLatestEntries, getProgressPercent, getTrackingNumbers } from "../../lib/librarySelectors";
 import { type LibrarySort, getMediaTypeLabel, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
 import type { LibraryRecord } from "../../types/library";
 import type { MediaType } from "../../types/media";
@@ -15,10 +15,6 @@ import type { UserPreferences, UserPreferencesPatch } from "../../types/preferen
 
 import { LibraryViewControls } from "./LibraryViewControls";
 import { LibraryEmptyState } from "./LibraryEmptyState";
-
-function bySeason(a: LibraryRecord, b: LibraryRecord) {
-  return (a.scope.season_number ?? 0) - (b.scope.season_number ?? 0) || a.scope.playthrough - b.scope.playthrough;
-}
 
 export function CategoryScreen({
   library,
@@ -43,8 +39,8 @@ export function CategoryScreen({
   const uniqueOfType = getLatestEntries(allOfType);
   const visible = (duplicateDisplay === "all" ? allOfType : uniqueOfType)
     .sort((a, b) => {
-      if (sortBy === "title") return a.item.title.localeCompare(b.item.title, preferences.locale) || bySeason(a, b);
-      if (sortBy === "release") return (b.item.release_year ?? 0) - (a.item.release_year ?? 0) || a.item.title.localeCompare(b.item.title) || bySeason(a, b);
+      if (sortBy === "title") return a.item.title.localeCompare(b.item.title, preferences.locale) || compareWorkSeasons(a, b);
+      if (sortBy === "release") return (b.item.release_year ?? 0) - (a.item.release_year ?? 0) || a.item.title.localeCompare(b.item.title) || compareWorkSeasons(a, b);
       if (sortBy === "progress") return getProgressPercent(b) - getProgressPercent(a) || dateTime(b.updated_at) - dateTime(a.updated_at);
       return dateTime(b.updated_at) - dateTime(a.updated_at);
     });
