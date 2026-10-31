@@ -90,7 +90,7 @@ class SeasonRecordApiTests(TvApiTestCase):
             next(row for row in self.client.get(f"/api/media/items/{parent.media_id}/trackings").json() if row["id"] == parent.id),
         )
         for row in series_rows:
-            self.assertEqual((row["scope"]["kind"], row["scope"]["counts_seasons"]), ("season_summary", True))
+            self.assertEqual((row["scope"]["kind"], row["scope"]["counts_seasons"]), ("season_group", True))
 
     def test_a_season_the_user_adds_is_their_activity_and_the_series_following_it_is_not(self, fetch_structure):
         tv = self.make_tv("added-season-tv")
@@ -613,7 +613,7 @@ class SeriesStatusApiTests(TvApiTestCase):
             self.assertEqual(record["scope"]["kind"], "work")
 
         self.make_season(series, status="in_progress")
-        self.assertEqual(self.library_row(series)["scope"]["kind"], "season_summary")
+        self.assertEqual(self.library_row(series)["scope"]["kind"], "season_group")
 
 
 class SeriesTotalTests(TvApiTestCase):

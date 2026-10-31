@@ -173,7 +173,7 @@ class SeasonInfoOut(Schema):
 
 class TrackingScopeOut(Schema):
     # A season, a TV series grouping regular seasons, or a work. A series without any stands for itself like a work.
-    kind: Literal["work", "season", "season_summary"]
+    kind: Literal["work", "season", "season_group"]
     playthrough: int
     season_number: int | None
     parent_id: int | None

@@ -14,7 +14,7 @@ export type AppLibraryModel = {
 
 export function buildAppLibraryModel(allEntries: LibraryRecord[]): AppLibraryModel {
   const library = getLatestEntries(allEntries.filter((row) => row.scope.season_number === null));
-  const cardEntries = allEntries.filter((row) => row.scope.kind !== "season_summary");
+  const cardEntries = allEntries.filter((row) => row.scope.kind !== "season_group");
   const cards = getLatestEntries(cardEntries);
 
   return {

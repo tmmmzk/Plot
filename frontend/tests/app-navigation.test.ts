@@ -14,7 +14,7 @@ function row(id: number, { mediaId = id, kind = "movie", slug = `entry-${mediaId
 } = {}): LibraryRecord {
   return libraryRecord({
     id, status: "planned",
-    scope: workScope({ kind: grouping ? "season_summary" : season === undefined ? "work" : "season", playthrough, season_number: season ?? null, parent_id: parent ?? null }),
+    scope: workScope({ kind: grouping ? "season_group" : season === undefined ? "work" : "season", playthrough, season_number: season ?? null, parent_id: parent ?? null }),
     item: { id: mediaId, slug, media_type: kind, source: { provider: "tmdb", id: String(mediaId), url: "" }, ...(classification ? { classification } : {}) }
   });
 }

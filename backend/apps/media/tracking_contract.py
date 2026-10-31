@@ -59,4 +59,4 @@ def tracking_scope_kind(entry: TrackingEntry, grouping: set[int]) -> str:
     """A season, a series grouping regular seasons, or a work; a series without any stands for itself like a work."""
     if entry.season_number is not None:
         return "season"
-    return "season_summary" if entry.id in grouping else "work"
+    return "season_group" if entry.id in grouping else "work"
