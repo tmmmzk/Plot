@@ -451,6 +451,10 @@
 
 /* Loading placeholders mirror the rendered detail layout. */
 
+.skeletonScreen {
+  animation-delay: var(--skeleton-delay);
+}
+
 .skeletonBackdrop {
   width: 100%;
   height: 100%;
