@@ -236,7 +236,8 @@ class LibraryItemOut(ItemSummaryOut):
     classification: LibraryClassificationOut
     release_status: ReleaseCode | None
     duration_minutes: int | None
-    # The work's next episode, given while one of its series records is planned or in progress.
+    # The work's next episode, on the one record that shows it while that is planned or in progress: the episode's
+    # season, or the last regular season when that season has no record.
     next_release: NextReleaseOut | None
 
 
