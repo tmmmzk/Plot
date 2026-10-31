@@ -13,10 +13,10 @@ export function findCatalogEntry(work: Pick<ItemSummary, "source" | "media_type"
       && row.item.media_type === work.media_type
   );
 }
-// The work's next episode, for a series record that waits for it: planned or in progress, and not a season record.
-// A cached row can still name one that is already out.
+// The next episode a record shows while it waits for it, planned or in progress. A cached row can still name one
+// that is already out.
 export function getNextRelease(row: LibraryRecord) {
-  const nextRelease = (row.status === "in_progress" || row.status === "planned") && row.scope.season_number === null ? row.item.next_release : null;
+  const nextRelease = row.status === "in_progress" || row.status === "planned" ? row.item.next_release : null;
   return nextRelease && isNextReleaseAhead(nextRelease) ? nextRelease : null;
 }
 export function getMediaCounts(library: LibraryRecord[]) {
@@ -32,13 +32,15 @@ export function getHomeSectionItems(library: LibraryRecord[], section: BuiltinHo
   if (section.key === "highly_rated") return [...library].filter((item) => item.last_score !== null).sort((a, b) => (b.last_score ?? 0) - (a.last_score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
   return byUpdated(library.filter((row) => row.item.classification.effective === section.key));
 }
-export function getLatestEntriesByMedia(entries: LibraryRecord[]) {
-  const latestByMedia = new Map<number, LibraryRecord>();
+// Each work's latest playthrough, a TV season's its own.
+export function getLatestEntries(entries: LibraryRecord[]) {
+  const latest = new Map<string, LibraryRecord>();
   for (const entry of entries) {
-    const current = latestByMedia.get(entry.item.id);
-    if (!current || entry.scope.playthrough > current.scope.playthrough || entry.scope.playthrough === current.scope.playthrough && (dateTime(entry.updated_at) > dateTime(current.updated_at) || entry.updated_at === current.updated_at && entry.id > current.id)) latestByMedia.set(entry.item.id, entry);
+    const key = `${entry.item.id}:${entry.scope.season_number}`;
+    const current = latest.get(key);
+    if (!current || entry.scope.playthrough > current.scope.playthrough || entry.scope.playthrough === current.scope.playthrough && (dateTime(entry.updated_at) > dateTime(current.updated_at) || entry.updated_at === current.updated_at && entry.id > current.id)) latest.set(key, entry);
   }
-  return [...latestByMedia.values()];
+  return [...latest.values()];
 }
 // The playthrough a record shows. A TV series has one: only its seasons are watched again, which their screen shows.
 export function getTrackingNumber(entry: LibraryRecord) { return entry.scope.playthrough; }
@@ -55,24 +57,20 @@ export function getProgressUnit(work: { media_type: string; progress_unit?: Prog
   return progressUnitLabels[work.progress_unit || progressUnits[work.media_type as MediaType] || "item"];
 }
 export function getRowProgressUnit(row: LibraryRecord) { return getProgressUnit({ media_type: row.item.media_type, progress_unit: row.progress.unit }); }
-// The progress a row shows and its quick control moves: a TV series' season being watched, else the record's own.
-export function getRowProgress(row: LibraryRecord) { return row.progress_target?.progress ?? row.progress; }
-// A series with seasons and none open has nothing for the control to take back, whatever its seasons add up to.
-export function canLowerProgress(row: LibraryRecord) { return getRowProgress(row).value > 0 && (row.progress_target !== null || !row.scope.summary); }
-// The season a TV series row stands for: the one being watched, else the one its record names.
-export function getRowSeasonLabel(row: LibraryRecord) {
-  const season = row.progress_target ?? row.scope.summary;
-  return season ? `시즌 ${season.season_number}` : null;
-}
+export function getSeasonLabel(seasonNumber: number) { return seasonNumber === 0 ? "스페셜" : `시즌 ${seasonNumber}`; }
+// The season a card stands for; none on the card of a work or a series.
+export function getRowSeasonLabel({ scope }: LibraryRecord) { return scope.season_number === null ? null : getSeasonLabel(scope.season_number); }
+// A season's own poster where it has one.
+export function getRowPoster(row: LibraryRecord) { return row.scope.season?.poster_url || row.item.images.poster.url; }
 export function getProgressText(row: LibraryRecord) {
-  const unit = getRowProgressUnit(row); const { value, total } = getRowProgress(row);
+  const unit = getRowProgressUnit(row); const { value, total } = row.progress;
   if (row.item.media_type === "game" && total === null) return formatHours(value);
   return total !== null ? `${unit} ${value} / ${total}` : `${unit} ${value}`;
 }
 export function getRecordProgressText({ progress }: TrackingRecord) { const unit = progressUnitLabels[progress.unit]; return progress.total !== null ? `${unit} ${progress.value} / ${progress.total}` : `${unit} ${progress.value}`; }
 export function getSeasonTrackingSummary(record: TrackingRecord) { const status = getStatusLabel(record.status); return record.status === "planned" || record.status === "completed" || record.progress.value <= 0 ? status : `${status} · ${getRecordProgressText(record)}`; }
 export function getShortProgress(item: LibraryRecord, { includeStatus = true }: { includeStatus?: boolean } = {}) {
-  const status = getStatusLabel(item.status); if (item.status === "planned" || item.status === "completed" || getRowProgress(item).value <= 0) return includeStatus ? status : "";
+  const status = getStatusLabel(item.status); if (item.status === "planned" || item.status === "completed" || item.progress.value <= 0) return includeStatus ? status : "";
   const progress = getProgressText(item); return item.status === "paused" || item.status === "dropped" ? includeStatus ? `${status} · ${progress}` : progress : progress;
 }
 export function getPosterSummaryText(item: LibraryRecord, trackingNumber?: number, { includeScore = true, includeStatus = true }: { includeScore?: boolean; includeStatus?: boolean } = {}) {
