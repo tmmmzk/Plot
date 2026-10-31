@@ -276,10 +276,10 @@ class CreditsPersistenceTests(TestCase):
             media = upsert_media_from_add_payload(media_seed(provider_key="tmdb", provider_id="100", media_type="tv", title="Old client title"), trusted_detail=tv_raw(), observed_updated_at=observed)
         self.assertEqual(media.metadata["catalog"]["credits"]["performances"]["items"], [])
 
-    def test_backup_v1_and_v2_restore_new_media_without_enabled_provider_and_keep_existing_shared_facts(self):
+    def test_every_backup_version_restores_new_media_without_enabled_provider_and_keeps_existing_shared_facts(self):
         backup = export_user_data(self.user)
-        self.assertEqual(backup["version"], 2)
-        for version in (1, 2):
+        self.assertEqual(backup["version"], 3)
+        for version in (1, 2, 3):
             with self.subTest(version=version):
                 document = copy.deepcopy(backup)
                 document["version"] = version
@@ -303,7 +303,7 @@ class CreditsPersistenceTests(TestCase):
         before = (MediaItem.objects.count(), TrackingEntry.objects.count())
         for change in ("top", "domain", "unknown", "bad", "bad-catalog"):
             document = export_user_data(self.user)
-            if change == "top": document["version"] = 3
+            if change == "top": document["version"] = 4
             elif change == "domain": document["media"][0]["metadata"]["contract_versions"]["credits"] = 2
             elif change == "unknown": document["media"][0]["metadata"]["contract_versions"]["unknown"] = 1
             elif change == "bad-catalog":

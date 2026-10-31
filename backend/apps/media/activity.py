@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import datetime, time
 from typing import Any
 
 from django.db.models import Case, Exists, F, FloatField, OuterRef, Q, QuerySet, TextField, Value, When
@@ -16,7 +16,6 @@ from .models import EpisodeWatch, MediaStructureSnapshot, TrackingEntry, Trackin
 from .tracking_state import first_int
 
 
-AUTOMATED_ACTIVITY_SOURCES = {"metadata_sync", "metadata_refresh"}
 TV_EPISODE_SOURCES = {
     "episode_watch",
     "episode_watch_update",
@@ -77,14 +76,11 @@ def _progress_value(key: str):
 
 
 def user_events(user) -> QuerySet[TrackingEvent]:
-    """The tracking events the user made: automatic metadata updates and a series record copying its season are not
-    the user's doing. Each carries its `activity_source`."""
+    """The tracking events the user made (`TrackingEvent.Origin`): a series record following its season and the
+    provider's data are not the user's doing. Each carries its `activity_source`, empty when it has none."""
     return (
-        TrackingEvent.objects.filter(entry__user=user)
-        # An event without a source is the user's; the default keeps it through the exclusions below.
+        TrackingEvent.objects.filter(entry__user=user, origin=TrackingEvent.Origin.USER)
         .annotate(activity_source=Coalesce(KT("payload__source"), Value(""), output_field=TextField()))
-        .exclude(activity_source__in=AUTOMATED_ACTIVITY_SOURCES)
-        .exclude(activity_source__startswith="season_")
     )
 
 

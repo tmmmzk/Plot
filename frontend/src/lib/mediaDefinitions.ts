@@ -97,6 +97,8 @@ const relationLabels: Record<RelationCode, string> = {
   EXPANSION: "확장팩", STANDALONE_EXPANSION: "독립 확장팩", REMAKE: "리메이크", REMASTER: "리마스터", PORT: "이식판", BUNDLE: "번들"
 };
 export function getRelationLabel(relation: RelationCode) { return relationLabels[relation]; }
+// A TV season by its number; TMDB's season 0 holds a series' specials, whatever it is called.
+export function seasonNumberLabel(number: string | number) { return Number(number) === 0 ? "스페셜" : `시즌 ${number}`; }
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
 // A work another screen points at, opened on the catalog screen; the screen fetches its facts.
 export function summaryToSearchResult(work: ItemSummary): SearchResult {

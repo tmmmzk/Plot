@@ -8,7 +8,7 @@ from apps.providers.structure import empty_structure, fetch_provider_structure
 
 from .models import MediaItem, MediaStructureSnapshot, TrackingEntry
 from .tracking_state import first_int
-from .tv_tracking import season_groups
+from .tv_tracking import season_group_title, season_groups
 
 
 # The shape of stored structures. A snapshot written in another shape, such as one an older process saved
@@ -66,17 +66,21 @@ def store_structure_snapshot(
     if clear_group_snapshots and not group_key:
         MediaStructureSnapshot.objects.filter(media=media).exclude(group_key="").delete()
     if not group_key:
-        _follow_season_titles(media, structure)
+        _follow_seasons(media, structure)
     return structure
 
 
-def _follow_season_titles(media: MediaItem, structure: dict[str, Any]) -> None:
-    """Season records keep the title their season had when added; a structure fetched again, as after a refresh in
-    another metadata language, brings them the current one."""
-    for group in season_groups(structure):
+def _follow_seasons(media: MediaItem, structure: dict[str, Any]) -> None:
+    """Season records keep the title and poster their season had when added; a structure fetched again, as after a
+    refresh in another metadata language, brings them the current title, and a season added before it had a poster
+    the one it has since. Without one the record keeps what it holds."""
+    for group in season_groups(structure, specials=True):
         number = first_int(group.get("number"))
-        title = str(group.get("title") or f"시즌 {number}")[:255]
-        TrackingEntry.objects.filter(media=media, season_number=number).exclude(season_title=title).update(season_title=title)
+        title = season_group_title(group, number)
+        seasons = TrackingEntry.objects.filter(media=media, season_number=number)
+        seasons.exclude(season_title=title).update(season_title=title)
+        if poster := str(group.get("poster_url") or ""):
+            seasons.exclude(season_poster_url=poster).update(season_poster_url=poster)
 
 
 def refresh_structure_snapshot(
@@ -95,12 +99,19 @@ def refresh_structure_snapshot(
     )
 
 
+def current_structure(media: MediaItem, group: str = "") -> dict[str, Any] | None:
+    """The stored structure while it belongs to the work's current details; none once the details moved on."""
+    snapshot = stored_structure_snapshot(media, group[:40])
+    if snapshot is not None and isinstance(snapshot.payload, dict) and snapshot.revision == structure_revision(media):
+        return snapshot.payload
+    return None
+
+
 def get_or_refresh_structure(media: MediaItem, group: str = "") -> dict[str, Any]:
     group_key = group[:40]
-    snapshot = stored_structure_snapshot(media, group_key)
-    revision = structure_revision(media)
-    if snapshot is not None and isinstance(snapshot.payload, dict) and snapshot.revision == revision:
-        return snapshot.payload
+    structure = current_structure(media, group_key)
+    if structure is not None:
+        return structure
     return refresh_structure_snapshot(
         media,
         group_key,

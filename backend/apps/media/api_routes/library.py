@@ -14,9 +14,11 @@ from apps.media.models import MediaItem, TrackingEntry
 from apps.media.release_providers.detail import store_detail_next_episode
 from apps.media.serializers import item_payload, library_records_payload, tracking_change_payload
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
-from apps.media.tracking import create_initial_tv_season, create_tracking_entry
+from apps.media.tv_records import create_first_season, series_entry
+from apps.media.tracking_rows import create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn, create_input, seed_input
 from apps.media.tracking_totals import sync_entry_total
+from apps.media.tv_tracking import season_groups
 from apps.providers.types import ProviderSearchError
 
 from . import router
@@ -33,7 +35,6 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
     record = create_input(payload)
     seed = seed_input(payload.item)
     trusted_detail, observed_media_updated_at = fetch_add_detail(seed)
-    initial_tv_groups: list[dict[str, Any]] | None = None
     initial_tv_structure: dict[str, Any] | None = None
     if seed.media_type == MediaItem.MediaType.TV:
         _, values = validate_add_payload(seed)
@@ -51,11 +52,8 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
                 if snapshot is not None and snapshot.revision == observed_revision and isinstance(snapshot.payload, dict)
                 else fetch_structure(media_probe)
             )
-            initial_tv_groups = [
-                item for item in initial_tv_structure.get("groups", []) if isinstance(item, dict)
-            ]
         except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
-            initial_tv_groups = []
+            pass
     with transaction.atomic():
         if initial_tv_structure is not None:
             current_media = MediaItem.objects.select_for_update().filter(**identity).first()
@@ -67,9 +65,16 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
             if structure_revision(media) != observed_revision:
                 raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
             store_structure_snapshot(media, initial_tv_structure)
+        is_tv = media.media_type == MediaItem.MediaType.TV
+        if is_tv and series_entry(request.user, media) is not None:
+            # A TV work keeps one series record; watching it again goes by season.
+            raise HttpError(409, "이미 라이브러리에 있는 작품입니다")
         entry = create_tracking_entry(request.user, media, record)
         sync_entry_total(entry)
-        create_initial_tv_season(entry, record, initial_tv_groups)
+        if is_tv:
+            create_first_season(
+                entry, record, season_groups(initial_tv_structure) if initial_tv_structure is not None else [],
+            )
         store_detail_next_episode(media, trusted_detail)
         poster_source = media.poster_url
         backdrop = backdrop_source(media.primary_provider, media.media_type, media.metadata or {})

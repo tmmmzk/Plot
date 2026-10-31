@@ -50,37 +50,13 @@ def activity_record(entry: TrackingEntry) -> dict:
     }
 
 
-def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
-    """Load linked seasons in one query when the caller only has parent records."""
-    parents = {
-        entry.id for entry in entries
-        if entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is None
-    }
-    if not parents:
-        return {}
-    return {
-        season["parent_entry_id"]: season
-        for season in TrackingEntry.objects.filter(parent_entry_id__in=parents).values("id", "parent_entry_id", "season_number", "playthrough")
-    }
+def series_with_seasons(entries: list[TrackingEntry]) -> set[int]:
+    """The series records among an already complete collection of a user's records that group regular seasons."""
+    return {entry.parent_entry_id for entry in entries if entry.parent_entry_id is not None and entry.season_number >= 1}
 
 
-def season_scope_map(entries: list[TrackingEntry]) -> dict[int, dict]:
-    """Use an already complete collection of a user's records without querying again. Only a season is linked
-    to a series record (`tracking_linked_record_is_season`)."""
-    return {
-        entry.parent_entry_id: {"id": entry.id, "season_number": entry.season_number, "playthrough": entry.playthrough}
-        for entry in entries if entry.parent_entry_id is not None
-    }
-
-
-def tracking_scope_payload(entry: TrackingEntry, seasons: dict[int, dict] | None = None) -> dict:
+def tracking_scope_kind(entry: TrackingEntry, grouping: set[int]) -> str:
+    """A season, a series grouping regular seasons, or a work; a series without any stands for itself like a work."""
     if entry.season_number is not None:
-        return {"kind": "season", "entry_id": entry.id, "season_number": entry.season_number, "playthrough": entry.playthrough}
-    if entry.media.media_type != MediaItem.MediaType.TV:
-        return {"kind": "work"}
-    if seasons is None:
-        seasons = representative_seasons([entry])
-    season = seasons.get(entry.id)
-    if season is not None:
-        return {"kind": "season_summary", "entry_id": season["id"], "season_number": season["season_number"], "playthrough": season["playthrough"]}
-    return {"kind": "work"}
+        return "season"
+    return "season_group" if entry.id in grouping else "work"

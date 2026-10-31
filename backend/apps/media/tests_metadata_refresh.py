@@ -74,7 +74,7 @@ class MetadataRefreshTests(TestCase):
                 self.assertFalse(custom.events.exists())
                 self.assertTrue(following.events.filter(payload__source="metadata_refresh").exists())
 
-    def test_all_refresh_paths_preserve_tv_season_and_parent_totals(self):
+    def test_all_refresh_paths_give_a_tv_series_the_works_total_and_leave_its_seasons(self):
         for mode in ("manual", "worker", "detail"):
             with self.subTest(mode=mode):
                 media = self.make_media(mode, tv=True)
@@ -84,24 +84,27 @@ class MetadataRefreshTests(TestCase):
                     total=12, progress=12, status="completed",
                 )
                 self.refresh(mode, parent, {"number_of_episodes": 24})
-                for entry in (parent, season):
-                    entry.refresh_from_db()
-                    self.assertEqual((entry.total, entry.progress, entry.status), (12, 12, "completed"))
-                    self.assertFalse(entry.events.exists())
+                parent.refresh_from_db()
+                season.refresh_from_db()
+                # Finished with the twelve episodes it had; the ones added since are still to watch.
+                self.assertEqual((parent.total, parent.progress, parent.status), (24, 12, "completed"))
+                self.assertEqual((season.total, season.progress, season.status), (12, 12, "completed"))
+                self.assertFalse(season.events.exists())
 
-    def test_missing_tv_season_total_is_not_filled_from_the_whole_series(self):
+    def test_a_missing_tv_season_total_is_not_filled_from_the_whole_series(self):
         media = self.make_media("unknown-season", tv=True)
         parent = TrackingEntry.objects.create(user=self.user, media=media, progress=3)
-        TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=1, progress=3)
+        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=1, progress=3)
         sync_entry_total(parent)
-        self.assertIsNone(parent.total)
+        self.assertEqual(parent.total, 12)
         self.refresh("manual", parent, {"number_of_episodes": 24})
         parent.refresh_from_db()
-        self.assertEqual((parent.total, parent.progress), (None, 3))
+        season.refresh_from_db()
+        self.assertEqual((parent.total, season.total, season.progress), (24, None, 3))
 
     def test_unattached_tv_record_can_still_follow_provider_total(self):
         media = self.make_media("unattached", tv=True)
-        entry = TrackingEntry.objects.create(user=self.user, media=media, total=12, progress=3)
+        entry = TrackingEntry.objects.create(user=self.user, media=media, total=12, progress=3, series_progress="own")
         self.refresh("detail", entry, {"number_of_episodes": 24})
         entry.refresh_from_db()
         self.assertEqual((entry.total, entry.progress), (24, 3))

@@ -7,13 +7,14 @@ import { findCatalogEntry } from "../src/lib/librarySelectors";
 import type { LibraryItem, LibraryRecord } from "../src/types/library";
 import { libraryRecord, searchResult, workScope } from "./factories";
 
-// A library row: a record of work `mediaId` (its own ID by default), optionally a season under `parent`.
-function row(id: number, { mediaId = id, kind = "movie", slug = `entry-${mediaId}`, playthrough = 1, season, parent, classification }: {
-  mediaId?: number; kind?: LibraryItem["media_type"]; slug?: string; playthrough?: number; season?: number; parent?: number; classification?: LibraryItem["classification"];
+// A library row: a record of work `mediaId` (its own ID by default), optionally a season under `parent`, or a series
+// with regular seasons (`grouping`).
+function row(id: number, { mediaId = id, kind = "movie", slug = `entry-${mediaId}`, playthrough = 1, season, parent, classification, grouping = false }: {
+  mediaId?: number; kind?: LibraryItem["media_type"]; slug?: string; playthrough?: number; season?: number; parent?: number; classification?: LibraryItem["classification"]; grouping?: boolean;
 } = {}): LibraryRecord {
   return libraryRecord({
     id, status: "planned",
-    scope: workScope({ kind: season === undefined ? "work" : "season", playthrough, season_number: season ?? null, parent_id: parent ?? null }),
+    scope: workScope({ kind: grouping ? "season_group" : season === undefined ? "work" : "season", playthrough, season_number: season ?? null, parent_id: parent ?? null }),
     item: { id: mediaId, slug, media_type: kind, source: { provider: "tmdb", id: String(mediaId), url: "" }, ...(classification ? { classification } : {}) }
   });
 }
@@ -22,27 +23,40 @@ const ids = (rows: LibraryRecord[]) => rows.map((item) => item.id);
 describe("앱 라이브러리 모델", () => {
   const model = buildAppLibraryModel([
     row(1, { mediaId: 100 }), row(2, { mediaId: 100, playthrough: 2 }),
-    row(10, { kind: "tv" }), row(11, { kind: "tv", mediaId: 10, season: 1, parent: 10 }), row(20, { kind: "tv" })
+    row(10, { kind: "tv", grouping: true }),
+    row(11, { kind: "tv", mediaId: 10, season: 1, parent: 10 }),
+    row(12, { kind: "tv", mediaId: 10, season: 1, parent: 10, playthrough: 2 }),
+    row(13, { kind: "tv", mediaId: 10, season: 2, parent: 10 }),
+    row(14, { kind: "tv", mediaId: 10, season: 0, parent: 10 }),
+    row(20, { kind: "tv" }),
+    row(30, { kind: "tv" }), row(31, { kind: "tv", mediaId: 30, season: 0, parent: 30 })
   ]);
 
-  test("작품 기록과 시즌 기록 → 따로 나눔", () => {
-    expect(ids(model.parentEntries)).toEqual([1, 2, 10, 20]);
-    expect(ids(model.seasonEntries)).toEqual([11]);
+  test("카드 → 정규 시즌이 있는 시리즈 대신 시즌마다 한 장", () => {
+    expect(ids(model.cardEntries)).toEqual([1, 2, 11, 12, 13, 14, 20, 30, 31]);
   });
 
-  test("라이브러리 목록 → 작품마다 최신 회차 하나", () => {
-    expect(ids(model.library)).toEqual([2, 10, 20]);
+  test("표시 카드 → 작품과 시즌마다 최신 회차 하나", () => {
+    expect(ids(model.cards)).toEqual([2, 12, 13, 14, 20, 30, 31]);
   });
 
-  test("분류별 수 → 작품 수", () => {
-    expect([model.counts.movie, model.counts.tv]).toEqual([1, 2]);
+  test("정규 시즌 없는 시리즈 → 스페셜 기록이 있어도 시리즈 카드가 남음", () => {
+    expect(ids(model.cards)).toEqual(expect.arrayContaining([30, 31]));
+  });
+
+  test("작품 목록 → 작품마다 하나", () => {
+    expect(ids(model.library)).toEqual([2, 10, 20, 30]);
+  });
+
+  test("분류별 수 → 화면의 카드 수", () => {
+    expect([model.counts.movie, model.counts.tv]).toEqual([1, 6]);
   });
 
   test("TV를 애니로 지정 → 애니로 세고, 시즌 주소는 TV 그대로", () => {
     const anime = { automatic: "tv", override: "anime", effective: "anime" } as const;
     const season = row(11, { kind: "tv", mediaId: 10, season: 0, parent: 10, classification: anime });
     const asAnime = buildAppLibraryModel([row(10, { kind: "tv", classification: anime }), season]);
-    expect([asAnime.counts.anime, asAnime.counts.tv]).toEqual([1, 0]);
+    expect([asAnime.counts.anime, asAnime.counts.tv]).toEqual([2, 0]);
     expect(detailTarget(season.id, undefined, asAnime.entriesById)).toEqual({ kind: "season", season: "0", target: { kind: "library", slug: "entry-10" } });
   });
 });

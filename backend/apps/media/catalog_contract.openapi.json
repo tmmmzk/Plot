@@ -3498,29 +3498,6 @@
         "title": "RecordProgressOut",
         "type": "object"
       },
-      "RecordSummaryOut": {
-        "properties": {
-          "entry_id": {
-            "title": "Entry Id",
-            "type": "integer"
-          },
-          "playthrough": {
-            "title": "Playthrough",
-            "type": "integer"
-          },
-          "season_number": {
-            "title": "Season Number",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "entry_id",
-          "season_number",
-          "playthrough"
-        ],
-        "title": "RecordSummaryOut",
-        "type": "object"
-      },
       "RelatedMediaOut": {
         "properties": {
           "images": {
@@ -6271,11 +6248,15 @@
       },
       "TrackingScopeOut": {
         "properties": {
+          "counts_seasons": {
+            "title": "Counts Seasons",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "work",
               "season",
-              "season_summary"
+              "season_group"
             ],
             "title": "Kind",
             "type": "string"
@@ -6315,16 +6296,6 @@
               }
             ],
             "title": "Season Number"
-          },
-          "summary": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordSummaryOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
@@ -6333,7 +6304,7 @@
           "season_number",
           "parent_id",
           "season",
-          "summary"
+          "counts_seasons"
         ],
         "title": "TrackingScopeOut",
         "type": "object"
@@ -6342,7 +6313,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-3,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-5"
+    "version": "credits-3,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-1,classification-1,summary-1,watches-1,library-5,preview-1,activity-1,people-1,ratings-5"
   },
   "openapi": "3.1.0",
   "paths": {}

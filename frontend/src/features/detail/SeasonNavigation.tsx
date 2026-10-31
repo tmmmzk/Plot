@@ -5,7 +5,8 @@ import { Popover, usePopover } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { SkeletonBlock } from "../../components/ui/Skeleton";
 import type { StructureGroup } from "../../types/library";
-import { seasonName, seasonNumberLabel } from "./seasonOverview";
+import { seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { seasonName } from "./seasonOverview";
 import styles from "./SeasonNavigation.module.css";
 
 export function SeasonNavigation({ groups, onChange, season, workTitles }: {

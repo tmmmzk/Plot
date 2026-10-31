@@ -112,6 +112,7 @@ def export_user_data(user) -> dict[str, Any]:
                 "season_title": entry.season_title,
                 "season_poster_url": entry.season_poster_url,
                 "parent_playthrough": entry.parent_entry.playthrough if entry.parent_entry_id else None,
+                "series_progress": entry.series_progress,
                 "status": entry.status,
                 "progress": float(entry.progress),
                 "total": entry.total,
@@ -140,6 +141,7 @@ def export_user_data(user) -> dict[str, Any]:
                     {
                         "kind": event.kind,
                         "payload": event.payload,
+                        "origin": event.origin,
                         "occurred_at": _datetime_value(event.occurred_at),
                     }
                     for event in entry.export_events

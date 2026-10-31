@@ -12,10 +12,12 @@ import {
   getPosterDate,
   getPosterSummaryText,
   getProgressPercent,
+  getRowPoster,
   getRowProgressUnit,
+  getRowSeasonLabel,
   getTrackingNumber
 } from "../../lib/librarySelectors";
-import { getMediaTypeLabel, getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, getStatusIcon, getStatusLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -39,7 +41,7 @@ export const PosterShelf = forwardRef<HTMLElement, {
   showStatusIcon?: boolean;
   showStatusSummary?: boolean;
   trackingNumbers?: Map<number, number>;
-  /** Shows each card's playthrough number in its summary line from the second on, for cards standing for their works. */
+  /** Shows each card's playthrough number in its summary line from the second on, when only each one's latest is listed. */
   showPlaythrough?: boolean;
 }>(function PosterShelf({
   className,
@@ -135,9 +137,11 @@ export function PosterGrid({
  * the card is a link that opens the work's page elsewhere in a new tab instead of a button.
  */
 export function PosterButton({
-  title, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed, selected = false
+  title, badge, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed, selected = false
 }: {
   title: string;
+  /** A few words beside the title that stay whole when the title is cut short. */
+  badge?: string | null;
   posterUrl: string;
   placeholder: string;
   onOpen?: () => void;
@@ -154,7 +158,7 @@ export function PosterButton({
       {selected && <span className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
       {children}
     </span>
-    <PosterCardTitle title={title} />
+    <PosterCardTitle badge={badge} title={title} />
   </>;
   const className = cx(posterStyles.card, selected && posterStyles.selected);
   if (href) return <a aria-label={label ?? title} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
@@ -210,14 +214,20 @@ export function PosterCard({
     ? formatNextRelease(nextRelease, preferences)
     : null;
   const nextReleaseTime = nextRelease ? nextReleaseWhen(nextRelease) : undefined;
+  // A last season's card can wait for the next season, which is then named.
+  const nextReleaseSeason = nextRelease?.season_number ?? null;
+  const otherSeason = item.scope.season_number !== null && nextReleaseSeason !== null && nextReleaseSeason !== item.scope.season_number;
   const nextReleaseText = showNextRelease && nextRelease
-    ? `에피소드 ${nextRelease.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
+    ? `${otherSeason ? `${seasonNumberLabel(nextReleaseSeason)} ` : ""}에피소드 ${nextRelease.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
     : "";
   const { title } = item.item;
+  const season = getRowSeasonLabel(item);
+  const controlName = season ? `${title} ${season}` : title;
+  const description = [season, summaryText].filter(Boolean).join(" · ");
   return (
     <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)}>
-      <PosterButton title={title} posterUrl={item.item.images.poster.url} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
-        label={`${title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
+      <PosterButton badge={season} title={title} posterUrl={getRowPoster(item)} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
+        label={`${title}${description ? `: ${description}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
           {nextReleaseText ? (
             <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease)}>
@@ -245,14 +255,14 @@ export function PosterCard({
       </PosterButton>
       {(showQuickProgress || summaryText) && (
         <div
-          aria-label={showQuickProgress ? `${title} 진행량 빠른 변경` : undefined}
+          aria-label={showQuickProgress ? `${controlName} 진행량 빠른 변경` : undefined}
           className={cx(posterStyles.metaRow, showQuickProgress ? posterStyles.hasQuickProgress : "")}
           role={showQuickProgress ? "group" : undefined}
         >
           {showQuickProgress && (
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === -1 || undefined}
-              aria-label={`${title} 진행량 1 감소`}
+              aria-label={`${controlName} 진행량 1 감소`}
               className={posterStyles.quickProgress}
               disabled={progressMutation.isPending || item.progress.value <= 0}
               onClick={() => progressMutation.mutate(-1)}
@@ -271,7 +281,7 @@ export function PosterCard({
           {showQuickProgress && (
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
-              aria-label={`${title} 진행량 1 증가`}
+              aria-label={`${controlName} 진행량 1 증가`}
               className={posterStyles.quickProgress}
               disabled={progressMutation.isPending || (item.progress.total !== null && item.progress.value >= item.progress.total)}
               onClick={() => progressMutation.mutate(1)}
@@ -287,17 +297,18 @@ export function PosterCard({
   );
 }
 
-export function PosterCardTitle({ title }: { title: string }) {
+export function PosterCardTitle({ badge, title }: { badge?: string | null; title: string }) {
   return (
     <span className={posterStyles.cardTitle}>
       <OverflowText as="strong" focusParent tooltip={title}>{title}</OverflowText>
+      {badge && <span className={posterStyles.seasonBadge}>{badge}</span>}
     </span>
   );
 }
 
 export function PosterTrackingSummary({ item, playthrough, showStatus = true, trackingNumber }: {
   item: LibraryRecord;
-  /** The work's playthrough number, for a card standing for its work; shown from the second on. */
+  /** The record's playthrough number, when only its latest is listed; shown from the second on. */
   playthrough?: number | null;
   showStatus?: boolean;
   trackingNumber?: number;
@@ -313,6 +324,7 @@ export function PosterTrackingSummary({ item, playthrough, showStatus = true, tr
 }
 
 export function PosterProgressValue({ item }: { item: LibraryRecord }) {
+  const { value, total } = item.progress;
   return (
     <span className={posterStyles.progressValue}>
       <span>{getRowProgressUnit(item)}</span>
@@ -322,10 +334,10 @@ export function PosterProgressValue({ item }: { item: LibraryRecord }) {
         opacityTiming={numberFlowOpacityTiming}
         spinTiming={numberFlowTransformTiming}
         transformTiming={numberFlowTransformTiming}
-        value={item.progress.value}
+        value={value}
         willChange
       />
-      {item.progress.total !== null && (
+      {total !== null && (
         <>
           <span>/</span>
           <NumberFlow
@@ -333,7 +345,7 @@ export function PosterProgressValue({ item }: { item: LibraryRecord }) {
             opacityTiming={numberFlowOpacityTiming}
             spinTiming={numberFlowTransformTiming}
             transformTiming={numberFlowTransformTiming}
-            value={item.progress.total}
+            value={total}
           />
         </>
       )}

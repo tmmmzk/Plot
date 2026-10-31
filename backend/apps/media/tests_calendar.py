@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, date, datetime, timedelta
+from itertools import count
 from unittest.mock import patch
 
 import httpx
@@ -109,12 +110,7 @@ class ScheduleEligibilityTests(CalendarTestCase):
         self.assertEqual(latest_schedule_entries()[self.media.id].id, other_entry.id)
         self.assertEqual(latest_schedule_entries(self.user), {})
 
-    def test_season_only_and_unsupported_tracking_are_excluded(self):
-        self.entry.season_number = 1
-        self.entry.save(update_fields=["season_number"])
-        self.assertEqual(latest_schedule_entries(), {})
-        self.entry.season_number = None
-        self.entry.save(update_fields=["season_number"])
+    def test_unsupported_tracking_is_excluded(self):
         self.media.primary_provider = "open-library"
         self.media.media_type = MediaItem.MediaType.BOOK
         self.media.save(update_fields=["primary_provider", "media_type"])
@@ -186,16 +182,16 @@ class NextReleaseApiTests(CalendarTestCase):
     def test_library_summaries_include_next_release_for_active_and_planned_entries(self):
         self.media.metadata = {"raw": {"status": "RELEASING"}}
         self.media.save(update_fields=["metadata"])
-        planned = TrackingEntry.objects.create(
-            user=self.user,
-            media=self.media,
-            status=TrackingEntry.Status.PLANNED,
-            playthrough=2,
-        )
         paused = TrackingEntry.objects.create(
             user=self.user,
             media=self.media,
             status=TrackingEntry.Status.PAUSED,
+            playthrough=2,
+        )
+        planned = TrackingEntry.objects.create(
+            user=self.user,
+            media=self.media,
+            status=TrackingEntry.Status.PLANNED,
             playthrough=3,
         )
         ReleaseEvent.objects.create(
@@ -214,10 +210,49 @@ class NextReleaseApiTests(CalendarTestCase):
             payload = response.json()
             items = payload if isinstance(payload, list) else payload["library"]
             by_id = {item["id"]: item for item in items}
-            # The next episode is the work's; the screen shows it only on records waiting for it.
-            self.assertEqual(by_id[self.entry.id]["item"]["next_release"]["episode_number"], 5)
+            # The latest playthrough is the card that waits for it.
             self.assertEqual(by_id[planned.id]["item"]["next_release"]["episode_number"], 5)
-            self.assertEqual(by_id[paused.id]["status"], "paused")
+            self.assertIsNone(by_id[self.entry.id]["item"]["next_release"])
+            self.assertIsNone(by_id[paused.id]["item"]["next_release"])
+
+    def test_a_tv_work_gives_its_next_episode_to_one_card(self):
+        works = count()
+
+        def card(records, episode_season):
+            """The record, by season and playthrough, that shows an episode of the season; none for the series."""
+            media = MediaItem.objects.create(
+                media_type="tv", title="Seasons", primary_provider="tmdb", primary_provider_id=f"cards-{next(works)}",
+                metadata={"raw": {"status": "Returning Series"}},
+            )
+            series = TrackingEntry.objects.create(user=self.user, media=media, status="in_progress")
+            for (number, playthrough), status in records.items():
+                TrackingEntry.objects.create(
+                    user=self.user, media=media, parent_entry=series, season_number=number, playthrough=playthrough, status=status,
+                )
+            ReleaseEvent.objects.create(
+                media=media, source="tmdb", source_event_id=f"next-{media.id}", season_number=episode_season, episode_number=1,
+                airs_at=timezone.now() + timedelta(days=2),
+            )
+            rows = self.client.get("/api/media/library").json()
+            return [
+                (row["scope"]["season_number"], row["scope"]["playthrough"]) for row in rows
+                if row["item"]["id"] == media.id and row["item"]["next_release"]
+            ]
+
+        self.client.force_login(self.user)
+        for name, records, season, expected in (
+            ("its season", {(1, 1): "completed", (2, 1): "in_progress"}, 2, [(2, 1)]),
+            ("an earlier season still airing", {(1, 1): "in_progress", (2, 1): "planned"}, 1, [(1, 1)]),
+            ("a season not recorded goes on the last one", {(1, 1): "in_progress", (2, 1): "in_progress"}, 3, [(2, 1)]),
+            ("the last season finished waits for nothing", {(1, 1): "in_progress", (2, 1): "completed"}, 3, []),
+            ("only the latest playthrough", {(1, 1): "paused", (1, 2): "in_progress"}, 1, [(1, 2)]),
+            ("a special with a record", {(0, 1): "planned", (1, 1): "in_progress"}, 0, [(0, 1)]),
+            ("a special without one", {(1, 1): "in_progress"}, 0, [(1, 1)]),
+            ("no regular season", {(0, 1): "planned"}, 1, [(None, 1)]),
+            ("no season", {}, 1, [(None, 1)]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(card(records, season), expected)
 
     @override_settings(TIME_ZONE="Asia/Seoul")
     @patch("apps.media.metadata.enrich_media_for_detail")

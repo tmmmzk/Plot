@@ -76,6 +76,11 @@ describe("타임라인", () => {
     expect(screen.getByText("활동 2건 · 작품 1개 · 에피소드 2편")).toBeInTheDocument();
   });
 
+  test("끝낸 스페셜 → 시즌 0이 아니라 스페셜", async () => {
+    const rows = await show({ items: [harbor], records: [finished(0)], months: month(1, 0) });
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["밤의 항구, 스페셜을 완료했어요, 상세 보기"]);
+  });
+
   test("끝낸 시즌 → 번호에 맞는 조사", async () => {
     const rows = await show({ items: [harbor], records: [finished(3), finished(2)], months: month(2, 0) });
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["밤의 항구, 시즌 3을 완료했어요, 상세 보기", "밤의 항구, 시즌 2를 완료했어요, 상세 보기"]);

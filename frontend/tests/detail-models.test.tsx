@@ -105,10 +105,10 @@ test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한
   expect(model.rows.map(([label]) => label)).not.toContain("시즌 이름");
 });
 
-test("TV 부모 기록 카드 → 대표 시즌과 그 시즌 회차", () => {
+test("TV 시리즈 기록 카드 → 상태만, 시즌과 회차 없음", () => {
   const parent = trackingRecord({
     status: "in_progress", progress: { value: 2, total: 4, unit: "episode" },
-    scope: workScope({ kind: "season_summary", playthrough: 3, summary: { entry_id: 20, season_number: 0, playthrough: 2 } })
+    scope: workScope({ kind: "season_group", counts_seasons: true })
   });
   render(
     <LibraryRecordsSection
@@ -117,6 +117,7 @@ test("TV 부모 기록 카드 → 대표 시즌과 그 시즌 회차", () => {
     />
   );
   const card = screen.getByRole("article");
-  expect(card).toHaveTextContent("시즌 0");
-  expect(card).toHaveTextContent("진행 중 · 2회차");
+  expect(card).toHaveTextContent("진행 중");
+  expect(card).not.toHaveTextContent("시즌");
+  expect(card).not.toHaveTextContent("회차");
 });

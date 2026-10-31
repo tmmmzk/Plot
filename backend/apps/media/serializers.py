@@ -19,7 +19,8 @@ from apps.media.models import (
 from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking_contract import (
-    activity_change, activity_record, classification_payload, season_scope_map, stored_item_summary, tracking_scope_payload,
+    activity_change, activity_record, classification_payload, series_with_seasons, stored_item_summary,
+    tracking_scope_kind,
 )
 from apps.media.tracking_events import activity_value
 from apps.media.tracking_state import first_int
@@ -96,35 +97,47 @@ def _next_release_event_payload(event: ReleaseEvent) -> dict[str, Any]:
     }
 
 
+def _next_release_record(records: list[TrackingEntry], season_number: int | None) -> TrackingEntry:
+    """The record of a work its next episode goes on: its season's latest playthrough, or the last regular season's
+    when the episode is of a season not recorded. A work or a series without regular seasons takes it itself."""
+    latest = {}
+    for record in sorted(records, key=lambda record: (record.playthrough, record.id)):
+        latest[record.season_number] = record
+    regular = [number for number in latest if number is not None and number >= 1]
+    if season_number in latest:
+        return latest[season_number]
+    return latest[max(regular)] if regular else latest[None]
+
+
 def next_release_payload_map(
     entries: list[TrackingEntry],
     metadata_by_media: dict[int, dict[str, Any]],
 ) -> dict[int, dict[str, Any]]:
-    eligible = [
-        entry
-        for entry in entries
-        if entry.status in {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PLANNED}
-        and entry.season_number is None
-        and entry.media.media_type in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}
-        and _broadcasting(metadata_by_media.get(entry.media_id, {}).get("release_status", ""))
-    ]
-    if not eligible:
+    """Each work's next episode, by the one record of the work that shows it, while that one waits for it."""
+    records_by_media: dict[int, list[TrackingEntry]] = {}
+    for entry in entries:
+        if entry.media.media_type in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME} and _broadcasting(
+            metadata_by_media.get(entry.media_id, {}).get("release_status", "")
+        ):
+            records_by_media.setdefault(entry.media_id, []).append(entry)
+    if not records_by_media:
         return {}
 
     first_by_media: dict[int, ReleaseEvent] = {}
     events = ReleaseEvent.objects.filter(
         upcoming_release_q(timezone.now()),
-        media_id__in={entry.media_id for entry in eligible},
+        media_id__in=records_by_media,
         kind=ReleaseEvent.Kind.EPISODE,
     ).order_by("airs_at", "id")
     for event in events:
         first_by_media.setdefault(event.media_id, event)
 
-    return {
-        entry.id: _next_release_event_payload(first_by_media[entry.media_id])
-        for entry in eligible
-        if entry.media_id in first_by_media
-    }
+    payloads = {}
+    for media_id, event in first_by_media.items():
+        record = _next_release_record(records_by_media[media_id], event.season_number)
+        if record.status in {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PLANNED}:
+            payloads[record.id] = _next_release_event_payload(event)
+    return payloads
 
 
 def public_catalog(provider_key: str, catalog: dict[str, Any]) -> dict[str, Any]:
@@ -247,22 +260,27 @@ def last_score_map(entries: list[TrackingEntry]) -> dict[tuple[int, int | None],
     return scores
 
 
+def _record_progress(entry: TrackingEntry) -> dict[str, Any]:
+    return {
+        "value": activity_value(entry.progress),
+        "total": entry.total,
+        "unit": PROGRESS_UNITS.get(entry.media.media_type, "item"),
+    }
+
+
 def tracking_record_payload(
     entry: TrackingEntry,
-    seasons: dict[int, dict] | None = None,
-    last_scores: dict[tuple[int, int | None], float] | None = None,
+    grouping: set[int],
+    last_scores: dict[tuple[int, int | None], float],
     *,
     notes: bool = True,
 ) -> dict[str, Any]:
     """One record; the library list reads records without their notes and leaves them out."""
-    scope = tracking_scope_payload(entry, seasons)
-    if last_scores is None:
-        last_scores = last_score_map([entry])
     media = entry.media
     record = {
         "id": entry.id,
         "scope": {
-            "kind": scope["kind"],
+            "kind": tracking_scope_kind(entry, grouping),
             "playthrough": entry.playthrough,
             "season_number": entry.season_number,
             "parent_id": entry.parent_entry_id,
@@ -274,18 +292,10 @@ def tracking_record_payload(
                 if entry.season_number is not None
                 else None
             ),
-            "summary": (
-                {key: scope[key] for key in ("entry_id", "season_number", "playthrough")}
-                if scope["kind"] == "season_summary"
-                else None
-            ),
+            "counts_seasons": entry.counts_seasons,
         },
         "status": entry.status,
-        "progress": {
-            "value": activity_value(entry.progress),
-            "total": entry.total,
-            "unit": PROGRESS_UNITS.get(media.media_type, "item"),
-        },
+        "progress": _record_progress(entry),
         "score": float(entry.score) if entry.score is not None else None,
         "last_score": last_scores.get((entry.media_id, entry.season_number)),
         "dates": {
@@ -309,9 +319,9 @@ def work_entries(user, media_id: int) -> list[TrackingEntry]:
 
 
 def tracking_records_payload(entries: list[TrackingEntry]) -> list[dict[str, Any]]:
-    seasons = season_scope_map(entries)
+    grouping = series_with_seasons(entries)
     last_scores = last_score_map(entries)
-    return [tracking_record_payload(entry, seasons, last_scores) for entry in entries]
+    return [tracking_record_payload(entry, grouping, last_scores) for entry in entries]
 
 
 def tracking_change_payload(
@@ -336,19 +346,18 @@ def item_change_payload(entry: TrackingEntry, artwork=ARTWORK_UNSET) -> dict[str
 
 def library_record_payload(
     entry: TrackingEntry,
-    source_metadata: dict[str, Any] | None = None,
-    artwork=ARTWORK_UNSET,
+    metadata: dict[str, Any],
+    artwork,
     *,
-    next_release: dict[str, Any] | None = None,
-    seasons: dict[int, dict] | None = None,
-    last_scores: dict[tuple[int, int | None], float] | None = None,
+    next_release: dict[str, Any] | None,
+    grouping: set[int],
+    last_scores: dict[tuple[int, int | None], float],
 ) -> dict[str, Any]:
     """A row of the library list: the record, without notes, and its work."""
     media = entry.media
-    metadata = source_metadata if source_metadata is not None else media_summary(media)
     summary = stored_item_summary(media, resolved_artwork(entry, metadata, entry_artwork(entry, artwork))[0])
     return {
-        **tracking_record_payload(entry, seasons, last_scores, notes=False),
+        **tracking_record_payload(entry, grouping, last_scores, notes=False),
         "item": {
             **summary,
             "id": media.id,
@@ -373,18 +382,16 @@ def library_records_payload(user, *, media_id: int | None = None) -> list[dict[s
 def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     artworks = user_artwork_map(user.id, (entry.media_id for entry in entries))
     summaries = {entry.media_id: media_summary(entry.media) for entry in entries}
-    # The next episode belongs to the work; it is given while one of the work's series records waits for it.
     next_releases = next_release_payload_map(entries, summaries)
-    next_by_media = {entry.media_id: next_releases[entry.id] for entry in entries if entry.id in next_releases}
-    seasons = season_scope_map(entries)
+    grouping = series_with_seasons(entries)
     last_scores = last_score_map(entries)
     return [
         library_record_payload(
             entry,
             summaries[entry.media_id],
             artworks.get(entry.media_id),
-            next_release=next_by_media.get(entry.media_id),
-            seasons=seasons,
+            next_release=next_releases.get(entry.id),
+            grouping=grouping,
             last_scores=last_scores,
         )
         for entry in entries

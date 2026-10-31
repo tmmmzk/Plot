@@ -19,7 +19,8 @@ from apps.media.release_providers.metadata import sync_metadata_release_events
 from apps.providers.credits import provider_credits
 from apps.media.release_store import persist_release_definitions
 from apps.media.structures import store_structure_snapshot
-from apps.media.tracking import create_initial_tv_season, create_tracking_entry
+from apps.media.tv_records import create_first_season, current_season_groups
+from apps.media.tracking_rows import create_tracking_entry
 from apps.media.tracking_schemas import TrackingEntryCreateIn
 from apps.media.tracking_totals import sync_entry_total
 from apps.providers.models import ProviderConfig
@@ -188,7 +189,7 @@ def seed_work(user, work: dict) -> None:
         entry = create_tracking_entry(user, media, payload)
         sync_entry_total(entry)
         if seasons:
-            create_initial_tv_season(entry, payload)
+            create_first_season(entry, payload, current_season_groups(media))
         if "repeats" in record:
             # Simulate an old stored count; current record inputs never write this archival value.
             TrackingEntry.objects.filter(pk__in=[entry.pk, *entry.season_entries.values_list("pk", flat=True)]).update(repeats=record["repeats"])

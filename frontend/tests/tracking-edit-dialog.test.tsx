@@ -105,20 +105,34 @@ describe("기록 수정", () => {
     expect(updateTracking).not.toHaveBeenCalled();
   });
 
-  test("TV 부모 → 대표 시즌과 그 회차를 읽기 전용으로, 번호는 보내지 않음", async () => {
+  test("시즌을 세는 시리즈 → 시즌/회차 없이 진행은 읽기 전용", async () => {
     const series = trackingRecord({
-      progress: { value: 300, total: 300, unit: "episode" },
-      scope: workScope({ kind: "season_summary", playthrough: 3, summary: { entry_id: 9, season_number: 0, playthrough: 2 } })
+      progress: { value: 12, total: 36, unit: "episode" },
+      scope: workScope({ kind: "season_group", counts_seasons: true })
     });
     edit(series, tvSeries);
-    expect(screen.getByLabelText("회차")).toHaveValue(2);
-    expect(screen.getByLabelText("시즌")).toHaveValue("시즌 0");
-    expect(screen.getByLabelText("시즌")).toHaveAttribute("readonly");
+    expect(screen.queryByLabelText("회차")).toBeNull();
+    expect(screen.queryByLabelText("시즌")).toBeNull();
+    expect(screen.getByLabelText("현재 진행량")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("전체 진행량")).toHaveAttribute("readonly");
     await typeScore("8");
     await save();
     await waitFor(() => expect(updateTracking).toHaveBeenCalledOnce());
     expect(sentRecord()).not.toHaveProperty("playthrough");
     expect(sentRecord()).not.toHaveProperty("repeats");
+  });
+
+  test("자기 진행도를 지키는 시리즈 → 진행을 고칠 수 있고 회차는 없음", () => {
+    edit(trackingRecord({ progress: { value: 3, total: 20, unit: "episode" }, scope: workScope({ counts_seasons: false }) }), tvSeries);
+    expect(screen.queryByLabelText("회차")).toBeNull();
+    expect(screen.getByLabelText("현재 진행량")).not.toHaveAttribute("readonly");
+  });
+
+  test.each([[0, "스페셜"], [2, "시즌 2"]])("시즌 %i 기록 → %s, 회차와 진행 표시", (season_number, label) => {
+    edit(trackingRecord({ scope: workScope({ kind: "season", season_number, playthrough: 2, parent_id: 1 }) }), tvSeries);
+    expect(screen.getByLabelText("시즌")).toHaveValue(label);
+    expect(screen.getByLabelText("회차")).toHaveValue(2);
+    expect(screen.getByLabelText("현재 진행량")).not.toHaveAttribute("readonly");
   });
 });
 

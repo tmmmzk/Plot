@@ -10,7 +10,7 @@ from plot.test_client import CatalogClient as Client
 
 from .models import EpisodeWatch, MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from .stats import activity_counts_by_day
-from .test_support import MediaApiTestCase
+from .test_support import MediaApiTestCase, tv_season
 from .tracking import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 
@@ -124,7 +124,7 @@ class TimelineApiTests(MediaApiTestCase):
         self.entry.finished_on = self.day - timedelta(days=1)
         self.entry.save(update_fields=["status", "finished_on"])
 
-        self.other_season = TrackingEntry.objects.create(user=self.other_user, media=self.tv, season_number=2)
+        self.other_season = tv_season(self.other_user, self.tv, 2)
         EpisodeWatch.objects.create(entry=self.other_season, episode_number=1, watched_at=watched_at)
 
         response = self.client.get("/api/media/timeline")
@@ -222,14 +222,14 @@ class ActivityHeatmapApiTests(MediaApiTestCase):
     def test_a_users_own_activity_is_counted_by_local_day(self):
         today = timezone.localdate()
 
-        def create_event_on(target_date, *, entry=self.entry, source="patch"):
-            event = TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload={"source": source})
+        def create_event_on(target_date, *, entry=self.entry, source="patch", origin="user"):
+            event = TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload={"source": source}, origin=origin)
             TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=at_local_hour(target_date, 12))
 
         create_event_on(today)
         create_event_on(today)
         create_event_on(today - timedelta(days=1))
-        create_event_on(today, source="metadata_sync")
+        create_event_on(today, source="metadata_sync", origin="provider")
         create_event_on(today - timedelta(days=371))
         create_event_on(today, entry=TrackingEntry.objects.create(user=self.other_user, media=self.media, progress=1))
 

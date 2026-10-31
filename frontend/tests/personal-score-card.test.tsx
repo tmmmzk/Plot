@@ -12,7 +12,7 @@ vi.mock("../src/api/library", () => ({ updateTracking: vi.fn() }));
 // The latest record of a film watched once and scored 7.
 const watched: TrackingRecord = {
   id: 4, status: "completed", score: 7, last_score: 7, notes: "", created_at: "", updated_at: "",
-  scope: { kind: "work", playthrough: 1, season_number: null, parent_id: null, season: null, summary: null },
+  scope: { kind: "work", playthrough: 1, season_number: null, parent_id: null, season: null, counts_seasons: false },
   progress: { value: 1, total: 1, unit: "item" }, dates: { started: null, finished: null }
 };
 const change: TrackingChange = { media_id: 2, entry_id: 4, trackings: [], library: [], synced_season_count: 0 };

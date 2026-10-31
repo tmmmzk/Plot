@@ -171,20 +171,15 @@ class SeasonInfoOut(Schema):
     poster_url: str
 
 
-class RecordSummaryOut(Schema):
-    # The season record a TV series record shows.
-    entry_id: int
-    season_number: int
-    playthrough: int
-
-
 class TrackingScopeOut(Schema):
-    kind: Literal["work", "season", "season_summary"]
+    # A season, a TV series grouping regular seasons, or a work. A series without any stands for itself like a work.
+    kind: Literal["work", "season", "season_group"]
     playthrough: int
     season_number: int | None
     parent_id: int | None
     season: SeasonInfoOut | None
-    summary: RecordSummaryOut | None
+    # A TV series whose progress and total come from its seasons and the provider, so neither can be edited on it.
+    counts_seasons: bool
 
 
 class RecordProgressOut(Schema):
@@ -231,7 +226,8 @@ class LibraryItemOut(ItemSummaryOut):
     classification: LibraryClassificationOut
     release_status: ReleaseCode | None
     duration_minutes: int | None
-    # The work's next episode, given while one of its series records is planned or in progress.
+    # The work's next episode, on the one record that shows it while that is planned or in progress: the episode's
+    # season, or the last regular season when that season has no record.
     next_release: NextReleaseOut | None
 
 

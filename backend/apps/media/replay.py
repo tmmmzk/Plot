@@ -249,16 +249,30 @@ def _replay_highlights(year: ReplayYear, made: dict[int, Made], scores: dict[int
         days = (row["finished_on"] - max(added, exact_date(row["release"]) or added)).days
         if days >= 30 and (waited is None or days > waited["days"]):
             waited = {"media_id": row["media_id"], "days": days}
-    # When the work was first finished, before the year, by an earlier playthrough.
+    # A TV season counts its own playthroughs, so a work is watched again only when one of its regular seasons is:
+    # watching a new season is not, and specials stay out as they stay out of the work's progress. Each rewatch is
+    # set beside the same season (or the work, without seasons) first finished before the year.
+    season = Coalesce("season_number", Value(-1))
     first_seen = (
         TrackingEntry.objects.filter(user=year.user, media_id=OuterRef("media_id"), finished_on__lt=year.start)
+        .annotate(season=season).filter(season=OuterRef("season"))
         .order_by("finished_on").values("finished_on")[:1]
     )
-    # A work once, by its highest playthrough finished in the year; its seasons are its own records. Highest scored first,
-    # as the works one went back to are best told by the one liked most.
+    rewatches = (
+        finished.filter(playthrough__gt=1).exclude(season_number=0).annotate(season=season)
+        .values("media_id", "season").annotate(playthrough=Max("playthrough"), last=Max("finished_on"))
+        .annotate(first_seen=Subquery(first_seen)).order_by()
+    )
+    # A work once, by its highest playthrough finished in the year and the earliest its rewatched seasons were first
+    # seen. Highest scored first, as the works one went back to are best told by the one liked most.
+    by_work: dict[int, dict[str, Any]] = {}
+    for row in rewatches:
+        work = by_work.setdefault(row["media_id"], {"media_id": row["media_id"], "playthrough": 0, "last": row["last"], "first_seen": None})
+        work["playthrough"] = max(work["playthrough"], row["playthrough"])
+        work["last"] = max(work["last"], row["last"])
+        work["first_seen"] = min((day for day in (work["first_seen"], row["first_seen"]) if day), default=None)
     rewatched = sorted(
-        finished.filter(playthrough__gt=1).values("media_id").annotate(playthrough=Max("playthrough"), last=Max("finished_on"))
-        .annotate(first_seen=Subquery(first_seen)).order_by(),
+        by_work.values(),
         key=lambda row: (row["media_id"] not in scores, -scores.get(row["media_id"], 0), row["last"], row["media_id"]),
     )
     reunion = min((row for row in rewatched if row["first_seen"]), key=lambda row: row["first_seen"].year, default=None)

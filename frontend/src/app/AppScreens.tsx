@@ -66,7 +66,7 @@ export function AppScreens({
       )}
       {screen.kind === "home" && (
         <HomeScreen
-          library={model.library}
+          library={model.cards}
           loading={libraryLoading}
           preferences={preferences}
           onOpenCatalog={onOpenCatalog}
@@ -84,7 +84,7 @@ export function AppScreens({
       )}
       {screen.kind === "category" && (
         <CategoryScreen
-          library={model.parentEntries}
+          library={model.cardEntries}
           loading={libraryLoading}
           mediaType={screen.mediaType}
           preferences={preferences}

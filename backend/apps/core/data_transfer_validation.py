@@ -16,7 +16,7 @@ from apps.media.details import migrate_details
 from apps.media.credits import migrate_credits
 from apps.media.titles import migrate_titles
 from apps.media.publication import migrate_publication
-from apps.media.models import TrackingEntry
+from apps.media.models import TrackingEntry, TrackingEvent
 from apps.media.smart_lists import SmartListRuleError, validate_rules
 from apps.media.tracking_state import (
     normalize_notes,
@@ -29,7 +29,11 @@ from apps.media.tracking_state import (
 )
 
 DATA_EXPORT_FORMAT = "plot-data-export"
-DATA_EXPORT_VERSION = 2
+DATA_EXPORT_VERSION = 3
+# Each version means one thing to every importer that reads it, so a change in what a field says takes a new one,
+# which older importers refuse. 3 has each activity event say who made it (`origin`), where 1 and 2 told it by a
+# `season_` prefix on a TV series record's sources.
+SUPPORTED_BACKUP_VERSIONS = {1, 2, DATA_EXPORT_VERSION}
 MAX_MEDIA_ITEMS = 50_000
 MAX_TRACKING_ENTRIES = 100_000
 MAX_CHILD_RECORDS = 250_000
@@ -166,8 +170,9 @@ def backup_tracking_key(item: dict[str, Any]) -> tuple[int | None, int]:
     return season_number, playthrough
 
 
-def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
-    """Tracking fields of a backup record, held to the rules the app applies when saving.
+def backup_tracking_values(item: dict[str, Any], *, counts_its_own_total: bool = True) -> dict[str, Any]:
+    """Tracking fields of a backup record, held to the rules the app applies when saving; a TV series record
+    (`counts_its_own_total` false) may be finished short of its total.
 
     Values the app rejects (score range, date order, total, notes length) are rejected; values it
     quietly adjusts (completed progress, progress beyond the total, score precision, a date marked
@@ -183,7 +188,7 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
     # Kept only as data: nothing reads it any more, so any count the database holds restores.
     repeats = backup_integer(item.get("repeats", 1), "반복 횟수", minimum=0)
     progress = backup_decimal(item.get("progress", 0), "진행도")
-    if status == TrackingEntry.Status.COMPLETED and total is not None:
+    if status == TrackingEntry.Status.COMPLETED and total is not None and counts_its_own_total:
         # Same as apply_status_invariants: a completed record has covered its whole total.
         progress = Decimal(total)
     started_on_unknown = backup_boolean(item.get("started_on_unknown", False), "시작 날짜 상태")
@@ -213,8 +218,9 @@ def _plain(value: Any) -> bool:
     return value is None or isinstance(value, (str, int, bool)) or (isinstance(value, float) and math.isfinite(value))
 
 
-def backup_event(event: Any) -> tuple[str, dict[str, Any]]:
-    """A backup activity event's kind and payload as they can be stored and read.
+def backup_event(event: Any, version: int) -> tuple[str, dict[str, Any], str | None]:
+    """A backup activity event's kind, payload and who made it, as they can be stored and read; who made it is none
+    in a backup of version 1 or 2, from before events kept it.
 
     A change's values are plain ones, as responses give them; a progress change's are what
     `progress_change_value` makes of them, as activity queries compare them. Everything else is kept as it is.
@@ -226,7 +232,10 @@ def backup_event(event: Any) -> tuple[str, dict[str, Any]]:
         raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
     if kind == "progress_changed":
         payload.update({key: progress_change_value(payload[key]) for key in ("from", "to") if key in payload})
-    return kind, payload
+    origin = event.get("origin")
+    if (origin is not None or version >= 3) and origin not in TrackingEvent.Origin.values:
+        raise HttpError(400, "활동 기록의 출처가 올바르지 않습니다")
+    return kind, payload, origin
 
 
 def validate_backup_document(payload: Any) -> BackupDocument:
@@ -237,7 +246,7 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         root.get("format") != CURRENT_BACKUP_FORMAT.name
         or isinstance(version, bool)
         or type(version) is not int
-        or version not in {1, CURRENT_BACKUP_FORMAT.version}
+        or version not in SUPPORTED_BACKUP_VERSIONS
     ):
         raise HttpError(400, "지원하지 않는 백업 파일입니다")
 
@@ -299,7 +308,7 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             backup_datetime(watch.get("created_at"), "시청 기록 생성 시각")
             backup_datetime(watch.get("updated_at"), "시청 기록 수정 시각")
         for raw_event in events:
-            backup_event(raw_event)
+            backup_event(raw_event, version)
             backup_datetime(raw_event.get("occurred_at"), "활동 시각")
 
     for raw_list in media_lists:

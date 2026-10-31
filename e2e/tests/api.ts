@@ -139,12 +139,15 @@ export class PlotApi {
       headers: { "X-CSRFToken": await csrfToken(this.request) }
     });
     expect(response.status(), await response.text()).toBe(200);
-    return this.entry(title);
+    return this.entry(title, { season });
   }
 
-  /** Deletes the work's playthroughs a test added (a TV one takes its season along), keeping the seeded ones. */
+  /** Deletes the work's records a test added, a TV season's before its series', keeping the seeded ones: the first
+   * playthroughs and, for TV, season 1. */
   async keepPlaythroughs(title: string, count: number) {
-    const added = (await this.entries(title)).filter((item) => item.scope.season_number === null && item.scope.playthrough > count);
+    const added = (await this.entries(title))
+      .filter((item) => item.scope.playthrough > count || (item.scope.season_number ?? 1) !== 1)
+      .sort((a, b) => Number(a.scope.season_number === null) - Number(b.scope.season_number === null));
     for (const entry of added) {
       const response = await this.request.delete(`/api/media/trackings/${entry.id}`, {
         headers: { "X-CSRFToken": await csrfToken(this.request) }
