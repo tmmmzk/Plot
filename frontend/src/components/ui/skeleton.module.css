@@ -24,6 +24,11 @@
       global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards,
       shimmer 1.45s ease-in-out infinite;
   }
+
+  :where(.line) {
+    height: 1em;
+    margin-block: calc((1lh - 1em) / 2);
+  }
 }
 
 @keyframes shimmer {
