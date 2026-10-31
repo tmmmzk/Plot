@@ -13,10 +13,8 @@ export function findCatalogEntry(work: Pick<ItemSummary, "source" | "media_type"
       && row.item.media_type === work.media_type
   );
 }
-// The next episode a record shows while it waits for it, planned or in progress. A cached row can still name one
-// that is already out.
-export function getNextRelease(row: LibraryRecord) {
-  const nextRelease = row.status === "in_progress" || row.status === "planned" ? row.item.next_release : null;
+// The next episode a record waits for. A cached row can still name one that is already out.
+export function getNextRelease({ item: { next_release: nextRelease } }: LibraryRecord) {
   return nextRelease && isNextReleaseAhead(nextRelease) ? nextRelease : null;
 }
 export function getMediaCounts(library: LibraryRecord[]) {

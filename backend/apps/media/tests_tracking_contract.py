@@ -124,7 +124,7 @@ class TrackingContractTests(TestCase):
         trackings = {item["id"]: item for item in self.client.get(f"/api/media/items/{media.id}/trackings").json()}
         # A library row and the records request give a record's scope the same way.
         self.assertEqual(trackings[parent.id]["scope"], {
-            "kind": "season_summary", "playthrough": 1, "season_number": None, "parent_id": None, "season": None, "counts_seasons": True,
+            "kind": "season_group", "playthrough": 1, "season_number": None, "parent_id": None, "season": None, "counts_seasons": True,
         })
         self.assertEqual(summary[parent.id]["scope"], trackings[parent.id]["scope"])
         self.assertEqual(trackings[season.id]["scope"]["parent_id"], parent.id)

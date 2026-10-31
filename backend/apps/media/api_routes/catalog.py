@@ -21,7 +21,7 @@ from apps.media.api_schemas import (
     PersonDetailOut,
     SearchResponseOut,
 )
-from apps.media.image_sources import ImageCacheError, public_image_payload, public_image_url
+from apps.media.image_sources import ImageCacheError, public_image_payload
 from apps.media.image_storage import remote_artwork_point_color
 from apps.media.models import MediaItem
 from apps.media.publication import ingest_publication

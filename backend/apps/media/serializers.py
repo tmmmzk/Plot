@@ -270,14 +270,12 @@ def _record_progress(entry: TrackingEntry) -> dict[str, Any]:
 
 def tracking_record_payload(
     entry: TrackingEntry,
-    grouping: set[int] | None = None,
-    last_scores: dict[tuple[int, int | None], float] | None = None,
+    grouping: set[int],
+    last_scores: dict[tuple[int, int | None], float],
     *,
     notes: bool = True,
 ) -> dict[str, Any]:
     """One record; the library list reads records without their notes and leaves them out."""
-    if last_scores is None:
-        last_scores = last_score_map([entry])
     media = entry.media
     record = {
         "id": entry.id,
@@ -348,16 +346,15 @@ def item_change_payload(entry: TrackingEntry, artwork=ARTWORK_UNSET) -> dict[str
 
 def library_record_payload(
     entry: TrackingEntry,
-    source_metadata: dict[str, Any] | None = None,
-    artwork=ARTWORK_UNSET,
+    metadata: dict[str, Any],
+    artwork,
     *,
-    next_release: dict[str, Any] | None = None,
-    grouping: set[int] | None = None,
-    last_scores: dict[tuple[int, int | None], float] | None = None,
+    next_release: dict[str, Any] | None,
+    grouping: set[int],
+    last_scores: dict[tuple[int, int | None], float],
 ) -> dict[str, Any]:
     """A row of the library list: the record, without notes, and its work."""
     media = entry.media
-    metadata = source_metadata if source_metadata is not None else media_summary(media)
     summary = stored_item_summary(media, resolved_artwork(entry, metadata, entry_artwork(entry, artwork))[0])
     return {
         **tracking_record_payload(entry, grouping, last_scores, notes=False),

@@ -108,7 +108,7 @@ describe("기록 수정", () => {
   test("시즌을 세는 시리즈 → 시즌/회차 없이 진행은 읽기 전용", async () => {
     const series = trackingRecord({
       progress: { value: 12, total: 36, unit: "episode" },
-      scope: workScope({ kind: "season_summary", counts_seasons: true })
+      scope: workScope({ kind: "season_group", counts_seasons: true })
     });
     edit(series, tvSeries);
     expect(screen.queryByLabelText("회차")).toBeNull();

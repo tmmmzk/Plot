@@ -108,7 +108,7 @@ test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한
 test("TV 시리즈 기록 카드 → 상태만, 시즌과 회차 없음", () => {
   const parent = trackingRecord({
     status: "in_progress", progress: { value: 2, total: 4, unit: "episode" },
-    scope: workScope({ kind: "season_summary", counts_seasons: true })
+    scope: workScope({ kind: "season_group", counts_seasons: true })
   });
   render(
     <LibraryRecordsSection
