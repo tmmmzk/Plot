@@ -12,7 +12,7 @@ import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterPresentation, PosterSummary } from "../../components/poster/PosterLayout";
 import { SearchResultAction } from "../../components/search/SearchLayout";
-import { ActionButton, ButtonRow, IconButton, LoadingSpinner, Notice, PosterShelfSkeleton, SegmentedControl, TextInput } from "../../components/ui";
+import { ActionButton, ButtonRow, IconButton, Notice, PosterShelfSkeleton, SegmentedControl, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
@@ -29,7 +29,6 @@ export function AddListItemsDialog({
   current,
   error,
   library,
-  loadingLibrary,
   onAddCatalog,
   onAddLibrary,
   onClose,
@@ -39,7 +38,6 @@ export function AddListItemsDialog({
   current: MediaListItem[];
   error?: string;
   library: LibraryRecord[];
-  loadingLibrary: boolean;
   onAddCatalog: (result: SearchResult) => Promise<void>;
   onAddLibrary: (mediaId: number) => Promise<void>;
   onClose: () => void;
@@ -75,21 +73,19 @@ export function AddListItemsDialog({
       {source === "library" ? (
         <div className={styles.pickerBody}>
           <TextInput aria-label="라이브러리 작품 검색" placeholder="제목 검색" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />
-          {loadingLibrary ? <div className={cx(styles.pickerScroll, styles.pickerLoading)}><LoadingSpinner label="라이브러리를 불러오는 중입니다" /></div> : <>
-            {!filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
-            <PosterGridFrame className={styles.pickerScroll}>
-              {filteredLibrary.map(({ item }) => <MediaPickerItem
-                added={currentMediaIds.has(item.id)}
-                key={item.id}
-                meta={[item.release_year, getMediaTypeLabel(item.classification.effective)].filter(Boolean).join(" · ")}
-                pending={pendingKey === `media:${item.id}`}
-                disabled={!!pendingKey}
-                posterUrl={item.images.poster.url}
-                title={item.title}
-                onAdd={() => onAddLibrary(item.id)}
-              />)}
-            </PosterGridFrame>
-          </>}
+          {!filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
+          <PosterGridFrame className={styles.pickerScroll}>
+            {filteredLibrary.map(({ item }) => <MediaPickerItem
+              added={currentMediaIds.has(item.id)}
+              key={item.id}
+              meta={[item.release_year, getMediaTypeLabel(item.classification.effective)].filter(Boolean).join(" · ")}
+              pending={pendingKey === `media:${item.id}`}
+              disabled={!!pendingKey}
+              posterUrl={item.images.poster.url}
+              title={item.title}
+              onAdd={() => onAddLibrary(item.id)}
+            />)}
+          </PosterGridFrame>
         </div>
       ) : (
         <div className={styles.pickerBody}>

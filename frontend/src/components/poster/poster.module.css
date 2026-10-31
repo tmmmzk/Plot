@@ -403,27 +403,13 @@
     margin-left: 0;
   }
 
-  /* Loading placeholders keep a card's shape: artwork, status row, title, meta line, and action. */
+  /* Loading placeholders keep a card's shape: artwork, title, meta line, and action. */
   .skeletonCard {
     justify-items: center;
   }
 
   .skeletonArtwork {
     cursor: default;
-  }
-
-  .skeletonStatusIcon {
-    flex: 0 0 27px;
-    width: 27px;
-    height: 27px;
-    border-radius: var(--radius-circle);
-  }
-
-  .skeletonDate {
-    width: 66px;
-    height: 27px;
-    margin-left: auto;
-    border-radius: var(--radius-pill);
   }
 
   .skeletonTitle {
@@ -464,17 +450,6 @@
 
   .compact .skeletonMeta {
     height: 10px;
-  }
-
-  .skeletonQuickMeta .skeletonMeta {
-    justify-self: center;
-    width: 72%;
-  }
-
-  .skeletonQuickButton {
-    width: 24px;
-    height: 24px;
-    border-radius: var(--radius-circle);
   }
 
   .skeletonAction {

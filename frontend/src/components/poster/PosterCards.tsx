@@ -21,7 +21,7 @@ import { getMediaTypeLabel, getStatusIcon, getStatusLabel, seasonNumberLabel } f
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, Tooltip } from "../ui";
+import { LoadingSpinner, Notice, OverflowText, Tooltip } from "../ui";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { cx } from "../../lib/cx";
 import posterStyles from "./poster.module.css";
@@ -30,7 +30,6 @@ export const PosterShelf = forwardRef<HTMLElement, {
   className?: string;
   title: string;
   items: LibraryRecord[];
-  loading: boolean;
   emptyLabel: string;
   layout?: "grid" | "rail";
   onOpenDetail: (entryId: number) => void;
@@ -47,7 +46,6 @@ export const PosterShelf = forwardRef<HTMLElement, {
   className,
   title,
   items,
-  loading,
   emptyLabel,
   layout = "rail",
   onOpenDetail,
@@ -60,19 +58,6 @@ export const PosterShelf = forwardRef<HTMLElement, {
   trackingNumbers,
   showPlaythrough = false
 }, ref) {
-  if (loading) {
-    return (
-      <PosterShelfSkeleton
-        className={className}
-        count={layout === "grid" ? 10 : 7}
-        layout={layout}
-        quickProgress={quickProgress}
-        showStatusMetadata={showDateMetadata || showStatusIcon}
-        ref={ref}
-        title={title}
-      />
-    );
-  }
   const showStandaloneTitle = Boolean(title) && (!items.length || layout === "grid");
   return (
     <section className={cx(posterStyles.shelf, className)} ref={ref}>
