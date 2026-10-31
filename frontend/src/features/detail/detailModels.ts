@@ -18,13 +18,16 @@ export type DetailLoading = Partial<SeasonLoading> & {
 
 // What a work's page waits for from its details: where it opened from already gives the title and poster.
 export function workDetailLoading(work: Parameters<typeof expectedCreditKind>[0]): DetailLoading {
+  // Book providers give no backdrop, genres or original title, and game ones no original title, so holding
+  // their places would only move the page when the details arrive.
+  const book = work.media_type === "book";
   return {
     actions: true,
-    backdrop: true,
+    backdrop: !book,
     cast: expectedCreditKind(work) !== null,
     facts: true,
-    genres: true,
-    originalTitle: true,
+    genres: !book,
+    originalTitle: !book && work.media_type !== "game",
     score: true,
     synopsis: true
   };
