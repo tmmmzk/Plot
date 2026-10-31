@@ -3,11 +3,13 @@ import { useMemo } from "react";
 
 import { getDiscover } from "../../api/catalog";
 import { PosterShelfFrame } from "../../components/poster/PosterLayout";
+import { PosterHeadingSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
-import { ActionButton, Notice, PageHeading, PageScreen, SearchResultCardSkeleton, SegmentedControl, Select } from "../../components/ui";
-import { SkeletonBlock } from "../../components/ui/Skeleton";
+import { SearchResultCardSkeleton } from "../../components/search/SearchSkeleton";
+import { ActionButton, Notice, PageHeading, PageScreen, SegmentedControl, Select } from "../../components/ui";
+import { LoadingAnnouncement, SkeletonRegion } from "../../components/ui/Skeleton";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
@@ -62,7 +64,7 @@ export function DiscoverScreen({
         {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </Select>
 
-      {discoverQuery.isLoading && <DiscoverSkeleton />}
+      {discoverQuery.isLoading && <DiscoverSkeleton mediaType={mediaType} />}
       {discoverQuery.error && (
         <Notice state="error">
           {discoverQuery.error.message}
@@ -142,23 +144,26 @@ function uniqueItems(items: SearchResult[]) {
   });
 }
 
-function DiscoverSkeleton() {
+function DiscoverSkeleton({ mediaType }: { mediaType: MediaType }) {
+  // A rail is as tall as its longest title, and film and TV titles rarely take a second line.
+  const titleLines = mediaType === "movie" || mediaType === "tv" ? 1 : 2;
   return (
-    <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className={discoverStyles.sections}>
+    <SkeletonRegion className={discoverStyles.sections}>
+      <LoadingAnnouncement>둘러보기 작품을 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: 3 }, (_, sectionIndex) => (
         <PosterShelfFrame key={sectionIndex}>
           <DragScrollRailSkeleton
-            heading={<SkeletonBlock className={discoverStyles.skeletonHeading} />}
+            heading={<PosterHeadingSkeleton />}
             locked
             reserveControlSpace
             variant="poster"
           >
             {Array.from({ length: 7 }, (_, itemIndex) => (
-              <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
+              <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={titleLines} />
             ))}
           </DragScrollRailSkeleton>
         </PosterShelfFrame>
       ))}
-    </div>
+    </SkeletonRegion>
   );
 }
