@@ -1,4 +1,4 @@
-import { PosterShelfSkeleton } from "../../components/ui";
+import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
 import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
@@ -103,5 +103,5 @@ export function AuthPostersSkeleton({ count = 12 }: { count?: number }) {
 }
 
 export function AuthPosterPickerSkeleton({ count = 12 }: { count?: number }) {
-  return <PosterShelfSkeleton compact count={count} gridClassName={settingsStyles.authPosterPickerGrid} />;
+  return <PosterGridSkeleton className={settingsStyles.authPosterPickerGrid} compact count={count} slotClassName={settingsStyles.authPosterPickerSlot} />;
 }

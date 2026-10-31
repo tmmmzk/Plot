@@ -22,12 +22,6 @@
   min-width: 0;
 }
 
-.skeletonHeading {
-  width: 150px;
-  height: 23px;
-  border-radius: 8px;
-}
-
 .rank {
   position: absolute;
   top: 9px;

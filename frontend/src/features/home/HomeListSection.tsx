@@ -4,8 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { getMediaList } from "../../api/lists";
 import { PosterShelfFrame } from "../../components/poster/PosterLayout";
+import { PosterCardSkeleton, PosterHeadingSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { Notice, PosterShelfSkeleton } from "../../components/ui";
+import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
+import { Notice } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ListHomeSection } from "../../types/preferences";
 import { ListPosterCard } from "../lists/ListViews";
@@ -22,7 +24,15 @@ export const HomeListSection = forwardRef<HTMLElement, ListItemOpeners & { class
     queryFn: ({ signal }) => getMediaList(section.list_id, signal)
   });
 
-  if (listQuery.isPending) return <PosterShelfSkeleton announce={false} className={className} count={7} layout="rail" ref={ref} />;
+  if (listQuery.isPending) {
+    return (
+      <PosterShelfFrame className={className} ref={ref}>
+        <DragScrollRailSkeleton heading={<PosterHeadingSkeleton />} locked reserveControlSpace variant="poster">
+          {Array.from({ length: 7 }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
+        </DragScrollRailSkeleton>
+      </PosterShelfFrame>
+    );
+  }
   // Deleted elsewhere: the preferences, refetched, no longer hold the section.
   if (listQuery.error instanceof ApiError && listQuery.error.status === 404) return null;
   if (listQuery.isError) {

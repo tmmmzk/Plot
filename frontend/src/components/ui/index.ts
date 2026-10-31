@@ -17,8 +17,6 @@ export { Reveal } from "./Reveal";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow } from "./SettingsSection";
 export { Slider } from "./Slider";
-export { PosterShelfSkeleton } from "../poster/PosterSkeleton";
-export { SearchResultCardSkeleton, SearchResultsSkeleton } from "../search/SearchSkeleton";
 export { Switch } from "./Switch";
 export { ToggleChipGroup } from "./ToggleChipGroup";
 export { TokenSelect, type TokenSelectOption } from "./TokenSelect";
