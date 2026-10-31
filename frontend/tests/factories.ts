@@ -27,9 +27,9 @@ export function libraryItem(overrides: Partial<LibraryItem> = {}): LibraryItem {
   };
 }
 
-export function libraryRecord({ item, ...overrides }: Partial<Omit<LibraryRecord, "item">> & { item?: Partial<LibraryItem> } = {}): LibraryRecord {
+export function libraryRecord({ item, progress_target = null, ...overrides }: Partial<Omit<LibraryRecord, "item">> & { item?: Partial<LibraryItem> } = {}): LibraryRecord {
   const { notes: _notes, ...record } = trackingRecord(overrides);
-  return { ...record, item: libraryItem(item) };
+  return { ...record, progress_target, item: libraryItem(item) };
 }
 
 // A search result as the catalog screen gets it, before its details load.
