@@ -79,13 +79,13 @@ function formatTime(value: string, preferences: UserPreferences) {
   }).format(date);
 }
 
-function eventDescriptor(event: ReleaseEvent, compact = false) {
+export function eventDescriptor(event: Pick<ReleaseEvent, "kind" | "label" | "season_number" | "episode_number">, compact = false) {
   if (event.kind === "release") return event.label || "공개";
   if (event.episode_number === null) return event.label || "에피소드";
   if (compact) {
-    return event.season_number === null
-      ? `EP ${event.episode_number}`
-      : `S${String(event.season_number).padStart(2, "0")}E${String(event.episode_number).padStart(2, "0")}`;
+    const episode = `E${String(event.episode_number).padStart(2, "0")}`;
+    if (event.season_number === null) return `EP ${event.episode_number}`;
+    return event.season_number === 0 ? `스페셜 ${episode}` : `S${String(event.season_number).padStart(2, "0")}${episode}`;
   }
   const season = event.season_number === null ? "" : `${seasonNumberLabel(event.season_number)} `;
   return `${season}에피소드 ${event.episode_number}`;
