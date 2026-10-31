@@ -1,5 +1,6 @@
 """Pure TV season and episode rules used by transactional tracking orchestration."""
 
+from collections.abc import Iterable
 from datetime import date
 from typing import Any
 
@@ -15,6 +16,27 @@ def season_groups(structure: dict[str, Any], *, specials: bool = False) -> list[
         group for group in structure.get("groups", [])
         if isinstance(group, dict) and (number := first_int(group.get("number"))) is not None and number >= first
     ]
+
+
+def open_season(seasons: Iterable[TrackingEntry], delta: int) -> TrackingEntry | None:
+    """Among a series' season records, the one its quick progress control moves: the latest playthrough of the regular
+    season being watched. Lowering needs one with progress to take back."""
+    latest: dict[int, TrackingEntry] = {}
+    for season in seasons:
+        current = latest.get(season.season_number)
+        if season.season_number >= 1 and (current is None or (season.playthrough, season.id) > (current.playthrough, current.id)):
+            latest[season.season_number] = season
+    candidates = [
+        latest[number]
+        for number in sorted(latest)
+        if latest[number].status not in {TrackingEntry.Status.COMPLETED, TrackingEntry.Status.DROPPED}
+        and (delta > 0 or latest[number].progress > 0)
+    ]
+    for status in (TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PAUSED, TrackingEntry.Status.PLANNED):
+        season = next((season for season in candidates if season.status == status), None)
+        if season is not None:
+            return season
+    return None
 
 
 def episode_progress_status(current: str, progress: int, total: int | None, *, resume: bool) -> str:

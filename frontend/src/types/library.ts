@@ -14,11 +14,9 @@ export type TrackingRecord = Schemas["TrackingRecordOut"];
 // The work a library row belongs to, with what the library screens sort and filter by.
 export type LibraryItem = Schemas["LibraryItemOut"];
 // One row of the library list: a record without its notes, and its work.
-export type LibraryRecord = Omit<TrackingRecord, "notes"> & { item: LibraryItem };
+export type LibraryRecord = Schemas["LibraryRecordOut"];
 // After a record changes, every record of that work and their library rows; the caller swaps both in.
-export type TrackingChange = Omit<Schemas["TrackingChangeOut"], "trackings" | "library"> & {
-  trackings: TrackingRecord[]; library: LibraryRecord[];
-};
+export type TrackingChange = Schemas["TrackingChangeOut"];
 export type ItemChange = { item: MediaItem; library: LibraryRecord[] };
 // A watch changes its season record, so it comes with the work's records and rows and the season's watches.
 export type EpisodeWatchChange = TrackingChange & Pick<Schemas["EpisodeWatchChangeOut"], "season_number" | "watches">;

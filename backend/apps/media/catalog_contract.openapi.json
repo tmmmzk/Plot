@@ -1723,6 +1723,16 @@
           "progress": {
             "$ref": "#/components/schemas/RecordProgressOut"
           },
+          "progress_target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgressTargetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scope": {
             "$ref": "#/components/schemas/TrackingScopeOut"
           },
@@ -1757,6 +1767,7 @@
           "dates",
           "created_at",
           "updated_at",
+          "progress_target",
           "item"
         ],
         "title": "LibraryRecordOut",
@@ -2730,6 +2741,33 @@
           "url"
         ],
         "title": "PosterOut",
+        "type": "object"
+      },
+      "ProgressTargetOut": {
+        "properties": {
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "integer"
+          },
+          "playthrough": {
+            "title": "Playthrough",
+            "type": "integer"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/RecordProgressOut"
+          },
+          "season_number": {
+            "title": "Season Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entry_id",
+          "season_number",
+          "playthrough",
+          "progress"
+        ],
+        "title": "ProgressTargetOut",
         "type": "object"
       },
       "Publication": {
@@ -6342,7 +6380,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-3,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1,ratings-5"
+    "version": "credits-3,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-1,classification-1,summary-1,watches-1,library-2,preview-1,activity-1,people-1,ratings-5"
   },
   "openapi": "3.1.0",
   "paths": {}

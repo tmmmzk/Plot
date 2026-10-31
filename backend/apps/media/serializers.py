@@ -19,7 +19,8 @@ from apps.media.models import (
 from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking_contract import (
-    activity_change, activity_record, classification_payload, season_scope_map, stored_item_summary, tracking_scope_payload,
+    activity_change, activity_record, classification_payload, progress_target_map, season_scope_map, stored_item_summary,
+    tracking_scope_payload,
 )
 from apps.media.tracking_events import activity_value
 from apps.media.tracking_state import first_int
@@ -247,6 +248,14 @@ def last_score_map(entries: list[TrackingEntry]) -> dict[tuple[int, int | None],
     return scores
 
 
+def _record_progress(entry: TrackingEntry) -> dict[str, Any]:
+    return {
+        "value": activity_value(entry.progress),
+        "total": entry.total,
+        "unit": PROGRESS_UNITS.get(entry.media.media_type, "item"),
+    }
+
+
 def tracking_record_payload(
     entry: TrackingEntry,
     seasons: dict[int, dict] | None = None,
@@ -281,11 +290,7 @@ def tracking_record_payload(
             ),
         },
         "status": entry.status,
-        "progress": {
-            "value": activity_value(entry.progress),
-            "total": entry.total,
-            "unit": PROGRESS_UNITS.get(media.media_type, "item"),
-        },
+        "progress": _record_progress(entry),
         "score": float(entry.score) if entry.score is not None else None,
         "last_score": last_scores.get((entry.media_id, entry.season_number)),
         "dates": {
@@ -342,6 +347,7 @@ def library_record_payload(
     next_release: dict[str, Any] | None = None,
     seasons: dict[int, dict] | None = None,
     last_scores: dict[tuple[int, int | None], float] | None = None,
+    progress_target: TrackingEntry | None = None,
 ) -> dict[str, Any]:
     """A row of the library list: the record, without notes, and its work."""
     media = entry.media
@@ -349,6 +355,16 @@ def library_record_payload(
     summary = stored_item_summary(media, resolved_artwork(entry, metadata, entry_artwork(entry, artwork))[0])
     return {
         **tracking_record_payload(entry, seasons, last_scores, notes=False),
+        "progress_target": (
+            {
+                "entry_id": progress_target.id,
+                "season_number": progress_target.season_number,
+                "playthrough": progress_target.playthrough,
+                "progress": _record_progress(progress_target),
+            }
+            if progress_target is not None
+            else None
+        ),
         "item": {
             **summary,
             "id": media.id,
@@ -378,6 +394,7 @@ def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     next_by_media = {entry.media_id: next_releases[entry.id] for entry in entries if entry.id in next_releases}
     seasons = season_scope_map(entries)
     last_scores = last_score_map(entries)
+    progress_targets = progress_target_map(entries)
     return [
         library_record_payload(
             entry,
@@ -386,6 +403,7 @@ def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
             next_release=next_by_media.get(entry.media_id),
             seasons=seasons,
             last_scores=last_scores,
+            progress_target=progress_targets.get(entry.id),
         )
         for entry in entries
     ]

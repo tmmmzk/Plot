@@ -4,6 +4,7 @@ from apps.providers.types import item_summary
 
 from .image_sources import season_image_url
 from .models import MediaItem, TrackingEntry
+from .tv_tracking import open_season
 
 
 def stored_item_summary(media: MediaItem, poster_url: str) -> dict:
@@ -51,10 +52,12 @@ def activity_record(entry: TrackingEntry) -> dict:
 
 
 def _latest_changed_seasons(seasons) -> dict[int, dict]:
-    """Each series record's summary season: the one changed last, which every response names alike. Only a season
-    is linked to a series record (`tracking_linked_record_is_season`)."""
+    """Each series record's summary season: the regular one changed last, which every response names alike; a special
+    speaks for no series. Only a season is linked to a series record (`tracking_linked_record_is_season`)."""
     latest: dict[int, TrackingEntry] = {}
     for season in seasons:
+        if season.season_number < 1:
+            continue
         current = latest.get(season.parent_entry_id)
         if current is None or (season.updated_at, season.id) > (current.updated_at, current.id):
             latest[season.parent_entry_id] = season
@@ -81,6 +84,21 @@ def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
 def season_scope_map(entries: list[TrackingEntry]) -> dict[int, dict]:
     """Use an already complete collection of a user's records without querying again."""
     return _latest_changed_seasons(entry for entry in entries if entry.parent_entry_id is not None)
+
+
+def progress_target_map(entries: list[TrackingEntry]) -> dict[int, TrackingEntry]:
+    """From an already complete collection of a user's records, the season each series record's quick control moves.
+    One with no open season has none here: its control goes by the series' progress, and starting the next season
+    is decided by the seasons the provider gives at that moment."""
+    seasons: dict[int, list[TrackingEntry]] = {}
+    for entry in entries:
+        if entry.parent_entry_id is not None:
+            seasons.setdefault(entry.parent_entry_id, []).append(entry)
+    targets = {}
+    for entry in entries:
+        if entry.counts_seasons and (season := open_season(seasons.get(entry.id, []), 1)) is not None:
+            targets[entry.id] = season
+    return targets
 
 
 def tracking_scope_payload(entry: TrackingEntry, seasons: dict[int, dict] | None = None) -> dict:
