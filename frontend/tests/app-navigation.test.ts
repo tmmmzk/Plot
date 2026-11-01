@@ -19,6 +19,11 @@ function row(id: number, { mediaId = id, kind = "movie", slug = `entry-${mediaId
   });
 }
 const ids = (rows: LibraryRecord[]) => rows.map((item) => item.id);
+/** A work that gave up `old` as its address to a work of another type. */
+function renamed(id: number, kind: LibraryItem["media_type"], old: string, slug: string) {
+  const record = row(id, { kind, slug });
+  return { ...record, item: { ...record.item, previous_slugs: [old] } };
+}
 
 describe("앱 라이브러리 모델", () => {
   const model = buildAppLibraryModel([
@@ -141,5 +146,39 @@ describe("주소 바꾸기", () => {
     test("짧은 주소 → 전체 주소로", () => {
       expect(appRedirect({ ...admin, pathname: "/catalog/tv/tmdb/7", screen: catalog })).toBe(catalog);
     });
+  });
+});
+
+describe("작품의 옛 주소", () => {
+  const book = row(1, { kind: "book", slug: "look-back" });
+  const anime = renamed(2, "anime", "look-back", "look-back-2024");
+  const series = renamed(3, "tv", "harbor", "harbor-2020");
+  const model = buildAppLibraryModel([book, anime, series]);
+  const redirectFrom = (screen: Screen) => appRedirect({
+    pathname: "/old", search: "", screen, setupCompleted: true, isStaff: false, libraryLoaded: true,
+    entriesById: model.entriesById, detailEntry: findDetailEntry(screen, model)
+  });
+
+  test.each<[string, Screen, number]>([
+    ["주소를 내준 작품", { kind: "detail", mediaType: "anime", slug: "look-back" }, 2],
+    ["주소를 유지한 다른 종류의 작품", { kind: "detail", mediaType: "book", slug: "look-back" }, 1],
+    ["새 주소", { kind: "detail", mediaType: "anime", slug: "look-back-2024" }, 2],
+    ["시즌", { kind: "season", season: "1", target: { kind: "library", slug: "harbor" } }, 3]
+  ])("%s → 그 작품", (_, screen, id) => {
+    expect(findDetailEntry(screen, model)?.id).toBe(id);
+  });
+
+  test("옛 주소로 연 상세 → 새 주소로 이동", () => {
+    expect(redirectFrom({ kind: "detail", mediaType: "anime", slug: "look-back" }))
+      .toEqual({ kind: "detail", mediaType: "anime", slug: "look-back-2024" });
+  });
+
+  test("옛 주소로 연 시즌 → 같은 시즌의 새 주소로 이동", () => {
+    expect(redirectFrom({ kind: "season", season: "1", target: { kind: "library", slug: "harbor" } }))
+      .toEqual({ kind: "season", season: "1", target: { kind: "library", slug: "harbor-2020" } });
+  });
+
+  test("지금 주소 → 이동 없음", () => {
+    expect(redirectFrom({ kind: "detail", mediaType: "book", slug: "look-back" })).toBeNull();
   });
 });

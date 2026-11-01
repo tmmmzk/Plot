@@ -231,6 +231,8 @@ class LibraryItemOut(ItemSummaryOut):
     """The work a library row belongs to, with what the library screens sort and filter by."""
     id: int
     slug: str
+    # Addresses a work gave up, which old links still use; none for almost every work.
+    previous_slugs: list[str]
     classification: LibraryClassificationOut
     release_status: ReleaseCode | None
     duration_minutes: int | None

@@ -20,7 +20,7 @@ export function trackingRecord(overrides: Partial<TrackingRecord> = {}): Trackin
 export function libraryItem(overrides: Partial<LibraryItem> = {}): LibraryItem {
   const kind = (overrides.media_type ?? "movie") as LibraryItem["classification"]["automatic"];
   return {
-    id: 1, slug: "work", title: "작품", original_title: null, media_type: kind, release_year: null, release_status: null,
+    id: 1, slug: "work", previous_slugs: [], title: "작품", original_title: null, media_type: kind, release_year: null, release_status: null,
     duration_minutes: null, next_release: null, images: { poster: { url: "" } },
     source: { provider: "tmdb", id: "1", url: "" }, classification: { automatic: kind, effective: kind, override: null },
     ...overrides

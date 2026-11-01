@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { updateTracking } from "../src/api/library";
 import { PersonalScoreCard } from "../src/features/detail/PersonalScoreCard";
 import type { TrackingChange, TrackingRecord } from "../src/types/library";
+import { findOpenPopover } from "./popover";
 
 vi.mock("../src/api/library", () => ({ updateTracking: vi.fn() }));
 
@@ -29,7 +30,8 @@ async function openCard(record: TrackingRecord = watched) {
   );
   const card = screen.getByRole("button", { name: /내 평점/ });
   await userEvent.click(card);
-  const stars = await screen.findByRole("slider", { name: "내 평점" });
+  await findOpenPopover("내 평점 매기기");
+  const stars = screen.getByRole("slider", { name: "내 평점" });
   // Ten stars across 200px: each half star is 10px wide.
   vi.spyOn(stars, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x: 0, width: 200, height: 24 }));
   return { card, stars };
@@ -46,7 +48,7 @@ async function openBesideButton() {
   );
   const card = screen.getByRole("button", { name: /내 평점/ });
   await userEvent.click(card);
-  await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "true"));
+  await findOpenPopover("내 평점 매기기");
   return { card, outside: screen.getByRole("button", { name: "기록 편집" }), pressedBehind };
 }
 

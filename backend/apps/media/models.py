@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from django.conf import settings
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models.functions import Length
 from django.db.models.lookups import LessThanOrEqual
 from django.utils import timezone
@@ -30,7 +30,7 @@ def next_media_slug(instance: "MediaItem") -> str:
     if instance.primary_provider and provider_id:
         suffixes.append(f"-{slugify(instance.primary_provider)}-{provider_id}")
 
-    existing = MediaItem.objects.filter(media_type=instance.media_type).exclude(pk=instance.pk)
+    existing = MediaItem.objects.exclude(pk=instance.pk)
     for suffix in suffixes:
         candidate = f"{base}{suffix}"[:280].strip("-")
         if candidate and not existing.filter(slug=candidate).exists():
@@ -43,6 +43,11 @@ def next_media_slug(instance: "MediaItem") -> str:
         if not existing.filter(slug=candidate).exists():
             return candidate
         index += 1
+
+
+def is_slug_collision(error: IntegrityError) -> bool:
+    """Whether a write failed because another work holds the address."""
+    return error.__cause__.diag.constraint_name == "unique_media_slug"
 
 
 class MediaItemQuerySet(models.QuerySet):
@@ -79,6 +84,9 @@ class MediaItem(models.Model):
     media_type = models.CharField(max_length=20, choices=MediaType.choices)
     title = models.CharField(max_length=255)
     slug = models.SlugField(max_length=280, allow_unicode=True)
+    # Addresses a work gave up because another work held them, oldest first. A link names the type along with the
+    # address, so it still opens this work, and a backup that holds one still finds it.
+    previous_slugs = models.JSONField(default=list, blank=True)
     original_title = models.CharField(max_length=255, blank=True)
     release_year = models.PositiveIntegerField(null=True, blank=True)
     poster_url = models.URLField(blank=True, max_length=2048)
@@ -120,8 +128,8 @@ class MediaItem(models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["media_type", "slug"],
-                name="unique_media_type_slug",
+                fields=["slug"],
+                name="unique_media_slug",
             ),
             models.UniqueConstraint(
                 fields=["primary_provider", "primary_provider_id", "media_type"],
@@ -165,7 +173,8 @@ class MediaItem(models.Model):
                 self.title = title
                 if update_fields is not None:
                     update_fields = kwargs["update_fields"] = list(dict.fromkeys([*update_fields, "title"]))
-        if not self.slug:
+        picks_slug = not self.slug
+        if picks_slug:
             self.slug = next_media_slug(self)
         if update_fields is not None and not self.DERIVED_FROM.intersection(update_fields):
             super().save(*args, **kwargs)
@@ -185,9 +194,17 @@ class MediaItem(models.Model):
         self.external_url = str((self.metadata if isinstance(self.metadata, dict) else {}).get("external_url") or "").strip()[:2048]
         if update_fields is not None:
             kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *SUMMARY_FIELDS, "external_url"]))
-        with transaction.atomic():
-            super().save(*args, **kwargs)
-            MediaFacet.replace({self.pk: facets})
+        while True:
+            try:
+                with transaction.atomic():
+                    super().save(*args, **kwargs)
+                    MediaFacet.replace({self.pk: facets})
+                break
+            except IntegrityError as error:
+                # Another work can take the address between this one picking it and being stored.
+                if not picks_slug or not is_slug_collision(error):
+                    raise
+                self.slug = next_media_slug(self)
         self._remember_titles()
 
 
