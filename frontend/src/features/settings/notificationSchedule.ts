@@ -49,7 +49,7 @@ export function sameSchedule(left: ScheduleDraft, right: ScheduleDraft) {
 export function latestNotificationMedia(library: LibraryRecord[] | undefined) {
   const byMedia = new Map<number, LibraryRecord>();
   for (const row of library ?? []) {
-    if (row.scope.season_number !== null || !notificationMediaTypes.includes(row.item.media_type as NotificationMediaType)) continue;
+    if (row.scope.season_number !== null || !notificationMediaTypes.includes(row.item.classification.effective)) continue;
     const current = byMedia.get(row.item.id);
     if (!current || row.scope.playthrough > current.scope.playthrough || (row.scope.playthrough === current.scope.playthrough && row.id > current.id)) byMedia.set(row.item.id, row);
   }
