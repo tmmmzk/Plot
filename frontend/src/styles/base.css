@@ -33,7 +33,6 @@
   --panel: #ffffff;
   --surface-subtle: #f1f2f4;
   --surface-muted: #efefed;
-  --skeleton-highlight: rgb(255 255 255 / 0.72);
   --media-placeholder: #ececea;
   --text: #171716;
   --text-inverse: #ffffff;
@@ -131,7 +130,6 @@
   --panel-soft: #353535;
   --surface-subtle: #282828;
   --surface-muted: #242424;
-  --skeleton-highlight: rgb(255 255 255 / 0.06);
   --media-placeholder: #353535;
   --text: #eeeeee;
   --muted: #a6a6a6;

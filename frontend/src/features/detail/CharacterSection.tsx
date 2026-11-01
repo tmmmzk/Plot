@@ -80,7 +80,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
 export function CharacterSectionSkeleton({ kind = "person" }: { kind?: CreditCard["kind"] }) {
   const { heading } = characterSectionLabels(kind);
   return <DetailSection className={detailStyles.charactersSection}>
-    <SkeletonRegion className={detailStyles.charactersSkeleton}>
+    <SkeletonRegion className={detailStyles.charactersSkeleton} sweep={false}>
       <DragScrollRailSkeleton className={characterStyles.rail} heading={<h2>{heading}</h2>} headingClassName={detailStyles.sectionHeading} locked>
         {Array.from({ length: 4 }, (_, index) => <CreditCardSkeleton key={index} />)}
       </DragScrollRailSkeleton>

@@ -147,7 +147,7 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
   return (
     <div className={structureStyles.block}>
       <div className={structureStyles.heading}><h2>판본</h2></div>
-      <div className={structureStyles.itemList}>
+      <SkeletonRegion className={structureStyles.itemList}>
         {Array.from({ length: rows }, (_, index) => (
           <article className={structureStyles.item} key={index}>
             <SkeletonBlock className={structureStyles.skeletonMedia} />
@@ -162,7 +162,7 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
             </div>
           </article>
         ))}
-      </div>
+      </SkeletonRegion>
     </div>
   );
 }
@@ -175,7 +175,7 @@ export function StructureSkeleton({
   seasonDetail?: boolean;
 }) {
   return (
-    <SkeletonRegion announce="작품 구성을 불러오는 중입니다" as="section" className={cx(structureStyles.section, mediaType === "book" && structureStyles.editions)}>
+    <SkeletonRegion announce="작품 구성을 불러오는 중입니다" as="section" className={cx(structureStyles.section, mediaType === "book" && structureStyles.editions)} sweep={false}>
       {mediaType === "tv" ? (
         seasonDetail ? (
           <>

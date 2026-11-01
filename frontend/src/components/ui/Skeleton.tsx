@@ -21,14 +21,16 @@ type SkeletonRegionProps = HTMLAttributes<HTMLElement> & {
   /** What is being loaded, said to screen readers from beside the region: inside it, busy would hold the words back. */
   announce?: string;
   as?: "div" | "dl" | "section" | "ul";
+  /** False for a region that also holds real content, such as a heading: the band would pass over it too. */
+  sweep?: boolean;
 };
 
 /** The element that holds a set of skeleton blocks; it is marked busy unless told otherwise. */
-export const SkeletonRegion = forwardRef<HTMLElement, SkeletonRegionProps>(function SkeletonRegion({ announce, as: Element = "div", className = "", ...props }, ref) {
+export const SkeletonRegion = forwardRef<HTMLElement, SkeletonRegionProps>(function SkeletonRegion({ announce, as: Element = "div", className = "", sweep = true, ...props }, ref) {
   return <>
     {announce && <LoadingAnnouncement>{announce}</LoadingAnnouncement>}
     {/* The tag varies, so the ref is typed for any of them. */}
-    <Element aria-busy="true" {...props} className={cx(styles.region, className)} ref={ref as never} />
+    <Element aria-busy="true" {...props} className={cx(styles.region, sweep && styles.sweep, className)} ref={ref as never} />
   </>;
 });
 

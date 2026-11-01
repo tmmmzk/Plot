@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faChevronLeft, faChevronRight, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
 import { getGenreLabel, getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions";
@@ -24,6 +24,36 @@ import { BackdropSkeleton, GenresSkeleton, HeroPosterSkeleton, OriginalTitleSkel
 import { ProviderScoreCard, type ProviderScoreWork } from "./ProviderScoreCard";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
+
+// The picture fades in over the skeleton once it has loaded, so the banner never stands empty in between. One
+// the browser already holds simply appears.
+function HeroBackdrop({ position, url }: { position: string; url: string }) {
+  const [stage, setStage] = useState<"waiting" | "fading" | "shown">("waiting");
+  const imageRef = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    if (imageRef.current?.complete && imageRef.current.naturalWidth) setStage("shown");
+  }, []);
+  // A fade can be skipped or cut short, as a theme change does, and then no event says it is over.
+  useEffect(() => {
+    if (stage !== "fading") return;
+    let current = true;
+    void Promise.allSettled(imageRef.current?.getAnimations().map((animation) => animation.finished) ?? [])
+      .then(() => { if (current) setStage("shown"); });
+    return () => { current = false; };
+  }, [stage]);
+  return <>
+    {stage !== "shown" && <BackdropSkeleton />}
+    {url && <img
+      alt=""
+      className={stage === "waiting" ? undefined : heroStyles.mediaImageShown}
+      onError={() => setStage("shown")}
+      onLoad={() => setStage((current) => current === "waiting" ? "fading" : current)}
+      ref={imageRef}
+      src={url}
+      style={{ objectPosition: position }}
+    />}
+  </>;
+}
 
 export function MediaHero({
   actions,
@@ -75,7 +105,7 @@ export function MediaHero({
     <header className={cx(heroStyles.hero, hasBackdrop ? heroStyles.hasBackdrop : heroStyles.noBackdrop)}>
       {hasBackdrop && (
         <div className={heroStyles.media} aria-hidden="true">
-          {backdrop.url ? <img alt="" src={backdrop.url} style={{ objectPosition: backdropPosition }} /> : <BackdropSkeleton />}
+          <HeroBackdrop key={backdrop.url} position={backdropPosition} url={backdrop.url} />
         </div>
       )}
       <div className={heroStyles.content}>
