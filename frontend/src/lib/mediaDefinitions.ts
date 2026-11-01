@@ -106,7 +106,7 @@ export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPR
 export function summaryToSearchResult(work: ItemSummary): SearchResult {
   const mediaType = work.media_type as MediaType;
   return {
-    title: work.title, original_title: work.original_title, media_type: mediaType, release_year: work.release_year, source: work.source,
+    title: work.title, original_title: work.original_title, media_type: mediaType, classification: work.classification, release_year: work.release_year, source: work.source,
     images: { poster: work.images.poster, backdrop: { url: "" } }, total: null, ...unloadedCatalogFacts(mediaType)
   };
 }

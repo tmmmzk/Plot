@@ -51,7 +51,15 @@ class ItemSummaryOut(Schema):
     images: SummaryImagesOut
 
 
+class CatalogClassificationOut(Schema):
+    """How a provider's work would be filed: its category and what in the provider's answer decided it."""
+    automatic: LibraryCategory
+    # provider_type, genres, goodsType ... or unknown when nothing in the answer could tell.
+    basis: str
+
+
 class CharacterAppearanceOut(ItemSummaryOut):
+    classification: CatalogClassificationOut
     participation_role: str | None
     character_name: str | None
 
@@ -320,13 +328,6 @@ class MediaListOut(MediaListSummaryOut):
     updated_at: datetime
 
 
-class CatalogClassificationOut(Schema):
-    """How a provider's work would be filed: its category and what in the provider's answer decided it."""
-    automatic: LibraryCategory
-    # provider_type, genres, goodsType ... or unknown when nothing in the answer could tell.
-    basis: str
-
-
 class SearchResultOut(ItemSummaryOut):
     classification: CatalogClassificationOut
     images: CatalogImagesOut
@@ -430,6 +431,7 @@ class StructureItemOut(Schema):
 
 
 class RelatedMediaOut(ItemSummaryOut):
+    classification: CatalogClassificationOut
     # An IGDB edition's name (Gold Edition), which its title also carries.
     version_title: str | None = None
     relation: RelationCode
