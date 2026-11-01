@@ -17,3 +17,17 @@ test("공유 목록 → 원래 종류 대신 지정한 카테고리 표시", asy
   expect(await screen.findByText("만화 · 2026")).toBeInTheDocument();
   expect(screen.queryByText(/도서/)).not.toBeInTheDocument();
 });
+
+test("공유 목록 → 검색 제외/리퍼러 차단 태그와 탭 제목을 두고 떠나면 제거", async () => {
+  document.title = "Plot";
+  vi.mocked(apiFetch).mockResolvedValue({ title: "주말에 볼 것", description: "", shared_by: "목록 주인", items: [] });
+  const view = render(<QueryClientProvider client={new QueryClient()}><SharedListScreen token="test-share" /></QueryClientProvider>);
+  expect(document.head.querySelector('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
+  expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow, noarchive");
+  await screen.findByText("아직 추가한 작품이 없습니다.");
+  expect(document.title).toBe("주말에 볼 것 - Plot");
+  view.unmount();
+  expect(document.head.querySelector('meta[name="referrer"]')).toBeNull();
+  expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+  expect(document.title).toBe("Plot");
+});

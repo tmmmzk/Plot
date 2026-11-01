@@ -1,7 +1,6 @@
 import { lazy, Suspense } from "react";
 
 import { workKey } from "../lib/mediaDefinitions";
-import { useDocumentTitle } from "../lib/useDocumentTitle";
 import type { AppLibraryModel } from "./libraryModel";
 import { detailScreenForItem, detailScreenForRecord, seasonScreenForItem, type Navigate, type Screen } from "./routing";
 import { screenTitle } from "./screenTitle";
@@ -9,7 +8,7 @@ import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";
 import type { UserPreferences } from "../types/preferences";
-import { LoadingState } from "../components/ui";
+import { DocumentTitle, LoadingState } from "../components/ui";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
 const DiscoverScreen = lazy(() => import("../features/discover/DiscoverScreen").then((module) => ({ default: module.DiscoverScreen })));
@@ -52,9 +51,9 @@ export function AppScreens({
   user
 }: AppScreensProps) {
   const seasonEntry = detailEntry ?? catalogEntry;
-  useDocumentTitle(screenTitle(screen, seasonEntry?.item));
   return (
     <Suspense fallback={<LoadingState label="화면을 불러오는 중입니다" screen />}>
+      <DocumentTitle title={screenTitle(screen, seasonEntry?.item)} />
       {screen.kind === "not-found" && (
         <NotFoundScreen
           posterItems={model.library}

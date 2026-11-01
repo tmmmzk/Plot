@@ -2,6 +2,7 @@ export { ActionButton, ActionLink, ButtonRow } from "./ActionButton";
 export { CopyableLinkField } from "./CopyableLinkField";
 export { CopyButton } from "./CopyButton";
 export { Description } from "./Description";
+export { DocumentTitle } from "./DocumentTitle";
 export { DetailSection } from "./DetailSection";
 export { FormField, FormFieldGroup, FormFieldLabel, Select, TextArea, TextInput } from "./FormField";
 export { IconButton } from "./IconButton";

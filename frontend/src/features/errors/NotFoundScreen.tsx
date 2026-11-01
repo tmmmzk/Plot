@@ -4,10 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 
 import { getAuthPosterManifest } from "../../api/admin";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { ActionButton } from "../../components/ui";
+import { ActionButton, DocumentTitle } from "../../components/ui";
 import { summaryToSearchResult, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
-import { useDocumentTitle } from "../../lib/useDocumentTitle";
 import type { LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import styles from "./NotFoundScreen.module.css";
@@ -100,10 +99,9 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
   )).slice(0, 8 - libraryPosters.length);
   const failPoster = (src: string) => setFailedSources((current) => current.includes(src) ? current : [...current, src]);
 
-  useDocumentTitle(isLibraryItem ? "작품을 찾을 수 없습니다" : "페이지를 찾을 수 없습니다");
-
   return (
     <section className={styles.screen} aria-labelledby="not-found-title">
+      <DocumentTitle title={isLibraryItem ? "작품을 찾을 수 없습니다" : "페이지를 찾을 수 없습니다"} />
       <div className={styles.content}>
         <div className={styles.visual}>
           <div className={styles.posterRing}>

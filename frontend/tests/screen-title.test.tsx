@@ -1,15 +1,15 @@
-import { renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import { render } from "@testing-library/react";
+import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Screen } from "../src/app/routing";
 import { screenTitle } from "../src/app/screenTitle";
-import { useDocumentTitle } from "../src/lib/useDocumentTitle";
+import { DocumentTitle } from "../src/components/ui";
 import type { SearchResult } from "../src/types/media";
 
 const result = { title: "별빛 항로" } as SearchResult;
 const work = { title: "달빛 항로" };
 
-afterEach(() => {
+beforeEach(() => {
   document.title = "Plot";
 });
 
@@ -47,14 +47,14 @@ describe("화면 제목", () => {
 
 describe("탭 제목", () => {
   test("제목 있음 → 사이트 이름을 붙이고 화면을 떠나면 원래대로", () => {
-    const view = renderHook(() => useDocumentTitle("캘린더"));
+    const view = render(<DocumentTitle title="캘린더" />);
     expect(document.title).toBe("캘린더 - Plot");
     view.unmount();
     expect(document.title).toBe("Plot");
   });
 
   test("제목 없음 → 사이트 이름 유지", () => {
-    renderHook(() => useDocumentTitle(undefined));
+    render(<DocumentTitle />);
     expect(document.title).toBe("Plot");
   });
 });
