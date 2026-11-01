@@ -5,11 +5,11 @@ import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { LoadingState } from "../components/ui";
 import { findCatalogEntry } from "../lib/librarySelectors";
-import { catalogCategory, mediaTypes } from "../lib/mediaDefinitions";
+import { catalogCategory } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
 import type { AppBootstrap } from "../types/bootstrap";
 import type { LibraryRecord } from "../types/library";
-import type { MediaType, SearchResult } from "../types/media";
+import type { SearchResult } from "../types/media";
 import { appRedirect, detailTarget, findDetailEntry } from "./appNavigation";
 import { AppScreens } from "./AppScreens";
 import { useScreenNavigation } from "./routing";
@@ -91,20 +91,16 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     );
   }
 
-  const detailMediaType = catalogResult ? catalogCategory(catalogResult) : detailEntry?.item.classification.effective ?? "";
-  const activeSearchMediaType = screen.kind === "category"
+  // The category of the work on screen, from what is known of the work and never from its address.
+  const workCategory = catalogResult ? catalogCategory(catalogResult) : detailEntry?.item.classification.effective ?? "";
+  const activeSearchMediaType = screen.kind === "category" || screen.kind === "search" || screen.kind === "discover"
     ? screen.mediaType
-    : screen.kind === "search"
-      ? screen.mediaType
-      : screen.kind === "discover"
-        ? screen.mediaType
-        : mediaTypes.some((type) => type.value === detailMediaType)
-          ? detailMediaType as MediaType
-          : "";
+    : workCategory;
 
   return (
     <AppLayout
       activeSearchMediaType={activeSearchMediaType}
+      workCategory={workCategory}
       backgroundFetchCount={backgroundFetchCount}
       counts={libraryModel.counts}
       onNavigate={navigate}

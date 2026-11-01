@@ -42,7 +42,7 @@ export const utilityNavigation: NavigationItem[] = [
 
 // Whether a menu item stands for the screen shown; a work stays under the category it is shown in, which its address
 // and the provider's kind of record do not decide, Replay under stats, and each tool under tools.
-export function isNavigationActive(target: Screen, screen: Screen, workCategory: MediaType | "" = "") {
+export function isNavigationActive(target: Screen, screen: Screen, workCategory: MediaType | "") {
   if (target.kind === "category") {
     if (screen.kind === "category") return screen.mediaType === target.mediaType;
     return ["catalog", "detail", "season"].includes(screen.kind) && workCategory === target.mediaType;
@@ -114,19 +114,19 @@ export function SidebarProfile({ avatar, topBar = false, username }: { avatar: s
 }
 
 export function DesktopSidebar({
-  activeMediaType,
   avatar,
   counts,
   onNavigate,
   screen,
-  username
+  username,
+  workCategory
 }: {
-  activeMediaType: MediaType | "";
   avatar: string;
   counts: Record<string, number>;
   onNavigate: Navigate;
   screen: Screen;
   username: string;
+  workCategory: MediaType | "";
 }) {
   return (
     <aside className={styles.sidebar} aria-label="Plot 탐색">
@@ -137,14 +137,14 @@ export function DesktopSidebar({
       <nav className={styles.nav} aria-label="라이브러리">
         <div className={styles.primaryNav}>
           {primaryNavigation.map((item) => (
-            <SidebarItem activeMediaType={activeMediaType} item={item} key={item.label} onNavigate={onNavigate} screen={screen}>
+            <SidebarItem item={item} key={item.label} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
               <span className={styles.label}><FontAwesomeIcon icon={item.icon} />{item.label}</span>
             </SidebarItem>
           ))}
         </div>
         <div className={styles.categoryNav}>
           {mediaTypes.map((type) => (
-            <SidebarItem activeMediaType={activeMediaType} item={{ target: { kind: "category", mediaType: type.value } }} key={type.value} onNavigate={onNavigate} screen={screen}>
+            <SidebarItem item={{ target: { kind: "category", mediaType: type.value } }} key={type.value} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
               <span className={styles.label}><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
               <span className={styles.count}>{counts[type.value] ?? 0}</span>
             </SidebarItem>
@@ -153,7 +153,7 @@ export function DesktopSidebar({
       </nav>
       <nav className={styles.utilityNav} aria-label="계정 및 설정">
         {utilityNavigation.map((item) => (
-          <SidebarItem activeMediaType={activeMediaType} item={item} key={item.label} label={item.label} onNavigate={onNavigate} screen={screen}>
+          <SidebarItem item={item} key={item.label} label={item.label} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
             <span className={styles.label}><FontAwesomeIcon icon={item.icon} /><span>{item.label}</span></span>
           </SidebarItem>
         ))}
@@ -164,8 +164,7 @@ export function DesktopSidebar({
 }
 
 // A sidebar button that marks, and tells screen readers, which screen is shown.
-function SidebarItem({ activeMediaType, children, className, item, label, onNavigate, screen }: {
-  activeMediaType: MediaType | "";
+function SidebarItem({ children, className, item, label, onNavigate, screen, workCategory }: {
   children: ReactNode;
   className?: string;
   item: { target: Screen };
@@ -173,8 +172,9 @@ function SidebarItem({ activeMediaType, children, className, item, label, onNavi
   label?: string;
   onNavigate: Navigate;
   screen: Screen;
+  workCategory: MediaType | "";
 }) {
-  const active = isNavigationActive(item.target, screen, activeMediaType);
+  const active = isNavigationActive(item.target, screen, workCategory);
   return (
     <button
       aria-current={active ? "page" : undefined}

@@ -18,6 +18,7 @@ type MobileChromeProps = {
   initialQuery: string;
   screen: Screen;
   username: string;
+  workCategory: MediaType | "";
   onNavigate: (screen: Screen) => void;
   onSearch: (query: string, mediaType: MediaType | "") => void;
 };
@@ -30,7 +31,8 @@ export function MobileChrome({
   onNavigate,
   onSearch,
   screen,
-  username
+  username,
+  workCategory
 }: MobileChromeProps) {
   const [navigationMounted, setNavigationMounted] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
@@ -307,7 +309,7 @@ export function MobileChrome({
             <nav aria-label="라이브러리 분류" className={styles.libraryNav}>
               <div className={styles.libraryPrimary}>
                 {primaryNavigation.map((item) => (
-                  <button aria-current={isNavigationActive(item.target, screen, activeMediaType) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
+                  <button aria-current={isNavigationActive(item.target, screen, workCategory) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
                     <FontAwesomeIcon icon={item.icon} />
                     <span>{item.label}</span>
                   </button>
@@ -316,7 +318,7 @@ export function MobileChrome({
               {mediaTypes.map((type) => (
                 <div className={styles.libraryGroup} key={type.value}>
                   <button
-                    aria-current={isNavigationActive({ kind: "category", mediaType: type.value }, screen, activeMediaType) ? "page" : undefined}
+                    aria-current={isNavigationActive({ kind: "category", mediaType: type.value }, screen, workCategory) ? "page" : undefined}
                     onClick={() => navigate({ kind: "category", mediaType: type.value })}
                     type="button"
                   >
@@ -329,7 +331,7 @@ export function MobileChrome({
             </nav>
             <nav aria-label="기타 화면" className={styles.utilityNav}>
               {utilityNavigation.map((item) => (
-                <button aria-current={isNavigationActive(item.target, screen, activeMediaType) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
+                <button aria-current={isNavigationActive(item.target, screen, workCategory) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
                   <FontAwesomeIcon icon={item.icon} />
                   <span>{item.label}</span>
                 </button>
