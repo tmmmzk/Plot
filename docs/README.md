@@ -27,6 +27,7 @@
 | [통계와 Replay](reference/stats.md) | 계산 위치와 API, 집계 원칙, 기록 값의 DB 제약, 세는 기준, Replay 집계·카드 기준·서버 판단, 연도 전환 성능 |
 | [TV 기록](reference/tv-records.md) | 기록 단위와 회차, 작품 상태, 진행 출처, 스페셜, 시즌 카드, 시즌 화면, 저장 계약, 백업 |
 | [리스트와 스마트 리스트](reference/lists.md) | 조건·결과·정렬·저장 규칙, 조건 편집 화면, 홈 리스트 섹션, 성능 기준 |
+| [저장 종류와 분류](reference/media-category.md) | `media_type`과 분류를 쓰는 곳, 분류 주소, 프론트 타입 |
 | [공급자 분류와 검색 계약](reference/provider-classification-implementation.md) | 작품 식별, 보관 분류, 공급자별 규칙, 검색 페이지네이션, 평점 출처 |
 | [출판 정보 계약](reference/catalog-publication.md) | 작품·선택 판본의 범위, 날짜·수량·언어·ISBN, 추가·갱신·백업·이행 규칙 |
 | [백그라운드 작업](reference/background-tasks.md) | worker 순서·시간 예산, 요약·facet 재계산, 상세 갱신·총량 보호, 일정·알림 재시도 |
