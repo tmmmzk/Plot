@@ -20,10 +20,10 @@
     animation: global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards;
   }
 
-  /* One band passes over a whole region, so its blocks move as one surface; a block outside any region
+  /* One band passes over a whole region, so its blocks move as one surface; a block outside any such region
      carries the band itself. A rail may run past the region to the screen edges, which `no-clip` lets it do. */
-  :where(.region:not(.region *)),
-  :where(.block:not(.region *)) {
+  :where(.sweep:not(.sweep *)),
+  :where(.block:not(.sweep *)) {
     mask-clip: no-clip;
     mask-image: linear-gradient(100deg, #000 38%, rgb(0 0 0 / 0.5) 50%, #000 62%);
     mask-size: 250% 100%;
