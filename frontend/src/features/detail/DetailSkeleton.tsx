@@ -111,8 +111,13 @@ function CompactPosterRailSkeleton({
   );
 }
 
+// About as many episodes as a season has, up to as many as a season page shows at once.
+export function episodeRowsFor(itemCount?: number | null) {
+  return Math.min(itemCount || 10, 24);
+}
+
 // The episode rows alone, for a season whose episodes are still on their way under a heading already shown.
-export function EpisodeRowsSkeleton({ rows = 4 }: { rows?: number }) {
+export function EpisodeRowsSkeleton({ rows = episodeRowsFor() }: { rows?: number }) {
   return (
     <SkeletonRegion className={structureStyles.episodeList}>
       {Array.from({ length: rows }, (_, index) => (
@@ -164,11 +169,9 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
 
 export function StructureSkeleton({
   mediaType,
-  rows = 4,
   seasonDetail = false
 }: {
   mediaType: string;
-  rows?: number;
   seasonDetail?: boolean;
 }) {
   return (
@@ -176,7 +179,7 @@ export function StructureSkeleton({
       {mediaType === "tv" ? (
         seasonDetail ? (
           <>
-            <StructureListSkeleton kind="episodes" rows={rows} />
+            <StructureListSkeleton kind="episodes" rows={episodeRowsFor()} />
             <CompactPosterRailSkeleton title="추천 및 연관 작품" />
           </>
         ) : (
@@ -186,7 +189,7 @@ export function StructureSkeleton({
           </>
         )
       ) : mediaType === "book" ? (
-        <StructureListSkeleton kind="editions" rows={rows} />
+        <StructureListSkeleton kind="editions" rows={4} />
       ) : (
         <CompactPosterRailSkeleton title="추천 및 연관 작품" />
       )}
