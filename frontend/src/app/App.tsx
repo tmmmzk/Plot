@@ -62,7 +62,8 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       detailEntry,
       catalogEntry
     });
-    if (redirect) navigate(redirect, true);
+    // The same screen under its right address, such as after the work's category changes, stays where it is.
+    if (redirect) navigate(redirect, true, { preserveScroll: redirect.kind === screen.kind });
   }, [catalogEntry, detailEntry, libraryModel.entriesById, libraryQuery.data, navigate, preferences.setup_completed, screen, user.is_staff]);
 
   useTheme(preferences.theme ?? "system");

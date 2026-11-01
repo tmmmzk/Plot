@@ -3,16 +3,26 @@ import type { AppLibraryModel } from "./libraryModel";
 import type { LibraryRecord } from "../types/library";
 import { isStaffSettingsTab } from "./settingsTabs";
 
-// A work by its address, or by the one it gave up to another type's work, which old links still name.
-function findByAddress(library: LibraryRecord[], mediaType: string, slug: string) {
-  const ofType = library.filter((row) => row.item.media_type === mediaType);
-  return ofType.find((row) => row.item.slug === slug) ?? ofType.find((row) => row.item.previous_slugs.includes(slug));
+// A work by its address, whose first part is the work's category, or its stored type on a link from before addresses
+// followed the category. Another type's work can hold an address a work gave up, so the first part settles who an
+// address means, and it only stops mattering when no work answers to it.
+function findByAddress(library: LibraryRecord[], category: string, slug: string) {
+  return library.find(({ item }) => item.slug === slug && (item.classification.effective === category || item.media_type === category))
+    ?? library.find(({ item }) => item.media_type === category && item.previous_slugs.includes(slug))
+    ?? library.find(({ item }) => item.slug === slug);
+}
+
+function isAtAddress(category: string | undefined, slug: string | undefined, item: LibraryRecord["item"]) {
+  return category === item.classification.effective && slug === item.slug;
 }
 
 export function findDetailEntry(screen: Screen, model: AppLibraryModel) {
-  if (screen.kind === "season") return screen.target.kind === "library" ? findByAddress(model.library, "tv", screen.target.slug) : undefined;
+  if (screen.kind === "season") {
+    const { target } = screen;
+    return target.kind === "library" ? findByAddress(model.library.filter(({ item }) => item.media_type === "tv"), target.category, target.slug) : undefined;
+  }
   if (screen.kind !== "detail") return undefined;
-  if (screen.mediaType && screen.slug) return findByAddress(model.library, screen.mediaType, screen.slug);
+  if (screen.category && screen.slug) return findByAddress(model.library, screen.category, screen.slug);
   return screen.entryId ? model.entriesById.get(screen.entryId) : undefined;
 }
 
@@ -58,9 +68,9 @@ export function appRedirect({
   if (screen.kind === "detail" && detailEntry && libraryLoaded) {
     const isCanonicalDetailPath = Boolean(screen.slug) && !pathname.startsWith("/library/");
     if (!isCanonicalDetailPath) return detailTarget(detailEntry.id, detailEntry, entriesById);
-    if (screen.slug !== detailEntry.item.slug) return detailScreenForItem(detailEntry.item);
+    if (!isAtAddress(screen.category, screen.slug, detailEntry.item)) return detailScreenForItem(detailEntry.item);
   }
-  if (screen.kind === "season" && screen.target.kind === "library" && detailEntry && screen.target.slug !== detailEntry.item.slug) {
+  if (screen.kind === "season" && screen.target.kind === "library" && detailEntry && !isAtAddress(screen.target.category, screen.target.slug, detailEntry.item)) {
     return seasonScreenForItem(detailEntry.item, screen.season);
   }
   if (screen.kind === "category" && pathname.startsWith("/library/")) return screen;

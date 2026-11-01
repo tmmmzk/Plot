@@ -17,9 +17,9 @@ export type Screen =
   | { kind: "not-found" }
   | { kind: "discover"; mediaType: MediaType }
   | { kind: "category"; mediaType: MediaType }
-  | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string }
+  | { kind: "detail"; entryId?: number; category?: MediaType; slug?: string }
   | { kind: "catalog"; result: SearchResult }
-  | { kind: "season"; season: string; target: { kind: "library"; slug: string } | { kind: "catalog"; result: SearchResult } }
+  | { kind: "season"; season: string; target: { kind: "library"; category: MediaType; slug: string } | { kind: "catalog"; result: SearchResult } }
   | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
   /** editRules is a one-off intent from in-app navigation and is not kept in the URL. */
   | { kind: "lists"; listId?: number; editRules?: boolean }
@@ -68,27 +68,25 @@ function legacyCatalogPath(result: SearchResult, season?: string) {
     : path;
 }
 
-export function seasonScreenForItem(
-  item: Pick<LibraryRecord["item"], "slug">,
-  season: string
-): Extract<Screen, { kind: "season" }> {
-  return { kind: "season", season, target: { kind: "library", slug: item.slug } };
+// What a link to a work needs: the category its address starts with, and its slug.
+type WorkAddress = Pick<LibraryRecord["item"], "classification" | "slug">;
+
+export function seasonScreenForItem(item: WorkAddress, season: string): Extract<Screen, { kind: "season" }> {
+  return { kind: "season", season, target: { kind: "library", category: item.classification.effective, slug: item.slug } };
 }
 
-// A work's detail screen is named by its type and slug; a record ID only reaches it through old links.
-export function detailScreenForItem(
-  item: Pick<LibraryRecord["item"], "media_type" | "slug">
-): Extract<Screen, { kind: "detail" }> {
+// A work's detail screen is named by its category and slug; a record ID only reaches it through old links.
+export function detailScreenForItem(item: WorkAddress): Extract<Screen, { kind: "detail" }> {
   return {
     kind: "detail",
-    mediaType: item.media_type as MediaType,
+    category: item.classification.effective,
     slug: item.slug
   };
 }
 
 // A season record opens the separate season page.
 export function detailScreenForRecord(
-  item: Pick<LibraryRecord["item"], "media_type" | "slug">,
+  item: WorkAddress & Pick<LibraryRecord["item"], "media_type">,
   seasonNumber: number | null
 ): Extract<Screen, { kind: "detail" | "season" }> {
   return item.media_type === "tv" && seasonNumber !== null
@@ -158,13 +156,14 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   if (parts[0] === "library" && parts.length <= 3) {
     const type = mediaType(parts[1]);
     const slug = decodeSegment(parts[2]);
-    if (type && slug) return { kind: "detail", mediaType: type, slug };
+    if (type && slug) return { kind: "detail", category: type, slug };
     if (type && parts.length === 2) return { kind: "category", mediaType: type };
   }
-  if (parts[0] === "tv" && parts.length === 4 && parts[2] === "season" && parts[1] && parts[3]) {
+  const seasonCategory = mediaType(parts[0]);
+  if (seasonCategory && parts.length === 4 && parts[2] === "season" && parts[1] && parts[3]) {
     const slug = decodeSegment(parts[1]);
     const season = decodeSegment(parts[3]);
-    if (slug && season) return { kind: "season", season, target: { kind: "library", slug } };
+    if (slug && season) return { kind: "season", season, target: { kind: "library", category: seasonCategory, slug } };
   }
   if (parts[0] === "search" && parts.length === 1) {
     const page = Number(url.searchParams.get("page"));
@@ -222,7 +221,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   const rootType = mediaType(parts[0]);
   if (rootType && parts.length <= 2) {
     const slug = decodeSegment(parts[1]);
-    if (slug) return { kind: "detail", mediaType: rootType, slug };
+    if (slug) return { kind: "detail", category: rootType, slug };
     if (parts.length === 1) return { kind: "category", mediaType: rootType };
   }
   if (parts[0] === "stats" && parts.length === 1) return { kind: "stats" };
@@ -254,8 +253,8 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "discover") return screen.mediaType === "movie" ? "/discover" : `/discover/${screen.mediaType}`;
   if (screen.kind === "category") return `/${screen.mediaType}`;
   if (screen.kind === "detail") {
-    if (screen.mediaType && screen.slug) {
-      return `/${screen.mediaType}/${encodeURIComponent(screen.slug)}`;
+    if (screen.category && screen.slug) {
+      return `/${screen.category}/${encodeURIComponent(screen.slug)}`;
     }
     return `/library/entry/${screen.entryId}`;
   }
@@ -281,7 +280,7 @@ export function screenPath(screen: Screen) {
   }
   if (screen.kind === "season") {
     return screen.target.kind === "library"
-      ? `/tv/${encodeURIComponent(screen.target.slug)}/season/${encodeURIComponent(screen.season)}`
+      ? `/${screen.target.category}/${encodeURIComponent(screen.target.slug)}/season/${encodeURIComponent(screen.season)}`
       : catalogPath(screen.target.result, screen.season);
   }
   return catalogPath(screen.result);

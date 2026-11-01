@@ -13,6 +13,7 @@ function visit(path: string) {
   window.history.replaceState(null, "", path);
   return screenFromLocation();
 }
+const libraryClassification = (category: MediaType) => ({ automatic: category, effective: category, override: null });
 const at = (path: string, state?: unknown) => screenFromUrl(new URL(path, "http://localhost"), state);
 const roundTrip = (screen: Screen) => visit(screenPath(screen));
 
@@ -40,11 +41,19 @@ describe("검색 주소", () => {
 
 describe("상세 주소", () => {
   test.each<MediaType>(["movie", "book", "tv"])("%s 작품 → 직접 들어와도 그 작품", (mediaType) => {
-    expect(roundTrip(detailScreenForItem({ media_type: mediaType, slug: "작품-42" }))).toEqual({ kind: "detail", mediaType, slug: "작품-42" });
+    expect(roundTrip(detailScreenForItem({ classification: libraryClassification(mediaType), slug: "작품-42" }))).toEqual({ kind: "detail", category: mediaType, slug: "작품-42" });
   });
 
   test.each(["0", "2"])("TV 시즌 %s → 직접 들어와도 그 시즌", (season) => {
-    expect(roundTrip(seasonScreenForItem({ slug: "작품-42" }, season))).toEqual({ kind: "season", season, target: { kind: "library", slug: "작품-42" } });
+    expect(roundTrip(seasonScreenForItem({ classification: libraryClassification("anime"), slug: "작품-42" }, season))).toEqual({ kind: "season", season, target: { kind: "library", category: "anime", slug: "작품-42" } });
+  });
+
+  test("분류를 따르는 시즌 주소", () => {
+    expect(screenPath(seasonScreenForItem({ classification: libraryClassification("anime"), slug: "edgerunners" }, "1"))).toBe("/anime/edgerunners/season/1");
+  });
+
+  test("옛 TV 시즌 주소 → 시즌 화면", () => {
+    expect(at("/tv/edgerunners/season/1")).toEqual({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "edgerunners" } });
   });
 
   test("옛 기록 주소 → 기록 번호", () => {

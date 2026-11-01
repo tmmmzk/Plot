@@ -10,14 +10,14 @@ describe("현재 메뉴 표시", () => {
 
   const tv: Screen = { kind: "category", mediaType: "tv" };
   const anime: Screen = { kind: "category", mediaType: "anime" };
-  const series: Screen = { kind: "season", season: "1", target: { kind: "library", slug: "series" } };
+  const series: Screen = { kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "series" } };
 
   test.each<[string, Screen, Screen, MediaType | "", boolean]>([
     ["같은 분류", books, { kind: "category", mediaType: "book" }, "", true],
-    ["그 분류의 작품 상세", books, { kind: "detail", mediaType: "book", slug: "night-harbor" }, "book", true],
-    ["다른 분류의 작품 상세", books, { kind: "detail", mediaType: "movie", slug: "dawn-stop" }, "movie", false],
-    ["주소와 분류가 다른 작품 상세", anime, { kind: "detail", mediaType: "tv", slug: "night-city" }, "anime", true],
-    ["주소의 종류만 맞는 작품 상세", tv, { kind: "detail", mediaType: "tv", slug: "night-city" }, "anime", false],
+    ["그 분류의 작품 상세", books, { kind: "detail", category: "book", slug: "night-harbor" }, "book", true],
+    ["다른 분류의 작품 상세", books, { kind: "detail", category: "movie", slug: "dawn-stop" }, "movie", false],
+    ["주소와 분류가 다른 작품 상세", anime, { kind: "detail", category: "tv", slug: "night-city" }, "anime", true],
+    ["주소의 종류만 맞는 작품 상세", tv, { kind: "detail", category: "tv", slug: "night-city" }, "anime", false],
     ["TV 시즌", tv, series, "tv", true],
     ["애니로 분류한 시즌", anime, series, "anime", true],
     ["애니로 분류한 시즌의 TV 메뉴", tv, series, "anime", false],
