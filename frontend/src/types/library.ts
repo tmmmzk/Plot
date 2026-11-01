@@ -7,7 +7,6 @@ export type LibraryClassification = Schemas["LibraryClassificationOut"];
 
 // A work in the user's library: its facts and what the user set for it, but no records.
 export type MediaItem = Omit<Schemas["MediaItemOut"], "catalog"> & { catalog: Catalog };
-export type RecordDate = Schemas["RecordDateOut"];
 export type RecordScope = Schemas["TrackingScopeOut"];
 // One record as every response gives it; the records request adds its notes, a library row its work.
 export type TrackingRecord = Schemas["TrackingRecordOut"];

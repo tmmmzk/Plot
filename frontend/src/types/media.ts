@@ -27,7 +27,6 @@ export type Publication = components["schemas"]["Publication"];
 export type PartialDate = components["schemas"]["PartialDate"];
 export type PublicationQuantity = components["schemas"]["PublicationQuantity"];
 export type CharacterAppearance = components["schemas"]["CharacterAppearanceOut"];
-export type CharacterAlternativeName = components["schemas"]["CharacterAlternativeNameOut"];
 export type CharacterDetail = components["schemas"]["CharacterDetailOut"];
 export type PersonDetail = components["schemas"]["PersonDetailOut"];
 export type CreditDetail = CharacterDetail | PersonDetail;

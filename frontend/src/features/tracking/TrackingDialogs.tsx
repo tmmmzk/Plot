@@ -50,7 +50,7 @@ function initialDraft({ createNew = false, item, record, result }: {
   const started = isNew ? null : record?.dates.started;
   const finished = isNew ? null : record?.dates.finished;
   return {
-    libraryCategory: item?.classification.override ?? (contextCategory && contextCategory !== automaticCategory ? contextCategory as LibraryClassification["effective"] : ""),
+    libraryCategory: item?.classification.override ?? (contextCategory && contextCategory !== automaticCategory ? contextCategory : ""),
     automaticCategory,
     status: isNew ? "planned" : ((record?.status as TrackingStatus) ?? "planned"),
     progress: isNew ? "0" : String(record?.progress.value ?? 0),
