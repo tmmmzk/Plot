@@ -33,6 +33,14 @@ function HeroBackdrop({ position, url }: { position: string; url: string }) {
   useLayoutEffect(() => {
     if (imageRef.current?.complete && imageRef.current.naturalWidth) setStage("shown");
   }, []);
+  // A fade can be skipped or cut short, as a theme change does, and then no event says it is over.
+  useEffect(() => {
+    if (stage !== "fading") return;
+    let current = true;
+    void Promise.allSettled(imageRef.current?.getAnimations().map((animation) => animation.finished) ?? [])
+      .then(() => { if (current) setStage("shown"); });
+    return () => { current = false; };
+  }, [stage]);
   return <>
     {stage !== "shown" && <BackdropSkeleton />}
     {url && <img
@@ -40,7 +48,6 @@ function HeroBackdrop({ position, url }: { position: string; url: string }) {
       className={stage === "waiting" ? undefined : heroStyles.mediaImageShown}
       onError={() => setStage("shown")}
       onLoad={() => setStage((current) => current === "waiting" ? "fading" : current)}
-      onTransitionEnd={() => setStage("shown")}
       ref={imageRef}
       src={url}
       style={{ objectPosition: position }}
