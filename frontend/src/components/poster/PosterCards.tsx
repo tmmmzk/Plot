@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faCheck, faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
@@ -26,8 +26,25 @@ import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/nu
 import { cx } from "../../lib/cx";
 import posterStyles from "./poster.module.css";
 
-export const PosterShelf = forwardRef<HTMLElement, {
+export function PosterShelf({
+  className,
+  ref,
+  title,
+  items,
+  emptyLabel,
+  layout = "rail",
+  onOpenDetail,
+  preferences,
+  quickProgress = false,
+  showNextRelease = false,
+  showDateMetadata = false,
+  showStatusIcon = false,
+  showStatusSummary = true,
+  trackingNumbers,
+  showPlaythrough = false
+}: {
   className?: string;
+  ref?: Ref<HTMLElement>;
   title: string;
   items: LibraryRecord[];
   emptyLabel: string;
@@ -42,22 +59,7 @@ export const PosterShelf = forwardRef<HTMLElement, {
   trackingNumbers?: Map<number, number>;
   /** Shows each card's playthrough number in its summary line from the second on, when only each one's latest is listed. */
   showPlaythrough?: boolean;
-}>(function PosterShelf({
-  className,
-  title,
-  items,
-  emptyLabel,
-  layout = "rail",
-  onOpenDetail,
-  preferences,
-  quickProgress = false,
-  showNextRelease = false,
-  showDateMetadata = false,
-  showStatusIcon = false,
-  showStatusSummary = true,
-  trackingNumbers,
-  showPlaythrough = false
-}, ref) {
+}) {
   const showStandaloneTitle = Boolean(title) && (!items.length || layout === "grid");
   return (
     <section className={cx(posterStyles.shelf, className)} ref={ref}>
@@ -76,7 +78,7 @@ export const PosterShelf = forwardRef<HTMLElement, {
       )}
     </section>
   );
-});
+}
 
 export function PosterGrid({
   items,
