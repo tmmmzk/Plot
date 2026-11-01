@@ -193,26 +193,26 @@ class BackupRestoreTests(SettingsApiTestCase):
         self.import_backup(self.user, document)
         movie = MediaItem.objects.get(media_type="movie")
         self.assertNotEqual(movie.slug, "restore-movie")
-        self.assertEqual(movie.previous_slug, "restore-movie")
+        self.assertEqual(movie.previous_slugs, ["restore-movie"])
 
     def test_file_from_before_the_rename_finds_a_work_without_a_provider(self):
-        work = MediaItem.objects.create(media_type="movie", title="복원할 영화", slug="restore-movie-2", previous_slug="restore-movie")
+        work = MediaItem.objects.create(media_type="movie", title="복원할 영화", slug="restore-movie-2", previous_slugs=["restore-movie"])
         self.import_backup(self.user, self.backup_with_tracking())
         self.assertEqual(MediaItem.objects.filter(media_type="movie").count(), 1)
         self.assertTrue(TrackingEntry.objects.filter(user=self.user, media=work).exists())
 
     def test_current_address_wins_over_an_address_given_up(self):
-        MediaItem.objects.create(media_type="movie", title="옛 작품", slug="restore-movie-2", previous_slug="restore-movie")
+        MediaItem.objects.create(media_type="movie", title="옛 작품", slug="restore-movie-2", previous_slugs=["restore-movie"])
         current = MediaItem.objects.create(media_type="movie", title="지금 작품", slug="restore-movie")
         self.import_backup(self.user, self.backup_with_tracking())
         self.assertTrue(TrackingEntry.objects.filter(user=self.user, media=current).exists())
 
     def test_backup_keeps_the_address_a_work_gave_up(self):
-        work = MediaItem.objects.create(media_type="anime", title="되돌아보기", slug="look-back-2024", previous_slug="look-back")
+        work = MediaItem.objects.create(media_type="anime", title="되돌아보기", slug="look-back-2024", previous_slugs=["first-look", "look-back"])
         TrackingEntry.objects.create(user=self.user, media=work, status="planned")
         exported = export_user_data(self.user)
         work_out = next(item for item in exported["media"] if item["slug"] == "look-back-2024")
-        self.assertEqual(work_out["previous_slug"], "look-back")
+        self.assertEqual(work_out["previous_slugs"], ["first-look", "look-back"])
 
     def test_backup_activity_changes_hold_plain_values(self):
         created = {"kind": "created", "payload": {"from": None, "to": {"status": "completed", "playthrough": 1}}}

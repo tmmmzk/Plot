@@ -1637,9 +1637,12 @@
             ],
             "title": "Original Title"
           },
-          "previous_slug": {
-            "title": "Previous Slug",
-            "type": "string"
+          "previous_slugs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Previous Slugs",
+            "type": "array"
           },
           "release_status": {
             "anyOf": [
@@ -1691,7 +1694,7 @@
           "images",
           "id",
           "slug",
-          "previous_slug",
+          "previous_slugs",
           "classification",
           "release_status",
           "duration_minutes",

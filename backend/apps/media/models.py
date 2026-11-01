@@ -79,9 +79,9 @@ class MediaItem(models.Model):
     media_type = models.CharField(max_length=20, choices=MediaType.choices)
     title = models.CharField(max_length=255)
     slug = models.SlugField(max_length=280, allow_unicode=True)
-    # The address a work gave up when another work of a different type held the same one, so a link to it still
-    # opens this work: such a link names the type along with it.
-    previous_slug = models.SlugField(max_length=280, allow_unicode=True, blank=True, db_index=False)
+    # Addresses a work gave up because another work held them, oldest first. A link names the type along with the
+    # address, so it still opens this work, and a backup that holds one still finds it.
+    previous_slugs = models.JSONField(default=list, blank=True)
     original_title = models.CharField(max_length=255, blank=True)
     release_year = models.PositiveIntegerField(null=True, blank=True)
     poster_url = models.URLField(blank=True, max_length=2048)

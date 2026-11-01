@@ -118,13 +118,13 @@ def import_user_data(
             # from before then still holds. A provider work that shares the address is a different work with
             # the same title.
             known = MediaItem.objects.filter(Q(primary_provider="") | Q(primary_provider_id=""), media_type=media_type)
-            media = known.filter(slug=slug).first() or known.filter(previous_slug=slug).first()
+            media = known.filter(slug=slug).first() or known.filter(previous_slugs__contains=[slug]).first()
         if media is None:
             media = MediaItem(
                 media_type=media_type,
                 title=title,
                 slug=slug,
-                previous_slug=backup_string(item.get("previous_slug"), "이전 작품 주소", maximum=280),
+                previous_slugs=[backup_string(value, "이전 작품 주소", maximum=280) for value in backup_list(item.get("previous_slugs", []), "이전 작품 주소", maximum=20)],
                 original_title=backup_string(item.get("original_title"), "원제", maximum=255),
                 release_year=backup_integer(item.get("release_year"), "출시 연도", minimum=1, optional=True),
                 poster_url=backup_string(item.get("poster_url"), "포스터 주소", maximum=2048),
@@ -142,7 +142,7 @@ def import_user_data(
     new_works.sort(key=lambda pair: not pair[1].slug or pair[1].slug in in_use)
     for item, media in new_works:
         if media.slug and MediaItem.objects.filter(slug=media.slug).exists():
-            media.previous_slug = media.slug
+            media.previous_slugs = [*media.previous_slugs, media.slug]
             media.slug = next_media_slug(media)
         elif not media.slug:
             media.slug = next_media_slug(media)

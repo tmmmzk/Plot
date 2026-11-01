@@ -73,16 +73,18 @@ class SharedSlugMigrationTests(TransactionTestCase):
         anime = Media.objects.create(media_type="anime", title="Look Back", slug="look-back", release_year=2024, primary_provider="anilist", primary_provider_id="2")
         alone = Media.objects.create(media_type="movie", title="Harbor", slug="harbor", primary_provider="tmdb", primary_provider_id="3")
         restored = Media.objects.create(media_type="movie", title="Pier", slug="pier-2", metadata={"restored_from_slug": "pier", "kept": 1})
+        moved_twice = Media.objects.create(media_type="movie", title="Look Back", slug="look-back", release_year=2020, metadata={"restored_from_slug": "first-look"})
 
         executor = MigrationExecutor(connection)
         executor.migrate([self.migrate_to])
 
         Current = executor.loader.project_state([self.migrate_to]).apps.get_model("media", "MediaItem")
-        rows = {row.pk: (row.slug, row.previous_slug) for row in Current.objects.all()}
+        rows = {row.pk: (row.slug, row.previous_slugs) for row in Current.objects.all()}
         self.assertEqual(rows, {
-            book.pk: ("look-back", ""),
-            anime.pk: ("look-back-2024", "look-back"),
-            alone.pk: ("harbor", ""),
-            restored.pk: ("pier-2", "pier"),
+            book.pk: ("look-back", []),
+            anime.pk: ("look-back-2024", ["look-back"]),
+            alone.pk: ("harbor", []),
+            restored.pk: ("pier-2", ["pier"]),
+            moved_twice.pk: ("look-back-2020", ["first-look", "look-back"]),
         })
         self.assertEqual(Current.objects.get(pk=restored.pk).metadata, {"kept": 1})

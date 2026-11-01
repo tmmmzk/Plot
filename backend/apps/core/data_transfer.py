@@ -83,7 +83,7 @@ def export_user_data(user) -> dict[str, Any]:
                 "media_type": media.media_type,
                 "title": media.title,
                 "slug": media.slug,
-                "previous_slug": media.previous_slug,
+                "previous_slugs": media.previous_slugs,
                 "original_title": original_title,
                 "release_year": release_year,
                 "poster_url": media.poster_url,

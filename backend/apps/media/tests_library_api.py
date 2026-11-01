@@ -123,9 +123,9 @@ class LibraryReadApiTests(MediaApiTestCase):
         self.assertEqual(other_type.slug, "a-book-2")
 
     def test_library_item_gives_the_address_a_work_gave_up(self):
-        MediaItem.objects.filter(pk=self.media.pk).update(slug="a-book-2024", previous_slug="a-book")
+        MediaItem.objects.filter(pk=self.media.pk).update(slug="a-book-2024", previous_slugs=["a-book"])
         rows = self.client.get("/api/media/library", {"media_id": self.media.id}).json()
-        self.assertEqual(rows[0]["item"]["previous_slug"], "a-book")
+        self.assertEqual(rows[0]["item"]["previous_slugs"], ["a-book"])
 
     def test_the_library_list_can_be_read_for_one_work(self):
         other = MediaItem.objects.create(media_type="movie", title="다른 영화", primary_provider="tmdb", primary_provider_id="9")

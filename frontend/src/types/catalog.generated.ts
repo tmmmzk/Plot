@@ -473,8 +473,8 @@ export interface components {
             next_release: components["schemas"]["NextReleaseOut"] | null;
             /** Original Title */
             original_title: string | null;
-            /** Previous Slug */
-            previous_slug: string;
+            /** Previous Slugs */
+            previous_slugs: string[];
             /** Release Status */
             release_status: ("ongoing" | "finished" | "upcoming" | "cancelled" | "hiatus") | null;
             /** Release Year */

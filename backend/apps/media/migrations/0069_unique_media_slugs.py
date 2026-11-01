@@ -2,9 +2,9 @@ from django.db import migrations, models
 from django.utils.text import slugify
 
 # A work's address no longer needs its type to be told apart, so the type in a link can follow the work's category.
-# Where works of different types shared an address the oldest keeps it, and the others remember it as `previous_slug`:
+# Where works of different types shared an address the oldest keeps it, and the others remember it in `previous_slugs`:
 # a link to them names their type, which still finds them. The address a restored work kept in its metadata moves
-# there too, so there is one place for an address a work gave up.
+# there too, so there is one place for the addresses a work gave up.
 
 
 def free_slug(work: dict, taken: set[str]) -> str:
@@ -49,7 +49,7 @@ def move_restored_slugs(apps, schema_editor):
     for media in MediaItem.objects.filter(metadata__has_key="restored_from_slug"):
         metadata = dict(media.metadata)
         slug = metadata.pop("restored_from_slug")
-        MediaItem.objects.filter(pk=media.pk).update(metadata=metadata, previous_slug=slug)
+        MediaItem.objects.filter(pk=media.pk).update(metadata=metadata, previous_slugs=[slug])
 
 
 def separate_shared_slugs(apps, schema_editor):
@@ -57,12 +57,12 @@ def separate_shared_slugs(apps, schema_editor):
     shared = (
         MediaItem.objects.values("slug").annotate(works=models.Count("id")).filter(works__gt=1).values("slug")
     )
-    fields = ("id", "slug", "media_type", "release_year", "primary_provider", "primary_provider_id")
-    works = list(MediaItem.objects.filter(slug__in=shared).values(*fields))
-    previous = {work["id"]: work["slug"] for work in works}
+    fields = ("id", "slug", "previous_slugs", "media_type", "release_year", "primary_provider", "primary_provider_id")
+    works = {work["id"]: work for work in MediaItem.objects.filter(slug__in=shared).values(*fields)}
     taken = set(MediaItem.objects.values_list("slug", flat=True))
-    for media_id, slug in replacement_slugs(works, taken).items():
-        MediaItem.objects.filter(pk=media_id).update(slug=slug, previous_slug=previous[media_id])
+    for media_id, slug in replacement_slugs(list(works.values()), taken).items():
+        work = works[media_id]
+        MediaItem.objects.filter(pk=media_id).update(slug=slug, previous_slugs=[*work["previous_slugs"], work["slug"]])
 
 
 class Migration(migrations.Migration):
@@ -73,8 +73,8 @@ class Migration(migrations.Migration):
     operations = [
         migrations.AddField(
             model_name="mediaitem",
-            name="previous_slug",
-            field=models.SlugField(allow_unicode=True, blank=True, db_index=False, max_length=280),
+            name="previous_slugs",
+            field=models.JSONField(blank=True, default=list),
         ),
         migrations.RemoveConstraint(model_name="mediaitem", name="unique_media_type_slug"),
         migrations.RunPython(move_restored_slugs, migrations.RunPython.noop),

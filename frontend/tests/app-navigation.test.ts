@@ -22,7 +22,7 @@ const ids = (rows: LibraryRecord[]) => rows.map((item) => item.id);
 /** A work that gave up `old` as its address to a work of another type. */
 function renamed(id: number, kind: LibraryItem["media_type"], old: string, slug: string) {
   const record = row(id, { kind, slug });
-  return { ...record, item: { ...record.item, previous_slug: old } };
+  return { ...record, item: { ...record.item, previous_slugs: [old] } };
 }
 
 describe("앱 라이브러리 모델", () => {

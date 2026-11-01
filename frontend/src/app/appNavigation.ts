@@ -6,7 +6,7 @@ import { isStaffSettingsTab } from "./settingsTabs";
 // A work by its address, or by the one it gave up to another type's work, which old links still name.
 function findByAddress(library: LibraryRecord[], mediaType: string, slug: string) {
   const ofType = library.filter((row) => row.item.media_type === mediaType);
-  return ofType.find((row) => row.item.slug === slug) ?? ofType.find((row) => row.item.previous_slug === slug);
+  return ofType.find((row) => row.item.slug === slug) ?? ofType.find((row) => row.item.previous_slugs.includes(slug));
 }
 
 export function findDetailEntry(screen: Screen, model: AppLibraryModel) {
