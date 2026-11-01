@@ -113,7 +113,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  /* A picker pushed under a long title already has its touch target's space above it. */
+  gap: 0 var(--space-2);
   max-width: 100%;
   min-width: 0;
 }
@@ -771,6 +772,11 @@ button.ratingSiteSummary[aria-expanded="true"] {
   .copy h1 {
     font-size: var(--font-size-display);
     line-height: 1.06;
+  }
+
+  /* The picker's touch target stays, reaching past the room it takes in the heading. */
+  .headingContent {
+    margin-block: -6px;
   }
 
   .originalTitle {
