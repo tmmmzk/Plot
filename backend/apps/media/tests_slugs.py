@@ -1,4 +1,5 @@
 from importlib import import_module
+from unittest.mock import patch
 
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
@@ -47,6 +48,12 @@ class UniqueSlugTests(TestCase):
         book = MediaItem.objects.create(media_type="book", title="Look Back", primary_provider="yes24", primary_provider_id="1")
         anime = MediaItem.objects.create(media_type="anime", title="Look Back", primary_provider="anilist", primary_provider_id="2")
         self.assertNotEqual(book.slug, anime.slug)
+
+    def test_work_that_loses_the_address_it_picked_takes_the_next(self):
+        MediaItem.objects.create(media_type="book", title="Look Back", slug="look-back")
+        with patch("apps.media.models.next_media_slug", side_effect=["look-back", "look-back-2"]):
+            anime = MediaItem.objects.create(media_type="anime", title="Look Back")
+        self.assertEqual(anime.slug, "look-back-2")
 
     def test_storage_refuses_a_shared_address(self):
         MediaItem.objects.create(media_type="book", title="Look Back", slug="look-back")

@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from django.conf import settings
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models.functions import Length
 from django.db.models.lookups import LessThanOrEqual
 from django.utils import timezone
@@ -43,6 +43,11 @@ def next_media_slug(instance: "MediaItem") -> str:
         if not existing.filter(slug=candidate).exists():
             return candidate
         index += 1
+
+
+def is_slug_collision(error: IntegrityError) -> bool:
+    """Whether a write failed because another work holds the address."""
+    return error.__cause__.diag.constraint_name == "unique_media_slug"
 
 
 class MediaItemQuerySet(models.QuerySet):
@@ -168,7 +173,8 @@ class MediaItem(models.Model):
                 self.title = title
                 if update_fields is not None:
                     update_fields = kwargs["update_fields"] = list(dict.fromkeys([*update_fields, "title"]))
-        if not self.slug:
+        picks_slug = not self.slug
+        if picks_slug:
             self.slug = next_media_slug(self)
         if update_fields is not None and not self.DERIVED_FROM.intersection(update_fields):
             super().save(*args, **kwargs)
@@ -188,9 +194,17 @@ class MediaItem(models.Model):
         self.external_url = str((self.metadata if isinstance(self.metadata, dict) else {}).get("external_url") or "").strip()[:2048]
         if update_fields is not None:
             kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *SUMMARY_FIELDS, "external_url"]))
-        with transaction.atomic():
-            super().save(*args, **kwargs)
-            MediaFacet.replace({self.pk: facets})
+        while True:
+            try:
+                with transaction.atomic():
+                    super().save(*args, **kwargs)
+                    MediaFacet.replace({self.pk: facets})
+                break
+            except IntegrityError as error:
+                # Another work can take the address between this one picking it and being stored.
+                if not picks_slug or not is_slug_collision(error):
+                    raise
+                self.slug = next_media_slug(self)
         self._remember_titles()
 
 

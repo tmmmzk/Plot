@@ -3,13 +3,13 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from ninja.errors import HttpError
 
 from apps.media.models import (
     EpisodeWatch, MediaExternalId, MediaItem, MediaList,
-    TrackingEntry, TrackingEvent, next_media_slug,
+    TrackingEntry, TrackingEvent, is_slug_collision,
 )
 from apps.media.smart_lists import set_list_kind
 from apps.media.legacy_tv_records import (
@@ -35,6 +35,19 @@ def _save_original_timestamps(instance, *, created_at=None, updated_at=None) -> 
         values["updated_at"] = updated_at
     if values:
         type(instance).objects.filter(pk=instance.pk).update(**values)
+
+
+def _store_new_work(media: MediaItem) -> None:
+    """Stores a work at the file's address, or at a free one that remembers it when another work holds it."""
+    try:
+        with transaction.atomic():
+            media.save()
+    except IntegrityError as error:
+        if not is_slug_collision(error):
+            raise
+        media.previous_slugs = [*media.previous_slugs, media.slug]
+        media.slug = ""
+        media.save()
 
 
 @transaction.atomic
@@ -141,16 +154,11 @@ def import_user_data(
     # New works whose address is free keep it before any other new work picks a replacement.
     new_works.sort(key=lambda pair: not pair[1].slug or pair[1].slug in in_use)
     for item, media in new_works:
-        if media.slug and MediaItem.objects.filter(slug=media.slug).exists():
-            media.previous_slugs = [*media.previous_slugs, media.slug]
-            media.slug = next_media_slug(media)
-        elif not media.slug:
-            media.slug = next_media_slug(media)
         try:
-            media.full_clean(validate_unique=False, validate_constraints=False)
+            media.full_clean(exclude=None if media.slug else {"slug"}, validate_unique=False, validate_constraints=False)
         except ValidationError as exc:
             raise HttpError(400, "작품 데이터가 올바르지 않습니다") from exc
-        media.save()
+        _store_new_work(media)
         _save_original_timestamps(
             media,
             created_at=backup_datetime(item.get("created_at"), "작품 생성 시각"),
