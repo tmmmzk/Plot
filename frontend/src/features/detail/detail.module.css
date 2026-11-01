@@ -469,8 +469,6 @@
 
 .skeletonOriginalTitle {
   width: min(320px, 48%);
-  height: 12px;
-  margin-top: 9px;
 }
 
 .skeletonGenres .skeletonGenre {

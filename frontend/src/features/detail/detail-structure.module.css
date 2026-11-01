@@ -333,38 +333,30 @@ button.episode:disabled {
 .skeletonNumber {
   justify-self: center;
   width: 18px;
-  height: 13px;
-}
-
-.skeletonCopy {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
 }
 
 .skeletonTitle {
   width: 74%;
-  height: 15px;
 }
 
 .skeletonMeta {
   width: 90%;
-  height: 12px;
 }
 
 .skeletonNumberLabel {
   width: 64px;
-  height: 12px;
+}
+
+.skeletonLines {
+  display: grid;
 }
 
 .skeletonDescription {
-  width: 62%;
-  height: 12px;
+  width: 92%;
 }
 
-.episode > .skeletonDescription {
-  grid-area: description;
-  margin-top: 8px;
+.skeletonDescriptionShort {
+  width: 62%;
 }
 
 .skeletonAction {

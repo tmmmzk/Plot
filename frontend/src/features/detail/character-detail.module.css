@@ -224,14 +224,8 @@ div.item:hover {
   border-radius: var(--radius-control);
 }
 
-.itemSkeleton div {
-  display: grid;
-  gap: var(--space-1);
-}
-
 .itemSkeletonLine {
   width: 80%;
-  height: 14px;
 }
 
 .itemSkeletonLineShort {

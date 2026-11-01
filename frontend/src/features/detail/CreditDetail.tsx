@@ -5,7 +5,7 @@ import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
 import { getCharacterDetail, supportsCreditDetail } from "../../api/catalog";
 import { ActionButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
+import { SkeletonBlock, SkeletonLine, SkeletonRegion } from "../../components/ui/Skeleton";
 import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { formatPartialDate } from "../../lib/format";
 import { queryKeys } from "../../lib/queryKeys";
@@ -73,7 +73,7 @@ export function CreditCardItem({ card, onOpen, preferences }: {
 export function CreditCardSkeleton() {
   return <div aria-hidden="true" className={cx(characterStyles.item, characterStyles.itemSkeleton)}>
     <SkeletonBlock className={characterStyles.image} />
-    <div><SkeletonBlock className={characterStyles.itemSkeletonLine} /><SkeletonBlock className={cx(characterStyles.itemSkeletonLine, characterStyles.itemSkeletonLineShort)} /></div>
+    <div><SkeletonLine as="strong" className={characterStyles.itemSkeletonLine} /><SkeletonLine className={characterStyles.itemSkeletonLineShort} /></div>
   </div>;
 }
 

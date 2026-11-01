@@ -37,7 +37,7 @@ export function HeroPosterSkeleton() {
 }
 
 export function OriginalTitleSkeleton() {
-  return <SkeletonBlock className={detailStyles.skeletonOriginalTitle} />;
+  return <p className={heroStyles.originalTitle}><SkeletonLine className={detailStyles.skeletonOriginalTitle} /></p>;
 }
 
 export function GenresSkeleton() {
@@ -126,11 +126,14 @@ export function EpisodeRowsSkeleton({ rows = episodeRowsFor() }: { rows?: number
             <SkeletonBlock className={structureStyles.episodeStill} />
           </div>
           <div className={structureStyles.episodeCopy}>
-            <SkeletonBlock className={structureStyles.skeletonNumberLabel} />
-            <SkeletonBlock className={structureStyles.skeletonTitle} />
-            <SkeletonBlock className={structureStyles.skeletonMeta} />
+            <SkeletonLine className={cx(structureStyles.episodeNumber, structureStyles.skeletonNumberLabel)} />
+            <SkeletonLine as="strong" className={cx(structureStyles.episodeTitle, structureStyles.skeletonTitle)} />
+            <SkeletonLine as="div" className={cx(structureStyles.episodeFacts, structureStyles.skeletonMeta)} />
           </div>
-          <SkeletonBlock className={structureStyles.skeletonDescription} />
+          <div className={cx(structureStyles.episodeDescription, structureStyles.skeletonLines)}>
+            <SkeletonLine className={structureStyles.skeletonDescription} />
+            <SkeletonLine className={structureStyles.skeletonDescriptionShort} />
+          </div>
         </article>
       ))}
     </SkeletonRegion>
@@ -151,11 +154,11 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
         {Array.from({ length: rows }, (_, index) => (
           <article className={structureStyles.item} key={index}>
             <SkeletonBlock className={structureStyles.skeletonMedia} />
-            <SkeletonBlock className={structureStyles.skeletonNumber} />
-            <div className={structureStyles.skeletonCopy}>
-              <SkeletonBlock className={structureStyles.skeletonTitle} />
-              <SkeletonBlock className={structureStyles.skeletonMeta} />
-              <SkeletonBlock className={structureStyles.skeletonDescription} />
+            <SkeletonLine className={cx(structureStyles.number, structureStyles.skeletonNumber)} />
+            <div>
+              <SkeletonLine as="strong" className={structureStyles.skeletonTitle} />
+              <SkeletonLine className={structureStyles.skeletonMeta} />
+              <p><SkeletonLine className={structureStyles.skeletonDescriptionShort} /></p>
             </div>
             <div className={structureStyles.itemActions}>
               <SkeletonBlock className={structureStyles.skeletonAction} />
