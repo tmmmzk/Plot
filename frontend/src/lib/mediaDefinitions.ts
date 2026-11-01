@@ -82,6 +82,8 @@ export const emptyCatalog: Catalog = {
 export const emptyPreview: CatalogPreview = { edition: null, volume: null, game_type: null, version_title: null, platforms: [], creators: [] };
 export function unloadedCatalogFacts(mediaType: MediaType) { return { preview: emptyPreview, progress_unit: progressUnits[mediaType] ?? "item" }; }
 export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
+/** The category a work outside the library shows under: the screen's it was opened from, or the server's. `media_type` only names the provider's kind of record. */
+export function catalogCategory(result: Pick<SearchResult, "classification" | "context_category" | "media_type">): MediaType { return result.context_category || result.classification?.automatic || result.media_type; }
 export function getPublicationTotal(mediaType: string, catalog: Catalog): number | null {
   const publication = catalog.publication;
   const value = mediaType === "book" ? publication?.edition?.pages : mediaType === "manga" ? publication?.chapters : undefined;
