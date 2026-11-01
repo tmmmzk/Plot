@@ -30,7 +30,7 @@ def next_media_slug(instance: "MediaItem") -> str:
     if instance.primary_provider and provider_id:
         suffixes.append(f"-{slugify(instance.primary_provider)}-{provider_id}")
 
-    existing = MediaItem.objects.filter(media_type=instance.media_type).exclude(pk=instance.pk)
+    existing = MediaItem.objects.exclude(pk=instance.pk)
     for suffix in suffixes:
         candidate = f"{base}{suffix}"[:280].strip("-")
         if candidate and not existing.filter(slug=candidate).exists():
@@ -79,6 +79,9 @@ class MediaItem(models.Model):
     media_type = models.CharField(max_length=20, choices=MediaType.choices)
     title = models.CharField(max_length=255)
     slug = models.SlugField(max_length=280, allow_unicode=True)
+    # The address a work gave up when another work of a different type held the same one, so a link to it still
+    # opens this work: such a link names the type along with it.
+    previous_slug = models.SlugField(max_length=280, allow_unicode=True, blank=True, db_index=False)
     original_title = models.CharField(max_length=255, blank=True)
     release_year = models.PositiveIntegerField(null=True, blank=True)
     poster_url = models.URLField(blank=True, max_length=2048)
@@ -120,8 +123,8 @@ class MediaItem(models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["media_type", "slug"],
-                name="unique_media_type_slug",
+                fields=["slug"],
+                name="unique_media_slug",
             ),
             models.UniqueConstraint(
                 fields=["primary_provider", "primary_provider_id", "media_type"],

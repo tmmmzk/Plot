@@ -6,7 +6,7 @@
 - 기록·개인 목록·공유·타임라인은 `classification.automatic`(자동), `override`(사용자 지정 또는 null), `effective`(최종 분류)를 구분한다. `library_category_override` 입력은 생략 시 지정 유지, null이면 자동, 유형 문자열이면 해당 분류 고정이다. 자동과 같은 분류도 고정할 수 있다. 같은 사용자의 동일 작품에 속한 시즌·회차에 함께 적용하며 다른 사용자의 기록은 바꾸지 않는다.
 - 저장·백업의 `TrackingEntry.library_category`는 사용자 지정만 보존하며 빈 문자열은 자동이다. 검색·카탈로그는 사용자 지정 없는 자동 분류와 그 근거를 `classification: {automatic, basis}`로 준다. 분류 근거가 없는 검색 결과는 선택한 검색 카테고리를 제안값으로 사용한다.
 - 분류 변경과 상세 새로고침은 기존 공급자 ID, 사용자 진행량과 직접 지정한 총량을 유지한다. 가져오기·내보내기에도 사용자 분류를 포함한다.
-- 작품은 공급자·공급자 ID·`media_type`으로 식별하고 slug는 주소다. 백업 복원은 공급자 ID가 있으면 그것으로만 찾고, slug로는 공급자 ID가 없는 작품끼리만 찾는다. 파일의 모든 작품을 먼저 맞춰 본 뒤 새 작품을 만들며, 주소가 비어 있는 작품부터 원래 주소로 만든다. 주소가 이미 쓰이면 새 주소를 받고, 공급자 ID가 없는 작품은 원래 주소를 `metadata.restored_from_slug`에 남겨 다시 복원할 때 같은 작품을 찾는다. 작품 자신의 공급자 ID 행(`MediaExternalId`)은 추가·복원 때 그 작품을 가리키도록 되돌린다.
+- 작품은 공급자·공급자 ID·`media_type`으로 식별하고 slug는 주소다. slug는 작품 종류와 상관없이 전체에서 유일하고, 다른 종류의 작품과 겹쳐 바뀐 작품은 옛 slug를 `previous_slug`에 남긴다. 백업 복원은 공급자 ID가 있으면 그것으로만 찾고, slug로는 공급자 ID가 없는 작품끼리만 찾는다. 파일의 모든 작품을 먼저 맞춰 본 뒤 새 작품을 만들며, 주소가 비어 있는 작품부터 원래 주소로 만든다. 주소가 이미 쓰이면 새 주소를 받고, 공급자 ID가 없는 작품은 원래 주소를 `metadata.restored_from_slug`에 남겨 다시 복원할 때 같은 작품을 찾는다. 작품 자신의 공급자 ID 행(`MediaExternalId`)은 추가·복원 때 그 작품을 가리키도록 되돌린다.
 - 공급자 ID는 120자까지다. 미리보기(`catalog/detail`, `catalog/structure`)와 추가가 같은 검사를 하며 자르지 않는다.
 - 상세 조회 가능 여부는 저장하지 않고 공급자와 ID 종류로 계산한다([identity.py](../../backend/apps/providers/identity.py)). 라이브러리 응답의 `supports_details`가 새로고침 버튼을 정한다. 조회할 수 없는 작품은 worker 갱신 대상이 아니고 새로고침은 400이다.
 - 연관 작품의 `relation`은 코드다. AniList 관계 유형을 그대로 쓰고 추천은 `RECOMMENDATION`, TMDB 영화 컬렉션은 `COLLECTION`, IGDB 관계는 `SERIES`·`FRANCHISE`·`VERSION`·`VERSION_PARENT`·`PARENT_GAME`·`DLC` 등이다. 모르는 AniList 유형은 `OTHER`다. 표시 문구는 프론트가 붙인다.

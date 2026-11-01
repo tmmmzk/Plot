@@ -186,6 +186,22 @@ class BackupRestoreTests(SettingsApiTestCase):
     def import_backup(self, user, document):
         return import_user_data(user, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
 
+    def test_restored_work_gives_up_an_address_another_type_holds(self):
+        MediaItem.objects.create(media_type="book", title="복원할 영화", slug="restore-movie", primary_provider="yes24", primary_provider_id="1")
+        document = self.backup_with_tracking()
+        document["media"][0].update({"primary_provider": "tmdb", "primary_provider_id": "2"})
+        self.import_backup(self.user, document)
+        movie = MediaItem.objects.get(media_type="movie")
+        self.assertNotEqual(movie.slug, "restore-movie")
+        self.assertEqual(movie.previous_slug, "restore-movie")
+
+    def test_backup_keeps_the_address_a_work_gave_up(self):
+        work = MediaItem.objects.create(media_type="anime", title="되돌아보기", slug="look-back-2024", previous_slug="look-back")
+        TrackingEntry.objects.create(user=self.user, media=work, status="planned")
+        exported = export_user_data(self.user)
+        work_out = next(item for item in exported["media"] if item["slug"] == "look-back-2024")
+        self.assertEqual(work_out["previous_slug"], "look-back")
+
     def test_backup_activity_changes_hold_plain_values(self):
         created = {"kind": "created", "payload": {"from": None, "to": {"status": "completed", "playthrough": 1}}}
         scored = {"kind": "score_changed", "payload": {"from": 7, "to": 8.5}}

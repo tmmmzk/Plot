@@ -362,6 +362,7 @@ def library_record_payload(
             **summary,
             "id": media.id,
             "slug": media.slug,
+            "previous_slug": media.previous_slug,
             "classification": classification_payload(media, entry.library_category),
             "release_status": metadata.get("release_status") or None,
             "duration_minutes": first_int(metadata.get("duration_minutes")),

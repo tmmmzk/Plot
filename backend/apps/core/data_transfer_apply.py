@@ -127,6 +127,7 @@ def import_user_data(
                 media_type=media_type,
                 title=title,
                 slug=slug,
+                previous_slug=backup_string(item.get("previous_slug"), "이전 작품 주소", maximum=280),
                 original_title=backup_string(item.get("original_title"), "원제", maximum=255),
                 release_year=backup_integer(item.get("release_year"), "출시 연도", minimum=1, optional=True),
                 poster_url=backup_string(item.get("poster_url"), "포스터 주소", maximum=2048),
@@ -138,15 +139,15 @@ def import_user_data(
 
     new_works = [(item, media) for _, item, media in restored if media.pk is None]
     in_use = set(MediaItem.objects.filter(
-        media_type__in={media.media_type for _, media in new_works},
         slug__in={media.slug for _, media in new_works if media.slug},
-    ).values_list("media_type", "slug"))
+    ).values_list("slug", flat=True))
     # New works whose address is free keep it before any other new work picks a replacement.
-    new_works.sort(key=lambda pair: not pair[1].slug or (pair[1].media_type, pair[1].slug) in in_use)
+    new_works.sort(key=lambda pair: not pair[1].slug or pair[1].slug in in_use)
     for item, media in new_works:
-        if media.slug and MediaItem.objects.filter(media_type=media.media_type, slug=media.slug).exists():
+        if media.slug and MediaItem.objects.filter(slug=media.slug).exists():
             if not (media.primary_provider and media.primary_provider_id):
                 media.metadata = {**media.metadata, "restored_from_slug": media.slug}
+            media.previous_slug = media.previous_slug or media.slug
             media.slug = next_media_slug(media)
         elif not media.slug:
             media.slug = next_media_slug(media)

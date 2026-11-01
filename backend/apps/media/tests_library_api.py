@@ -112,7 +112,7 @@ class LibraryReadApiTests(MediaApiTestCase):
         records = self.client.get(f"/api/media/items/{self.media.id}/trackings").json()
         self.assertEqual([record["scope"]["playthrough"] for record in records], [1, 2])
 
-    def test_slugs_are_readable_and_unique_within_a_media_type(self):
+    def test_slugs_are_readable_and_unique_across_types(self):
         same_title = MediaItem.objects.create(
             media_type="book", title="A Book", release_year=2024, primary_provider="open-library", primary_provider_id="/works/OL2W",
         )
@@ -120,7 +120,12 @@ class LibraryReadApiTests(MediaApiTestCase):
 
         self.assertEqual(self.media.slug, "a-book")
         self.assertEqual(same_title.slug, "a-book-2024")
-        self.assertEqual(other_type.slug, "a-book")
+        self.assertEqual(other_type.slug, "a-book-2")
+
+    def test_library_item_gives_the_address_a_work_gave_up(self):
+        MediaItem.objects.filter(pk=self.media.pk).update(slug="a-book-2024", previous_slug="a-book")
+        rows = self.client.get("/api/media/library", {"media_id": self.media.id}).json()
+        self.assertEqual(rows[0]["item"]["previous_slug"], "a-book")
 
     def test_the_library_list_can_be_read_for_one_work(self):
         other = MediaItem.objects.create(media_type="movie", title="다른 영화", primary_provider="tmdb", primary_provider_id="9")
