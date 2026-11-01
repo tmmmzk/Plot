@@ -5,10 +5,10 @@ import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 import providerStyles from "./provider-settings.module.css";
 
-export function ManagedUsersSkeleton({ rows = 4 }: { rows?: number }) {
+export function ManagedUsersSkeleton() {
   return (
     <SkeletonRegion announce="사용자 목록을 불러오는 중입니다" as="ul" className={settingsStyles.managedUserList}>
-      {Array.from({ length: rows }, (_, index) => (
+      {Array.from({ length: 4 }, (_, index) => (
         <li className={settingsStyles.managedUserRow} key={index}>
           <SkeletonBlock className={settingsStyles.managedUserAvatar} />
           <div className={settingsStyles.managedUserIdentity}>
@@ -26,10 +26,10 @@ export function ManagedUsersSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
-export function NotificationChannelsSkeleton({ rows = 2 }: { rows?: number }) {
+export function NotificationChannelsSkeleton() {
   return (
     <SkeletonRegion announce="알림 목록을 불러오는 중입니다" as="ul" className={notificationStyles.channelList}>
-      {Array.from({ length: rows }, (_, index) => (
+      {Array.from({ length: 2 }, (_, index) => (
         <li className={notificationStyles.channelRow} key={index}>
           <div className={notificationStyles.channelIdentity}>
             <div className={notificationStyles.channelTitle}>
@@ -45,10 +45,10 @@ export function NotificationChannelsSkeleton({ rows = 2 }: { rows?: number }) {
   );
 }
 
-export function ProvidersSkeleton({ rows = 5 }: { rows?: number }) {
+export function ProvidersSkeleton() {
   return (
     <SkeletonRegion announce="제공자 목록을 불러오는 중입니다" className={providerStyles.list}>
-      {Array.from({ length: rows }, (_, index) => (
+      {Array.from({ length: 8 }, (_, index) => (
         <article className={providerStyles.row} key={index}>
           <header>
             <div className={providerStyles.identity}>
@@ -66,30 +66,28 @@ export function ProvidersSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 // The security section above it waits for the same answer and says so.
-export function PasskeyListSkeleton({ rows = 1 }: { rows?: number }) {
+export function PasskeyListSkeleton() {
   return (
     <SkeletonRegion className={settingsStyles.passkeyList}>
-      {Array.from({ length: rows }, (_, index) => (
-        <div className={settingsStyles.passkeyRow} key={index}>
-          <div>
-            <SkeletonLine as="strong" className={settingsStyles.passkeySkeletonName} />
-            <SkeletonLine className={settingsStyles.passkeySkeletonMeta} />
-          </div>
-          <SkeletonBlock className={settingsStyles.passkeySkeletonAction} />
+      <div className={settingsStyles.passkeyRow}>
+        <div>
+          <SkeletonLine as="strong" className={settingsStyles.passkeySkeletonName} />
+          <SkeletonLine className={settingsStyles.passkeySkeletonMeta} />
         </div>
-      ))}
+        <SkeletonBlock className={settingsStyles.passkeySkeletonAction} />
+      </div>
     </SkeletonRegion>
   );
 }
 
-export function AuthPostersSkeleton({ count = 12 }: { count?: number }) {
+export function AuthPostersSkeleton() {
   return (
     <SkeletonRegion announce="로그인 포스터를 불러오는 중입니다" className={cx(settingsStyles.authPosterSelectedGrid, settingsStyles.authPostersSkeleton)}>
-      {Array.from({ length: count }, (_, index) => <SkeletonBlock className={settingsStyles.authPosterSelectedItem} key={index} />)}
+      {Array.from({ length: 12 }, (_, index) => <SkeletonBlock className={settingsStyles.authPosterSelectedItem} key={index} />)}
     </SkeletonRegion>
   );
 }
 
-export function AuthPosterPickerSkeleton({ count = 12 }: { count?: number }) {
-  return <PosterGridSkeleton className={settingsStyles.authPosterPickerGrid} compact count={count} slotClassName={settingsStyles.authPosterPickerSlot} />;
+export function AuthPosterPickerSkeleton() {
+  return <PosterGridSkeleton className={settingsStyles.authPosterPickerGrid} compact count={12} slotClassName={settingsStyles.authPosterPickerSlot} />;
 }

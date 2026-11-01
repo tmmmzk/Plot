@@ -4,10 +4,10 @@ import { PosterCardSlot, PosterMetaRow } from "./PosterLayout";
 import posterStyles from "./poster.module.css";
 
 /** A grid of loading cards that stands where a `PosterGridFrame` will. */
-export function PosterGridSkeleton({ className, compact = false, count = 8, showAction = false, slotClassName }: {
+export function PosterGridSkeleton({ className, compact = false, count, showAction = false, slotClassName }: {
   className?: string;
   compact?: boolean;
-  count?: number;
+  count: number;
   showAction?: boolean;
   slotClassName?: string;
 }) {

@@ -439,7 +439,7 @@ export default function AuthPosterSettings() {
         )}
         title="로그인 배경"
       >
-        {selectedQuery.isLoading && <AuthPostersSkeleton count={12} />}
+        {selectedQuery.isLoading && <AuthPostersSkeleton />}
         {selectedQuery.error && <Notice state="error">{selectedQuery.error.message}</Notice>}
         {selectedQuery.data && (
           <div>

@@ -214,32 +214,12 @@ div.item:hover {
   height: 1px;
 }
 
-/* The card's own surface waits as long as the blocks inside it. */
-.itemSkeleton {
-  cursor: default;
-  animation: global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards;
-}
-
-.itemSkeleton .image {
-  border-radius: var(--radius-control);
-}
-
-.itemSkeleton div {
-  display: grid;
-  gap: var(--space-1);
-}
-
 .itemSkeletonLine {
   width: 80%;
-  height: 14px;
 }
 
 .itemSkeletonLineShort {
   width: 50%;
-}
-
-.itemSkeleton:hover {
-  background: var(--panel);
 }
 
 .detailContent {

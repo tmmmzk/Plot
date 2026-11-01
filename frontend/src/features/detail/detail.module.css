@@ -469,22 +469,19 @@
 
 .skeletonOriginalTitle {
   width: min(320px, 48%);
-  height: 12px;
-  margin-top: 9px;
 }
 
-.skeletonGenres .skeletonGenre {
+.skeletonGenre {
   width: 68px;
   min-height: 23px;
-  padding: 0;
   border-radius: var(--radius-pill);
 }
 
-.skeletonGenres .skeletonGenre:nth-child(2) {
+.skeletonGenre:nth-child(2) {
   width: 88px;
 }
 
-.skeletonGenres .skeletonGenre:nth-child(3) {
+.skeletonGenre:nth-child(3) {
   width: 58px;
 }
 
@@ -499,11 +496,6 @@
 
 .skeletonStatusAction {
   width: 138px;
-}
-
-/* The card's own surface waits as long as the blocks inside it. */
-.skeletonRecordCard {
-  animation: global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards;
 }
 
 .skeletonRecordTitle {
@@ -620,12 +612,12 @@
     padding: 22px 20px;
   }
 
-  .skeletonGenres .skeletonGenre {
+  .skeletonGenre {
     min-height: 22px;
   }
 
   /* A second line of badges would push the title up. */
-  .skeletonGenres .skeletonGenre:nth-child(n + 3) {
+  .skeletonGenre:nth-child(n + 3) {
     display: none;
   }
 

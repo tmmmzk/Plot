@@ -121,7 +121,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
         )}
         title="사용자"
       >
-        {usersQuery.isLoading && <ManagedUsersSkeleton rows={4} />}
+        {usersQuery.isLoading && <ManagedUsersSkeleton />}
         {usersQuery.error && <Notice state="error">{usersQuery.error.message}</Notice>}
         {!!usersQuery.data?.length && (
           <ul className={settingsStyles.managedUserList}>

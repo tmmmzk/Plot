@@ -14,7 +14,7 @@ export function factRowsFor(mediaType: string, season: boolean) {
   return season ? 7 : typicalFactRows[mediaType] ?? 9;
 }
 
-export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
+export function FactsSkeleton({ rows }: { rows: number }) {
   return (
     <SkeletonRegion as="dl" className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
       {Array.from({ length: rows }, (_, index) => (
@@ -37,12 +37,12 @@ export function HeroPosterSkeleton() {
 }
 
 export function OriginalTitleSkeleton() {
-  return <SkeletonBlock className={detailStyles.skeletonOriginalTitle} />;
+  return <p className={heroStyles.originalTitle}><SkeletonLine className={detailStyles.skeletonOriginalTitle} /></p>;
 }
 
 export function GenresSkeleton() {
   return (
-    <div className={cx(heroStyles.genreList, detailStyles.skeletonGenres)}>
+    <div className={heroStyles.genreList}>
       {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}
     </div>
   );
@@ -67,11 +67,11 @@ export function StatusActionSkeleton() {
 // A record card, drawn in the records section's own rail while the work's records are on their way.
 export function RecordCardSkeleton() {
   return (
-    <article aria-hidden="true" className={cx(detailStyles.recordCard, detailStyles.skeletonRecordCard)}>
+    <SkeletonRegion aria-hidden="true" as="article" className={detailStyles.recordCard} sweep={false}>
       <header><SkeletonLine as="strong" className={detailStyles.skeletonRecordTitle} /></header>
       <SkeletonLine className={detailStyles.skeletonRecordText} />
       <SkeletonLine className={cx(detailStyles.skeletonRecordText, detailStyles.skeletonRecordTextShort)} />
-    </article>
+    </SkeletonRegion>
   );
 }
 
@@ -99,14 +99,14 @@ function CompactPosterRailSkeleton({
         headingClassName={structureStyles.heading}
         actionsClassName={controls === "responsive" ? detailStyles.relatedMediaSkeletonResponsiveControls : undefined}
         controls={<>
-              <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
-              <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
-            </>}
+          <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
+          <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
+        </>}
         className={detailStyles.relatedMediaRail}
         locked
       >
-            {Array.from({ length: count }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
-          </DragScrollRailSkeleton>
+        {Array.from({ length: count }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
+      </DragScrollRailSkeleton>
     </div>
   );
 }
@@ -116,8 +116,7 @@ export function episodeRowsFor(itemCount?: number | null) {
   return Math.min(itemCount || 10, 24);
 }
 
-// The episode rows alone, for a season whose episodes are still on their way under a heading already shown.
-export function EpisodeRowsSkeleton({ rows = episodeRowsFor() }: { rows?: number }) {
+function EpisodeRowsSkeleton({ rows }: { rows: number }) {
   return (
     <SkeletonRegion className={structureStyles.episodeList}>
       {Array.from({ length: rows }, (_, index) => (
@@ -126,15 +125,23 @@ export function EpisodeRowsSkeleton({ rows = episodeRowsFor() }: { rows?: number
             <SkeletonBlock className={structureStyles.episodeStill} />
           </div>
           <div className={structureStyles.episodeCopy}>
-            <SkeletonBlock className={structureStyles.skeletonNumberLabel} />
-            <SkeletonBlock className={structureStyles.skeletonTitle} />
-            <SkeletonBlock className={structureStyles.skeletonMeta} />
+            <SkeletonLine className={cx(structureStyles.episodeNumber, structureStyles.skeletonNumberLabel)} />
+            <SkeletonLine as="strong" className={cx(structureStyles.episodeTitle, structureStyles.skeletonTitle)} />
+            <SkeletonLine as="div" className={cx(structureStyles.episodeFacts, structureStyles.skeletonMeta)} />
           </div>
-          <SkeletonBlock className={structureStyles.skeletonDescription} />
+          <div className={cx(structureStyles.episodeDescription, structureStyles.skeletonLines)}>
+            <SkeletonLine className={structureStyles.skeletonDescription} />
+            <SkeletonLine className={structureStyles.skeletonDescriptionShort} />
+          </div>
         </article>
       ))}
     </SkeletonRegion>
   );
+}
+
+// The rows alone, for a season whose episodes are still on their way under a heading already shown.
+export function GroupEpisodesSkeleton({ group, groups }: { group?: string; groups: { id: string; item_count?: number | null }[] }) {
+  return <EpisodeRowsSkeleton rows={episodeRowsFor(groups.find(({ id }) => id === group)?.item_count)} />;
 }
 
 function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; rows: number }) {
@@ -151,11 +158,11 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
         {Array.from({ length: rows }, (_, index) => (
           <article className={structureStyles.item} key={index}>
             <SkeletonBlock className={structureStyles.skeletonMedia} />
-            <SkeletonBlock className={structureStyles.skeletonNumber} />
-            <div className={structureStyles.skeletonCopy}>
-              <SkeletonBlock className={structureStyles.skeletonTitle} />
-              <SkeletonBlock className={structureStyles.skeletonMeta} />
-              <SkeletonBlock className={structureStyles.skeletonDescription} />
+            <SkeletonLine className={cx(structureStyles.number, structureStyles.skeletonNumber)} />
+            <div>
+              <SkeletonLine as="strong" className={structureStyles.skeletonTitle} />
+              <SkeletonLine className={structureStyles.skeletonMeta} />
+              <p><SkeletonLine className={structureStyles.skeletonDescriptionShort} /></p>
             </div>
             <div className={structureStyles.itemActions}>
               <SkeletonBlock className={structureStyles.skeletonAction} />
