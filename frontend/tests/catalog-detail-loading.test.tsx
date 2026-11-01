@@ -59,7 +59,6 @@ test("AniList 작품 → 캐릭터 자리", () => {
   holdDetails();
   renderDetail(searchResult({ media_type: "anime", source: { provider: "anilist", id: "2", url: "" } }));
   expect(screen.getByRole("heading", { level: 2, name: "캐릭터" })).toBeInTheDocument();
-  expect(screen.getByText("캐릭터를 불러오는 중입니다")).toBeInTheDocument();
 });
 
 test("게임 → 출연진 자리 없음", () => {

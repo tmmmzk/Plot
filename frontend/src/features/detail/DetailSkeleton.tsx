@@ -1,6 +1,6 @@
 import { PosterCardSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
-import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
+import { SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
@@ -16,7 +16,7 @@ export function factRowsFor(mediaType: string, season: boolean) {
 
 export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
   return (
-    <SkeletonRegion aria-label="작품 정보 로딩 중" as="dl" className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
+    <SkeletonRegion as="dl" className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
       {Array.from({ length: rows }, (_, index) => (
         <div key={index}>
           <dt><SkeletonBlock className={detailStyles.skeletonFactLabel} /></dt>
@@ -114,7 +114,7 @@ function CompactPosterRailSkeleton({
 // The episode rows alone, for a season whose episodes are still on their way under a heading already shown.
 export function EpisodeRowsSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <SkeletonRegion aria-label="에피소드 로딩 중" className={structureStyles.episodeList}>
+    <SkeletonRegion className={structureStyles.episodeList}>
       {Array.from({ length: rows }, (_, index) => (
         <article className={structureStyles.episode} key={index}>
           <div className={structureStyles.episodeMedia}>
@@ -172,8 +172,7 @@ export function StructureSkeleton({
   seasonDetail?: boolean;
 }) {
   return (
-    <SkeletonRegion as="section" className={cx(structureStyles.section, mediaType === "book" && structureStyles.editions)}>
-      <LoadingAnnouncement>작품 구성을 불러오는 중입니다</LoadingAnnouncement>
+    <SkeletonRegion announce="작품 구성을 불러오는 중입니다" as="section" className={cx(structureStyles.section, mediaType === "book" && structureStyles.editions)}>
       {mediaType === "tv" ? (
         seasonDetail ? (
           <>

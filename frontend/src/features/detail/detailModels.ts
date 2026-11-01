@@ -16,6 +16,10 @@ export type DetailLoading = Partial<SeasonLoading> & {
   records?: boolean;
 };
 
+export function isDetailLoading(loading: DetailLoading | undefined) {
+  return Object.values(loading ?? {}).some(Boolean);
+}
+
 // What a work's page waits for from its details: where it opened from already gives the title and poster.
 export function workDetailLoading(work: Parameters<typeof expectedCreditKind>[0]): DetailLoading {
   // Book providers give no backdrop, genres or original title, and game ones no original title, so holding

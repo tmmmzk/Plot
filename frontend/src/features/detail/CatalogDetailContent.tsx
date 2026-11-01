@@ -20,7 +20,7 @@ import { ActionButton, DetailSection, Notice } from "../../components/ui";
 import { LoadingAnnouncement } from "../../components/ui/Skeleton";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
-import type { createCatalogDetailModel, DetailLoading } from "./detailModels";
+import { isDetailLoading, type createCatalogDetailModel, type DetailLoading } from "./detailModels";
 import { NextReleaseSection } from "./NextReleaseSection";
 import { FactsSkeleton, factRowsFor, ScoreCardsSkeleton } from "./DetailSkeleton";
 import { cx } from "../../lib/cx";
@@ -76,8 +76,9 @@ export function CatalogDetailContent({
   const hasOverviewContent = hasTimeToBeat || hasCredits(credits) || !!loading?.cast;
 
   return (
-    <section aria-busy={loading?.actions || undefined} className={detailStyles.screen}>
-      {loading?.actions && <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>}
+    <section className={detailStyles.screen}>
+      {/* One word for the page: its parts wait as busy regions of their own, without each speaking up. */}
+      {isDetailLoading(loading) && <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>}
       <MediaHero
         actions={(
           <>

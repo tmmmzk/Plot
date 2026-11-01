@@ -9,7 +9,7 @@ import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSk
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { SearchResultCardSkeleton } from "../../components/search/SearchSkeleton";
 import { ActionButton, Notice, PageHeading, PageScreen, SegmentedControl, Select } from "../../components/ui";
-import { LoadingAnnouncement, SkeletonRegion } from "../../components/ui/Skeleton";
+import { SkeletonRegion } from "../../components/ui/Skeleton";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
@@ -148,8 +148,7 @@ function DiscoverSkeleton({ mediaType }: { mediaType: MediaType }) {
   // A rail is as tall as its longest title, and film and TV titles rarely take a second line.
   const titleLines = mediaType === "movie" || mediaType === "tv" ? 1 : 2;
   return (
-    <SkeletonRegion className={discoverStyles.sections}>
-      <LoadingAnnouncement>둘러보기 작품을 불러오는 중입니다</LoadingAnnouncement>
+    <SkeletonRegion announce="둘러보기 작품을 불러오는 중입니다" className={discoverStyles.sections}>
       {Array.from({ length: 3 }, (_, sectionIndex) => (
         <PosterShelfFrame key={sectionIndex}>
           <DragScrollRailSkeleton

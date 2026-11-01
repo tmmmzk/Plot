@@ -71,8 +71,8 @@ export function expectedCreditKind({ media_type, source }: { media_type: string;
 }
 export function characterSectionLabels(kind: CreditCard["kind"]) {
   return kind === "character"
-    ? { heading: "캐릭터", itemLabel: "캐릭터", loadingLabel: "캐릭터 상세 정보 로딩 중", sectionLoadingLabel: "캐릭터를 불러오는 중입니다" }
-    : { heading: "출연진", itemLabel: "출연진", loadingLabel: "출연자 상세 정보 로딩 중", sectionLoadingLabel: "출연진을 불러오는 중입니다" };
+    ? { heading: "캐릭터", itemLabel: "캐릭터", loadingLabel: "캐릭터 정보를 불러오는 중입니다" }
+    : { heading: "출연진", itemLabel: "출연진", loadingLabel: "출연자 정보를 불러오는 중입니다" };
 }
 // The role lines of the opened work. Episode count 0 is shown as nothing rather than "0화".
 export function performanceRoleLines(performances: PerformanceCredit[]) {

@@ -1,5 +1,5 @@
 import { cx } from "../../lib/cx";
-import { LoadingAnnouncement, SkeletonBlock, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
+import { SkeletonBlock, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
 import { PosterCardSlot, PosterMetaRow } from "./PosterLayout";
 import posterStyles from "./poster.module.css";
 
@@ -12,8 +12,7 @@ export function PosterGridSkeleton({ className, compact = false, count = 8, show
   slotClassName?: string;
 }) {
   return (
-    <SkeletonRegion className={cx(posterStyles.grid, compact && posterStyles.compact, className)}>
-      <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>
+    <SkeletonRegion announce="작품 목록을 불러오는 중입니다" className={cx(posterStyles.grid, compact && posterStyles.compact, className)}>
       {Array.from({ length: count }, (_, index) => (
         <PosterCardSkeleton className={slotClassName} key={index} showAction={showAction} />
       ))}
