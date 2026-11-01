@@ -39,12 +39,12 @@ describe("화면 제목", () => {
 
   test("기록한 작품 → 라이브러리의 제목", () => {
     expect(screenTitle({ kind: "detail", slug: "moon" }, work)).toBe("달빛 항로");
-    expect(screenTitle({ kind: "season", season: "1", target: { kind: "library", slug: "moon" } }, work)).toBe("달빛 항로 시즌 1");
+    expect(screenTitle({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "moon" } }, work)).toBe("달빛 항로 시즌 1");
   });
 
   test("이름을 아직 모름 → 제목 없음", () => {
     expect(screenTitle({ kind: "detail", slug: "moon" })).toBeUndefined();
-    expect(screenTitle({ kind: "season", season: "1", target: { kind: "library", slug: "moon" } })).toBeUndefined();
+    expect(screenTitle({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "moon" } })).toBeUndefined();
     expect(screenTitle({ kind: "lists", listId: 3 })).toBeUndefined();
     expect(screenTitle({ kind: "home" })).toBeUndefined();
   });
