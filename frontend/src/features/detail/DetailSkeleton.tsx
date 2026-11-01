@@ -14,7 +14,7 @@ export function factRowsFor(mediaType: string, season: boolean) {
   return season ? 7 : typicalFactRows[mediaType] ?? 9;
 }
 
-export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
+export function FactsSkeleton({ rows }: { rows: number }) {
   return (
     <SkeletonRegion as="dl" className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
       {Array.from({ length: rows }, (_, index) => (

@@ -32,10 +32,10 @@ export function SearchResultCardSkeleton({
   );
 }
 
-export function SearchResultsSkeleton({ count = 8 }: { count?: number }) {
+export function SearchResultsSkeleton() {
   return (
     <SkeletonRegion announce="검색 결과를 불러오는 중입니다" className={searchStyles.grid}>
-      {Array.from({ length: count }, (_, index) => (
+      {Array.from({ length: 8 }, (_, index) => (
         <SearchResultCardSkeleton key={index} />
       ))}
     </SkeletonRegion>

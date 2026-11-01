@@ -70,7 +70,7 @@ export function SearchScreen({
   return (
     <PageScreen>
       <PageHeading subtitle={`${scopeLabel} 검색`} title={query} />
-      {searchQuery.isLoading && <SearchResultsSkeleton count={8} />}
+      {searchQuery.isLoading && <SearchResultsSkeleton />}
       {searchQuery.error && <Notice state="error">{searchQuery.error.message}<ActionButton onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>다시 시도</ActionButton></Notice>}
       {!!problems.length && (
         <Notice state="warning">{problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}

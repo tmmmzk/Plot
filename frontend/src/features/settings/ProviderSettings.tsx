@@ -155,7 +155,7 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
       plain={embedded}
       title={embedded ? undefined : "제공자"}
     >
-      {(providersQuery.isLoading || searchSourcesQuery.isLoading) && <ProvidersSkeleton rows={8} />}
+      {(providersQuery.isLoading || searchSourcesQuery.isLoading) && <ProvidersSkeleton />}
       {providersQuery.error && <Notice state="error">{providersQuery.error.message}</Notice>}
       {!!providersQuery.data?.length && !searchSourcesQuery.isLoading && (
         <div className={providerStyles.list}>
