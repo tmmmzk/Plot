@@ -236,7 +236,7 @@ function RuleRow({ added, children, field, leaving, onLeft, scrollArea }: {
   field: string;
   leaving: boolean;
   onLeft: () => void;
-  scrollArea: RefObject<HTMLDivElement>;
+  scrollArea: RefObject<HTMLDivElement | null>;
 }) {
   const addedByUser = useRef(added);
   useLayoutEffect(() => {
