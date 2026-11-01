@@ -20,7 +20,7 @@ export function SkeletonLine({ as, className = "" }: { as?: SkeletonElement; cla
 type SkeletonRegionProps = HTMLAttributes<HTMLElement> & {
   /** What is being loaded, said to screen readers from beside the region: inside it, busy would hold the words back. */
   announce?: string;
-  as?: "div" | "dl" | "section" | "ul";
+  as?: "article" | "div" | "dl" | "section" | "ul";
   /** False for a region that also holds real content, such as a heading: the band would pass over it too. */
   sweep?: boolean;
 };

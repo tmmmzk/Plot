@@ -499,11 +499,6 @@
   width: 138px;
 }
 
-/* The card's own surface waits as long as the blocks inside it. */
-.skeletonRecordCard {
-  animation: global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards;
-}
-
 .skeletonRecordTitle {
   width: 58%;
 }

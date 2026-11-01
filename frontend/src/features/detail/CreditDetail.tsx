@@ -71,10 +71,10 @@ export function CreditCardItem({ card, onOpen, preferences }: {
 }
 
 export function CreditCardSkeleton() {
-  return <div aria-hidden="true" className={cx(characterStyles.item, characterStyles.itemSkeleton)}>
+  return <SkeletonRegion aria-hidden="true" className={cx(characterStyles.item, characterStyles.itemSkeleton)} sweep={false}>
     <SkeletonBlock className={characterStyles.image} />
     <div><SkeletonLine as="strong" className={characterStyles.itemSkeletonLine} /><SkeletonLine className={characterStyles.itemSkeletonLineShort} /></div>
-  </div>;
+  </SkeletonRegion>;
 }
 
 function CharacterDetailContent({

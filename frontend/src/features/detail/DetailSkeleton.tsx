@@ -67,11 +67,11 @@ export function StatusActionSkeleton() {
 // A record card, drawn in the records section's own rail while the work's records are on their way.
 export function RecordCardSkeleton() {
   return (
-    <article aria-hidden="true" className={cx(detailStyles.recordCard, detailStyles.skeletonRecordCard)}>
+    <SkeletonRegion aria-hidden="true" as="article" className={detailStyles.recordCard} sweep={false}>
       <header><SkeletonLine as="strong" className={detailStyles.skeletonRecordTitle} /></header>
       <SkeletonLine className={detailStyles.skeletonRecordText} />
       <SkeletonLine className={cx(detailStyles.skeletonRecordText, detailStyles.skeletonRecordTextShort)} />
-    </article>
+    </SkeletonRegion>
   );
 }
 
