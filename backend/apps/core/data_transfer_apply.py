@@ -114,14 +114,11 @@ def import_user_data(
                 media_type=media_type,
             ).first()
         elif slug:
-            # Only a work without a provider ID is known by its address, or by the address it had in a
-            # file when a provider work already used it. A provider work that shares the address is a
-            # different work with the same title.
-            media = MediaItem.objects.filter(
-                Q(slug=slug) | Q(metadata__restored_from_slug=slug),
-                Q(primary_provider="") | Q(primary_provider_id=""),
-                media_type=media_type,
-            ).first()
+            # Only a work without a provider ID is known by its address, or by the one it gave up, which a file
+            # from before then still holds. A provider work that shares the address is a different work with
+            # the same title.
+            known = MediaItem.objects.filter(Q(primary_provider="") | Q(primary_provider_id=""), media_type=media_type)
+            media = known.filter(slug=slug).first() or known.filter(previous_slug=slug).first()
         if media is None:
             media = MediaItem(
                 media_type=media_type,
@@ -145,9 +142,7 @@ def import_user_data(
     new_works.sort(key=lambda pair: not pair[1].slug or pair[1].slug in in_use)
     for item, media in new_works:
         if media.slug and MediaItem.objects.filter(slug=media.slug).exists():
-            if not (media.primary_provider and media.primary_provider_id):
-                media.metadata = {**media.metadata, "restored_from_slug": media.slug}
-            media.previous_slug = media.previous_slug or media.slug
+            media.previous_slug = media.slug
             media.slug = next_media_slug(media)
         elif not media.slug:
             media.slug = next_media_slug(media)

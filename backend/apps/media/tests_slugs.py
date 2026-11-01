@@ -72,6 +72,7 @@ class SharedSlugMigrationTests(TransactionTestCase):
         book = Media.objects.create(media_type="book", title="Look Back", slug="look-back", primary_provider="yes24", primary_provider_id="1")
         anime = Media.objects.create(media_type="anime", title="Look Back", slug="look-back", release_year=2024, primary_provider="anilist", primary_provider_id="2")
         alone = Media.objects.create(media_type="movie", title="Harbor", slug="harbor", primary_provider="tmdb", primary_provider_id="3")
+        restored = Media.objects.create(media_type="movie", title="Pier", slug="pier-2", metadata={"restored_from_slug": "pier", "kept": 1})
 
         executor = MigrationExecutor(connection)
         executor.migrate([self.migrate_to])
@@ -82,4 +83,6 @@ class SharedSlugMigrationTests(TransactionTestCase):
             book.pk: ("look-back", ""),
             anime.pk: ("look-back-2024", "look-back"),
             alone.pk: ("harbor", ""),
+            restored.pk: ("pier-2", "pier"),
         })
+        self.assertEqual(Current.objects.get(pk=restored.pk).metadata, {"kept": 1})

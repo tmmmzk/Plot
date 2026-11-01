@@ -3,7 +3,8 @@ from django.utils.text import slugify
 
 # A work's address no longer needs its type to be told apart, so the type in a link can follow the work's category.
 # Where works of different types shared an address the oldest keeps it, and the others remember it as `previous_slug`:
-# a link to them names their type, which still finds them.
+# a link to them names their type, which still finds them. The address a restored work kept in its metadata moves
+# there too, so there is one place for an address a work gave up.
 
 
 def free_slug(work: dict, taken: set[str]) -> str:
@@ -43,6 +44,14 @@ def replacement_slugs(works: list[dict], taken: set[str]) -> dict[int, str]:
     return replaced
 
 
+def move_restored_slugs(apps, schema_editor):
+    MediaItem = apps.get_model("media", "MediaItem")
+    for media in MediaItem.objects.filter(metadata__has_key="restored_from_slug"):
+        metadata = dict(media.metadata)
+        slug = metadata.pop("restored_from_slug")
+        MediaItem.objects.filter(pk=media.pk).update(metadata=metadata, previous_slug=slug)
+
+
 def separate_shared_slugs(apps, schema_editor):
     MediaItem = apps.get_model("media", "MediaItem")
     shared = (
@@ -68,6 +77,7 @@ class Migration(migrations.Migration):
             field=models.SlugField(allow_unicode=True, blank=True, db_index=False, max_length=280),
         ),
         migrations.RemoveConstraint(model_name="mediaitem", name="unique_media_type_slug"),
+        migrations.RunPython(move_restored_slugs, migrations.RunPython.noop),
         migrations.RunPython(separate_shared_slugs, migrations.RunPython.noop),
         migrations.AddConstraint(
             model_name="mediaitem",
