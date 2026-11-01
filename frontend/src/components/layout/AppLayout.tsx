@@ -82,7 +82,7 @@ export function AppLayout({
             onSearch={search}
           />
         </div>
-        <div className={styles.screenFrame}><OverArtworkContext.Provider value={showHomeBackground}>{children}</OverArtworkContext.Provider></div>
+        <div className={styles.screenFrame}><OverArtworkContext value={showHomeBackground}>{children}</OverArtworkContext></div>
       </main>
     </div>
   );

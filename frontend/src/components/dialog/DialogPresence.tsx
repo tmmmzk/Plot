@@ -102,10 +102,10 @@ export function DialogPresence({ children }: { children?: ReactNode }) {
         backdropRequestRef.current?.();
       }}
     >
-      <DialogPresenceContext.Provider value={context}>
+      <DialogPresenceContext value={context}>
         <ReturnFocusCapture layerRef={layerRef} targetRef={returnFocusRef} />
         {visible}
-      </DialogPresenceContext.Provider>
+      </DialogPresenceContext>
     </div>,
     document.body
   );

@@ -11,13 +11,12 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { ActionButton, DocumentTitle, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
 import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
-import { useDocumentTitle } from "../../lib/useDocumentTitle";
 import type { LibraryRecord } from "../../types/library";
 import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
@@ -60,7 +59,6 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
   });
   const lists = listsQuery.data ?? [];
   const selectedList = detailQuery.data ?? (dialog?.kind === "delete" ? dialog.list : undefined);
-  useDocumentTitle(selectedList?.title);
   const editorTarget = dialog?.kind === "edit" ? dialog.list : undefined;
 
   const createMutation = useMutation({
@@ -281,6 +279,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
 
   // The presence sits outside the loading and not-found branches so an open dialog survives them.
   return <>
+    <DocumentTitle title={selectedList?.title} />
     {content}
     <DialogPresence>{dialogElement}</DialogPresence>
   </>;
