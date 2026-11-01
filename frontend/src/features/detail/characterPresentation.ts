@@ -1,4 +1,4 @@
-import type { CatalogCredits, CharacterCredit, CreditEntity, PartialDate, PerformanceCredit, PerformerCredit } from "../../types/media";
+import type { CatalogCredits, CharacterCredit, CreditEntity, PartialDate, PerformanceCredit, PerformerCredit, StoredMediaType } from "../../types/media";
 
 export type CreditCard = {
   kind: "character" | "person";
@@ -65,7 +65,7 @@ export function creditCountLabel(collection: { total: number; coverage: string }
   return collection.coverage === "complete" ? `${collection.total}명` : null;
 }
 // The credits a work's provider gives, known before its details arrive.
-export function expectedCreditKind({ media_type, source }: { media_type: string; source: { provider: string } }): CreditCard["kind"] | null {
+export function expectedCreditKind({ media_type, source }: { media_type: StoredMediaType; source: { provider: string } }): CreditCard["kind"] | null {
   if (source.provider === "anilist" && (media_type === "anime" || media_type === "manga")) return "character";
   return source.provider === "tmdb" && (media_type === "movie" || media_type === "tv") ? "person" : null;
 }

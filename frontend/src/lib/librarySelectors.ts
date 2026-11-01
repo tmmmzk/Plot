@@ -1,9 +1,9 @@
 import type { EpisodeWatch, LibraryRecord, TrackingRecord } from "../types/library";
 import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
-import { getStatusLabel, mediaTypes, progressUnits, seasonNumberLabel } from "./mediaDefinitions";
+import { getStatusLabel, mediaCategories, progressUnits, seasonNumberLabel } from "./mediaDefinitions";
 import { isNextReleaseAhead } from "./nextRelease";
-import type { ItemSummary, MediaType, ProgressUnit } from "../types/media";
+import type { ItemSummary, ProgressUnit, StoredMediaType } from "../types/media";
 
 // The library row of a work another screen points at, matched by its provider identity.
 export function findCatalogEntry(work: Pick<ItemSummary, "source" | "media_type">, library: LibraryRecord[]) {
@@ -18,7 +18,7 @@ export function getNextRelease({ item: { next_release: nextRelease } }: LibraryR
   return nextRelease && isNextReleaseAhead(nextRelease) ? nextRelease : null;
 }
 export function getMediaCounts(library: LibraryRecord[]) {
-  return mediaTypes.reduce<Record<string, number>>((counts, type) => {
+  return mediaCategories.reduce<Record<string, number>>((counts, type) => {
     counts[type.value] = library.filter((row) => row.item.classification.effective === type.value).length;
     return counts;
   }, {});
@@ -55,8 +55,8 @@ export function getPosterDate(item: LibraryRecord, preferences: UserPreferences)
   return formatDate(started?.date ?? item.created_at, preferences);
 }
 const progressUnitLabels: Record<ProgressUnit, string> = { item: "회", episode: "에피소드", chapter: "챕터", hour: "시간", page: "페이지" };
-export function getProgressUnit(work: { media_type: string; progress_unit?: ProgressUnit }) {
-  return progressUnitLabels[work.progress_unit || progressUnits[work.media_type as MediaType] || "item"];
+export function getProgressUnit(work: { media_type: StoredMediaType; progress_unit?: ProgressUnit }) {
+  return progressUnitLabels[work.progress_unit || progressUnits[work.media_type] || "item"];
 }
 export function getRowProgressUnit(row: LibraryRecord) { return getProgressUnit({ media_type: row.item.media_type, progress_unit: row.progress.unit }); }
 // The season a card stands for; none on the card of a work or a series.
@@ -83,7 +83,7 @@ export function getPosterSummaryText(item: LibraryRecord, trackingNumber?: numbe
   if (includeScore && item.last_score !== null) parts.push(`${item.last_score}점`); return parts.join(" · ");
 }
 /** What a record of the kind is called: read, played, or watched. The detail screen names its records and their buttons by it. */
-export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book" || mediaType === "manga") return "독서 기록"; if (mediaType === "game") return "플레이 기록"; return "시청 기록"; }
+export function getRecordSectionLabel(mediaType: StoredMediaType) { if (mediaType === "book" || mediaType === "manga") return "독서 기록"; if (mediaType === "game") return "플레이 기록"; return "시청 기록"; }
 export function getProgressPercent(item: Pick<LibraryRecord, "progress" | "status">) { const { value, total } = item.progress; if (!total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(value / total * 100, 0), 100); }
 export function sortRecords(records: TrackingRecord[]) { return [...records].sort((a, b) => b.scope.playthrough - a.scope.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }
 export function episodeWatchTimestamp(watch: EpisodeWatch) {

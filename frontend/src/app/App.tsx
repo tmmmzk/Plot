@@ -94,13 +94,13 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
 
   // The category of the work on screen, from what is known of the work and never from its address.
   const workCategory = catalogResult ? catalogCategory(catalogResult) : detailEntry?.item.classification.effective ?? "";
-  const activeSearchMediaType = screen.kind === "category" || screen.kind === "search" || screen.kind === "discover"
-    ? screen.mediaType
+  const activeSearchCategory = screen.kind === "category" || screen.kind === "search" || screen.kind === "discover"
+    ? screen.category
     : workCategory;
 
   return (
     <AppLayout
-      activeSearchMediaType={activeSearchMediaType}
+      activeSearchCategory={activeSearchCategory}
       workCategory={workCategory}
       backgroundFetchCount={backgroundFetchCount}
       counts={libraryModel.counts}

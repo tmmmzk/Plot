@@ -23,7 +23,7 @@ function renderWithQueries(children: ReactNode) {
 
 test("둘러보기 응답 전 → 안내와 함께 불러오는 중 영역 표시", () => {
   vi.mocked(getDiscover).mockReturnValue(new Promise(() => {}));
-  renderWithQueries(<DiscoverScreen mediaType="anime" onMediaTypeChange={vi.fn()} onOpenCatalog={vi.fn()} />);
+  renderWithQueries(<DiscoverScreen category="anime" onCategoryChange={vi.fn()} onOpenCatalog={vi.fn()} />);
   const announcement = screen.getByRole("status");
   expect(announcement).toHaveTextContent("둘러보기 작품을 불러오는 중입니다");
   // Beside the busy region, not inside it, where a screen reader would hold it back.

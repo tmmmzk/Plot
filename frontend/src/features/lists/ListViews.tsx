@@ -4,7 +4,7 @@ import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterMetaRow, PosterSummary, PosterGridFrame } from "../../components/poster/PosterLayout";
 import { ActionButton, ButtonRow, DetailSection, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import type { MediaList, MediaListItem, MediaListSummary, SmartListSort } from "../../types/lists";
 import { ManageListItemsEditor } from "./ListItemsEditors";
 import { smartListSortOptions } from "./smartListRules";
@@ -40,7 +40,7 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
 
 /** A work in a list: its poster, title, category and year. The home shows lists with the same card. */
 export function ListPosterCard({ inRail, item, onOpen, role }: { inRail?: boolean; item: MediaListItem; onOpen: () => void; role?: "listitem" }) {
-  const typeLabel = getMediaTypeLabel(item.classification.effective);
+  const typeLabel = getCategoryLabel(item.classification.effective);
   const summary = [typeLabel, item.release_year].filter(Boolean).join(" · ");
   return <PosterCardSlot inRail={inRail} role={role}>
     <PosterButton

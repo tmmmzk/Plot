@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 
 import { activityEventText } from "../src/features/tracking/activityText";
+import { storedMediaType } from "../src/lib/mediaDefinitions";
 
-const series = { media_type: "anime", progress_unit: "episode" } as const;
-const changed = (kind: string, after: number | string | boolean | null, before: number | string | boolean | null = null, item: Parameters<typeof activityEventText>[1] = { media_type: "movie" }) =>
+const series = { media_type: storedMediaType("anime"), progress_unit: "episode" } as const;
+const changed = (kind: string, after: number | string | boolean | null, before: number | string | boolean | null = null, item: Parameters<typeof activityEventText>[1] = { media_type: storedMediaType("movie") }) =>
   activityEventText({ kind, change: { before, after } }, item);
 
 describe("활동 문구", () => {
@@ -27,8 +28,8 @@ describe("활동 문구", () => {
   });
 
   test.each([
-    ["회", { media_type: "movie" }, "진행량을 3회로 변경했어요"],
-    ["시간", { media_type: "movie", progress_unit: "hour" }, "진행량을 3시간으로 변경했어요"]
+    ["회", { media_type: storedMediaType("movie") }, "진행량을 3회로 변경했어요"],
+    ["시간", { media_type: storedMediaType("movie"), progress_unit: "hour" }, "진행량을 3시간으로 변경했어요"]
   ] as const)("진행 단위 %s → 단위에 맞는 조사", (_, item, expected) => {
     expect(changed("progress_changed", 3, null, item)).toBe(expected);
   });

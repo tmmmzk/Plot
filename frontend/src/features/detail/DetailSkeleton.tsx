@@ -2,6 +2,7 @@ import { PosterCardSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SkeletonBlock, SkeletonLine, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
+import type { StoredMediaType } from "../../types/media";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
@@ -10,7 +11,7 @@ import structureStyles from "./detail-structure.module.css";
 const typicalFactRows: Record<string, number> = { anime: 11, book: 9, game: 8, manga: 9, movie: 10, tv: 11 };
 
 // A season has only some of its series' facts.
-export function factRowsFor(mediaType: string, season: boolean) {
+export function factRowsFor(mediaType: StoredMediaType, season: boolean) {
   return season ? 7 : typicalFactRows[mediaType] ?? 9;
 }
 
@@ -178,7 +179,7 @@ export function StructureSkeleton({
   mediaType,
   seasonDetail = false
 }: {
-  mediaType: string;
+  mediaType: StoredMediaType;
   seasonDetail?: boolean;
 }) {
   return (

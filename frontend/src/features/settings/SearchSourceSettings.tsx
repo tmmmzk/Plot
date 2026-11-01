@@ -5,13 +5,13 @@ import { updatePreferences } from "../../api/auth";
 import { useToast } from "../../components/feedback/Toast";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { Description, LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
-import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
-import type { MediaType } from "../../types/media";
+import type { MediaCategory } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import settingsStyles from "./settings.module.css";
 
-const sourceDescriptions: Partial<Record<MediaType, Record<string, string>>> = {
+const sourceDescriptions: Partial<Record<MediaCategory, Record<string, string>>> = {
   movie: { anilist: "극장판 애니메이션" },
   anime: { tmdb: "영화·TV 중 애니메이션 장르" },
   manga: { "kakao-books": "추가할 때 분류 확인", yes24: "만화 분류 기준" },
@@ -27,7 +27,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
   });
   const mutation = useMutation({
     scope: preferencesMutationScope,
-    mutationFn: ({ category, sources }: { category: MediaType; sources: string[] }) => (
+    mutationFn: ({ category, sources }: { category: MediaCategory; sources: string[] }) => (
       updatePreferences({ search_sources: { [category]: sources } })
     ),
     onSuccess: async (updated) => {
@@ -47,7 +47,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
       <div className={settingsStyles.searchSourceGroups}>
         {optionsQuery.data?.map((category) => {
           const selected = preferences.search_sources?.[category.media_type] ?? category.default_sources;
-          const label = getMediaTypeLabel(category.media_type);
+          const label = getCategoryLabel(category.media_type);
           return (
             <fieldset className={settingsStyles.searchSourceGroup} key={category.media_type}>
               <legend>{label}</legend>

@@ -17,7 +17,7 @@ import {
   getRowSeasonLabel,
   getTrackingNumber
 } from "../../lib/librarySelectors";
-import { getMediaTypeLabel, getStatusIcon, getStatusLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, getStatusIcon, getStatusLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -213,7 +213,7 @@ export function PosterCard({
   const description = [season, summaryText].filter(Boolean).join(" · ");
   return (
     <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)}>
-      <PosterButton badge={season} title={title} posterUrl={getRowPoster(item)} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
+      <PosterButton badge={season} title={title} posterUrl={getRowPoster(item)} placeholder={getCategoryLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
         label={`${title}${description ? `: ${description}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
           {nextReleaseText ? (

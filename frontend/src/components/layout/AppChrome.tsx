@@ -17,10 +17,10 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { useMutation } from "@tanstack/react-query";
 
 import { logout } from "../../api/auth";
-import { getMediaTypeLabel, mediaTypes } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, mediaCategories } from "../../lib/mediaDefinitions";
 import { completeAuthTransition } from "../../lib/authSession";
 import type { Navigate, Screen } from "../../app/routing";
-import type { MediaType } from "../../types/media";
+import type { MediaCategory } from "../../types/media";
 import { LoadingSpinner, OverflowText, UserAvatar } from "../ui";
 import { cx } from "../../lib/cx";
 import styles from "./app-chrome.module.css";
@@ -29,7 +29,7 @@ import styles from "./app-chrome.module.css";
 type NavigationItem = { label: string; icon: IconDefinition; target: Screen };
 export const primaryNavigation: NavigationItem[] = [
   { label: "홈", icon: faHouse, target: { kind: "home" } },
-  { label: "둘러보기", icon: faCompass, target: { kind: "discover", mediaType: "movie" } }
+  { label: "둘러보기", icon: faCompass, target: { kind: "discover", category: "movie" } }
 ];
 export const utilityNavigation: NavigationItem[] = [
   { label: "리스트", icon: faListUl, target: { kind: "lists" } },
@@ -42,10 +42,10 @@ export const utilityNavigation: NavigationItem[] = [
 
 // Whether a menu item stands for the screen shown; a work stays under the category it is shown in, which its address
 // and the provider's kind of record do not decide, Replay under stats, and each tool under tools.
-export function isNavigationActive(target: Screen, screen: Screen, workCategory: MediaType | "") {
+export function isNavigationActive(target: Screen, screen: Screen, workCategory: MediaCategory | "") {
   if (target.kind === "category") {
-    if (screen.kind === "category") return screen.mediaType === target.mediaType;
-    return ["catalog", "detail", "season"].includes(screen.kind) && workCategory === target.mediaType;
+    if (screen.kind === "category") return screen.category === target.category;
+    return ["catalog", "detail", "season"].includes(screen.kind) && workCategory === target.category;
   }
   if (target.kind === "stats") return screen.kind === "stats" || screen.kind === "replay";
   if (target.kind === "tools") return screen.kind === "tools";
@@ -126,7 +126,7 @@ export function DesktopSidebar({
   onNavigate: Navigate;
   screen: Screen;
   username: string;
-  workCategory: MediaType | "";
+  workCategory: MediaCategory | "";
 }) {
   return (
     <aside className={styles.sidebar} aria-label="Plot 탐색">
@@ -143,8 +143,8 @@ export function DesktopSidebar({
           ))}
         </div>
         <div className={styles.categoryNav}>
-          {mediaTypes.map((type) => (
-            <SidebarItem item={{ target: { kind: "category", mediaType: type.value } }} key={type.value} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
+          {mediaCategories.map((type) => (
+            <SidebarItem item={{ target: { kind: "category", category: type.value } }} key={type.value} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
               <span className={styles.label}><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
               <span className={styles.count}>{counts[type.value] ?? 0}</span>
             </SidebarItem>
@@ -172,7 +172,7 @@ function SidebarItem({ children, className, item, label, onNavigate, screen, wor
   label?: string;
   onNavigate: Navigate;
   screen: Screen;
-  workCategory: MediaType | "";
+  workCategory: MediaCategory | "";
 }) {
   const active = isNavigationActive(item.target, screen, workCategory);
   return (
@@ -190,35 +190,35 @@ function SidebarItem({ children, className, item, label, onNavigate, screen, wor
 
 export function TopSearchBar({
   inline = false,
-  activeMediaType,
+  activeCategory,
   initialQuery,
   onSearch
 }: {
   inline?: boolean;
-  activeMediaType: MediaType | "";
+  activeCategory: MediaCategory | "";
   initialQuery: string;
-  onSearch: (query: string, mediaType: MediaType | "") => void;
+  onSearch: (query: string, category: MediaCategory | "") => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
-  const [mediaType, setMediaType] = useState<MediaType | "">(activeMediaType);
+  const [category, setCategory] = useState<MediaCategory | "">(activeCategory);
 
   useEffect(() => {
     setQuery(initialQuery);
   }, [initialQuery]);
 
   useEffect(() => {
-    setMediaType(activeMediaType);
-  }, [activeMediaType]);
+    setCategory(activeCategory);
+  }, [activeCategory]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = query.trim();
     if (trimmed) {
-      onSearch(trimmed, mediaType);
+      onSearch(trimmed, category);
     }
   };
 
-  const scopeLabel = mediaType ? getMediaTypeLabel(mediaType) : "전체";
+  const scopeLabel = category ? getCategoryLabel(category) : "전체";
 
   return (
     <div className={inline ? styles.searchInline : styles.searchOverlay}>
@@ -233,11 +233,11 @@ export function TopSearchBar({
         <select
           aria-label="미디어 종류"
           className={styles.searchScope}
-          value={mediaType}
-          onChange={(event) => setMediaType(event.target.value as MediaType | "")}
+          value={category}
+          onChange={(event) => setCategory(event.target.value as MediaCategory | "")}
         >
           <option value="">전체</option>
-          {mediaTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+          {mediaCategories.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
         </select>
       </form>
     </div>

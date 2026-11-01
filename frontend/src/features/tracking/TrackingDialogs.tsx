@@ -9,11 +9,11 @@ import { DialogForm, DialogFormActions } from "../../components/dialog/DialogFor
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { LibraryClassification, LibraryRecord, MediaItem, RecordDateInput, TrackingChange, TrackingInput, TrackingRecord } from "../../types/library";
-import type { SearchResult } from "../../types/media";
+import type { MediaCategory, SearchResult, StoredMediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, FormFieldGroup, Notice, OverflowText, Select, TextArea, TextInput } from "../../components/ui";
 import { getMediaByline } from "../../lib/mediaByline";
-import { getMediaTypeLabel, mediaTypes, seasonNumberLabel, statusLabels, statusOrder, type TrackingStatus } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, mediaCategories, seasonNumberLabel, statusLabels, statusOrder, storedAsCategory, type TrackingStatus } from "../../lib/mediaDefinitions";
 import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
 import styles from "./tracking.module.css";
@@ -27,7 +27,7 @@ export type TVSeasonTrackingOption = {
 
 type TrackingDraft = {
   libraryCategory: LibraryClassification["effective"] | "";
-  automaticCategory: string;
+  automaticCategory: MediaCategory;
   status: TrackingStatus;
   progress: string;
   total: string;
@@ -43,7 +43,7 @@ type TrackingDraft = {
 function initialDraft({ createNew = false, item, record, result }: {
   createNew?: boolean; item?: MediaItem; record?: TrackingRecord | null; result?: SearchResult;
 }): TrackingDraft {
-  const automaticCategory = item?.classification.automatic || result?.classification?.automatic || result?.media_type || "book";
+  const automaticCategory = item?.classification.automatic || result?.classification?.automatic || (result ? storedAsCategory(result.media_type) : "book");
   const contextCategory = result?.context_category;
   const isNew = createNew || !!result;
   const playthrough = record?.scope.playthrough ?? 1;
@@ -339,7 +339,7 @@ function TrackingForm({
 }: {
   error?: string;
   form: ReturnType<typeof useTrackingDraft>;
-  mediaType: string;
+  mediaType: StoredMediaType;
   progressUnit?: string;
   onDelete?: () => void;
   onSubmit: () => void;
@@ -366,8 +366,8 @@ function TrackingForm({
         {seasonField}
         <FormField label="카테고리">{(controlId) =>
           <Select id={controlId} value={draft.libraryCategory} onChange={(event) => update("libraryCategory", event.target.value as TrackingDraft["libraryCategory"])}>
-            <option value="">자동 ({getMediaTypeLabel(draft.automaticCategory)})</option>
-            {mediaTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            <option value="">자동 ({getCategoryLabel(draft.automaticCategory)})</option>
+            {mediaCategories.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </Select>
         }</FormField>
         <FormField label="상태">{(controlId) =>
@@ -461,7 +461,7 @@ function DateField({ label, locale, onChange, onUnknown, unknown, value }: {
   );
 }
 
-function progressLabel(mediaType: string) {
+function progressLabel(mediaType: StoredMediaType) {
   const labels: Record<string, string> = {
     anime: "진행 에피소드",
     tv: "진행 에피소드",

@@ -20,9 +20,9 @@ beforeEach(() => {
 
 describe("화면 제목", () => {
   test.each<[string, Screen, string]>([
-    ["둘러보기", { kind: "discover", mediaType: "movie" }, "둘러보기"],
-    ["분류", { kind: "category", mediaType: "anime" }, "애니메이션"],
-    ["검색", { kind: "search", query: "항로", mediaType: "" }, "항로 검색 결과"],
+    ["둘러보기", { kind: "discover", category: "movie" }, "둘러보기"],
+    ["분류", { kind: "category", category: "anime" }, "애니메이션"],
+    ["검색", { kind: "search", query: "항로", category: "" }, "항로 검색 결과"],
     ["리스트 목록", { kind: "lists" }, "리스트"],
     ["캘린더", { kind: "calendar" }, "캘린더"],
     ["연도가 있는 Replay", { kind: "replay", year: 2025 }, "2025 Replay"],

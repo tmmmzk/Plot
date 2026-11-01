@@ -5,7 +5,7 @@ import { getTimeline } from "../../api/activity";
 import { LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen } from "../../components/ui";
 import { formatMonthDay } from "../../lib/format";
 import { withParticle } from "../../lib/korean";
-import { getMediaTypeLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Timeline, TimelineItem, TimelineMonthSummary, TimelineRecord } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
@@ -181,7 +181,7 @@ function TimelinePoster({ record }: { record: TimelineActivity }) {
   }
   return (
     <span aria-hidden="true" className={cx(styles.poster, styles.posterFallback)}>
-      {getMediaTypeLabel(record.item.classification.effective).slice(0, 2)}
+      {getCategoryLabel(record.item.classification.effective).slice(0, 2)}
     </span>
   );
 }

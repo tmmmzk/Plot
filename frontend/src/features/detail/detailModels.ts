@@ -1,7 +1,7 @@
 import { findCatalogEntry, sortRecords } from "../../lib/librarySelectors";
 import { emptyCatalog, getPublicationTotal, seasonNumberLabel, unloadedCatalogFacts } from "../../lib/mediaDefinitions";
 import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
-import type { Catalog, CatalogDetail, MediaType, SearchResult } from "../../types/media";
+import type { Catalog, CatalogDetail, SearchResult } from "../../types/media";
 import type { LibraryItem, LibraryRecord, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { expectedCreditKind } from "./characterPresentation";
@@ -63,7 +63,7 @@ export function libraryItemPreview(work: LibraryItem): MediaItem {
     media_type: work.media_type,
     next_release: work.next_release,
     original_title: work.original_title,
-    progress_unit: unloadedCatalogFacts(work.media_type as MediaType).progress_unit,
+    progress_unit: unloadedCatalogFacts(work.media_type).progress_unit,
     refreshed: false,
     release_year: work.release_year,
     slug: work.slug,

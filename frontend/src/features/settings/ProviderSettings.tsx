@@ -10,7 +10,8 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, Notice, OverflowText, Reveal, SettingsSection, Switch, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel } from "../../lib/mediaDefinitions";
+import type { MediaCategory } from "../../types/media";
 import { passwordManagerIgnore } from "../../lib/passwordManagers";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
@@ -102,7 +103,7 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
     queryKey: queryKeys.providers.searchSourceOptions,
     queryFn: ({ signal }) => getSearchSourceOptions(signal)
   });
-  const searchCategories = new Map<string, string[]>();
+  const searchCategories = new Map<string, MediaCategory[]>();
   for (const category of searchSourcesQuery.data ?? []) {
     for (const source of category.sources) {
       searchCategories.set(source.provider_key, [...(searchCategories.get(source.provider_key) ?? []), category.media_type]);
@@ -198,7 +199,7 @@ function ProviderSettingsRow({
   onDirtyChange,
   onUpdate
 }: {
-  categories: string[];
+  categories: MediaCategory[];
   provider: Provider;
   updatesDisabled: boolean;
   /** What is being saved for this provider, so only the control that asked for it shows the wait. */
@@ -236,7 +237,7 @@ function ProviderSettingsRow({
   const hasConfiguration = credentialFields.length > 0;
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
   const changed = hasCredentialChanges;
-  const categoryLabel = categories.map(getMediaTypeLabel).join(" · ");
+  const categoryLabel = categories.map(getCategoryLabel).join(" · ");
   useEffect(() => {
     onDirtyChange(provider.provider_key, changed);
     return () => onDirtyChange(provider.provider_key, false);

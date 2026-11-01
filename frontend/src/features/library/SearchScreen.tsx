@@ -10,11 +10,11 @@ import { SearchResultsSkeleton } from "../../components/search/SearchSkeleton";
 import { ActionButton, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { findCatalogEntry } from "../../lib/librarySelectors";
-import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "./searchResultSummary";
 import type { LibraryRecord } from "../../types/library";
-import type { MediaType, SearchResult, SearchResponse } from "../../types/media";
+import type { MediaCategory, SearchResult, SearchResponse } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import { Pagination } from "../../components/ui/Pagination";
@@ -25,7 +25,7 @@ export function SearchScreen({
   query,
   page = 1,
   onPageChange,
-  mediaType,
+  category,
   library,
   onOpenCatalog,
   preferences,
@@ -34,7 +34,7 @@ export function SearchScreen({
   query: string;
   page?: number;
   onPageChange: (page: number) => void;
-  mediaType: MediaType | "";
+  category: MediaCategory | "";
   library: LibraryRecord[];
   onOpenCatalog: (result: SearchResult) => void;
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
@@ -43,12 +43,12 @@ export function SearchScreen({
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
   useEffect(() => {
     setAddingResult(null);
-  }, [query, mediaType, page]);
+  }, [query, category, page]);
   const searchQuery = useQuery({
-    queryKey: queryKeys.search.numbered(query, mediaType, preferences.search_sources, page),
-    queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(query, mediaType, signal, page).then((data) => ({
-      ...data, results: data.results.map((result) => result.classification?.basis === "unknown" && mediaType
-        ? { ...result, context_category: mediaType } : result)
+    queryKey: queryKeys.search.numbered(query, category, preferences.search_sources, page),
+    queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(query, category, signal, page).then((data) => ({
+      ...data, results: data.results.map((result) => result.classification?.basis === "unknown" && category
+        ? { ...result, context_category: category } : result)
     })),
     enabled: !!query,
     staleTime: CLIENT_CACHE_TTL_MS,
@@ -65,7 +65,7 @@ export function SearchScreen({
   const problems = searchQuery.data?.problems ?? [];
   const hasNextPage = searchQuery.data?.pagination.has_next ?? false;
   const hasMixedProviders = new Set(results.map((result) => result.source.provider)).size > 1;
-  const scopeLabel = mediaType ? getMediaTypeLabel(mediaType) : "전체";
+  const scopeLabel = category ? getCategoryLabel(category) : "전체";
 
   return (
     <PageScreen>
@@ -81,7 +81,7 @@ export function SearchScreen({
       {!!results.length && (
         <SearchGrid>
           {results.map((result) => {
-            const summary = getSearchResultSummary(result, mediaType, hasMixedProviders);
+            const summary = getSearchResultSummary(result, category, hasMixedProviders);
             const existing = findCatalogEntry(result, library);
             const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
             return (

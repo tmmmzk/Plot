@@ -3,11 +3,11 @@ import { withParticle } from "../../lib/korean";
 import { getProgressUnit } from "../../lib/librarySelectors";
 import { getStatusLabel } from "../../lib/mediaDefinitions";
 import type { TrackingEvent } from "../../types/library";
-import type { ProgressUnit } from "../../types/media";
+import type { ProgressUnit, StoredMediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 
 type ActivityEvent = Pick<TrackingEvent, "kind" | "change">;
-type ActivityItem = { media_type: string; progress_unit?: ProgressUnit };
+type ActivityItem = { media_type: StoredMediaType; progress_unit?: ProgressUnit };
 
 export function activityEventText(event: ActivityEvent, item: ActivityItem) {
   const from = event.change?.before;

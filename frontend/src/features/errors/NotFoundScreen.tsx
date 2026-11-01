@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAuthPosterManifest } from "../../api/admin";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { ActionButton, DocumentTitle } from "../../components/ui";
-import { summaryToSearchResult, workKey } from "../../lib/mediaDefinitions";
+import { storedMediaType, summaryToSearchResult, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
@@ -115,7 +115,7 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
                 onClick={() => onOpenCatalog(summaryToSearchResult({
                   title: poster.title,
                   original_title: null,
-                  media_type: poster.media_type,
+                  media_type: storedMediaType(poster.media_type),
                   release_year: poster.year,
                   source: { provider: "tmdb", id: String(poster.tmdb_id), url: `https://www.themoviedb.org/${poster.media_type}/${poster.tmdb_id}` },
                   images: { poster: { url: poster.image_url } }
