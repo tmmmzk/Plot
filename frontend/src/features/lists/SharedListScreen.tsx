@@ -5,6 +5,7 @@ import { PosterPresentation, PosterGridFrame, PosterCardSlot, PosterMetaRow, Pos
 import { ActionButton, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
+import { useDocumentTitle } from "../../lib/useDocumentTitle";
 import type { LibraryClassification } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
 import styles from "./lists.module.css";
@@ -34,12 +35,7 @@ export default function SharedListScreen({ token }: { token: string }) {
     document.head.append(robots, referrer);
     return () => { robots.remove(); referrer.remove(); };
   }, []);
-  useEffect(() => {
-    if (!query.data) return;
-    const previousTitle = document.title;
-    document.title = `${query.data.title} · Plot`;
-    return () => { document.title = previousTitle; };
-  }, [query.data]);
+  useDocumentTitle(query.data?.title);
   if (query.isPending) {
     return <LoadingState as="main" label="리스트를 불러오는 중입니다" screen />;
   }

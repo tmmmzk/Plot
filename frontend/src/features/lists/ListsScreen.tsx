@@ -17,6 +17,7 @@ import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../.
 import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
+import { useDocumentTitle } from "../../lib/useDocumentTitle";
 import type { LibraryRecord } from "../../types/library";
 import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
@@ -59,6 +60,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
   });
   const lists = listsQuery.data ?? [];
   const selectedList = detailQuery.data ?? (dialog?.kind === "delete" ? dialog.list : undefined);
+  useDocumentTitle(selectedList?.title);
   const editorTarget = dialog?.kind === "edit" ? dialog.list : undefined;
 
   const createMutation = useMutation({

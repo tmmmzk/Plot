@@ -1,5 +1,5 @@
 import { faArrowLeft, faHouse } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getAuthPosterManifest } from "../../api/admin";
@@ -7,6 +7,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { ActionButton } from "../../components/ui";
 import { summaryToSearchResult, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
+import { useDocumentTitle } from "../../lib/useDocumentTitle";
 import type { LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import styles from "./NotFoundScreen.module.css";
@@ -99,11 +100,7 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
   )).slice(0, 8 - libraryPosters.length);
   const failPoster = (src: string) => setFailedSources((current) => current.includes(src) ? current : [...current, src]);
 
-  useEffect(() => {
-    const previousTitle = document.title;
-    document.title = `${isLibraryItem ? "작품을 찾을 수 없습니다" : "페이지를 찾을 수 없습니다"} · Plot`;
-    return () => { document.title = previousTitle; };
-  }, [isLibraryItem]);
+  useDocumentTitle(isLibraryItem ? "작품을 찾을 수 없습니다" : "페이지를 찾을 수 없습니다");
 
   return (
     <section className={styles.screen} aria-labelledby="not-found-title">
