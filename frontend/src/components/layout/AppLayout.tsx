@@ -48,6 +48,7 @@ export function AppLayout({
     <div className={styles.shell}>
       {backgroundFetchCount > 0 && <BackgroundRefreshIndicator />}
       <DesktopSidebar
+        activeMediaType={activeSearchMediaType}
         avatar={preferences.avatar_data_url}
         counts={counts}
         onNavigate={onNavigate}

@@ -5,7 +5,7 @@ import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { LoadingState } from "../components/ui";
 import { findCatalogEntry } from "../lib/librarySelectors";
-import { mediaTypes } from "../lib/mediaDefinitions";
+import { catalogCategory, mediaTypes } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
 import type { AppBootstrap } from "../types/bootstrap";
 import type { LibraryRecord } from "../types/library";
@@ -91,11 +91,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     );
   }
 
-  const detailMediaType = catalogResult
-    ? catalogResult.context_category || catalogResult.classification?.automatic || catalogResult.media_type
-    : screen.kind === "detail"
-      ? detailEntry?.item.classification.effective || screen.mediaType
-      : screen.kind === "season" ? detailEntry?.item.classification.effective || "tv" : "";
+  const detailMediaType = catalogResult ? catalogCategory(catalogResult) : detailEntry?.item.classification.effective ?? "";
   const activeSearchMediaType = screen.kind === "category"
     ? screen.mediaType
     : screen.kind === "search"
