@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.db.models import Q
 from icalendar import Calendar, Event
 
+from .categories import effective_category
 from .models import ReleaseEvent
 from .release_dates import release_day
 from .releases import latest_schedule_entries
@@ -126,7 +127,7 @@ def calendar_bytes(user, start: date, end: date, zone_name: str, request=None) -
         event.add("description", _description(item))
         if request is not None:
             event.add("url", request.build_absolute_uri(
-                f"/{item.media.media_type}/{quote(item.media.slug, safe='')}"
+                f"/{effective_category(item.media, entries[item.media_id].library_category)}/{quote(item.media.slug, safe='')}"
             ))
         event.add("transp", "TRANSPARENT")
         calendar.add_component(event)

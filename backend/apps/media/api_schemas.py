@@ -474,9 +474,10 @@ class AddLibraryOut(TrackingChangeOut):
 
 
 class LinkedItemOut(ItemSummaryOut):
-    """A library work: its summary and the ID and slug its screen is found by."""
+    """A library work: its summary, the ID and slug its screen is found by and the category its address names."""
     id: int
     slug: str
+    classification: LibraryClassificationOut
 
 
 class ReleaseEventOut(Schema):
@@ -587,7 +588,6 @@ class StatsProgressOut(Schema):
 
 
 class TimelineItemOut(LinkedItemOut):
-    classification: LibraryClassificationOut
     progress_unit: ProgressUnit
 
 

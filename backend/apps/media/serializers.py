@@ -405,7 +405,12 @@ def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=ART
     poster_url, _, _ = resolved_artwork(entry, media_summary(media), artwork)
     return {
         "id": event.id,
-        "item": {**stored_item_summary(media, poster_url), "id": media.id, "slug": media.slug},
+        "item": {
+            **stored_item_summary(media, poster_url),
+            "id": media.id,
+            "slug": media.slug,
+            "classification": classification_payload(media, entry.library_category),
+        },
         "provider": event.source,
         "kind": event.kind,
         "season_number": event.season_number,
