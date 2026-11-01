@@ -4,6 +4,7 @@ import { type KeyboardEvent, useEffect, useRef } from "react";
 import { Popover, usePopover } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { StructureGroup } from "../../types/library";
+import { cx } from "../../lib/cx";
 import { seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { seasonName } from "./seasonOverview";
 import styles from "./SeasonNavigation.module.css";
@@ -48,7 +49,8 @@ export function SeasonNavigation({ groups, onChange, season, workTitles }: {
       <div className={styles.anchor} {...popover.root}>
         <button {...popover.button} aria-label={`시즌 선택: ${label}`} className={styles.trigger} disabled={!canSwitch}>
           <span>{label}</span>
-          {canSwitch && <FontAwesomeIcon className={styles.chevron} icon={faChevronDown} />}
+          {/* Always there, so the picker keeps its width when the seasons arrive and the heading stays put. */}
+          <FontAwesomeIcon className={cx(styles.chevron, !canSwitch && styles.chevronHidden)} icon={faChevronDown} />
         </button>
         {popover.mounted && (
           <Popover className={styles.menu} label="시즌 선택" panel={popover.panel} panelRef={panelRef}>

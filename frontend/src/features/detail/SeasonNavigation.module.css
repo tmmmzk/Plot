@@ -38,6 +38,10 @@
   font-size: 11px;
 }
 
+.chevronHidden {
+  visibility: hidden;
+}
+
 .menu {
   top: calc(100% + var(--space-half));
   right: 0;
