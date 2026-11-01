@@ -124,7 +124,7 @@ export function Popover({ busy, children, className, closeDisabled = false, labe
       aria-hidden={!panel.open}
       aria-label={label}
       // While it opens and closes it stays on the page; inert, none of it takes focus or clicks then.
-      {...(!panel.open ? { inert: "" } : {})}
+      inert={!panel.open}
       className={cx(styles.popover, className, panel.open && styles.open)}
       id={panel.id}
       ref={panelRef}

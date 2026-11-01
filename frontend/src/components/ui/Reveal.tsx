@@ -11,7 +11,7 @@ export function Reveal({ children, className = "", id, open }: {
   open: boolean;
 }) {
   return (
-    <div aria-hidden={!open} className={cx(styles.reveal, open && styles.isExpanded, className)} id={id} {...(!open ? { inert: "" } : {})}>
+    <div aria-hidden={!open} className={cx(styles.reveal, open && styles.isExpanded, className)} id={id} inert={!open}>
       <div className={styles.content}>{children}</div>
     </div>
   );
