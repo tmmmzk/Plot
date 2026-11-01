@@ -1,10 +1,15 @@
 import { render } from "@testing-library/react";
-import { beforeEach, describe, expect, test } from "vitest";
+import type { ComponentProps } from "react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { AppScreens } from "../src/app/AppScreens";
 import type { Screen } from "../src/app/routing";
 import { screenTitle } from "../src/app/screenTitle";
 import { DocumentTitle } from "../src/components/ui";
 import type { SearchResult } from "../src/types/media";
+
+// A screen whose code is still on its way.
+vi.mock("../src/features/calendar/CalendarScreen", () => new Promise(() => {}));
 
 const result = { title: "별빛 항로" } as SearchResult;
 const work = { title: "달빛 항로" };
@@ -51,6 +56,11 @@ describe("탭 제목", () => {
     expect(document.title).toBe("캘린더 - Plot");
     view.unmount();
     expect(document.title).toBe("Plot");
+  });
+
+  test("화면 코드를 불러오는 중 → 제목은 바로 바뀜", () => {
+    render(<AppScreens {...{ screen: { kind: "calendar" } } as ComponentProps<typeof AppScreens>} />);
+    expect(document.title).toBe("캘린더 - Plot");
   });
 
   test("제목 없음 → 사이트 이름 유지", () => {

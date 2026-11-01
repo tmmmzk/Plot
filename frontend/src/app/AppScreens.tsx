@@ -51,9 +51,9 @@ export function AppScreens({
   user
 }: AppScreensProps) {
   const seasonEntry = detailEntry ?? catalogEntry;
-  return (
+  return <>
+    <DocumentTitle title={screenTitle(screen, seasonEntry?.item)} />
     <Suspense fallback={<LoadingState label="화면을 불러오는 중입니다" screen />}>
-      <DocumentTitle title={screenTitle(screen, seasonEntry?.item)} />
       {screen.kind === "not-found" && (
         <NotFoundScreen
           posterItems={model.library}
@@ -218,5 +218,5 @@ export function AppScreens({
         />
       )}
     </Suspense>
-  );
+  </>;
 }
