@@ -13,7 +13,7 @@ import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
 import statsStyles from "./stats.module.css";
 
-const ALL_MEDIA_TYPES = "__all_media_types__";
+const ALL_CATEGORIES = "__all_categories__";
 
 export type StatsSummaryCardsProps = {
   locale: UserPreferences["locale"];
@@ -51,13 +51,13 @@ export function StatsSummaryCards({ locale, summary }: StatsSummaryCardsProps) {
 export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
   const headingId = useId();
   const filterId = useId();
-  const [selectedMediaType, setSelectedMediaType] = useState<string>(ALL_MEDIA_TYPES);
+  const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORIES);
   const [rankingDialogOpen, setRankingDialogOpen] = useState(false);
-  const availableMediaTypes = useMemo(() => collectMediaTypes(entries), [entries]);
-  const mediaType = availableMediaTypes.find((type) => type === selectedMediaType) ?? ALL_MEDIA_TYPES;
+  const availableCategories = useMemo(() => collectCategories(entries), [entries]);
+  const category = availableCategories.find((type) => type === selectedCategory) ?? ALL_CATEGORIES;
   const sortedRanking = useMemo(
-    () => entries.filter(({ record }) => mediaType === ALL_MEDIA_TYPES || record.item.classification.effective === mediaType),
-    [entries, mediaType]
+    () => entries.filter(({ record }) => category === ALL_CATEGORIES || record.item.classification.effective === category),
+    [entries, category]
   );
   const ranking = useMemo(() => sortedRanking.slice(0, 10), [sortedRanking]);
   const rankedItems = useMemo(() => addRanks(ranking), [ranking]);
@@ -72,13 +72,13 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
           <Select
             aria-label="분야"
             className={statsStyles.filterSelect}
-            disabled={!availableMediaTypes.length}
+            disabled={!availableCategories.length}
             id={filterId}
-            onChange={(event) => setSelectedMediaType(event.target.value)}
-            value={mediaType}
+            onChange={(event) => setSelectedCategory(event.target.value)}
+            value={category}
           >
-            <option value={ALL_MEDIA_TYPES}>전체 분야</option>
-            {availableMediaTypes.map((type) => (
+            <option value={ALL_CATEGORIES}>전체 분야</option>
+            {availableCategories.map((type) => (
               <option key={type} value={type}>{getCategoryLabel(type)}</option>
             ))}
           </Select>
@@ -101,7 +101,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
         </>
       ) : (
         <p className={statsStyles.empty}>
-          {mediaType === ALL_MEDIA_TYPES ? "점수가 등록된 항목이 없어요" : "이 분야에 등록된 점수가 없어요"}
+          {category === ALL_CATEGORIES ? "점수가 등록된 항목이 없어요" : "이 분야에 등록된 점수가 없어요"}
         </p>
       )}
 
@@ -170,7 +170,7 @@ function addRanks(items: ScoredRecord[]): RankedRecord[] {
   });
 }
 
-function collectMediaTypes(items: ScoredRecord[]) {
+function collectCategories(items: ScoredRecord[]) {
   const configuredOrder = Object.keys(categoryLabels);
   const available: MediaCategory[] = [...new Set(items.map(({ record }) => record.item.classification.effective).filter(Boolean))];
   return available.sort((left, right) => {
