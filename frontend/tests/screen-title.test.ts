@@ -1,0 +1,60 @@
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, test } from "vitest";
+
+import type { Screen } from "../src/app/routing";
+import { screenTitle } from "../src/app/screenTitle";
+import { useDocumentTitle } from "../src/lib/useDocumentTitle";
+import type { SearchResult } from "../src/types/media";
+
+const result = { title: "별빛 항로" } as SearchResult;
+const work = { title: "달빛 항로" };
+
+afterEach(() => {
+  document.title = "Plot";
+});
+
+describe("화면 제목", () => {
+  test.each<[string, Screen, string]>([
+    ["둘러보기", { kind: "discover", mediaType: "movie" }, "둘러보기"],
+    ["분류", { kind: "category", mediaType: "anime" }, "애니메이션"],
+    ["검색", { kind: "search", query: "항로", mediaType: "" }, "항로 검색 결과"],
+    ["리스트 목록", { kind: "lists" }, "리스트"],
+    ["캘린더", { kind: "calendar" }, "캘린더"],
+    ["연도가 있는 Replay", { kind: "replay", year: 2025 }, "2025 Replay"],
+    ["도구 목록", { kind: "tools" }, "도구"],
+    ["콜라주", { kind: "tools", tool: "collage" }, "콜라주"],
+    ["설정 탭", { kind: "settings", tab: "login-screen" }, "로그인 화면 설정"],
+    ["정보 탭", { kind: "settings", tab: "info" }, "정보"],
+    ["기록에 없는 작품", { kind: "catalog", result }, "별빛 항로"],
+    ["기록에 없는 작품의 시즌", { kind: "season", season: "2", target: { kind: "catalog", result } }, "별빛 항로 시즌 2"],
+    ["스페셜", { kind: "season", season: "0", target: { kind: "catalog", result } }, "별빛 항로 스페셜"]
+  ])("%s → 화면 이름", (_, screen, title) => {
+    expect(screenTitle(screen)).toBe(title);
+  });
+
+  test("기록한 작품 → 라이브러리의 제목", () => {
+    expect(screenTitle({ kind: "detail", slug: "moon" }, work)).toBe("달빛 항로");
+    expect(screenTitle({ kind: "season", season: "1", target: { kind: "library", slug: "moon" } }, work)).toBe("달빛 항로 시즌 1");
+  });
+
+  test("이름을 아직 모름 → 제목 없음", () => {
+    expect(screenTitle({ kind: "detail", slug: "moon" })).toBeUndefined();
+    expect(screenTitle({ kind: "season", season: "1", target: { kind: "library", slug: "moon" } })).toBeUndefined();
+    expect(screenTitle({ kind: "lists", listId: 3 })).toBeUndefined();
+    expect(screenTitle({ kind: "home" })).toBeUndefined();
+  });
+});
+
+describe("탭 제목", () => {
+  test("제목 있음 → 사이트 이름을 붙이고 화면을 떠나면 원래대로", () => {
+    const view = renderHook(() => useDocumentTitle("캘린더"));
+    expect(document.title).toBe("캘린더 - Plot");
+    view.unmount();
+    expect(document.title).toBe("Plot");
+  });
+
+  test("제목 없음 → 사이트 이름 유지", () => {
+    renderHook(() => useDocumentTitle(undefined));
+    expect(document.title).toBe("Plot");
+  });
+});
