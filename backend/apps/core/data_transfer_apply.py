@@ -124,7 +124,7 @@ def import_user_data(
                 media_type=media_type,
                 title=title,
                 slug=slug,
-                previous_slugs=[backup_string(value, "이전 작품 주소", maximum=280) for value in backup_list(item.get("previous_slugs", []), "이전 작품 주소", maximum=20)],
+                previous_slugs=item["previous_slugs"],
                 original_title=backup_string(item.get("original_title"), "원제", maximum=255),
                 release_year=backup_integer(item.get("release_year"), "출시 연도", minimum=1, optional=True),
                 poster_url=backup_string(item.get("poster_url"), "포스터 주소", maximum=2048),

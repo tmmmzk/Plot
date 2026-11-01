@@ -201,6 +201,14 @@ class BackupRestoreTests(SettingsApiTestCase):
         self.assertEqual(MediaItem.objects.filter(media_type="movie").count(), 1)
         self.assertTrue(TrackingEntry.objects.filter(user=self.user, media=work).exists())
 
+    def test_older_file_moves_the_address_in_its_metadata(self):
+        document = self.backup_with_tracking()
+        document["media"][0].update({"slug": "restore-movie-2", "metadata": {"restored_from_slug": "restore-movie"}})
+        self.import_backup(self.user, document)
+        work = MediaItem.objects.get(media_type="movie")
+        self.assertEqual(work.previous_slugs, ["restore-movie"])
+        self.assertNotIn("restored_from_slug", work.metadata)
+
     def test_current_address_wins_over_an_address_given_up(self):
         MediaItem.objects.create(media_type="movie", title="옛 작품", slug="restore-movie-2", previous_slugs=["restore-movie"])
         current = MediaItem.objects.create(media_type="movie", title="지금 작품", slug="restore-movie")
