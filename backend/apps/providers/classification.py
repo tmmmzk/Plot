@@ -1,6 +1,8 @@
 """Content classification never changes a provider's native identifier namespace."""
 import re
 
+from .types import item_summary
+
 
 def classify(provider, native_type, raw):
     raw = raw if isinstance(raw, dict) else {}
@@ -40,6 +42,12 @@ def classify(provider, native_type, raw):
 def classification_out(classified: dict) -> dict:
     """A classification as search and catalog responses give it."""
     return {"automatic": classified["library_category"], "basis": classified["classification_basis"]}
+
+
+def classified_summary(raw, **fields):
+    """A work a provider points at, as a summary that says how it would be filed."""
+    classified = classify(fields["provider"], fields["media_type"], raw)
+    return {**item_summary(**fields), "classification": classification_out(classified)}
 
 
 def page_count(value):

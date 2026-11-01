@@ -659,6 +659,9 @@
             ],
             "title": "Character Name"
           },
+          "classification": {
+            "$ref": "#/components/schemas/CatalogClassificationOut"
+          },
           "images": {
             "$ref": "#/components/schemas/SummaryImagesOut"
           },
@@ -714,6 +717,7 @@
           "release_year",
           "source",
           "images",
+          "classification",
           "participation_role",
           "character_name"
         ],
@@ -3500,6 +3504,9 @@
       },
       "RelatedMediaOut": {
         "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/CatalogClassificationOut"
+          },
           "images": {
             "$ref": "#/components/schemas/SummaryImagesOut"
           },
@@ -3588,6 +3595,7 @@
           "release_year",
           "source",
           "images",
+          "classification",
           "relation"
         ],
         "title": "RelatedMediaOut",
@@ -6313,7 +6321,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-3,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-1,classification-1,summary-1,watches-1,library-5,preview-1,activity-1,people-1,ratings-5"
+    "version": "credits-4,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-2,classification-1,summary-1,watches-1,library-5,preview-1,activity-1,people-1,ratings-5"
   },
   "openapi": "3.1.0",
   "paths": {}

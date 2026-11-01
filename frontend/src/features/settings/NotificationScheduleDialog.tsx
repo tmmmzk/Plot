@@ -88,7 +88,7 @@ function ScheduleFields({ draft, mediaOptions, setDraft }: {
         options={mediaOptions.map(({ item }) => ({
           label: item.title,
           value: item.id,
-          detail: mediaTypeLabels[item.media_type as NotificationMediaType]
+          detail: mediaTypeLabels[item.classification.effective as NotificationMediaType]
         }))}
         placeholder="알림을 받지 않을 작품 추가…"
         values={draft.excludedMediaIds}

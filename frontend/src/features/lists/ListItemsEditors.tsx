@@ -16,7 +16,7 @@ import { SearchResultAction } from "../../components/search/SearchLayout";
 import { ActionButton, ButtonRow, IconButton, Notice, SegmentedControl, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
-import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
+import { catalogCategory, getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryRecord } from "../../types/library";
 import type { MediaListItem } from "../../types/lists";
@@ -102,7 +102,7 @@ export function AddListItemsDialog({
                 return <MediaPickerItem
                   added={currentProviderKeys.has(key)}
                   key={key}
-                  meta={[getMediaTypeLabel(result.classification?.automatic || result.media_type), result.release_year, getProviderName(result.source.provider)].filter(Boolean).join(" · ")}
+                  meta={[getMediaTypeLabel(catalogCategory(result)), result.release_year, getProviderName(result.source.provider)].filter(Boolean).join(" · ")}
                   pending={pendingKey === `catalog:${key}`}
                   disabled={!!pendingKey}
                   posterUrl={result.images.poster.url}

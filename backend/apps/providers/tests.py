@@ -976,6 +976,7 @@ class AniListAdapterTests(AdapterTestCase):
         self.assertIsNone(detail["blood_type"])
         self.assertNotIn("performer", detail)
         self.assertEqual(detail["appearances"][0]["title"], "Show")
+        self.assertEqual(detail["appearances"][0]["classification"]["automatic"], detail["appearances"][0]["media_type"])
 
 
 class TmdbAdapterTests(AdapterTestCase):
@@ -1103,6 +1104,7 @@ class TmdbAdapterTests(AdapterTestCase):
         for field in ("performer", "episode_count", "role", "height", "alternative_names"):
             self.assertNotIn(field, detail)
         self.assertEqual(detail["appearances"][0]["title"], "Another Show")
+        self.assertEqual(detail["appearances"][0]["classification"]["automatic"], detail["appearances"][0]["media_type"])
         self.assertTrue(client.return_value.calls[0][1].endswith("/person/30"))
 
     @patch("apps.providers.characters.client")
@@ -1571,6 +1573,7 @@ class StructureTests(AdapterTestCase):
         self.assertEqual(structure["items"], [])
         self.assertEqual(structure["related"][0]["relation"], "SEQUEL")
         self.assertEqual(structure["related"][0]["title"], "Next in English")
+        self.assertEqual(structure["related"][0]["classification"]["automatic"], structure["related"][0]["media_type"])
         self.assertEqual(structure["related"][1]["relation"], "RECOMMENDATION")
 
     @patch("apps.providers.structure.client")

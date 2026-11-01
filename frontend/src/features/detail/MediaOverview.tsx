@@ -321,7 +321,7 @@ export function RelatedMediaRail({
                 href={external ? item.source.url || undefined : undefined}
                 label={meta ? `${item.title}: ${meta}` : item.title}
                 onOpen={() => onOpenRelated(item)}
-                placeholder={getMediaTypeLabel(item.media_type).slice(0, 2)}
+                placeholder={getMediaTypeLabel(item.classification.automatic).slice(0, 2)}
                 posterUrl={item.images.poster.url}
                 title={item.title}
               />

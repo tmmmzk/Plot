@@ -82,6 +82,8 @@ export const emptyCatalog: Catalog = {
 export const emptyPreview: CatalogPreview = { edition: null, volume: null, game_type: null, version_title: null, platforms: [], creators: [] };
 export function unloadedCatalogFacts(mediaType: MediaType) { return { preview: emptyPreview, progress_unit: progressUnits[mediaType] ?? "item" }; }
 export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
+/** The category a work outside the library shows under: the screen's it was opened from, or the server's. `media_type` only names the provider's kind of record. */
+export function catalogCategory(result: Pick<SearchResult, "classification" | "context_category" | "media_type">): MediaType { return result.context_category || result.classification?.automatic || result.media_type; }
 export function getPublicationTotal(mediaType: string, catalog: Catalog): number | null {
   const publication = catalog.publication;
   const value = mediaType === "book" ? publication?.edition?.pages : mediaType === "manga" ? publication?.chapters : undefined;
@@ -104,7 +106,7 @@ export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPR
 export function summaryToSearchResult(work: ItemSummary): SearchResult {
   const mediaType = work.media_type as MediaType;
   return {
-    title: work.title, original_title: work.original_title, media_type: mediaType, release_year: work.release_year, source: work.source,
+    title: work.title, original_title: work.original_title, media_type: mediaType, classification: work.classification, release_year: work.release_year, source: work.source,
     images: { poster: work.images.poster, backdrop: { url: "" } }, total: null, ...unloadedCatalogFacts(mediaType)
   };
 }

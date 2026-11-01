@@ -256,6 +256,7 @@ class CatalogDetailApiTests(CatalogApiTestCase):
             "items": [],
             "related": [
                 {
+                    "classification": {"automatic": "book", "basis": "provider_type"},
                     "source": {"provider": "open-library", "id": "/works/OL3W", "url": "https://example.com/related"},
                     "title": "Related Book",
                     "original_title": None,

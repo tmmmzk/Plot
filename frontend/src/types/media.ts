@@ -39,7 +39,7 @@ export type ReleaseCode = NonNullable<ReleaseStatus["code"]>;
 export type ProgressUnit = components["schemas"]["MediaItemOut"]["progress_unit"];
 
 // Every response that points at a work names it this way; the work response holds the same fields.
-export type ItemSummary = Pick<components["schemas"]["RelatedMediaOut"], "title" | "original_title" | "media_type" | "release_year" | "source" | "images">;
+export type ItemSummary = Pick<components["schemas"]["RelatedMediaOut"], "title" | "original_title" | "media_type" | "release_year" | "source" | "images"> & { classification?: Pick<components["schemas"]["CatalogClassificationOut"], "automatic"> };
 export type CatalogFacts = { catalog: Catalog; progress_unit: ProgressUnit };
 export type CatalogClassification = components["schemas"]["CatalogClassificationOut"];
 export type SearchResult = Omit<ItemSummary, "media_type" | "images"> & {

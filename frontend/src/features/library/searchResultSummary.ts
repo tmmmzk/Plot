@@ -1,9 +1,9 @@
 import type { MediaType, SearchResult } from "../../types/media";
 import { getMediaByline } from "../../lib/mediaByline";
-import { getMediaTypeLabel, getProviderName, mediaFormatLabels } from "../../lib/mediaDefinitions";
+import { catalogCategory, getMediaTypeLabel, getProviderName, mediaFormatLabels } from "../../lib/mediaDefinitions";
 
 export function getSearchResultSummary(result: SearchResult, searchCategory: MediaType | "", showProvider = false): string {
-  const { preview } = result; const category = result.context_category || result.classification?.automatic || result.media_type;
+  const { preview } = result; const category = catalogCategory(result);
   const compact = (value: string) => value.replace(/\s+/g, "").toLowerCase(); const title = compact(result.title);
   const gameType = preview.game_type;
   const edition = preview.edition?.trim() || ""; let volume = preview.volume?.trim() || "";

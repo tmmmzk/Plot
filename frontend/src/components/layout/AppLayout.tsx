@@ -12,6 +12,7 @@ import styles from "./app-layout.module.css";
 
 export function AppLayout({
   activeSearchMediaType,
+  workCategory,
   backgroundFetchCount,
   children,
   counts,
@@ -22,6 +23,7 @@ export function AppLayout({
   username
 }: {
   activeSearchMediaType: MediaType | "";
+  workCategory: MediaType | "";
   backgroundFetchCount: number;
   children: ReactNode;
   counts: Record<string, number>;
@@ -53,6 +55,7 @@ export function AppLayout({
         onNavigate={onNavigate}
         screen={screen}
         username={username}
+        workCategory={workCategory}
       />
       <MobileChrome
         activeMediaType={activeSearchMediaType}
@@ -61,6 +64,7 @@ export function AppLayout({
         initialQuery={initialQuery}
         screen={screen}
         username={username}
+        workCategory={workCategory}
         onNavigate={onNavigate}
         onSearch={search}
       />
