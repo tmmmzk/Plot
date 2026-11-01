@@ -471,18 +471,17 @@
   width: min(320px, 48%);
 }
 
-.skeletonGenres .skeletonGenre {
+.skeletonGenre {
   width: 68px;
   min-height: 23px;
-  padding: 0;
   border-radius: var(--radius-pill);
 }
 
-.skeletonGenres .skeletonGenre:nth-child(2) {
+.skeletonGenre:nth-child(2) {
   width: 88px;
 }
 
-.skeletonGenres .skeletonGenre:nth-child(3) {
+.skeletonGenre:nth-child(3) {
   width: 58px;
 }
 
@@ -613,12 +612,12 @@
     padding: 22px 20px;
   }
 
-  .skeletonGenres .skeletonGenre {
+  .skeletonGenre {
     min-height: 22px;
   }
 
   /* A second line of badges would push the title up. */
-  .skeletonGenres .skeletonGenre:nth-child(n + 3) {
+  .skeletonGenre:nth-child(n + 3) {
     display: none;
   }
 

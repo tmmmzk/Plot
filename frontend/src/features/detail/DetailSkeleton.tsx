@@ -42,7 +42,7 @@ export function OriginalTitleSkeleton() {
 
 export function GenresSkeleton() {
   return (
-    <div className={cx(heroStyles.genreList, detailStyles.skeletonGenres)}>
+    <div className={heroStyles.genreList}>
       {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}
     </div>
   );
@@ -99,14 +99,14 @@ function CompactPosterRailSkeleton({
         headingClassName={structureStyles.heading}
         actionsClassName={controls === "responsive" ? detailStyles.relatedMediaSkeletonResponsiveControls : undefined}
         controls={<>
-              <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
-              <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
-            </>}
+          <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
+          <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
+        </>}
         className={detailStyles.relatedMediaRail}
         locked
       >
-            {Array.from({ length: count }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
-          </DragScrollRailSkeleton>
+        {Array.from({ length: count }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
+      </DragScrollRailSkeleton>
     </div>
   );
 }
@@ -116,8 +116,7 @@ export function episodeRowsFor(itemCount?: number | null) {
   return Math.min(itemCount || 10, 24);
 }
 
-// The episode rows alone, for a season whose episodes are still on their way under a heading already shown.
-export function EpisodeRowsSkeleton({ rows = episodeRowsFor() }: { rows?: number }) {
+function EpisodeRowsSkeleton({ rows }: { rows: number }) {
   return (
     <SkeletonRegion className={structureStyles.episodeList}>
       {Array.from({ length: rows }, (_, index) => (
@@ -138,6 +137,11 @@ export function EpisodeRowsSkeleton({ rows = episodeRowsFor() }: { rows?: number
       ))}
     </SkeletonRegion>
   );
+}
+
+// The rows alone, for a season whose episodes are still on their way under a heading already shown.
+export function GroupEpisodesSkeleton({ group, groups }: { group?: string; groups: { id: string; item_count?: number | null }[] }) {
+  return <EpisodeRowsSkeleton rows={episodeRowsFor(groups.find(({ id }) => id === group)?.item_count)} />;
 }
 
 function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; rows: number }) {
