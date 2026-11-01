@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { searchResult } from "./factories";
-import { catalogCategory, summaryToSearchResult } from "../src/lib/mediaDefinitions";
+import { catalogCategory, storedMediaType, summaryToSearchResult } from "../src/lib/mediaDefinitions";
 
 describe("카탈로그 작품의 분류", () => {
   test.each([
@@ -13,7 +13,7 @@ describe("카탈로그 작품의 분류", () => {
   });
 
   test("연관 작품을 열 때 → 서버의 분류 유지", () => {
-    const work = { ...searchResult({ title: "밤의 도시" }), media_type: "tv", images: { poster: { url: "" } }, classification: { automatic: "anime" } } as const;
+    const work = { ...searchResult({ title: "밤의 도시" }), media_type: storedMediaType("tv"), images: { poster: { url: "" } }, classification: { automatic: "anime" } } as const;
     expect(catalogCategory(summaryToSearchResult(work))).toBe("anime");
   });
 });

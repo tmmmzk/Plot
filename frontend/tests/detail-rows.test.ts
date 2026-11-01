@@ -2,14 +2,14 @@ import { describe, expect, test } from "vitest";
 
 import { getDetailRows, type DetailRowsSource } from "../src/features/detail/detailMetadata";
 import { hasGameTimeToBeat } from "../src/features/detail/MediaOverview";
-import { defaultPreferences, emptyCatalog } from "../src/lib/mediaDefinitions";
-import type { Catalog } from "../src/types/media";
+import { defaultPreferences, emptyCatalog, storedMediaType } from "../src/lib/mediaDefinitions";
+import type { Catalog, MediaCategory } from "../src/types/media";
 import { company, contributors, person } from "./factories";
 
-type Source = Partial<Omit<DetailRowsSource, "catalog">> & { catalog?: Partial<Catalog> };
+type Source = Partial<Omit<DetailRowsSource, "catalog" | "media_type">> & { catalog?: Partial<Catalog>; media_type?: MediaCategory };
 
-function rows({ catalog = {}, ...item }: Source = {}) {
-  return Object.fromEntries(getDetailRows({ provider: "tmdb", media_type: "movie", release_year: null, total: null, ...item, catalog: { ...emptyCatalog, ...catalog } }, defaultPreferences));
+function rows({ catalog = {}, media_type = "movie", ...item }: Source = {}) {
+  return Object.fromEntries(getDetailRows({ provider: "tmdb", classification: { effective: media_type }, release_year: null, total: null, ...item, media_type: storedMediaType(media_type), catalog: { ...emptyCatalog, ...catalog } }, defaultPreferences));
 }
 const game = (fields: Partial<NonNullable<Catalog["game"]>>) => ({ game_type: null, platforms: [], released_at: null, status: null, time_to_beat: null, version_title: null, ...fields });
 const screen = (fields: Partial<NonNullable<Catalog["screen"]>>) => ({
@@ -22,11 +22,11 @@ describe("카테고리 행", () => {
   });
 
   test("사용자 지정 분류 → 지정한 카테고리", () => {
-    expect(rows({ media_type: "book", classification: { automatic: "book", override: "manga", effective: "manga" } })["카테고리"]).toBe("만화");
+    expect(rows({ media_type: "book", classification: { effective: "manga" } })["카테고리"]).toBe("만화");
   });
 
   test("기록 카테고리만 있음 → 그 카테고리", () => {
-    expect(rows({ media_type: "book", library_category: "manga" })["카테고리"]).toBe("만화");
+    expect(rows({ media_type: "book", classification: { effective: "manga" } })["카테고리"]).toBe("만화");
   });
 });
 
@@ -161,7 +161,7 @@ describe("게임 행", () => {
 
 describe("만화/책 행", () => {
   test("AniList 소설 → 연재 상태/형식/출간 시작", () => {
-    const shown = rows({ media_type: "manga", library_category: "book", provider: "anilist", catalog: { publication: {
+    const shown = rows({ media_type: "manga", classification: { effective: "book" }, provider: "anilist", catalog: { publication: {
       first_published_at: { value: "2026-01-01", precision: "day", basis: "reported" },
       status: { code: "ongoing", source_text: "RELEASING" }, work_format: "NOVEL"
     } } });
@@ -177,6 +177,6 @@ describe("만화/책 행", () => {
   });
 });
 
-test.each(["book", "manga", "game", "movie", "tv"])("정보 없는 %s → 빈 값/0 행 없음", (media_type) => {
+test.each<MediaCategory>(["book", "manga", "game", "movie", "tv"])("정보 없는 %s → 빈 값/0 행 없음", (media_type) => {
   expect(Object.values(rows({ media_type, provider: "" }))).not.toEqual(expect.arrayContaining(["", "null", "undefined", "NaN", "0"]));
 });

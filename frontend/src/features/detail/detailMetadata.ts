@@ -1,8 +1,8 @@
-import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, PartialDate, ScreenDetails, SearchResult } from "../../types/media";
+import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, PartialDate, ScreenDetails, SearchResult, StoredMediaType } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { formatAverageScore, formatLanguage, formatPartialDate, formatPublicationQuantity } from "../../lib/format";
-import { getCategoryLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
+import { catalogCategory, getCategoryLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
 
 // People who made the work, as the library's creator filter counts them; translators and the like are not.
 const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
@@ -47,7 +47,7 @@ function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] 
 }
 
 export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
-  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
+  return getDetailRows({ catalog: result.catalog, classification: { effective: catalogCategory(result) }, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
 }
 
 function releaseDate(date: PartialDate | null | undefined, year: number | null, preferences: UserPreferences) {
@@ -64,12 +64,12 @@ function formatRow(value: string | null | undefined): [string, string] {
 }
 
 export type DetailRowsSource = {
-  catalog: Catalog; provider: string; media_type: string; release_year: number | null; total: number | null;
-  classification?: LibraryClassification; library_category?: string; title?: string;
+  catalog: Catalog; provider: string; media_type: StoredMediaType; release_year: number | null; total: number | null;
+  classification: Pick<LibraryClassification, "effective">; title?: string;
 };
 
 export function getDetailRows(item: DetailRowsSource, preferences: UserPreferences, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
-  const common: Array<[string, string]> = [["카테고리", getCategoryLabel(item.classification?.effective ?? (item.library_category || item.media_type))]];
+  const common: Array<[string, string]> = [["카테고리", getCategoryLabel(item.classification.effective)]];
   const { contributors, overview, screen, game, publication } = item.catalog;
   if (["book", "manga"].includes(item.media_type)) {
     const edition = publication?.edition;

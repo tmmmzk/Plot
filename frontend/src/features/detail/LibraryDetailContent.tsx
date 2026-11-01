@@ -10,7 +10,7 @@ import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, 
 import { TrackingEditDialog } from "../tracking/TrackingDialogs";
 import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
 import type { MediaItem, TrackingChange, TrackingRecord } from "../../types/library";
-import type { ItemSummary, SearchResult } from "../../types/media";
+import type { ItemSummary, SearchResult, StoredMediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton } from "../../components/ui";
 import { LoadingAnnouncement } from "../../components/ui/Skeleton";
@@ -247,7 +247,7 @@ export function LibraryDetailContent({
   );
 }
 
-function StatusControls({ mediaType, onEdit, record }: { mediaType: string; onEdit: () => void; record: TrackingRecord }) {
+function StatusControls({ mediaType, onEdit, record }: { mediaType: StoredMediaType; onEdit: () => void; record: TrackingRecord }) {
   const label = `최근 ${getRecordSectionLabel(mediaType)} 수정`;
   return (
     <button aria-label={label} className={cx(heroStyles.status, statusStyles[record.status])} onClick={onEdit} type="button">

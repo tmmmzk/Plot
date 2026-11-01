@@ -1,6 +1,7 @@
-export type MediaCategory = "movie" | "tv" | "anime" | "manga" | "game" | "book";
-
 import type { components } from "./catalog.generated";
+import type { MediaCategory } from "./workKinds";
+
+export type { MediaCategory, StoredMediaType } from "./workKinds";
 
 export type EntityRef = components["schemas"]["EntityRef"];
 export type CreditEntity = components["schemas"]["CreditEntity"];
@@ -42,8 +43,7 @@ export type ProgressUnit = components["schemas"]["MediaItemOut"]["progress_unit"
 export type ItemSummary = Pick<components["schemas"]["RelatedMediaOut"], "title" | "original_title" | "media_type" | "release_year" | "source" | "images"> & { classification?: Pick<components["schemas"]["CatalogClassificationOut"], "automatic"> };
 export type CatalogFacts = { catalog: Catalog; progress_unit: ProgressUnit };
 export type CatalogClassification = components["schemas"]["CatalogClassificationOut"];
-export type SearchResult = Omit<ItemSummary, "media_type" | "images"> & {
-  media_type: MediaCategory;
+export type SearchResult = Omit<ItemSummary, "images"> & {
   // A work opened from a list is already filed, so it has no basis.
   classification?: Pick<CatalogClassification, "automatic"> & Partial<Pick<CatalogClassification, "basis">>;
   // The provider backdrop through the image proxy; "" for none.

@@ -1,11 +1,11 @@
 import type { MediaList, MediaListKind, MediaListSummary, MediaListWrite, SmartListOptions, SmartListPreview, SmartListRules, SmartListRulesPatch } from "../types/lists";
-import type { SearchResult } from "../types/media";
+import type { SearchResult, StoredMediaType } from "../types/media";
 import { additionSeed } from "./library";
 import { apiFetch } from "./client";
 
 export function setListSharing(id: number, enabled: boolean): Promise<MediaList> { return apiFetch(`/api/media/lists/${id}/share`, { method: enabled ? "POST" : "DELETE" }); }
 export function listMediaLists(signal?: AbortSignal): Promise<MediaListSummary[]> { return apiFetch("/api/media/lists", { signal }); }
-export function listMediaListMemberships({ mediaId, mediaType, source }: { mediaId?: number; mediaType?: string; source?: Pick<SearchResult["source"], "provider" | "id"> }, signal?: AbortSignal): Promise<number[]> {
+export function listMediaListMemberships({ mediaId, mediaType, source }: { mediaId?: number; mediaType?: StoredMediaType; source?: Pick<SearchResult["source"], "provider" | "id"> }, signal?: AbortSignal): Promise<number[]> {
   const params = new URLSearchParams();
   if (mediaId !== undefined) params.set("media_id", String(mediaId));
   if (source) {

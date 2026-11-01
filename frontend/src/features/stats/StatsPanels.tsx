@@ -6,6 +6,7 @@ import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { OverflowText, Select } from "../../components/ui";
 import { getTrackingNumber } from "../../lib/librarySelectors";
 import { getCategoryLabel, categoryLabels } from "../../lib/mediaDefinitions";
+import type { MediaCategory } from "../../types/media";
 import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -50,10 +51,10 @@ export function StatsSummaryCards({ locale, summary }: StatsSummaryCardsProps) {
 export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
   const headingId = useId();
   const filterId = useId();
-  const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
+  const [selectedMediaType, setSelectedMediaType] = useState<string>(ALL_MEDIA_TYPES);
   const [rankingDialogOpen, setRankingDialogOpen] = useState(false);
   const availableMediaTypes = useMemo(() => collectMediaTypes(entries), [entries]);
-  const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
+  const mediaType = availableMediaTypes.find((type) => type === selectedMediaType) ?? ALL_MEDIA_TYPES;
   const sortedRanking = useMemo(
     () => entries.filter(({ record }) => mediaType === ALL_MEDIA_TYPES || record.item.classification.effective === mediaType),
     [entries, mediaType]
@@ -171,7 +172,7 @@ function addRanks(items: ScoredRecord[]): RankedRecord[] {
 
 function collectMediaTypes(items: ScoredRecord[]) {
   const configuredOrder = Object.keys(categoryLabels);
-  const available: string[] = [...new Set(items.map(({ record }) => record.item.classification.effective).filter(Boolean))];
+  const available: MediaCategory[] = [...new Set(items.map(({ record }) => record.item.classification.effective).filter(Boolean))];
   return available.sort((left, right) => {
     const leftIndex = configuredOrder.indexOf(left);
     const rightIndex = configuredOrder.indexOf(right);

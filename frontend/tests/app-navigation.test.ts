@@ -5,12 +5,13 @@ import { buildAppLibraryModel } from "../src/app/libraryModel";
 import type { Screen } from "../src/app/routing";
 import { findCatalogEntry } from "../src/lib/librarySelectors";
 import type { LibraryItem, LibraryRecord } from "../src/types/library";
+import type { MediaCategory } from "../src/types/media";
 import { libraryRecord, searchResult, workScope } from "./factories";
 
 // A library row: a record of work `mediaId` (its own ID by default), optionally a season under `parent`, or a series
 // with regular seasons (`grouping`).
 function row(id: number, { mediaId = id, kind = "movie", slug = `entry-${mediaId}`, playthrough = 1, season, parent, classification, grouping = false }: {
-  mediaId?: number; kind?: LibraryItem["media_type"]; slug?: string; playthrough?: number; season?: number; parent?: number; classification?: LibraryItem["classification"]; grouping?: boolean;
+  mediaId?: number; kind?: MediaCategory; slug?: string; playthrough?: number; season?: number; parent?: number; classification?: LibraryItem["classification"]; grouping?: boolean;
 } = {}): LibraryRecord {
   return libraryRecord({
     id, status: "planned",
@@ -20,7 +21,7 @@ function row(id: number, { mediaId = id, kind = "movie", slug = `entry-${mediaId
 }
 const ids = (rows: LibraryRecord[]) => rows.map((item) => item.id);
 /** A work that gave up `old` as its address to a work of another type. */
-function renamed(id: number, kind: LibraryItem["media_type"], old: string, slug: string) {
+function renamed(id: number, kind: MediaCategory, old: string, slug: string) {
   const record = row(id, { kind, slug });
   return { ...record, item: { ...record.item, previous_slugs: [old] } };
 }

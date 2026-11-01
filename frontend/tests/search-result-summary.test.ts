@@ -7,7 +7,7 @@ import type { CatalogPreview, SearchResult } from "../src/types/media";
 import { searchResult } from "./factories";
 
 // A manga volume found as a book, whose card previews its author, as book providers send them.
-function volume({ preview = {}, ...overrides }: Partial<Omit<SearchResult, "preview">> & { preview?: Partial<CatalogPreview> } = {}) {
+function volume({ preview = {}, ...overrides }: Partial<Omit<SearchResult, "media_type" | "preview">> & { preview?: Partial<CatalogPreview> } = {}) {
   return searchResult({
     media_type: "book", title: "가상 만화 15", release_year: 2026, source: { provider: "national-library-korea", id: "1", url: "" },
     classification: { automatic: "manga", basis: "goodsType" }, ...overrides,

@@ -2,7 +2,7 @@ import { type DitherColor, plotColors } from "../../components/dither/DitherBack
 import { withParticle } from "../../lib/korean";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
-import type { ProgressUnit } from "../../types/media";
+import type { MediaCategory, ProgressUnit } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 
 /** One library row for each work, the latest playthrough, to draw a work the server names by media ID. */
@@ -134,10 +134,10 @@ export function hourName(hour: number) {
 type CategoryTrend = NonNullable<StatsReplay["taste"]["category_trend"]>;
 
 /** The sentence for what the server found the categories say of the year (`category_trend`). */
-function categoryLead({ key, kind, previous_key: previousKey }: CategoryTrend, label: (key: string) => string) {
+function categoryLead({ key, kind, previous_key: previousKey }: CategoryTrend, label: (key: MediaCategory) => string) {
   const name = key ? label(key) : "";
   switch (kind) {
-    case "first_changed": return `올해는 ${label(previousKey ?? "")}보다 ${withParticle(name, "을")} 더 많이 봤어요`;
+    case "first_changed": return `올해는 ${previousKey ? label(previousKey) : ""}보다 ${withParticle(name, "을")} 더 많이 봤어요`;
     case "started": return `작년엔 없던 ${withParticle(name, "을")} 새로 즐겼어요`;
     case "grew": return `작년보다 ${withParticle(name, "을")} 더 자주 찾았어요`;
     case "still_mostly": return `올해도 ${withParticle(name, "이")} 대부분이었어요`;
@@ -155,7 +155,7 @@ function categoryLead({ key, kind, previous_key: previousKey }: CategoryTrend, l
  * category finished only then too, so a year's change is never cut off (there are no more than the media types); alone,
  * five at most.
  */
-export function categoryView(taste: Pick<StatsReplay["taste"], "categories" | "category_trend">, label: (key: string) => string) {
+export function categoryView(taste: Pick<StatsReplay["taste"], "categories" | "category_trend">, label: (key: MediaCategory) => string) {
   const trend = taste.category_trend;
   if (!trend) return null;
   const now = taste.categories.reduce((sum, row) => sum + row.count, 0);

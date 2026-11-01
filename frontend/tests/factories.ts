@@ -1,9 +1,12 @@
 // Defaults for API shapes, so a test writes only the values it is about.
-import { emptyCatalog, unloadedCatalogFacts } from "../src/lib/mediaDefinitions";
+import { emptyCatalog, storedMediaType, unloadedCatalogFacts } from "../src/lib/mediaDefinitions";
 import type { LibraryItem, LibraryRecord, MediaItem, RecordScope, TrackingRecord } from "../src/types/library";
 import type {
   CatalogContributors, CatalogCredits, CatalogDetail, CharacterCredit, CreditEntity, MediaCategory, PerformanceCredit, PerformerCredit, SearchResult
 } from "../src/types/media";
+
+// A test names a work's stored type by its word, as the server's JSON does.
+type Overrides<T> = Partial<Omit<T, "media_type">> & { media_type?: string };
 
 export function workScope(overrides: Partial<RecordScope> = {}): RecordScope {
   return { kind: "work", playthrough: 1, season_number: null, parent_id: null, season: null, counts_seasons: false, ...overrides };
@@ -17,28 +20,28 @@ export function trackingRecord(overrides: Partial<TrackingRecord> = {}): Trackin
   };
 }
 
-export function libraryItem(overrides: Partial<LibraryItem> = {}): LibraryItem {
-  const kind = (overrides.media_type ?? "movie") as LibraryItem["classification"]["automatic"];
+export function libraryItem(overrides: Overrides<LibraryItem> = {}): LibraryItem {
+  const kind = (overrides.media_type ?? "movie") as MediaCategory;
   return {
-    id: 1, slug: "work", previous_slugs: [], title: "작품", original_title: null, media_type: kind, release_year: null, release_status: null,
+    id: 1, slug: "work", previous_slugs: [], title: "작품", original_title: null, release_year: null, release_status: null,
     duration_minutes: null, next_release: null, images: { poster: { url: "" } },
     source: { provider: "tmdb", id: "1", url: "" }, classification: { automatic: kind, effective: kind, override: null },
-    ...overrides
+    ...overrides, media_type: storedMediaType(kind)
   };
 }
 
-export function libraryRecord({ item, ...overrides }: Partial<Omit<LibraryRecord, "item">> & { item?: Partial<LibraryItem> } = {}): LibraryRecord {
+export function libraryRecord({ item, ...overrides }: Partial<Omit<LibraryRecord, "item">> & { item?: Overrides<LibraryItem> } = {}): LibraryRecord {
   const { notes: _notes, ...record } = trackingRecord(overrides);
   return { ...record, item: libraryItem(item) };
 }
 
 // A search result as the catalog screen gets it, before its details load.
-export function searchResult(overrides: Partial<SearchResult> & { media_type?: MediaCategory } = {}): SearchResult {
-  const kind = overrides.media_type ?? "movie";
+export function searchResult(overrides: Overrides<SearchResult> = {}): SearchResult {
+  const mediaType = storedMediaType((overrides.media_type ?? "movie") as MediaCategory);
   return {
-    title: "작품", original_title: null, release_year: null, media_type: kind, total: null,
+    title: "작품", original_title: null, release_year: null, total: null,
     source: { provider: "tmdb", id: "1", url: "" }, images: { poster: { url: "" }, backdrop: { url: "" } },
-    ...unloadedCatalogFacts(kind), ...overrides
+    ...unloadedCatalogFacts(mediaType), ...overrides, media_type: mediaType
   };
 }
 
@@ -46,23 +49,23 @@ export function searchResult(overrides: Partial<SearchResult> & { media_type?: M
 export function catalogDetail(overrides: Partial<CatalogDetail> = {}): CatalogDetail {
   return {
     source: { rating_sources: [] }, catalog: emptyCatalog, classification: { automatic: "movie", basis: "provider" }, images: { backdrop: { url: "" }, point_color: "" },
-    original_title: null, preview: unloadedCatalogFacts("movie").preview, progress_unit: "item", ...overrides
+    original_title: null, preview: unloadedCatalogFacts(storedMediaType("movie")).preview, progress_unit: "item", ...overrides
   };
 }
 
 // A work in the user's library, as its detail screen gets it.
-export function mediaItem(overrides: Partial<MediaItem> = {}): MediaItem {
-  const kind = (overrides.media_type ?? "movie") as MediaItem["classification"]["automatic"];
+export function mediaItem(overrides: Overrides<MediaItem> = {}): MediaItem {
+  const kind = (overrides.media_type ?? "movie") as MediaCategory;
   return {
-    id: 1, slug: "work", title: "작품", original_title: null, media_type: kind, release_year: null, next_release: null, refreshed: true,
-    progress_unit: unloadedCatalogFacts(kind).progress_unit, catalog: emptyCatalog,
+    id: 1, slug: "work", title: "작품", original_title: null, release_year: null, next_release: null, refreshed: true,
+    progress_unit: unloadedCatalogFacts(storedMediaType(kind)).progress_unit, catalog: emptyCatalog,
     classification: { automatic: kind, effective: kind, override: null },
     source: { provider: "tmdb", id: "1", url: "", supports_refresh: true, rating_sources: [] },
     images: {
       poster: { url: "", default_url: "", custom: false },
       backdrop: { url: "", default_url: "", custom: false, focus: { x: 0.5, y: 0.5 } }, point_color: ""
     },
-    ...overrides
+    ...overrides, media_type: storedMediaType(kind)
   };
 }
 

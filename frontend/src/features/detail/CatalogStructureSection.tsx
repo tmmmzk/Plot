@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ActionButton, Notice } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import type { MediaStructure, StructureItem } from "../../types/library";
-import type { ItemSummary } from "../../types/media";
+import { storedMediaType } from "../../lib/mediaDefinitions";
+import type { ItemSummary, StoredMediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { GroupEpisodesSkeleton, StructureSkeleton } from "./DetailSkeleton";
 import { RelatedMediaRail } from "./MediaOverview";
@@ -27,7 +28,7 @@ export function CatalogStructureSection({
   // On a season page, that season's episodes once its own response has arrived; the structure is the series'.
   items?: StructureItem[];
   loading: boolean;
-  mediaType: string;
+  mediaType: StoredMediaType;
   onOpenRelated: (work: ItemSummary) => void;
   // Asks for what failed again.
   onRetry?: () => void;
@@ -70,7 +71,7 @@ export function CatalogStructureSection({
                 {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
                   <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
                     source: { provider: structure.provider, id: item.id, url: item.external_url }, title: item.title, original_title: null,
-                    media_type: "book", images: { poster: { url: item.image_url } }, release_year: null
+                    media_type: storedMediaType("book"), images: { poster: { url: item.image_url } }, release_year: null
                   })}>이 판본으로 기록</ActionButton>
                 )}
               </div>

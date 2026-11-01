@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { emptyPreview, unloadedCatalogFacts } from "../lib/mediaDefinitions";
+import { emptyPreview, storedMediaType, unloadedCatalogFacts } from "../lib/mediaDefinitions";
 import type { MediaCategory, SearchResult } from "../types/media";
 import type { LibraryRecord } from "../types/library";
 import { settingsTabFromPath, type SettingsTab } from "./settingsTabs";
@@ -204,14 +204,14 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
         context_category: categoryFrom(url.searchParams.get("category") ?? undefined) || undefined,
         title: url.searchParams.get("title") || pathTitle?.replace(/-/g, " ") || "상세 정보",
         original_title: null,
-        media_type: type,
+        media_type: storedMediaType(type),
         release_year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
         source: { provider: providerKey, id: providerId, url: url.searchParams.get("external") || "" },
         images: { poster: { url: url.searchParams.get("poster") || "" }, backdrop: { url: "" } },
         total: url.searchParams.has("total") && Number.isFinite(Number(url.searchParams.get("total")))
           ? Number(url.searchParams.get("total")) : null
       };
-      const result: SearchResult = { ...preview, ...unloadedCatalogFacts(type) };
+      const result: SearchResult = { ...preview, ...unloadedCatalogFacts(preview.media_type) };
       const season = type === "tv" ? url.searchParams.get("season") ?? undefined : undefined;
       return season !== undefined
         ? { kind: "season", season, target: { kind: "catalog", result } }
