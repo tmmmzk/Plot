@@ -1,6 +1,6 @@
 import { PosterCardSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
-import { SkeletonBlock, SkeletonRegion } from "../../components/ui/Skeleton";
+import { SkeletonBlock, SkeletonLine, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
@@ -19,8 +19,8 @@ export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
     <SkeletonRegion as="dl" className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
       {Array.from({ length: rows }, (_, index) => (
         <div key={index}>
-          <dt><SkeletonBlock className={detailStyles.skeletonFactLabel} /></dt>
-          <dd><SkeletonBlock className={detailStyles.skeletonFactValue} /></dd>
+          <dt><SkeletonLine className={detailStyles.skeletonFactLabel} /></dt>
+          <dd><SkeletonLine className={detailStyles.skeletonFactValue} /></dd>
         </div>
       ))}
     </SkeletonRegion>
@@ -68,9 +68,9 @@ export function StatusActionSkeleton() {
 export function RecordCardSkeleton() {
   return (
     <article aria-hidden="true" className={cx(detailStyles.recordCard, detailStyles.skeletonRecordCard)}>
-      <SkeletonBlock className={detailStyles.skeletonRecordTitle} />
-      <SkeletonBlock className={detailStyles.skeletonRecordText} />
-      <SkeletonBlock className={cx(detailStyles.skeletonRecordText, detailStyles.skeletonRecordTextShort)} />
+      <header><SkeletonLine as="strong" className={detailStyles.skeletonRecordTitle} /></header>
+      <SkeletonLine className={detailStyles.skeletonRecordText} />
+      <SkeletonLine className={cx(detailStyles.skeletonRecordText, detailStyles.skeletonRecordTextShort)} />
     </article>
   );
 }
