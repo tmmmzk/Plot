@@ -23,7 +23,7 @@ import type {
  * A range being typed in: bounds stay as the input's text, "" when empty. Date fields may instead use a
  * `period` relative to today, with `days` as typed for the day periods.
  */
-export type SmartListRangeDraft = { field: SmartListRangeField; min: string; max: string; period?: SmartListDatePeriod; days?: string };
+type SmartListRangeDraft = { field: SmartListRangeField; min: string; max: string; period?: SmartListDatePeriod; days?: string };
 export type SmartListConditionDraft = SmartListChoiceCondition | SmartListRangeDraft;
 /** A result limit being typed in: the count stays as the input's text, "" when empty. */
 export type SmartListLimitDraft = { count: string; by: SmartListLimitOrder };

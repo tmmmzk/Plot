@@ -15,18 +15,18 @@ import statsStyles from "./stats.module.css";
 
 const ALL_CATEGORIES = "__all_categories__";
 
-export type StatsSummaryCardsProps = {
+type StatsSummaryCardsProps = {
   locale: UserPreferences["locale"];
   summary: StatsSummary;
 };
 
 /** A ranked record: the server's score, and the library row that shows the work. */
-export type ScoredRecord = {
+type ScoredRecord = {
   record: LibraryRecord;
   score: number;
 };
 
-export type ScoreRankingPanelProps = {
+type ScoreRankingPanelProps = {
   entries: ScoredRecord[];
 };
 

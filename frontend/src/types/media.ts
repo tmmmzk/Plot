@@ -11,8 +11,8 @@ export type PerformerCredit = components["schemas"]["PerformerCredit"];
 export type PerformanceCredit = components["schemas"]["PerformanceCredit"];
 export type CatalogCredits = components["schemas"]["CatalogCreditsOut"];
 // One page of a work's whole character or performer list; `next` goes back unchanged as the cursor.
-export type CharacterCreditPage = components["schemas"]["CharacterCreditPageOut"];
-export type PerformerCreditPage = components["schemas"]["PerformerCreditPageOut"];
+type CharacterCreditPage = components["schemas"]["CharacterCreditPageOut"];
+type PerformerCreditPage = components["schemas"]["PerformerCreditPageOut"];
 export type CreditPage = CharacterCreditPage | PerformerCreditPage;
 export type CreditCollection = "characters" | "performers";
 export type CatalogContributors = components["schemas"]["CatalogContributorsOut"];
@@ -40,8 +40,8 @@ export type ProgressUnit = components["schemas"]["MediaItemOut"]["progress_unit"
 
 // Every response that points at a work names it this way; the work response holds the same fields.
 export type ItemSummary = Pick<components["schemas"]["RelatedMediaOut"], "title" | "original_title" | "media_type" | "release_year" | "source" | "images"> & { classification?: Pick<components["schemas"]["CatalogClassificationOut"], "automatic"> };
-export type CatalogFacts = { catalog: Catalog; progress_unit: ProgressUnit };
-export type CatalogClassification = components["schemas"]["CatalogClassificationOut"];
+type CatalogFacts = { catalog: Catalog; progress_unit: ProgressUnit };
+type CatalogClassification = components["schemas"]["CatalogClassificationOut"];
 export type SearchResult = Omit<ItemSummary, "images"> & {
   // A work opened from a list is already filed, so it has no basis.
   classification?: Pick<CatalogClassification, "automatic"> & Partial<Pick<CatalogClassification, "basis">>;
@@ -55,7 +55,7 @@ export type SearchResult = Omit<ItemSummary, "images"> & {
   progress_unit: ProgressUnit;
 };
 export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "catalog"> & CatalogFacts;
-export type SearchProblem = { provider_key: string; provider_name: string; message: string };
+type SearchProblem = { provider_key: string; provider_name: string; message: string };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; title: string; items: SearchResult[] };
 export type DiscoverResponse = { media_type: MediaCategory; sections: DiscoverSection[]; problems: SearchProblem[] };

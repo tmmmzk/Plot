@@ -51,7 +51,7 @@ export function getReleaseStatusLabel(status: ReleaseStatus | null | undefined, 
 }
 export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", MANGA: "만화 원작", LIGHT_NOVEL: "라이트 노벨 원작", VISUAL_NOVEL: "비주얼 노벨 원작", VIDEO_GAME: "게임 원작", NOVEL: "소설 원작", WEB_NOVEL: "웹소설 원작", GAME: "보드·카드 게임 원작", COMIC: "코믹 원작", DOUJINSHI: "동인지 원작", ANIME: "애니메이션 원작", LIVE_ACTION: "실사 원작", MULTIMEDIA_PROJECT: "미디어 믹스", PICTURE_BOOK: "그림책 원작", OTHER: "기타" };
 // The server's genre keys (backend apps/providers/genres.py); a genre no table knows comes as the provider named it.
-export const genreLabels: Record<string, string> = {
+const genreLabels: Record<string, string> = {
   action: "액션", adventure: "모험", animation: "애니메이션", comedy: "코미디", crime: "범죄", documentary: "다큐멘터리",
   drama: "드라마", family: "가족", fantasy: "판타지", history: "역사", horror: "공포", music: "음악", mystery: "미스터리",
   romance: "로맨스", sci_fi: "SF", tv_movie: "TV 영화", thriller: "스릴러", war: "전쟁", western: "서부", kids: "키즈",
@@ -63,7 +63,7 @@ export const genreLabels: Record<string, string> = {
   strategy: "전략", tactical: "전술", turn_based_strategy: "턴제 전략", visual_novel: "비주얼 노벨"
 };
 export function getGenreLabel(genre: string) { return genreLabels[genre] ?? genre; }
-export const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관", myanimelist: "MyAnimeList" };
+const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관", myanimelist: "MyAnimeList" };
 export function getProviderName(provider: string) { return providerNames[provider] ?? provider; }
 // One work at its provider, for list keys and for finding it among other results.
 export function workKey(work: Pick<ItemSummary, "source" | "media_type">) { return `${work.source.provider}:${work.media_type}:${work.source.id}`; }

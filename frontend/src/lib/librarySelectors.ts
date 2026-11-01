@@ -63,7 +63,7 @@ export function getRowProgressUnit(row: LibraryRecord) { return getProgressUnit(
 export function getRowSeasonLabel({ scope }: LibraryRecord) { return scope.season_number === null ? null : seasonNumberLabel(scope.season_number); }
 // A season's own poster where it has one.
 export function getRowPoster(row: LibraryRecord) { return row.scope.season?.poster_url || row.item.images.poster.url; }
-export function getProgressText(row: LibraryRecord) {
+function getProgressText(row: LibraryRecord) {
   const unit = getRowProgressUnit(row); const { value, total } = row.progress;
   if (row.item.media_type === "game" && total === null) return formatHours(value);
   return total !== null ? `${unit} ${value} / ${total}` : `${unit} ${value}`;
@@ -86,7 +86,7 @@ export function getPosterSummaryText(item: LibraryRecord, trackingNumber?: numbe
 export function getRecordSectionLabel(mediaType: StoredMediaType) { if (mediaType === "book" || mediaType === "manga") return "독서 기록"; if (mediaType === "game") return "플레이 기록"; return "시청 기록"; }
 export function getProgressPercent(item: Pick<LibraryRecord, "progress" | "status">) { const { value, total } = item.progress; if (!total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(value / total * 100, 0), 100); }
 export function sortRecords(records: TrackingRecord[]) { return [...records].sort((a, b) => b.scope.playthrough - a.scope.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }
-export function episodeWatchTimestamp(watch: EpisodeWatch) {
+function episodeWatchTimestamp(watch: EpisodeWatch) {
   return watch.watched_at_unknown || !watch.watched_at ? Number.NEGATIVE_INFINITY : dateTime(watch.watched_at);
 }
 // Latest watch first; a watch without a time goes last.

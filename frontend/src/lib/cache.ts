@@ -1,6 +1,6 @@
 import type { Catalog, ReleaseCode } from "../types/media";
 
-export const CLIENT_CACHE_TTL_HOURS = 24;
+const CLIENT_CACHE_TTL_HOURS = 24;
 export const CLIENT_CACHE_TTL_MS = CLIENT_CACHE_TTL_HOURS * 60 * 60 * 1000;
 export const AUTH_POSTER_MANIFEST_CACHE_TTL_MS = 60 * 1000;
 export const AUTH_POSTER_RANKING_CACHE_TTL_MS = 60 * 60 * 1000;
@@ -10,7 +10,7 @@ export const STABLE_MEDIA_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 // about 24.8 days, and a longer gcTime fires at once and drops the query as soon as its screen closes.
 export const MEDIA_GC_TIME_MS = 14 * 24 * 60 * 60 * 1000;
 
-export function mediaClientCacheTtl(releaseStatus?: ReleaseCode | null): number {
+function mediaClientCacheTtl(releaseStatus?: ReleaseCode | null): number {
   if (releaseStatus === "finished" || releaseStatus === "cancelled") return STABLE_MEDIA_CACHE_TTL_MS;
   if (releaseStatus === "upcoming") return 60 * 60 * 1000;
   return ACTIVE_MEDIA_CACHE_TTL_MS;

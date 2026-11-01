@@ -5,7 +5,7 @@ import type { MediaList, MediaListItem } from "../../types/lists";
 /** A work placed on a board: only its identity and the fields the image draws. */
 export type BoardWork = { key: string; title: string; posterUrl: string };
 
-export function boardWorkFromLibrary(item: LibraryItem | MediaListItem): BoardWork {
+function boardWorkFromLibrary(item: LibraryItem | MediaListItem): BoardWork {
   return {
     key: workKey(item),
     title: item.title,
@@ -15,7 +15,7 @@ export function boardWorkFromLibrary(item: LibraryItem | MediaListItem): BoardWo
 
 export type ShelfSort = "score" | "recent";
 export type ShelfGrouping = "status" | "type";
-export type ShelfGroup = { key: string; label: string; works: BoardWork[] };
+type ShelfGroup = { key: string; label: string; works: BoardWork[] };
 
 /** Use the same current record for a work's shelf group, sorting, and board caption. */
 export function latestLibraryRecords(library: LibraryRecord[]) {

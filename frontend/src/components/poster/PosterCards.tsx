@@ -156,7 +156,7 @@ export function PosterButton({
   );
 }
 
-export function PosterCard({
+function PosterCard({
   inRail = false,
   item,
   onOpen,
@@ -293,7 +293,7 @@ export function PosterCardTitle({ badge, title }: { badge?: string | null; title
   );
 }
 
-export function PosterTrackingSummary({ item, playthrough, showStatus = true, trackingNumber }: {
+function PosterTrackingSummary({ item, playthrough, showStatus = true, trackingNumber }: {
   item: LibraryRecord;
   /** The record's playthrough number, when only its latest is listed; shown from the second on. */
   playthrough?: number | null;
@@ -310,7 +310,7 @@ export function PosterTrackingSummary({ item, playthrough, showStatus = true, tr
   );
 }
 
-export function PosterProgressValue({ item }: { item: LibraryRecord }) {
+function PosterProgressValue({ item }: { item: LibraryRecord }) {
   const { value, total } = item.progress;
   return (
     <span className={posterStyles.progressValue}>

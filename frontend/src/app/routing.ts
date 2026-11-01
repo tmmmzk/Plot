@@ -6,7 +6,7 @@ import type { LibraryRecord } from "../types/library";
 import { settingsTabFromPath, type SettingsTab } from "./settingsTabs";
 
 export type CalendarView = "grid" | "list";
-export type NavigationOptions = { preserveScroll?: boolean };
+type NavigationOptions = { preserveScroll?: boolean };
 export type Tool = "collage";
 
 const tools = new Set<Tool>(["collage"]);

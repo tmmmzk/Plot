@@ -18,7 +18,7 @@ import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
 import styles from "./tracking.module.css";
 
-export type TVSeasonTrackingOption = {
+type TVSeasonTrackingOption = {
   nextPlaythrough: number;
   number: number;
   title: string;

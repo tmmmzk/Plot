@@ -3,7 +3,7 @@ import type { NotificationChannelCreate, NotificationProvider } from "../../type
 /** Connection input keyed by the server's config keys (`CHANNEL_CONFIG_KEYS` in notifications/config.py). */
 export type ChannelDraft = Record<string, string>;
 
-export type ConnectionField = {
+type ConnectionField = {
   key: string;
   label: string;
   placeholder?: string;
@@ -14,7 +14,7 @@ export type ConnectionField = {
   options?: Array<[string, string]>;
 };
 
-export type ProviderConnectionConfiguration = {
+type ProviderConnectionConfiguration = {
   rows: ConnectionField[][];
   setupUrl: string;
   defaults?: ChannelDraft;

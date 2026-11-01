@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export type LeavingEntry<T> = { item: T; index: number; leaving: boolean; added: boolean };
+type LeavingEntry<T> = { item: T; index: number; leaving: boolean; added: boolean };
 
 /**
  * Keeps removed items rendered at their last position, marked as leaving, until `finish` is

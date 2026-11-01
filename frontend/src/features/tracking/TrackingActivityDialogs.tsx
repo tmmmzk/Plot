@@ -207,7 +207,7 @@ function dateTimeLocalValue(date: Date) {
   return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16);
 }
 
-export function formatEpisodeWatchTime(watch: EpisodeWatch, preferences: UserPreferences) {
+function formatEpisodeWatchTime(watch: EpisodeWatch, preferences: UserPreferences) {
   return watch.watched_at_unknown || !watch.watched_at ? "날짜 미상" : formatActivityTime(watch.watched_at, preferences);
 }
 
