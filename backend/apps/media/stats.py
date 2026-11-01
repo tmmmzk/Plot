@@ -10,12 +10,13 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from django.db.models import Avg, Case, Count, DateField, F, FloatField, Func, IntegerField, Q, Sum, Value, When
-from django.db.models.functions import Cast, Coalesce, ExtractHour, NullIf, Round, TruncDate, TruncMonth
+from django.db.models.functions import Cast, Coalesce, ExtractHour, Round, TruncDate, TruncMonth
 from django.utils import timezone
 
 from apps.providers.normalization import PROGRESS_UNITS
 
 from .activity import activity_events, completion_entries, has_seasons
+from .categories import effective_category_expression
 from .models import EpisodeWatch, TrackingEntry
 
 
@@ -189,11 +190,6 @@ def latest_per_work(records):
     return TrackingEntry.objects.filter(id__in=latest)
 
 
-def library_category():
-    # The work's category as the library gives it: the record's override, or the work's own.
-    return Coalesce(NullIf("library_category", Value("")), NullIf("media__library_category", Value("")), "media__media_type")
-
-
 def minutes_per_progress(media: str = "media", *, games: bool = True):
     """One unit of progress as time: an hour for games, the runtime for what is watched, nothing for what is read.
     `games=False` leaves the hours out, for a span of time: they are typed in by hand until they can be synced, often
@@ -220,8 +216,8 @@ def _recorded_minutes(user) -> float:
 def summary_overview(user) -> dict[str, Any]:
     """The stats screen's numbers. Works count once, by their latest record; scores by the latest record with one."""
     works = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
-    latest = latest_per_work(works).annotate(category=library_category())
-    scored = latest_per_work(works.filter(score__isnull=False)).annotate(category=library_category())
+    latest = latest_per_work(works).annotate(category=effective_category_expression())
+    scored = latest_per_work(works.filter(score__isnull=False)).annotate(category=effective_category_expression())
     totals = latest.aggregate(work_count=Count("id"), completed_count=Count("id", filter=Q(status=TrackingEntry.Status.COMPLETED)))
     return {
         **totals,

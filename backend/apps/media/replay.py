@@ -22,11 +22,12 @@ from apps.providers.normalization import PROGRESS_UNITS
 
 from .activity import has_seasons, user_events
 from .artwork_service import stored_media_point_color
+from .categories import effective_category_expression
 from .models import MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .release_dates import exact_date
 from .stats import (
     active_day_rows, activity_counts_by_day, activity_counts_by_hour, dated_watches, day_start, days_of, latest_per_work,
-    library_category, minutes_per_progress, month_counts, month_row, most_active_weekday, watch_activities, within_days,
+    minutes_per_progress, month_counts, month_row, most_active_weekday, watch_activities, within_days,
 )
 
 
@@ -425,7 +426,7 @@ def _finished_categories(year: ReplayYear | None) -> Counter[str]:
     if year is None:
         return Counter()
     categories: dict[int, str] = {}
-    rows = year.rows("finished").annotate(category=library_category()).order_by("playthrough").values_list("media_id", "season_number", "category")
+    rows = year.rows("finished").annotate(category=effective_category_expression()).order_by("playthrough").values_list("media_id", "season_number", "category")
     for work, season, category in rows:
         if season is None or work not in categories:
             categories[work] = category

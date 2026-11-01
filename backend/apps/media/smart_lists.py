@@ -6,11 +6,12 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django.db.models import Case, CharField, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Value, When
-from django.db.models.functions import Coalesce, Greatest, NullIf
+from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
 from apps.providers.genres import rule_genre_keys
 
+from .categories import effective_category_expression
 from .media_summary import MAX_COUNT
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
 from .release_dates import upcoming_release_q
@@ -339,11 +340,7 @@ def matching_entries(user, rules: dict[str, Any]):
             ),
         ))
     if "category" in fields:
-        entries = entries.annotate(effective_category=Coalesce(
-            NullIf("library_category", Value("")),
-            NullIf("media__library_category", Value("")),
-            "media__media_type",
-        ))
+        entries = entries.annotate(effective_category=effective_category_expression())
     for condition in rules["conditions"]:
         entries = entries.filter(_condition_filter(condition))
     return entries

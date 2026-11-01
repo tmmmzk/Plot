@@ -2,6 +2,7 @@
 
 from apps.providers.types import item_summary
 
+from .categories import effective_category
 from .image_sources import season_image_url
 from .models import MediaItem, TrackingEntry
 
@@ -21,8 +22,7 @@ def stored_item_summary(media: MediaItem, poster_url: str) -> dict:
 
 
 def classification_payload(media: MediaItem, override: str = "") -> dict:
-    automatic = media.library_category or media.media_type
-    return {"automatic": automatic, "override": override or None, "effective": override or automatic}
+    return {"automatic": effective_category(media), "override": override or None, "effective": effective_category(media, override)}
 
 
 def activity_change(kind: str, payload) -> dict | None:
