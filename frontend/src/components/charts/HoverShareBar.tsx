@@ -5,7 +5,7 @@ import { type TooltipPosition, tooltipPosition } from "../ui/tooltipPosition";
 import { ChartTooltipCard } from "./ChartTooltipCard";
 import styles from "./share-bar.module.css";
 
-export type ChartShare = { key: string; label: string; value: number; color: string };
+type ChartShare = { key: string; label: string; value: number; color: string };
 
 /**
  * One thin bar split into shares, each naming itself on hover with the charts' tooltip, fixed over its middle. The

@@ -91,7 +91,7 @@ const luminance = ([r, g, b]: Rgb) => (r * 0.2126 + g * 0.7152 + b * 0.0722) / 2
  * The four colors on show, as the landing page changes them: the year's colors four at a time, each four held and then
  * blended together into the next. A year with four colors or fewer shifts them round by one instead.
  */
-export function backdropColors(palette: Field[], time: number): Field[] {
+function backdropColors(palette: Field[], time: number): Field[] {
   const cycle = HOLD_MS + BLEND_MS;
   const step = Math.floor(time / cycle);
   const within = time - step * cycle;

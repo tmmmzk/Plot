@@ -18,7 +18,7 @@ export function formatDate(value: string | null, preferences: UserPreferences) {
   const format = preferences.date_format; const monthDay = formatMonthDay(month, day, format);
   return format.startsWith("yyyy") ? `${year}${format[4]}${monthDay}` : `${monthDay}${format[5]}${year}`;
 }
-export function formatDateRange(startedOn: string | null, finishedOn: string | null, preferences: UserPreferences, startedUnknown = false, finishedUnknown = false) {
+function formatDateRange(startedOn: string | null, finishedOn: string | null, preferences: UserPreferences, startedUnknown = false, finishedUnknown = false) {
   const started = startedUnknown ? "시작일 미상" : formatDate(startedOn, preferences); const finished = finishedUnknown ? "종료일 미상" : formatDate(finishedOn, preferences);
   if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return "날짜 없음";
 }

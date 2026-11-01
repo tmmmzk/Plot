@@ -1,4 +1,4 @@
-import { FactsSkeleton } from "./DetailSkeleton";
+import { FactsSkeleton, factRowsFor } from "./DetailSkeleton";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 
 import { DetailSection } from "../../components/ui";
@@ -14,12 +14,14 @@ export function LibraryDetailAside({
   facts,
   item,
   loading,
-  preferences
+  preferences,
+  season
 }: {
   facts: DetailRowsSource;
   item: MediaItem;
   loading: boolean;
   preferences: UserPreferences;
+  season: boolean;
 }) {
   const detailRows = getDetailRows(facts, preferences, { includeAverageScore: false });
   const provider = item.source.provider;
@@ -30,7 +32,7 @@ export function LibraryDetailAside({
       <DetailSection className={detailStyles.factsSection}>
         <h2>작품 정보</h2>
         {loading ? (
-          <FactsSkeleton rows={7} />
+          <FactsSkeleton rows={factRowsFor(item.media_type, season)} />
         ) : (
           <dl className={detailStyles.factList}>
             {detailRows.map(([label, value]) => (

@@ -1,9 +1,9 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faChevronLeft, faChevronRight, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
-import { getGenreLabel, getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions";
+import { getGenreLabel, getCategoryLabel, getRelationLabel } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterButton } from "../../components/poster/PosterCards";
@@ -19,10 +19,41 @@ import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
 import galleryStyles from "./detail-gallery.module.css";
-import { HeroPosterSkeleton, SynopsisSkeleton } from "./DetailSkeleton";
+import type { DetailLoading } from "./detailModels";
+import { BackdropSkeleton, GenresSkeleton, HeroPosterSkeleton, OriginalTitleSkeleton, SynopsisSkeleton } from "./DetailSkeleton";
 import { ProviderScoreCard, type ProviderScoreWork } from "./ProviderScoreCard";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
+
+// The picture fades in over the skeleton once it has loaded, so the banner never stands empty in between. One
+// the browser already holds simply appears.
+function HeroBackdrop({ position, url }: { position: string; url: string }) {
+  const [stage, setStage] = useState<"waiting" | "fading" | "shown">("waiting");
+  const imageRef = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    if (imageRef.current?.complete && imageRef.current.naturalWidth) setStage("shown");
+  }, []);
+  // A fade can be skipped or cut short, as a theme change does, and then no event says it is over.
+  useEffect(() => {
+    if (stage !== "fading") return;
+    let current = true;
+    void Promise.allSettled(imageRef.current?.getAnimations().map((animation) => animation.finished) ?? [])
+      .then(() => { if (current) setStage("shown"); });
+    return () => { current = false; };
+  }, [stage]);
+  return <>
+    {stage !== "shown" && <BackdropSkeleton />}
+    {url && <img
+      alt=""
+      className={stage === "waiting" ? undefined : heroStyles.mediaImageShown}
+      onError={() => setStage("shown")}
+      onLoad={() => setStage((current) => current === "waiting" ? "fading" : current)}
+      ref={imageRef}
+      src={url}
+      style={{ objectPosition: position }}
+    />}
+  </>;
+}
 
 export function MediaHero({
   actions,
@@ -45,9 +76,9 @@ export function MediaHero({
   description: string;
   genres: string[];
   headingContent?: ReactNode;
-  // Parts that belong to something still arriving (a season of the work) stand in place rather than show
-  // the work's own.
-  loading?: { poster?: boolean; synopsis?: boolean };
+  // Parts that belong to something still arriving (the work's details, or a season of the work) stand in
+  // place rather than show the work's own.
+  loading?: DetailLoading;
   // A season page's title is its series', and opens it.
   onOpenTitle?: () => void;
   onReadMore: () => void;
@@ -62,7 +93,7 @@ export function MediaHero({
   const genreStyle: GenreStyle | undefined = /^#[0-9a-f]{6}$/i.test(pointColor)
     ? { "--genre-point-color": pointColor }
     : undefined;
-  const hasBackdrop = Boolean(backdrop.url);
+  const hasBackdrop = Boolean(backdrop.url) || !!loading?.backdrop;
   const backdropPosition = [
     `${artworkFocusCoordinate(backdrop.focusX) * 100}%`,
     `${artworkFocusCoordinate(backdrop.focusY) * 100}%`
@@ -74,7 +105,7 @@ export function MediaHero({
     <header className={cx(heroStyles.hero, hasBackdrop ? heroStyles.hasBackdrop : heroStyles.noBackdrop)}>
       {hasBackdrop && (
         <div className={heroStyles.media} aria-hidden="true">
-          <img alt="" src={backdrop.url} style={{ objectPosition: backdropPosition }} />
+          <HeroBackdrop key={backdrop.url} position={backdropPosition} url={backdrop.url} />
         </div>
       )}
       <div className={heroStyles.content}>
@@ -95,9 +126,9 @@ export function MediaHero({
               <h1>{onOpenTitle ? <button className={heroStyles.titleButton} onClick={onOpenTitle} title="시리즈 보기" type="button">{title}</button> : title}</h1>
               {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
             </div>
-            {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}
+            {originalTitle ? <p className={heroStyles.originalTitle}>{originalTitle}</p> : loading?.originalTitle && <OriginalTitleSkeleton />}
           </div>
-          {!!genres.length && (
+          {loading?.genres ? <GenresSkeleton /> : !!genres.length && (
             <div className={cx(heroStyles.genreList, genreStyle ? heroStyles.hasPointColor : "")} style={genreStyle}>
               {visibleGenres.map((genre) => <span className={heroStyles.genreBadge} key={genre}>{genre}</span>)}
               {hiddenGenreCount > 0 && (
@@ -290,7 +321,7 @@ export function RelatedMediaRail({
                 href={external ? item.source.url || undefined : undefined}
                 label={meta ? `${item.title}: ${meta}` : item.title}
                 onOpen={() => onOpenRelated(item)}
-                placeholder={getMediaTypeLabel(item.media_type).slice(0, 2)}
+                placeholder={getCategoryLabel(item.classification.automatic).slice(0, 2)}
                 posterUrl={item.images.poster.url}
                 title={item.title}
               />

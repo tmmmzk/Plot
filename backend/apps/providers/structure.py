@@ -12,12 +12,13 @@ from apps.providers.adapters.tmdb import tmdb_auth
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.http_client import client
 from apps.providers.search import fetch_provider_detail
-from apps.providers.types import ProviderSearchError, StructureKind, item_summary
+from apps.providers.types import ProviderSearchError, StructureKind
 
 from .detail_types import MAX_RUNTIME_MINUTES
 from .adapters.anilist import ANILIST_TYPES, anilist_payload
 from .cache_policy import detail_cache_ttl, structure_cache_ttl
 from .catalog_settings import TMDB_FALLBACK_LOCALE, provider_language, tmdb_locale
+from .classification import classified_summary
 from .credits import provider_credits
 from .models import ProviderConfig
 from .relation_types import ANILIST_RELATIONS, RelationCode
@@ -63,8 +64,9 @@ def fetch_provider_structure(
         "provider-structure",
         # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles;
         # v11: related works are work summaries; v12: a season's runtime only when its episodes agree;
-        # v13: TV episodes carry their rating; v14: a season without a synopsis no longer takes the series'.
-        "v14",
+        # v13: TV episodes carry their rating; v14: a season without a synopsis no longer takes the series';
+        # v15: related works say how they would be filed.
+        "v15",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_language(provider.provider_key),
@@ -311,6 +313,7 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
             mediaRecommendation {
               id
               type
+              format
               title { userPreferred romaji english native }
               coverImage { large }
               siteUrl
@@ -496,7 +499,8 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
         image_id = str((game.get("cover") or {}).get("image_id") or "")
         related.append(
             {
-                **item_summary(
+                **classified_summary(
+                    game,
                     provider=provider.provider_key,
                     provider_id=str(game_id),
                     url=str(game.get("url") or ""),
@@ -522,7 +526,8 @@ def _anilist_related(node: dict[str, Any]) -> dict[str, Any]:
     title = node.get("title") if isinstance(node.get("title"), dict) else {}
     start_date = _anilist_date(node.get("startDate"))
     media_type = "anime" if node.get("type") == "ANIME" else "manga"
-    return item_summary(
+    return classified_summary(
+        node,
         provider="anilist",
         provider_id=str(node.get("id") or ""),
         url=node.get("siteUrl") or "",
@@ -539,7 +544,8 @@ def _tmdb_related(item: dict[str, Any], relation: RelationCode) -> dict[str, Any
     media_type = str(item.get("media_type") or "movie")
     item_id = str(item.get("id") or "")
     return {
-        **item_summary(
+        **classified_summary(
+            item,
             provider="tmdb",
             provider_id=item_id,
             url=f"https://www.themoviedb.org/{media_type}/{item_id}" if item_id else "",

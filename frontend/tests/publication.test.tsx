@@ -4,16 +4,16 @@ import { describe, expect, test } from "vitest";
 import { EpisodeRow, StructureItemRow } from "../src/features/detail/StructureContent";
 import { getDetailRows, type DetailRowsSource } from "../src/features/detail/detailMetadata";
 import { createCatalogDetailModel } from "../src/features/detail/detailModels";
-import { defaultPreferences, emptyCatalog } from "../src/lib/mediaDefinitions";
-import type { Publication } from "../src/types/media";
+import { defaultPreferences, emptyCatalog, storedMediaType } from "../src/lib/mediaDefinitions";
+import type { MediaCategory, Publication } from "../src/types/media";
 import { catalogDetail, searchResult } from "./factories";
 
 const date = (value: string, precision: "year" | "month" | "day" | "text", basis: "reported" | "scheduled" = "reported") => ({ value, precision, basis });
 const pages = (value: number, basis: "reported" | "estimate" = "reported") => ({ value, unit: "page", basis }) as const;
 const dayFirst = { ...defaultPreferences, date_format: "dd/mm/yyyy" } as const;
 
-function rows(publication: Publication | null, { provider = "yes24", media_type = "book", release_year = null }: Partial<DetailRowsSource> = {}, preferences = defaultPreferences) {
-  return Object.fromEntries(getDetailRows({ provider, media_type, release_year, total: null, catalog: { ...emptyCatalog, publication } }, preferences));
+function rows(publication: Publication | null, { provider = "yes24", media_type = "book", release_year = null }: Partial<Omit<DetailRowsSource, "media_type">> & { media_type?: MediaCategory } = {}, preferences = defaultPreferences) {
+  return Object.fromEntries(getDetailRows({ provider, classification: { effective: media_type }, media_type: storedMediaType(media_type), release_year, total: null, catalog: { ...emptyCatalog, publication } }, preferences));
 }
 
 // A book whose details came, with its first and edition dates, total pages and the given publication.

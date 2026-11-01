@@ -4,7 +4,7 @@ import { acquireBodyScrollLock } from "../../lib/overlay";
 
 export type DialogLeaveMode = "close" | "swap";
 
-export type DialogPresenceState = {
+type DialogPresenceState = {
   /** Set while the dialog plays its exit motion; it stays on screen but takes no input. */
   leaving: DialogLeaveMode | null;
   /** The dialog on screen sets the backdrop's variant class, such as a bottom sheet layout. */

@@ -7,7 +7,7 @@ export type ListCoverUpdate =
   | { kind: "replace"; file: File; focus: ArtworkFocus }
   | { kind: "focus"; focus: ArtworkFocus };
 
-export type ListMetadataField = "title" | "description" | "cover";
+type ListMetadataField = "title" | "description" | "cover";
 
 const fieldLabels: Record<ListMetadataField, string> = { title: "제목", description: "설명", cover: "표지" };
 

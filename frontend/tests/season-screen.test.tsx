@@ -50,6 +50,8 @@ function CatalogSeason({ initial = "1", onOpenSeries = vi.fn() }: { initial?: st
     onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />;
 }
 
+const busyFacts = () => document.querySelector("dl[aria-busy='true']");
+
 function renderSeason(initial?: string, onOpenSeries?: () => void) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CatalogSeason initial={initial} onOpenSeries={onOpenSeries} /></QueryClientProvider>);
 }
@@ -89,12 +91,12 @@ test("아직 받지 않은 시즌으로 전환 → 머리 정보는 시즌 목�
   expect(screen.getByText("둘째 시즌 줄거리")).toBeInTheDocument();
   // The previous season's episodes and facts are not left under the new season.
   expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
-  expect(screen.getByLabelText("에피소드 로딩 중")).toBeInTheDocument();
-  expect(screen.getByLabelText("작품 정보 로딩 중")).toBeInTheDocument();
+  expect(screen.getByText("상세 정보를 불러오는 중입니다")).toBeInTheDocument();
+  expect(busyFacts()).not.toBeNull();
 
   held.get("2")!();
   expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
-  expect(screen.queryByLabelText("작품 정보 로딩 중")).not.toBeInTheDocument();
+  expect(busyFacts()).toBeNull();
 });
 
 test("시즌 목록 전에 시즌 화면 진입 → 시리즈 포스터/줄거리 대신 로딩", async () => {
@@ -104,7 +106,7 @@ test("시즌 목록 전에 시즌 화면 진입 → 시리즈 포스터/줄거�
   expect(await screen.findByRole("heading", { name: "가상 작품", level: 1 })).toBeInTheDocument();
   expect(screen.queryByRole("img", { name: "가상 작품 포스터" })).not.toBeInTheDocument();
   expect(screen.queryByText("이미지 없음")).not.toBeInTheDocument();
-  expect(screen.getByLabelText("작품 정보 로딩 중")).toBeInTheDocument();
+  expect(busyFacts()).not.toBeNull();
 
   held.get("2")!();
   expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
@@ -124,7 +126,7 @@ test("시즌 출연진 → 시리즈 출연진 대신 그 시즌 것, 전체 목
   await chooseSeason("1", "2");
   // The first season's cast is not left under the second while it loads.
   expect(screen.queryByText("시즌 1 배우")).not.toBeInTheDocument();
-  expect(screen.getByText("출연진을 불러오는 중입니다")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 2, name: "출연진" })).toBeInTheDocument();
   held.get("cast:2")!();
   expect(await screen.findByText("시즌 2 배우")).toBeInTheDocument();
   await userEvent.click(screen.getAllByRole("button", { name: "전체 보기" })[0]);
@@ -136,7 +138,7 @@ test("시즌 출연진 실패 → 에피소드와 작품 정보는 그대로, �
   vi.mocked(getCatalogGroupCredits).mockRejectedValue(new Error("출연진을 불러오지 못했습니다"));
   renderSeason();
   expect(await screen.findByText("선택한 시즌 1 에피소드")).toBeInTheDocument();
-  await vi.waitFor(() => expect(screen.queryByText("출연진을 불러오는 중입니다")).not.toBeInTheDocument());
+  await vi.waitFor(() => expect(screen.queryByRole("heading", { level: 2, name: "출연진" })).not.toBeInTheDocument());
   expect(screen.queryByText("시리즈 배우")).not.toBeInTheDocument();
 });
 

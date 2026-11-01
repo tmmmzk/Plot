@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { catalogCategory, getCategoryLabel } from "../../lib/mediaDefinitions";
 import type { SearchResult } from "../../types/media";
 import { OverflowText } from "../ui";
 import { cx } from "../../lib/cx";
@@ -35,7 +35,7 @@ export function SearchResultCard({
       >
         {result.images.poster.url
           ? <img alt="" loading="lazy" src={result.images.poster.url} />
-          : <span>{getMediaTypeLabel(result.media_type)}</span>}
+          : <span>{getCategoryLabel(catalogCategory(result))}</span>}
         {posterOverlay}
       </button>
       <button

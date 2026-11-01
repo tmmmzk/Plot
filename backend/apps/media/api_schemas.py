@@ -51,7 +51,15 @@ class ItemSummaryOut(Schema):
     images: SummaryImagesOut
 
 
+class CatalogClassificationOut(Schema):
+    """How a provider's work would be filed: its category and what in the provider's answer decided it."""
+    automatic: LibraryCategory
+    # provider_type, genres, goodsType ... or unknown when nothing in the answer could tell.
+    basis: str
+
+
 class CharacterAppearanceOut(ItemSummaryOut):
+    classification: CatalogClassificationOut
     participation_role: str | None
     character_name: str | None
 
@@ -223,6 +231,8 @@ class LibraryItemOut(ItemSummaryOut):
     """The work a library row belongs to, with what the library screens sort and filter by."""
     id: int
     slug: str
+    # Addresses a work gave up, which old links still use; none for almost every work.
+    previous_slugs: list[str]
     classification: LibraryClassificationOut
     release_status: ReleaseCode | None
     duration_minutes: int | None
@@ -318,13 +328,6 @@ class MediaListOut(MediaListSummaryOut):
     items: list[MediaListItemOut]
     created_at: datetime
     updated_at: datetime
-
-
-class CatalogClassificationOut(Schema):
-    """How a provider's work would be filed: its category and what in the provider's answer decided it."""
-    automatic: LibraryCategory
-    # provider_type, genres, goodsType ... or unknown when nothing in the answer could tell.
-    basis: str
 
 
 class SearchResultOut(ItemSummaryOut):
@@ -430,6 +433,7 @@ class StructureItemOut(Schema):
 
 
 class RelatedMediaOut(ItemSummaryOut):
+    classification: CatalogClassificationOut
     # An IGDB edition's name (Gold Edition), which its title also carries.
     version_title: str | None = None
     relation: RelationCode
@@ -470,9 +474,10 @@ class AddLibraryOut(TrackingChangeOut):
 
 
 class LinkedItemOut(ItemSummaryOut):
-    """A library work: its summary and the ID and slug its screen is found by."""
+    """A library work: its summary, the ID and slug its screen is found by and the category its address names."""
     id: int
     slug: str
+    classification: LibraryClassificationOut
 
 
 class ReleaseEventOut(Schema):
@@ -583,7 +588,6 @@ class StatsProgressOut(Schema):
 
 
 class TimelineItemOut(LinkedItemOut):
-    classification: LibraryClassificationOut
     progress_unit: ProgressUnit
 
 

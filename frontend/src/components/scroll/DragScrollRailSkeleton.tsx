@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useOverArtwork } from "../artwork/overArtwork";
+import { SkeletonRegion } from "../ui/Skeleton";
 import type { DragScrollRailVariant } from "./DragScrollRail";
 import scrollStyles from "./scroll.module.css";
 
@@ -35,8 +36,8 @@ export function DragScrollRailSkeleton({
         <div className={scrollStyles.controls}>{controls}</div>
       </div>}
     </div>
-    <div className={cx(scrollStyles.frame, variant === "poster" && scrollStyles.posterFrame, overArtwork && scrollStyles.overArtwork)}>
+    <SkeletonRegion className={cx(scrollStyles.frame, variant === "poster" && scrollStyles.posterFrame, overArtwork && scrollStyles.overArtwork)}>
       <div className={cx(scrollStyles.rail, variant === "poster" && scrollStyles.posterRail, className, locked && scrollStyles.locked)}>{children}</div>
-    </div>
+    </SkeletonRegion>
   </div>;
 }

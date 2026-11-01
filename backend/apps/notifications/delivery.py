@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
+from apps.media.categories import effective_category
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import release_day
 from apps.media.releases import latest_schedule_entries
@@ -88,13 +89,13 @@ def _entries_for_rule(
     entries: dict[int, TrackingEntry],
 ) -> dict[int, TrackingEntry]:
     excluded_media_ids = {media.id for media in rule.excluded_media.all()}
-    media_types = set(rule.media_types)
+    categories = set(rule.media_types)
     tracking_statuses = set(rule.tracking_statuses)
     return {
         media_id: entry
         for media_id, entry in entries.items()
         if media_id not in excluded_media_ids
-        and entry.media.media_type in media_types
+        and effective_category(entry.media, entry.library_category) in categories
         and entry.status in tracking_statuses
     }
 

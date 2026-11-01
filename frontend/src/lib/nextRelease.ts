@@ -14,7 +14,7 @@ export function nextReleaseWhen(nextRelease: NextRelease) {
  * When a next release stops being next: a timed one when it airs, a date-only one when its day ends.
  * Responses are cached for hours, so one can name a release that is already out.
  */
-export function nextReleaseEndsAt(nextRelease: NextRelease) {
+function nextReleaseEndsAt(nextRelease: NextRelease) {
   if (nextRelease.precision !== "date") return new Date(nextRelease.airs_at).getTime();
   const day = calendarDate(nextReleaseWhen(nextRelease));
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();

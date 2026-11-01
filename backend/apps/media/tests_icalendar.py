@@ -50,6 +50,10 @@ class ICalendarTests(TestCase):
         self.assertEqual(self.parsed(self.other)[1], [])
         self.assertIn(b"BEGIN:VCALENDAR", contents)
 
+    def test_link_follows_the_category_the_user_chose(self):
+        TrackingEntry.objects.filter(user=self.user, media=self.media).update(library_category="tv")
+        self.assertIn("/tv/%EB%8B%AC%EB%A0%A5-%EC%9E%91%ED%92%88", str(self.parsed()[1][0]["URL"]))
+
     def test_exact_time_uses_browser_zone_at_month_boundary(self):
         self.event.precision = "datetime"
         self.event.airs_at = datetime(2028, 3, 1, 0, 30, tzinfo=UTC)

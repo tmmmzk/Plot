@@ -1,75 +1,46 @@
-import { forwardRef } from "react";
-
 import { cx } from "../../lib/cx";
-import { LoadingAnnouncement, SkeletonBlock, SkeletonRegion } from "../ui/Skeleton";
+import { SkeletonBlock, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
+import { PosterCardSlot, PosterMetaRow } from "./PosterLayout";
 import posterStyles from "./poster.module.css";
 
-export const PosterShelfSkeleton = forwardRef<HTMLElement, {
-  announce?: boolean;
+/** A grid of loading cards that stands where a `PosterGridFrame` will. */
+export function PosterGridSkeleton({ className, compact = false, count, showAction = false, slotClassName }: {
   className?: string;
   compact?: boolean;
-  count?: number;
-  gridClassName?: string;
-  layout?: "grid" | "rail";
-  quickProgress?: boolean;
+  count: number;
   showAction?: boolean;
-  showStatusMetadata?: boolean;
-  title?: string;
-}>(function PosterShelfSkeleton({
-  announce = true,
-  className,
-  compact = false,
-  count = 8,
-  gridClassName,
-  layout = "grid",
-  quickProgress = false,
-  showAction = false,
-  showStatusMetadata = false,
-  title
-}, ref) {
-  return (
-    <SkeletonRegion aria-busy={announce || undefined} as="section" className={cx(posterStyles.shelf, className)} ref={ref}>
-      {title && <h2>{title}</h2>}
-      {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
-      <div className={cx(layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail, compact && posterStyles.compact, gridClassName)}>
-        {Array.from({ length: count }, (_, index) => (
-          <PosterCardSkeleton inRail={layout === "rail"} key={index} quickProgress={quickProgress} showAction={showAction} showStatusMetadata={showStatusMetadata} />
-        ))}
-      </div>
-    </SkeletonRegion>
-  );
-});
-
-/** One loading card in the shape of a poster card, for a rail or grid that is not a whole poster shelf. */
-export function PosterCardSkeleton({ inRail = false, quickProgress = false, showAction = false, showStatusMetadata = false }: {
-  inRail?: boolean;
-  quickProgress?: boolean;
-  showAction?: boolean;
-  showStatusMetadata?: boolean;
+  slotClassName?: string;
 }) {
   return (
-    <div className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail, posterStyles.skeletonCard)}>
-      <SkeletonBlock as="div" className={cx(posterStyles.artwork, posterStyles.skeletonArtwork)}>
-        {showStatusMetadata && (
-          <span className={posterStyles.statusMetadata}>
-            <SkeletonBlock className={posterStyles.skeletonStatusIcon} />
-            <SkeletonBlock className={posterStyles.skeletonDate} />
-          </span>
-        )}
-      </SkeletonBlock>
-      <div className={posterStyles.cardTitle}>
-        <SkeletonBlock className={posterStyles.skeletonTitle} />
-      </div>
-      {quickProgress ? (
-        <div className={cx(posterStyles.metaRow, posterStyles.hasQuickProgress, posterStyles.skeletonQuickMeta)}>
-          <SkeletonBlock className={posterStyles.skeletonQuickButton} />
-          <SkeletonBlock className={posterStyles.skeletonMeta} />
-          <SkeletonBlock className={posterStyles.skeletonQuickButton} />
-        </div>
-      ) : (
-        <div className={posterStyles.metaRow}><SkeletonBlock className={posterStyles.skeletonMeta} /></div>
-      )}
-      {showAction && <SkeletonBlock className={posterStyles.skeletonAction} />}
-    </div>
+    <SkeletonRegion announce="작품 목록을 불러오는 중입니다" className={cx(posterStyles.grid, compact && posterStyles.compact, className)}>
+      {Array.from({ length: count }, (_, index) => (
+        <PosterCardSkeleton className={slotClassName} key={index} showAction={showAction} />
+      ))}
+    </SkeletonRegion>
   );
+}
+
+/** One loading card, in a poster card's own frame: its picture, title and summary line. */
+export function PosterCardSkeleton({ className, inRail = false, showAction = false }: {
+  className?: string;
+  inRail?: boolean;
+  showAction?: boolean;
+}) {
+  return (
+    <PosterCardSlot aria-hidden="true" className={className} inRail={inRail}>
+      <div className={cx(posterStyles.card, posterStyles.static)}>
+        <SkeletonBlock as="div" className={posterStyles.artwork} />
+        <div className={posterStyles.cardTitle}><SkeletonBlock className={posterStyles.skeletonTitle} /></div>
+      </div>
+      <PosterMetaRow>
+        <div className={cx(posterStyles.summary, posterStyles.textOnly)}><SkeletonLine className={posterStyles.skeletonMeta} /></div>
+      </PosterMetaRow>
+      {showAction && <SkeletonBlock className={posterStyles.skeletonAction} />}
+    </PosterCardSlot>
+  );
+}
+
+/** The heading of a shelf whose name has not arrived. */
+export function PosterHeadingSkeleton() {
+  return <SkeletonBlock className={posterStyles.skeletonHeading} />;
 }

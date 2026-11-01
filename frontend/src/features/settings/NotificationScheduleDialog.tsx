@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormError, FormField, Notice, OverflowText, Select, Switch, TextInput, TokenSelect } from "../../components/ui";
-import { mediaTypeLabels } from "../../lib/mediaDefinitions";
+import { categoryLabels } from "../../lib/mediaDefinitions";
 import type { LibraryRecord } from "../../types/library";
 import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
 import { createScheduleDraft, leadOptions, sameSchedule, scheduleDraftIsComplete, schedulePatch, type ScheduleDraft } from "./notificationSchedule";
@@ -88,7 +88,7 @@ function ScheduleFields({ draft, mediaOptions, setDraft }: {
         options={mediaOptions.map(({ item }) => ({
           label: item.title,
           value: item.id,
-          detail: mediaTypeLabels[item.media_type as NotificationMediaType]
+          detail: categoryLabels[item.classification.effective as NotificationMediaType]
         }))}
         placeholder="알림을 받지 않을 작품 추가…"
         values={draft.excludedMediaIds}

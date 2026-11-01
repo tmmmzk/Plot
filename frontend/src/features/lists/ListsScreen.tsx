@@ -11,7 +11,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { ActionButton, DocumentTitle, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
 import { workKey } from "../../lib/mediaDefinitions";
@@ -38,10 +38,9 @@ type ListDialog =
   | { kind: "share" }
   | { kind: "rules" };
 
-export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: ListItemOpeners & {
+export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: ListItemOpeners & {
   library: LibraryRecord[];
   listId?: number;
-  loadingLibrary: boolean;
   onNavigate: (listId?: number, options?: { editRules?: boolean }) => void;
   preferences: UserPreferences;
   startEditingRules?: boolean;
@@ -204,7 +203,6 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       key={dialogKey}
       current={selectedList.items}
       library={library}
-      loadingLibrary={loadingLibrary}
       preferences={preferences}
       pendingKey={addLibraryMutation.isPending
         ? `media:${addLibraryMutation.variables?.mediaId}`
@@ -281,6 +279,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
 
   // The presence sits outside the loading and not-found branches so an open dialog survives them.
   return <>
+    <DocumentTitle title={selectedList?.title} />
     {content}
     <DialogPresence>{dialogElement}</DialogPresence>
   </>;

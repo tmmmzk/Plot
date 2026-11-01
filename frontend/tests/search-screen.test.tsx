@@ -25,7 +25,7 @@ function show(page = 1) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <SearchScreen
-        library={[]} mediaType="manga" onOpenCatalog={() => {}} onOpenDetail={() => {}} onPageChange={onPageChange}
+        library={[]} category="manga" onOpenCatalog={() => {}} onOpenDetail={() => {}} onPageChange={onPageChange}
         page={page} preferences={defaultPreferences} query="책"
       />
     </QueryClientProvider>

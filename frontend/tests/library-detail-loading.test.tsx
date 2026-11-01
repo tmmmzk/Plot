@@ -1,0 +1,86 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+
+import { getItemStructure, getMediaItem, listMediaTrackings } from "../src/api/library";
+import { ToastProvider } from "../src/components/feedback/Toast";
+import { DetailScreen } from "../src/features/detail/DetailScreen";
+import { SeasonScreen } from "../src/features/detail/SeasonScreen";
+import { defaultPreferences, emptyCatalog } from "../src/lib/mediaDefinitions";
+import type { MediaItem, TrackingRecord } from "../src/types/library";
+import { libraryItem, mediaItem, trackingRecord } from "./factories";
+
+vi.mock("../src/api/library", async (original) => ({
+  ...await original<typeof import("../src/api/library")>(),
+  getItemStructure: vi.fn(), getMediaItem: vi.fn(), listMediaTrackings: vi.fn()
+}));
+
+const work = libraryItem({ title: "등대지기의 밤", images: { poster: { url: "/lighthouse.jpg" } } });
+
+function holdRequests() {
+  let answerItem!: (item: MediaItem) => void;
+  let answerRecords!: (records: TrackingRecord[]) => void;
+  vi.mocked(getMediaItem).mockReturnValue(new Promise((resolve) => { answerItem = resolve; }));
+  vi.mocked(listMediaTrackings).mockReturnValue(new Promise((resolve) => { answerRecords = resolve; }));
+  return { answerItem: (item: MediaItem) => answerItem(item), answerRecords: (records: TrackingRecord[]) => answerRecords(records) };
+}
+
+function renderScreen(page: React.ReactNode) {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider>{page}</ToastProvider></QueryClientProvider>);
+}
+
+const detail = <DetailScreen preferences={defaultPreferences} work={work} onOpenCatalog={vi.fn()} onOpenSeason={vi.fn()} onRemoved={vi.fn()} />;
+
+beforeEach(() => {
+  vi.mocked(getItemStructure).mockResolvedValue({ kind: "series", provider: "tmdb", selected_group: "", groups: [], items: [], related: [] });
+});
+
+test("상세 응답 전 → 목록의 제목과 포스터를 바로 표시하고 변경 버튼은 막음", () => {
+  holdRequests();
+  renderScreen(detail);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("등대지기의 밤");
+  expect(screen.getByRole("img", { name: "등대지기의 밤 포스터" })).toHaveAttribute("src", "/lighthouse.jpg");
+  expect(screen.getByRole("button", { name: "리스트에 추가" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "포스터와 배경 이미지 변경" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "기록 추가" })).toBeDisabled();
+  expect(screen.getByRole("heading", { level: 2, name: "출연진" })).toBeInTheDocument();
+  expect(screen.queryByText("아직 기록이 없습니다")).not.toBeInTheDocument();
+});
+
+test("상세와 기록 도착 → 같은 화면에서 내용과 버튼 활성화", async () => {
+  const { answerItem, answerRecords } = holdRequests();
+  renderScreen(detail);
+  const hero = screen.getByRole("heading", { level: 1 }).closest("header");
+  answerItem(mediaItem({ title: "등대지기의 밤", refreshed: false, catalog: { ...emptyCatalog, overview: { description: "등대에 남은 사람", genres: [], rating: null, source_material: null } } }));
+  answerRecords([trackingRecord({ status: "completed" })]);
+  expect(await screen.findByText("등대에 남은 사람")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "최근 시청 기록 수정" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 }).closest("header")).toBe(hero);
+  expect(screen.getByRole("button", { name: "리스트에 추가" })).toBeEnabled();
+  expect(screen.queryByRole("heading", { level: 2, name: "출연진" })).not.toBeInTheDocument();
+});
+
+test("기록 없는 작품 → 응답 뒤에만 빈 기록 안내 표시", async () => {
+  const { answerItem, answerRecords } = holdRequests();
+  renderScreen(detail);
+  answerItem(mediaItem({ refreshed: false }));
+  answerRecords([]);
+  expect(await screen.findByText("아직 기록이 없습니다")).toBeInTheDocument();
+});
+
+test("상세 응답 실패 → 미리 그린 화면 대신 오류 표시", async () => {
+  vi.mocked(getMediaItem).mockRejectedValue(new Error("작품을 불러오지 못했습니다"));
+  vi.mocked(listMediaTrackings).mockResolvedValue([]);
+  renderScreen(detail);
+  expect(await screen.findByText("작품을 불러오지 못했습니다")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { level: 1, name: "등대지기의 밤" })).not.toBeInTheDocument();
+});
+
+test("라이브러리 시즌 응답 전 → 작품 제목은 바로 표시", () => {
+  holdRequests();
+  vi.mocked(getItemStructure).mockReturnValue(new Promise(() => {}));
+  renderScreen(<SeasonScreen target={{ kind: "library", work: libraryItem({ title: "등대지기의 밤", media_type: "tv" }) }} season="1" library={[]}
+    preferences={defaultPreferences} onSeasonChanged={vi.fn()} onOpenSeries={vi.fn()} onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("등대지기의 밤");
+  expect(screen.getByRole("button", { name: "시즌 선택: 시즌 1" })).toBeInTheDocument();
+});

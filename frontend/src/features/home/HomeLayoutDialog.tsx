@@ -22,7 +22,7 @@ import { canAddHomeSection, homeSectionId, isListSection, listSectionId, MAX_HOM
 import { cx } from "../../lib/cx";
 import dialogStyles from "./home-dialog.module.css";
 
-export type HomeBackgroundUpdate =
+type HomeBackgroundUpdate =
   | { kind: "keep" }
   | { kind: "remove" }
   | { kind: "replace"; file: File };

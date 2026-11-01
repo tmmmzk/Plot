@@ -1,6 +1,6 @@
 import { apiFetch } from "./client";
 
-export type CalendarSubscription = {
+type CalendarSubscription = {
   url: string | null;
 };
 

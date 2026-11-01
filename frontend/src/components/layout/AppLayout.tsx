@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 
 import type { Navigate, Screen } from "../../app/routing";
-import type { MediaType } from "../../types/media";
+import type { MediaCategory } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { HomeBackground } from "../artwork/HomeBackground";
 import { OverArtworkContext } from "../artwork/overArtwork";
@@ -11,7 +11,8 @@ import { MobileChrome } from "./MobileChrome";
 import styles from "./app-layout.module.css";
 
 export function AppLayout({
-  activeSearchMediaType,
+  activeSearchCategory,
+  workCategory,
   backgroundFetchCount,
   children,
   counts,
@@ -21,7 +22,8 @@ export function AppLayout({
   screen,
   username
 }: {
-  activeSearchMediaType: MediaType | "";
+  activeSearchCategory: MediaCategory | "";
+  workCategory: MediaCategory | "";
   backgroundFetchCount: number;
   children: ReactNode;
   counts: Record<string, number>;
@@ -40,8 +42,8 @@ export function AppLayout({
       || failedBackground.dataUpdatedAt !== preferencesUpdatedAt
     );
   const initialQuery = screen.kind === "search" ? screen.query : "";
-  const search = (query: string, mediaType: MediaType | "") => {
-    onNavigate({ kind: "search", query, mediaType });
+  const search = (query: string, category: MediaCategory | "") => {
+    onNavigate({ kind: "search", query, category });
   };
 
   return (
@@ -53,14 +55,16 @@ export function AppLayout({
         onNavigate={onNavigate}
         screen={screen}
         username={username}
+        workCategory={workCategory}
       />
       <MobileChrome
-        activeMediaType={activeSearchMediaType}
+        activeCategory={activeSearchCategory}
         avatar={preferences.avatar_data_url}
         counts={counts}
         initialQuery={initialQuery}
         screen={screen}
         username={username}
+        workCategory={workCategory}
         onNavigate={onNavigate}
         onSearch={search}
       />
@@ -77,12 +81,12 @@ export function AppLayout({
         )}
         <div className={styles.searchChrome}>
           <TopSearchBar
-            activeMediaType={activeSearchMediaType}
+            activeCategory={activeSearchCategory}
             initialQuery={initialQuery}
             onSearch={search}
           />
         </div>
-        <div className={styles.screenFrame}><OverArtworkContext.Provider value={showHomeBackground}>{children}</OverArtworkContext.Provider></div>
+        <div className={styles.screenFrame}><OverArtworkContext value={showHomeBackground}>{children}</OverArtworkContext></div>
       </main>
     </div>
   );

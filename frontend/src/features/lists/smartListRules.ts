@@ -1,5 +1,5 @@
 import { formatLanguage } from "../../lib/format";
-import { getGenreLabel, getSeasonLabel, mediaFormatLabels, mediaTypes, sourceLabels, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
+import { getGenreLabel, getSeasonLabel, mediaFormatLabels, mediaCategories, sourceLabels, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import type {
   SmartListChoiceCondition,
   SmartListChoiceField,
@@ -23,7 +23,7 @@ import type {
  * A range being typed in: bounds stay as the input's text, "" when empty. Date fields may instead use a
  * `period` relative to today, with `days` as typed for the day periods.
  */
-export type SmartListRangeDraft = { field: SmartListRangeField; min: string; max: string; period?: SmartListDatePeriod; days?: string };
+type SmartListRangeDraft = { field: SmartListRangeField; min: string; max: string; period?: SmartListDatePeriod; days?: string };
 export type SmartListConditionDraft = SmartListChoiceCondition | SmartListRangeDraft;
 /** A result limit being typed in: the count stays as the input's text, "" when empty. */
 export type SmartListLimitDraft = { count: string; by: SmartListLimitOrder };
@@ -67,7 +67,7 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
   repeats: { kind: "range", label: "회차", input: "number", min: 1, max: 10000, step: 1, unit: "회" },
   progress: { kind: "range", label: "진행률", input: "number", min: 0, max: 100, step: 1, unit: "%", hint: "0–100%" },
   has_notes: { kind: "choice", label: "메모", options: presenceOptions },
-  category: { kind: "choice", label: "카테고리", options: mediaTypes.map(({ label, value }) => ({ label, value })) },
+  category: { kind: "choice", label: "카테고리", options: mediaCategories.map(({ label, value }) => ({ label, value })) },
   genre: { kind: "options", label: "장르", control: "tokens", optionLabel: getGenreLabel },
   upcoming_release: { kind: "choice", label: "다가오는 공개 일정", options: presenceOptions },
   release_status: {

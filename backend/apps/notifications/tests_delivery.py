@@ -135,6 +135,28 @@ class DeliveryTests(NotificationTestCase):
         send.assert_not_called()
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_rule_follows_the_category_the_work_is_filed_under(self, send):
+        channel = self.create_discord_channel(lead_minutes=30)
+        rule = channel.rules.get()
+        self.media.library_category = "anime"
+        self.media.save(update_fields=["library_category"])
+        entry = TrackingEntry.objects.get(media=self.media, season_number__isnull=True)
+        for chosen, override, sent in (
+            (["tv"], "", 0),
+            (["anime"], "tv", 0),
+            (["tv"], "tv", 1),
+            (["anime"], "", 1),
+        ):
+            with self.subTest(chosen=chosen, override=override):
+                ReleaseNotificationDelivery.objects.all().delete()
+                entry.library_category = override
+                entry.save(update_fields=["library_category"])
+                rule.media_types = chosen
+                rule.save(update_fields=["media_types"])
+                result = dispatch_due_release_notifications(now=self.now)
+                self.assertEqual(result.sent_count, sent)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_daily_digest_groups_matching_events_and_sends_once(self, send):
         local_now = timezone.make_aware(datetime.combine(timezone.localdate(), time(9, 5)))
         now = local_now

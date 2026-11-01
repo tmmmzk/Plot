@@ -3,41 +3,43 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 
 import { SidebarProfile, isNavigationActive, primaryNavigation, utilityNavigation } from "./AppChrome";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { mediaTypes } from "../../lib/mediaDefinitions";
+import { mediaCategories } from "../../lib/mediaDefinitions";
 import type { Screen } from "../../app/routing";
-import type { MediaType } from "../../types/media";
+import type { MediaCategory } from "../../types/media";
 import { IconButton } from "../ui";
 import { acquireBodyScrollLock, overlayFocusableElements, trapOverlayTab } from "../../lib/overlay";
 import { cx } from "../../lib/cx";
 import styles from "./mobile-chrome.module.css";
 
 type MobileChromeProps = {
-  activeMediaType: MediaType | "";
+  activeCategory: MediaCategory | "";
   avatar: string;
   counts: Record<string, number>;
   initialQuery: string;
   screen: Screen;
   username: string;
+  workCategory: MediaCategory | "";
   onNavigate: (screen: Screen) => void;
-  onSearch: (query: string, mediaType: MediaType | "") => void;
+  onSearch: (query: string, category: MediaCategory | "") => void;
 };
 
 export function MobileChrome({
-  activeMediaType,
+  activeCategory,
   avatar,
   counts,
   initialQuery,
   onNavigate,
   onSearch,
   screen,
-  username
+  username,
+  workCategory
 }: MobileChromeProps) {
   const [navigationMounted, setNavigationMounted] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [searchMounted, setSearchMounted] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState(initialQuery);
-  const [mediaType, setMediaType] = useState<MediaType | "">(activeMediaType);
+  const [category, setCategory] = useState<MediaCategory | "">(activeCategory);
   const navigationCloseTimer = useRef<number | null>(null);
   const searchCloseTimer = useRef<number | null>(null);
   const navigationPanelRef = useRef<HTMLElement>(null);
@@ -102,8 +104,8 @@ export function MobileChrome({
   }, [initialQuery]);
 
   useEffect(() => {
-    setMediaType(activeMediaType);
-  }, [activeMediaType]);
+    setCategory(activeCategory);
+  }, [activeCategory]);
 
   useEffect(() => {
     if (!navigationMounted && !searchMounted) return;
@@ -175,7 +177,7 @@ export function MobileChrome({
     const trimmed = query.trim();
     if (!trimmed) return;
     closeSearch();
-    onSearch(trimmed, mediaType);
+    onSearch(trimmed, category);
   };
 
   return (
@@ -255,12 +257,12 @@ export function MobileChrome({
               </label>
             </form>
             <div aria-label="검색 분야" className={styles.scopeRail} role="group">
-              <button aria-pressed={mediaType === ""} onClick={() => setMediaType("")} type="button">전체</button>
-              {mediaTypes.map((type) => (
+              <button aria-pressed={category === ""} onClick={() => setCategory("")} type="button">전체</button>
+              {mediaCategories.map((type) => (
                 <button
-                  aria-pressed={mediaType === type.value}
+                  aria-pressed={category === type.value}
                   key={type.value}
-                  onClick={() => setMediaType(type.value)}
+                  onClick={() => setCategory(type.value)}
                   type="button"
                 >
                   {type.label}
@@ -307,17 +309,17 @@ export function MobileChrome({
             <nav aria-label="라이브러리 분류" className={styles.libraryNav}>
               <div className={styles.libraryPrimary}>
                 {primaryNavigation.map((item) => (
-                  <button aria-current={isNavigationActive(item.target, screen) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
+                  <button aria-current={isNavigationActive(item.target, screen, workCategory) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
                     <FontAwesomeIcon icon={item.icon} />
                     <span>{item.label}</span>
                   </button>
                 ))}
               </div>
-              {mediaTypes.map((type) => (
+              {mediaCategories.map((type) => (
                 <div className={styles.libraryGroup} key={type.value}>
                   <button
-                    aria-current={isNavigationActive({ kind: "category", mediaType: type.value }, screen) ? "page" : undefined}
-                    onClick={() => navigate({ kind: "category", mediaType: type.value })}
+                    aria-current={isNavigationActive({ kind: "category", category: type.value }, screen, workCategory) ? "page" : undefined}
+                    onClick={() => navigate({ kind: "category", category: type.value })}
                     type="button"
                   >
                     <FontAwesomeIcon icon={type.icon} />
@@ -329,7 +331,7 @@ export function MobileChrome({
             </nav>
             <nav aria-label="기타 화면" className={styles.utilityNav}>
               {utilityNavigation.map((item) => (
-                <button aria-current={isNavigationActive(item.target, screen) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
+                <button aria-current={isNavigationActive(item.target, screen, workCategory) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
                   <FontAwesomeIcon icon={item.icon} />
                   <span>{item.label}</span>
                 </button>

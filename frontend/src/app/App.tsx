@@ -5,11 +5,11 @@ import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { LoadingState } from "../components/ui";
 import { findCatalogEntry } from "../lib/librarySelectors";
-import { mediaTypes } from "../lib/mediaDefinitions";
+import { catalogCategory } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
 import type { AppBootstrap } from "../types/bootstrap";
 import type { LibraryRecord } from "../types/library";
-import type { MediaType, SearchResult } from "../types/media";
+import type { SearchResult } from "../types/media";
 import { appRedirect, detailTarget, findDetailEntry } from "./appNavigation";
 import { AppScreens } from "./AppScreens";
 import { useScreenNavigation } from "./routing";
@@ -62,7 +62,8 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       detailEntry,
       catalogEntry
     });
-    if (redirect) navigate(redirect, true);
+    // The same screen under its right address, such as after the work's category changes, stays where it is.
+    if (redirect) navigate(redirect, true, { preserveScroll: redirect.kind === screen.kind });
   }, [catalogEntry, detailEntry, libraryModel.entriesById, libraryQuery.data, navigate, preferences.setup_completed, screen, user.is_staff]);
 
   useTheme(preferences.theme ?? "system");
@@ -91,24 +92,16 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     );
   }
 
-  const detailMediaType = catalogResult
-    ? catalogResult.context_category || catalogResult.classification?.automatic || catalogResult.media_type
-    : screen.kind === "detail"
-      ? detailEntry?.item.classification.effective || screen.mediaType
-      : screen.kind === "season" ? detailEntry?.item.classification.effective || "tv" : "";
-  const activeSearchMediaType = screen.kind === "category"
-    ? screen.mediaType
-    : screen.kind === "search"
-      ? screen.mediaType
-      : screen.kind === "discover"
-        ? screen.mediaType
-        : mediaTypes.some((type) => type.value === detailMediaType)
-          ? detailMediaType as MediaType
-          : "";
+  // The category of the work on screen, from what is known of the work and never from its address.
+  const workCategory = catalogResult ? catalogCategory(catalogResult) : detailEntry?.item.classification.effective ?? "";
+  const activeSearchCategory = screen.kind === "category" || screen.kind === "search" || screen.kind === "discover"
+    ? screen.category
+    : workCategory;
 
   return (
     <AppLayout
-      activeSearchMediaType={activeSearchMediaType}
+      activeSearchCategory={activeSearchCategory}
+      workCategory={workCategory}
       backgroundFetchCount={backgroundFetchCount}
       counts={libraryModel.counts}
       onNavigate={navigate}
@@ -120,8 +113,6 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       <AppScreens
         catalogEntry={catalogEntry}
         detailEntry={detailEntry}
-        // A list fetched again after failing has no rows yet either, so it is still loading rather than missing the work.
-        libraryLoading={libraryQuery.data === undefined && libraryQuery.isFetching}
         model={libraryModel}
         navigate={navigate}
         onOpenCatalog={openCatalog}

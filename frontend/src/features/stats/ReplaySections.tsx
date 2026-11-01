@@ -3,7 +3,7 @@ import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef, u
 
 import { Tooltip } from "../../components/ui";
 import type { TooltipTriggerProps } from "../../components/ui/Tooltip";
-import { getGenreLabel, getMediaTypeLabel, sourceLabels } from "../../lib/mediaDefinitions";
+import { getGenreLabel, getCategoryLabel, sourceLabels } from "../../lib/mediaDefinitions";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
@@ -71,7 +71,7 @@ function WorkPoster({ className = "", row, titled = true, works }: { className?:
             src={item.images.poster.url}
           />
         )
-        : <span>{getMediaTypeLabel(item.classification.effective).slice(0, 2)}</span>}
+        : <span>{getCategoryLabel(item.classification.effective).slice(0, 2)}</span>}
     </button>
   );
   return titled ? poster() : <Tooltip announce={false} content={item.title}>{poster}</Tooltip>;
@@ -518,7 +518,7 @@ export function TasteSection({ replay, works }: { replay: StatsReplay; works: Re
   const {
     creators, genres, leader_works: leaders, new_creators: newCreators, new_genres: newGenres, new_studios: newStudios, sources, studios
   } = replay.taste;
-  const finished = categoryView(replay.taste, getMediaTypeLabel);
+  const finished = categoryView(replay.taste, getCategoryLabel);
   if (!finished && !genres.length && !studios.length && !creators.length && !sources.length) return null;
   const firsts = [
     { label: "장르", keys: newGenres.map(getGenreLabel) },

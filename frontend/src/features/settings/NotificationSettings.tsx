@@ -57,14 +57,14 @@ export default function NotificationSettings() {
       {loading && <NotificationChannelsSkeleton />}
       {queryError && <Notice state="error">{queryError.message}</Notice>}
       {!loading && !queryError && channelsQuery.data?.length === 0 && <div className={notificationStyles.empty}><strong>등록된 알림이 없습니다.</strong><span>알림 추가를 눌러 받을 곳을 연결해 주세요.</span></div>}
-      <ul className={notificationStyles.channelList}>
-        {channelsQuery.data?.map((channel) => <NotificationChannelListItem
+      {!!channelsQuery.data?.length && <ul className={notificationStyles.channelList}>
+        {channelsQuery.data.map((channel) => <NotificationChannelListItem
           channel={channel}
           onManage={() => setSelectedChannelId(channel.id)}
           rule={rulesQuery.data?.find((candidate) => candidate.channel_id === channel.id)}
           key={channel.id}
         />)}
-      </ul>
+      </ul>}
     </SettingsSection>
 
     <DialogPresence>{creating && <NotificationConnectionDialog

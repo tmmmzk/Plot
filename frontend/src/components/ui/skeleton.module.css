@@ -1,5 +1,6 @@
-/* Placeholder blocks shown while content loads. A caller's class sizes and shapes each block, and a
-   container can tint the blocks with --skeleton-background. */
+/* Placeholder blocks shown while content loads. A caller's class sizes and shapes each block, often the real
+   element's class, and a container can tint the blocks with --skeleton-background. They stay hidden for
+   --skeleton-delay, so a quick answer replaces them before they can flash. */
 
 @layer base, components;
 
@@ -7,22 +8,37 @@
   /* Zero specificity, so the caller's classes win whatever order the stylesheets load in. */
   :where(.region) {
     min-width: 0;
+    animation: global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards;
   }
 
   :where(.block) {
     display: block;
     overflow: hidden;
     border-radius: var(--radius-control);
-    background:
-      linear-gradient(100deg, transparent 30%, var(--skeleton-highlight) 48%, transparent 66%),
-      var(--skeleton-background, var(--surface-muted));
-    background-position: 130% 0;
-    background-size: 250% 100%;
-    animation: shimmer 1.45s ease-in-out infinite;
+    /* The real element's class brings its own colour, which would set some blocks apart from the rest. */
+    background: var(--skeleton-background, var(--surface-muted)) !important;
+    animation: global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards;
+  }
+
+  /* One band passes over a whole region, so its blocks move as one surface; a block outside any such region
+     carries the band itself. A rail may run past the region to the screen edges, which `no-clip` lets it do. */
+  :where(.sweep:not(.sweep *)),
+  :where(.block:not(.sweep *)) {
+    mask-clip: no-clip;
+    mask-image: linear-gradient(100deg, #000 38%, rgb(0 0 0 / 0.5) 50%, #000 62%);
+    mask-size: 250% 100%;
+    animation:
+      global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards,
+      sweep 2s ease-in-out infinite;
+  }
+
+  :where(.line) {
+    height: 1em;
+    margin-block: calc((1lh - 1em) / 2);
   }
 }
 
-@keyframes shimmer {
-  from { background-position: 130% 0; }
-  to { background-position: -130% 0; }
+@keyframes sweep {
+  from { mask-position: 130% 0; }
+  to { mask-position: -30% 0; }
 }

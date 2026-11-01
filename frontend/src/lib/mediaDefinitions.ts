@@ -1,17 +1,17 @@
 import { faBook, faBookOpen, faBookmark, faCheck, faCircleQuestion, faFilm, faGamepad, faHouse, faPause, faPlay, faTv, faWandMagicSparkles, faXmark } from "@fortawesome/free-solid-svg-icons";
-import type { Catalog, CatalogContributors, CatalogPreview, ItemSummary, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
+import type { Catalog, CatalogContributors, CatalogPreview, ItemSummary, MediaCategory, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult, StoredMediaType } from "../types/media";
 import type { HomeSectionKey, UserPreferences } from "../types/preferences";
 
 export type LibrarySort = "recent" | "title" | "release" | "progress";
 export type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
-export const mediaTypes: Array<{ value: MediaType; label: string; icon: typeof faHouse }> = [
+export const mediaCategories: Array<{ value: MediaCategory; label: string; icon: typeof faHouse }> = [
   { value: "movie", label: "영화", icon: faFilm }, { value: "tv", label: "TV", icon: faTv },
   { value: "anime", label: "애니메이션", icon: faWandMagicSparkles }, { value: "manga", label: "만화", icon: faBookOpen },
   { value: "game", label: "게임", icon: faGamepad }, { value: "book", label: "도서", icon: faBook }
 ];
-export const mediaTypeLabels: Record<MediaType, string> = { movie: "영화", tv: "TV", anime: "애니메이션", manga: "만화", game: "게임", book: "도서" };
+export const categoryLabels: Record<MediaCategory, string> = { movie: "영화", tv: "TV", anime: "애니메이션", manga: "만화", game: "게임", book: "도서" };
 // The server's unit for each kind, for a work whose details have not loaded yet.
-export const progressUnits: Record<MediaType, ProgressUnit> = { movie: "item", tv: "episode", anime: "episode", manga: "chapter", game: "hour", book: "page" };
+export const progressUnits: Record<string, ProgressUnit> = { movie: "item", tv: "episode", anime: "episode", manga: "chapter", game: "hour", book: "page" };
 export const statusLabels: Record<TrackingStatus, string> = { planned: "계획됨", in_progress: "진행 중", completed: "완료", paused: "중단", dropped: "그만둠" };
 export const statusOrder: TrackingStatus[] = ["in_progress", "planned", "completed", "paused", "dropped"];
 // The muted colours charts give each status, the same in both themes: the stats screen's and the rating sites' spreads.
@@ -51,7 +51,7 @@ export function getReleaseStatusLabel(status: ReleaseStatus | null | undefined, 
 }
 export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", MANGA: "만화 원작", LIGHT_NOVEL: "라이트 노벨 원작", VISUAL_NOVEL: "비주얼 노벨 원작", VIDEO_GAME: "게임 원작", NOVEL: "소설 원작", WEB_NOVEL: "웹소설 원작", GAME: "보드·카드 게임 원작", COMIC: "코믹 원작", DOUJINSHI: "동인지 원작", ANIME: "애니메이션 원작", LIVE_ACTION: "실사 원작", MULTIMEDIA_PROJECT: "미디어 믹스", PICTURE_BOOK: "그림책 원작", OTHER: "기타" };
 // The server's genre keys (backend apps/providers/genres.py); a genre no table knows comes as the provider named it.
-export const genreLabels: Record<string, string> = {
+const genreLabels: Record<string, string> = {
   action: "액션", adventure: "모험", animation: "애니메이션", comedy: "코미디", crime: "범죄", documentary: "다큐멘터리",
   drama: "드라마", family: "가족", fantasy: "판타지", history: "역사", horror: "공포", music: "음악", mystery: "미스터리",
   romance: "로맨스", sci_fi: "SF", tv_movie: "TV 영화", thriller: "스릴러", war: "전쟁", western: "서부", kids: "키즈",
@@ -63,7 +63,7 @@ export const genreLabels: Record<string, string> = {
   strategy: "전략", tactical: "전술", turn_based_strategy: "턴제 전략", visual_novel: "비주얼 노벨"
 };
 export function getGenreLabel(genre: string) { return genreLabels[genre] ?? genre; }
-export const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관", myanimelist: "MyAnimeList" };
+const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관", myanimelist: "MyAnimeList" };
 export function getProviderName(provider: string) { return providerNames[provider] ?? provider; }
 // One work at its provider, for list keys and for finding it among other results.
 export function workKey(work: Pick<ItemSummary, "source" | "media_type">) { return `${work.source.provider}:${work.media_type}:${work.source.id}`; }
@@ -80,9 +80,15 @@ export const emptyCatalog: Catalog = {
   contributors: emptyContributors("not_requested")
 };
 export const emptyPreview: CatalogPreview = { edition: null, volume: null, game_type: null, version_title: null, platforms: [], creators: [] };
-export function unloadedCatalogFacts(mediaType: MediaType) { return { preview: emptyPreview, progress_unit: progressUnits[mediaType] ?? "item" }; }
-export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
-export function getPublicationTotal(mediaType: string, catalog: Catalog): number | null {
+export function unloadedCatalogFacts(mediaType: StoredMediaType) { return { preview: emptyPreview, progress_unit: progressUnits[mediaType] ?? "item" }; }
+export function getCategoryLabel(category: MediaCategory) { return categoryLabels[category]; }
+/** A stored type a link names, which is the one thing that makes one outside the server's responses. */
+export function storedMediaType(value: MediaCategory) { return value as string as StoredMediaType; }
+/** A stored type taken for a category, the last resort for a work nobody has filed. */
+export function storedAsCategory(mediaType: StoredMediaType) { return mediaType as string as MediaCategory; }
+/** The category a work outside the library shows under: the screen's it was opened from, or the server's. `media_type` only names the provider's kind of record, */
+export function catalogCategory(result: Pick<SearchResult, "classification" | "context_category" | "media_type">): MediaCategory { return result.context_category || result.classification?.automatic || storedAsCategory(result.media_type); }
+export function getPublicationTotal(mediaType: StoredMediaType, catalog: Catalog): number | null {
   const publication = catalog.publication;
   const value = mediaType === "book" ? publication?.edition?.pages : mediaType === "manga" ? publication?.chapters : undefined;
   return value && value.basis !== "estimate" && value.value > 0 ? value.value : null;
@@ -102,9 +108,8 @@ export function seasonNumberLabel(number: string | number) { return Number(numbe
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
 // A work another screen points at, opened on the catalog screen; the screen fetches its facts.
 export function summaryToSearchResult(work: ItemSummary): SearchResult {
-  const mediaType = work.media_type as MediaType;
   return {
-    title: work.title, original_title: work.original_title, media_type: mediaType, release_year: work.release_year, source: work.source,
-    images: { poster: work.images.poster, backdrop: { url: "" } }, total: null, ...unloadedCatalogFacts(mediaType)
+    title: work.title, original_title: work.original_title, media_type: work.media_type, classification: work.classification, release_year: work.release_year, source: work.source,
+    images: { poster: work.images.poster, backdrop: { url: "" } }, total: null, ...unloadedCatalogFacts(work.media_type)
   };
 }

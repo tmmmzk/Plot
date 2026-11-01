@@ -9,6 +9,7 @@ import { HeroScoreSummary } from "../src/features/detail/MediaOverview";
 import { ProviderScoreCard, rankingLabel } from "../src/features/detail/ProviderScoreCard";
 import type { Rating } from "../src/types/media";
 import { mediaItem } from "./factories";
+import { findOpenPopover } from "./popover";
 
 vi.mock("../src/api/catalog", async (original) => ({
   ...await original<typeof import("../src/api/catalog")>(),
@@ -42,7 +43,7 @@ beforeEach(() => {
 async function openCard() {
   const card = screen.getByRole("button", { name: /AniList 평점/ });
   await userEvent.click(card);
-  await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "true"));
+  await findOpenPopover();
   return card;
 }
 

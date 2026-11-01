@@ -1,6 +1,7 @@
-import { PasskeyListSkeleton, SecuritySummarySkeleton } from "../SettingsSkeleton";
+import { PasskeyListSkeleton } from "../SettingsSkeleton";
 import { faCopy, faDownload, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
+import { LoadingAnnouncement } from "../../../components/ui/Skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 
@@ -229,7 +230,8 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
           </span>
         )}
       >
-        {securityQuery.isLoading ? <SecuritySummarySkeleton /> : status?.totp_enabled ? (
+        {/* Only an account with two-step sign-in on has anything here, so no place is held for it. */}
+        {securityQuery.isLoading ? <LoadingAnnouncement>보안 설정을 불러오는 중입니다</LoadingAnnouncement> : status?.totp_enabled ? (
           <>
             <p className={settingsStyles.muted}>남은 복구 코드 {status.recovery_codes_remaining}개</p>
             <div className={settingsStyles.securitySectionActions}>
@@ -251,8 +253,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
         )}
         title="패스키"
       >
-        <div className={settingsStyles.passkeyList}>
-          {securityQuery.isLoading && <PasskeyListSkeleton rows={2} />}
+        {securityQuery.isLoading ? <PasskeyListSkeleton /> : <div className={settingsStyles.passkeyList}>
           {status?.passkeys.map((passkey) => (
             <div className={settingsStyles.passkeyRow} key={passkey.id}>
               <div><strong>{passkey.name}</strong><span>{formatDate(passkey.created_at, preferences)} 등록{passkey.last_used_at ? ` · 최근 사용 ${formatDate(passkey.last_used_at, preferences)}` : ""}</span></div>
@@ -265,7 +266,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
             </div>
           ))}
           {status && !status.passkeys.length && <span className={settingsStyles.muted}>등록된 패스키가 없습니다.</span>}
-        </div>
+        </div>}
       </SettingsSection>
 
       <DialogPresence>{dialog?.kind === "reauth" ? (

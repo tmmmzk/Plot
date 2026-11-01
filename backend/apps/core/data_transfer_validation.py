@@ -238,6 +238,14 @@ def backup_event(event: Any, version: int) -> tuple[str, dict[str, Any], str | N
     return kind, payload, origin
 
 
+def backup_previous_slugs(item: dict[str, Any], metadata: dict[str, Any]) -> list[str]:
+    """The addresses a work gave up. An older backup holds the one it kept in the work's metadata."""
+    slugs = backup_list(item.get("previous_slugs", []), "이전 작품 주소", maximum=20)
+    if "restored_from_slug" in metadata:
+        slugs = [*slugs, metadata["restored_from_slug"]]
+    return [backup_string(slug, "이전 작품 주소", maximum=280, required=True) for slug in slugs]
+
+
 def validate_backup_document(payload: Any) -> BackupDocument:
     """Validate file shape and cross-record references before any database write."""
     root = backup_mapping(payload, "백업 파일")
@@ -278,8 +286,9 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             raise HttpError(400, "지원하지 않는 작품 데이터 계약이거나 작품 정보가 올바르지 않습니다") from exc
         # An older backup's flat fields are facts now, and its rollback copies have no reader; nothing reads
         # either after the conversions above.
-        metadata = {key: value for key, value in metadata.items() if key not in {"normalized", "legacy"}}
-        converted_media.append({**item, "original_title": original_title, "release_year": release_year, "metadata": metadata})
+        previous_slugs = backup_previous_slugs(item, metadata)
+        metadata = {key: value for key, value in metadata.items() if key not in {"normalized", "legacy", "restored_from_slug"}}
+        converted_media.append({**item, "previous_slugs": previous_slugs, "original_title": original_title, "release_year": release_year, "metadata": metadata})
 
     tracking_keys: set[tuple[str, int | None, int]] = set()
     for raw_tracking in trackings:

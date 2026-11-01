@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from plot.test_client import addition_request
 
-from apps.providers.classification import classify, isbn_identifiers, page_count
+from apps.providers.classification import classified_summary, classify, isbn_identifiers, page_count
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
 from apps.providers.search_sources import matches_search_category
@@ -257,3 +257,17 @@ class ClassificationTests(TestCase):
                 self.assertEqual(media.original_title, "")
                 if "AUTHOR" in detail:
                     self.assertEqual(media.metadata["raw"]["AUTHOR"], detail["AUTHOR"])
+
+
+class ClassifiedSummaryTests(TestCase):
+    def test_summary_says_how_the_work_would_be_filed(self):
+        fields = {"provider_id": "1", "url": "", "title": "Night City", "original_title": None, "release_year": None, "poster_url": ""}
+        for provider, media_type, raw, category in (
+            ("tmdb", "tv", {"genre_ids": [16]}, "anime"),
+            ("tmdb", "tv", {"genre_ids": [18]}, "tv"),
+            ("anilist", "manga", {"format": "NOVEL"}, "book"),
+            ("igdb", "game", {}, "game"),
+        ):
+            with self.subTest(provider=provider, category=category):
+                work = classified_summary(raw, provider=provider, media_type=media_type, **fields)
+                self.assertEqual((work["media_type"], work["classification"]["automatic"]), (media_type, category))

@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faCheck, faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
@@ -17,20 +17,36 @@ import {
   getRowSeasonLabel,
   getTrackingNumber
 } from "../../lib/librarySelectors";
-import { getMediaTypeLabel, getStatusIcon, getStatusLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, getStatusIcon, getStatusLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, Tooltip } from "../ui";
+import { LoadingSpinner, Notice, OverflowText, Tooltip } from "../ui";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { cx } from "../../lib/cx";
 import posterStyles from "./poster.module.css";
 
-export const PosterShelf = forwardRef<HTMLElement, {
+export function PosterShelf({
+  className,
+  ref,
+  title,
+  items,
+  emptyLabel,
+  layout = "rail",
+  onOpenDetail,
+  preferences,
+  quickProgress = false,
+  showNextRelease = false,
+  showDateMetadata = false,
+  showStatusIcon = false,
+  showStatusSummary = true,
+  trackingNumbers,
+  showPlaythrough = false
+}: {
   className?: string;
+  ref?: Ref<HTMLElement>;
   title: string;
   items: LibraryRecord[];
-  loading: boolean;
   emptyLabel: string;
   layout?: "grid" | "rail";
   onOpenDetail: (entryId: number) => void;
@@ -43,36 +59,7 @@ export const PosterShelf = forwardRef<HTMLElement, {
   trackingNumbers?: Map<number, number>;
   /** Shows each card's playthrough number in its summary line from the second on, when only each one's latest is listed. */
   showPlaythrough?: boolean;
-}>(function PosterShelf({
-  className,
-  title,
-  items,
-  loading,
-  emptyLabel,
-  layout = "rail",
-  onOpenDetail,
-  preferences,
-  quickProgress = false,
-  showNextRelease = false,
-  showDateMetadata = false,
-  showStatusIcon = false,
-  showStatusSummary = true,
-  trackingNumbers,
-  showPlaythrough = false
-}, ref) {
-  if (loading) {
-    return (
-      <PosterShelfSkeleton
-        className={className}
-        count={layout === "grid" ? 10 : 7}
-        layout={layout}
-        quickProgress={quickProgress}
-        showStatusMetadata={showDateMetadata || showStatusIcon}
-        ref={ref}
-        title={title}
-      />
-    );
-  }
+}) {
   const showStandaloneTitle = Boolean(title) && (!items.length || layout === "grid");
   return (
     <section className={cx(posterStyles.shelf, className)} ref={ref}>
@@ -91,7 +78,7 @@ export const PosterShelf = forwardRef<HTMLElement, {
       )}
     </section>
   );
-});
+}
 
 export function PosterGrid({
   items,
@@ -169,7 +156,7 @@ export function PosterButton({
   );
 }
 
-export function PosterCard({
+function PosterCard({
   inRail = false,
   item,
   onOpen,
@@ -226,7 +213,7 @@ export function PosterCard({
   const description = [season, summaryText].filter(Boolean).join(" · ");
   return (
     <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)}>
-      <PosterButton badge={season} title={title} posterUrl={getRowPoster(item)} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
+      <PosterButton badge={season} title={title} posterUrl={getRowPoster(item)} placeholder={getCategoryLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
         label={`${title}${description ? `: ${description}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
           {nextReleaseText ? (
@@ -306,7 +293,7 @@ export function PosterCardTitle({ badge, title }: { badge?: string | null; title
   );
 }
 
-export function PosterTrackingSummary({ item, playthrough, showStatus = true, trackingNumber }: {
+function PosterTrackingSummary({ item, playthrough, showStatus = true, trackingNumber }: {
   item: LibraryRecord;
   /** The record's playthrough number, when only its latest is listed; shown from the second on. */
   playthrough?: number | null;
@@ -323,7 +310,7 @@ export function PosterTrackingSummary({ item, playthrough, showStatus = true, tr
   );
 }
 
-export function PosterProgressValue({ item }: { item: LibraryRecord }) {
+function PosterProgressValue({ item }: { item: LibraryRecord }) {
   const { value, total } = item.progress;
   return (
     <span className={posterStyles.progressValue}>

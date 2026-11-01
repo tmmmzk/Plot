@@ -10,10 +10,11 @@ from django.conf import settings
 from apps.providers.adapters.tmdb import tmdb_auth, tmdb_get
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.http_client import client
-from apps.providers.types import ProviderSearchError, item_summary
+from apps.providers.types import ProviderSearchError
 
 from .adapters.anilist import anilist_payload
 from .catalog_settings import TMDB_FALLBACK_LOCALE, provider_language, tmdb_locale
+from .classification import classified_summary
 from .models import ProviderConfig
 from .normalization import clean_text, first_int, string_list, tmdb_image_url
 from .publication import publication_date
@@ -32,7 +33,7 @@ def fetch_character_detail(provider_key: str, *, entity_id: str) -> dict[str, An
     # One entry per entity: the same person opened from different works shares it, in each metadata language.
     # v9: appearances are work summaries.
     key = cache_key(
-        "character-detail", "v10", provider.provider_key, provider.updated_at.isoformat(),
+        "character-detail", "v11", provider.provider_key, provider.updated_at.isoformat(),
         provider_language(provider.provider_key), entity_id,
     )
     cached = cache_get(key)
@@ -175,6 +176,7 @@ def _fetch_anilist_character(provider: ProviderConfig, *, entity_id: str) -> dic
             node {
               id
               type
+              format
               title { userPreferred english native }
               coverImage { medium }
               startDate { year }
@@ -211,7 +213,8 @@ def _fetch_anilist_character(provider: ProviderConfig, *, entity_id: str) -> dic
             continue
         media_type = str(node.get("type") or "").lower()
         appearances.append({
-            **item_summary(
+            **classified_summary(
+                node,
                 provider="anilist",
                 provider_id=str(node.get("id") or ""),
                 url=str(node.get("siteUrl") or ""),
@@ -260,7 +263,8 @@ def _tmdb_appearances(credits: Any) -> list[dict[str, Any]]:
             continue
         seen.add(key)
         appearances.append({
-            **item_summary(
+            **classified_summary(
+                item,
                 provider="tmdb",
                 provider_id=provider_id,
                 url=f"https://www.themoviedb.org/{media_type}/{provider_id}",

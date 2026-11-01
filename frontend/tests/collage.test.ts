@@ -5,6 +5,7 @@ import { exportScale, wrapTitle } from "../src/features/tools/collageImage";
 import { collageLayout, textColorOn } from "../src/features/tools/collageLayout";
 import { cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, placeWork, swapCells, trimCells } from "../src/features/tools/collageModel";
 import { type BoardWork, libraryShelfGroups, listShelfGroup } from "../src/features/tools/workShelfModel";
+import { storedMediaType } from "../src/lib/mediaDefinitions";
 import type { MediaListItem } from "../src/types/lists";
 import { libraryRecord, workScope } from "./factories";
 
@@ -68,7 +69,7 @@ describe("작품 목록", () => {
 
   test("리스트 → 리스트 순서 그대로 한 묶음, 제목 검색도 적용", () => {
     const listed = (id: number, title: string): MediaListItem => ({
-      id, slug: "listed", title, original_title: null, media_type: "movie", release_year: null, total: null, progress_unit: "item",
+      id, slug: "listed", title, original_title: null, media_type: storedMediaType("movie"), release_year: null, total: null, progress_unit: "item",
       source: { provider: "tmdb", id: String(id), url: "" }, images: { poster: { url: "" }, backdrop: { url: "" } },
       classification: { automatic: "movie", override: null, effective: "movie" }, preview: null
     });

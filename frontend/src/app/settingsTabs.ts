@@ -1,4 +1,4 @@
-export type SettingsTabGroup = "personal" | "server" | "about";
+type SettingsTabGroup = "personal" | "server" | "about";
 
 /** The settings tabs in menu order; server tabs are for staff only. */
 export const settingsTabs = [

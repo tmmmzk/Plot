@@ -1,8 +1,8 @@
 export type NotificationProvider = "discord" | "telegram" | "email" | "ntfy" | "slack" | "google-chat" | "mattermost" | "gotify" | "pushover" | "pushbullet" | "apprise-api" | "apprise" | "bark" | "chanify" | "guilded" | "home-assistant" | "ifttt" | "matrix" | "rocket-chat" | "synology-chat" | "webex";
-export type NotificationDeliveryMode = "before" | "daily_digest";
-export type NotificationEventKind = "episode" | "release";
+type NotificationDeliveryMode = "before" | "daily_digest";
+type NotificationEventKind = "episode" | "release";
 export type NotificationMediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book";
-export type NotificationTrackingStatus = "planned" | "in_progress" | "completed";
+type NotificationTrackingStatus = "planned" | "in_progress" | "completed";
 export type NotificationChannel = {
   id: number; name: string; provider: NotificationProvider; provider_label: string; enabled: boolean;
   destination_label: string; rule_count: number;

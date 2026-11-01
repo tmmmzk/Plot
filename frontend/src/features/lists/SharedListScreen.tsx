@@ -1,9 +1,8 @@
-import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
 import { PosterPresentation, PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
-import { ActionButton, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
-import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { ActionButton, DocumentTitle, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryClassification } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
@@ -26,24 +25,16 @@ export default function SharedListScreen({ token }: { token: string }) {
     gcTime: 0,
     refetchOnWindowFocus: true
   });
-  useEffect(() => {
-    const robots = document.createElement("meta");
-    robots.name = "robots"; robots.content = "noindex, nofollow, noarchive";
-    const referrer = document.createElement("meta");
-    referrer.name = "referrer"; referrer.content = "no-referrer";
-    document.head.append(robots, referrer);
-    return () => { robots.remove(); referrer.remove(); };
-  }, []);
-  useEffect(() => {
-    if (!query.data) return;
-    const previousTitle = document.title;
-    document.title = `${query.data.title} · Plot`;
-    return () => { document.title = previousTitle; };
-  }, [query.data]);
+  const head = <>
+    <meta content="noindex, nofollow, noarchive" name="robots" />
+    <meta content="no-referrer" name="referrer" />
+    <DocumentTitle title={query.data?.title} />
+  </>;
   if (query.isPending) {
-    return <LoadingState as="main" label="리스트를 불러오는 중입니다" screen />;
+    return <>{head}<LoadingState as="main" label="리스트를 불러오는 중입니다" screen /></>;
   }
   return <PageScreen as="main" className={styles.sharedPage}>
+    {head}
     {query.error && <><Notice state="error">공유가 중단되었거나 리스트를 불러올 수 없습니다.</Notice><ActionButton onClick={() => void query.refetch()}>다시 시도</ActionButton></>}
     {query.data && !query.error && <>
       <div className={styles.sharedHeading}>
@@ -53,8 +44,8 @@ export default function SharedListScreen({ token }: { token: string }) {
       {!query.data.items.length && <Notice>아직 추가한 작품이 없습니다.</Notice>}
       {!!query.data.items.length && <PosterGridFrame role="list">
         {query.data.items.map((item, index) => <PosterCardSlot key={index} role="listitem">
-          <PosterPresentation placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
-          <PosterMetaRow><PosterSummary textOnly tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
+          <PosterPresentation placeholder={getCategoryLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
+          <PosterMetaRow><PosterSummary textOnly tooltip={[getCategoryLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getCategoryLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
         </PosterCardSlot>)}
       </PosterGridFrame>}
     </>}

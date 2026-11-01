@@ -22,7 +22,7 @@ function validSetting(key: keyof CollageSettings, value: unknown) {
 }
 
 /** The board in progress, kept for the tab so leaving the screen or reloading it does not lose the work. */
-export type CollageDraft = { settings: CollageSettings; cells: CollageCells };
+type CollageDraft = { settings: CollageSettings; cells: CollageCells };
 
 function isBoardWork(value: unknown): value is BoardWork {
   const work = value as BoardWork | null;

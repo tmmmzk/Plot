@@ -6,11 +6,11 @@ import { ActionButton, ActionLink, DetailSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
-import { LoadingAnnouncement, SkeletonRegion } from "../../components/ui/Skeleton";
+import { SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import type { CatalogCredits, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { creditCards, creditCountLabel, characterSectionLabels, hasMoreCredits } from "./characterPresentation";
+import { creditCards, creditCountLabel, characterSectionLabels, hasMoreCredits, type CreditCard } from "./characterPresentation";
 import { CreditCardItem, CreditCardSkeleton } from "./CreditDetail";
 import { CreditDialog, type CreditDialogOpening, type CreditListSource } from "./CreditDialog";
 import detailStyles from "./detail.module.css";
@@ -76,12 +76,14 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
   </DetailSection>;
 }
 
-// A season's cast while that season is on its way.
-export function CharacterSectionSkeleton() {
-  return <SkeletonRegion as="section" className={detailStyles.charactersSection}>
-    <LoadingAnnouncement>출연진을 불러오는 중입니다</LoadingAnnouncement>
-    <DragScrollRailSkeleton className={characterStyles.rail} heading={<h2>{characterSectionLabels("person").heading}</h2>} headingClassName={detailStyles.sectionHeading} locked>
-      {Array.from({ length: 4 }, (_, index) => <CreditCardSkeleton key={index} />)}
-    </DragScrollRailSkeleton>
-  </SkeletonRegion>;
+// A work's or a season's cast while it is on its way.
+export function CharacterSectionSkeleton({ kind = "person" }: { kind?: CreditCard["kind"] }) {
+  const { heading } = characterSectionLabels(kind);
+  return <DetailSection className={detailStyles.charactersSection}>
+    <SkeletonRegion className={detailStyles.charactersSkeleton} sweep={false}>
+      <DragScrollRailSkeleton className={characterStyles.rail} heading={<h2>{heading}</h2>} headingClassName={detailStyles.sectionHeading} locked>
+        {Array.from({ length: 4 }, (_, index) => <CreditCardSkeleton key={index} />)}
+      </DragScrollRailSkeleton>
+    </SkeletonRegion>
+  </DetailSection>;
 }

@@ -1,11 +1,13 @@
-import { forwardRef } from "react";
+import type { Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "../../api/client";
 import { getMediaList } from "../../api/lists";
 import { PosterShelfFrame } from "../../components/poster/PosterLayout";
+import { PosterCardSkeleton, PosterHeadingSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { Notice, PosterShelfSkeleton } from "../../components/ui";
+import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
+import { Notice } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ListHomeSection } from "../../types/preferences";
 import { ListPosterCard } from "../lists/ListViews";
@@ -16,13 +18,21 @@ import { type ListItemOpeners, openListItem } from "../lists/openListItem";
  * A list on the home, read-only: its first works in the list's own order, opening as they do in the list.
  * It shares the list screen's cache, so record and list changes reach it the way they reach that screen.
  */
-export const HomeListSection = forwardRef<HTMLElement, ListItemOpeners & { className?: string; section: ListHomeSection }>(function HomeListSection({ className, onOpenCatalog, onOpenWork, section }, ref) {
+export function HomeListSection({ className, onOpenCatalog, onOpenWork, ref, section }: ListItemOpeners & { className?: string; ref?: Ref<HTMLElement>; section: ListHomeSection }) {
   const listQuery = useQuery({
     queryKey: queryKeys.lists.detail(section.list_id),
     queryFn: ({ signal }) => getMediaList(section.list_id, signal)
   });
 
-  if (listQuery.isPending) return <PosterShelfSkeleton announce={false} className={className} count={7} layout="rail" ref={ref} />;
+  if (listQuery.isPending) {
+    return (
+      <PosterShelfFrame className={className} ref={ref}>
+        <DragScrollRailSkeleton heading={<PosterHeadingSkeleton />} locked reserveControlSpace variant="poster">
+          {Array.from({ length: 7 }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
+        </DragScrollRailSkeleton>
+      </PosterShelfFrame>
+    );
+  }
   // Deleted elsewhere: the preferences, refetched, no longer hold the section.
   if (listQuery.error instanceof ApiError && listQuery.error.status === 404) return null;
   if (listQuery.isError) {
@@ -51,4 +61,4 @@ export const HomeListSection = forwardRef<HTMLElement, ListItemOpeners & { class
       )}
     </PosterShelfFrame>
   );
-});
+}

@@ -23,16 +23,23 @@
   z-index: 0;
   overflow: hidden;
   height: var(--hero-media-height);
-  background: var(--media-placeholder);
   isolation: isolate;
 }
 
 .media img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
+  opacity: 0;
+}
+
+.media img.mediaImageShown {
+  opacity: 1;
+  transition: opacity var(--motion-progress) ease;
 }
 
 .media::after {
@@ -106,7 +113,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  /* A picker pushed under a long title already has its touch target's space above it. */
+  gap: 0 var(--space-2);
   max-width: 100%;
   min-width: 0;
 }
@@ -223,6 +231,15 @@
   line-height: var(--synopsis-line);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+/* Stands in for three lines of the synopsis, each block in the middle of its line. */
+.synopsisSkeleton {
+  display: grid;
+  grid-auto-rows: var(--synopsis-line);
+  align-items: center;
+  margin-top: 12px;
+  font-size: var(--font-size-copy);
 }
 
 .synopsisPreview.isClipped {
@@ -675,14 +692,6 @@ button.ratingSiteSummary[aria-expanded="true"] {
   width: var(--button-height-large);
 }
 
-/* Stands in for a text button while the page loads. */
-.actions > .skeletonAction {
-  min-width: var(--button-min-width, auto);
-  min-height: var(--button-height);
-  padding: 0 var(--button-padding-inline);
-  border-radius: var(--button-radius);
-}
-
 .libraryAddToListButton,
 .metadataRefreshButton {
   display: grid;
@@ -702,7 +711,7 @@ button.ratingSiteSummary[aria-expanded="true"] {
 
 .skeletonScores .scoreCard {
   width: 108px;
-  height: 62px;
+  height: 51px;
   padding: 0;
 }
 
@@ -765,6 +774,11 @@ button.ratingSiteSummary[aria-expanded="true"] {
     line-height: 1.06;
   }
 
+  /* The picker's touch target stays, reaching past the room it takes in the heading. */
+  .headingContent {
+    margin-block: -6px;
+  }
+
   .originalTitle {
     margin-top: 5px;
     font-size: 12px;
@@ -793,7 +807,8 @@ button.ratingSiteSummary[aria-expanded="true"] {
     --synopsis-line: calc(15px * 1.55);
   }
 
-  .synopsisPreview {
+  .synopsisPreview,
+  .synopsisSkeleton {
     margin-top: 6px;
     font-size: 15px;
   }

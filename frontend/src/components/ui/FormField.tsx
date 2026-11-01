@@ -1,4 +1,4 @@
-import { type ComponentPropsWithoutRef, forwardRef, type HTMLAttributes, type ReactNode, useId } from "react";
+import { type ComponentProps, type HTMLAttributes, type ReactNode, useId } from "react";
 import { cx } from "../../lib/cx";
 import styles from "./form.module.css";
 
@@ -32,14 +32,14 @@ export function FormFieldLabel({ children, className = "" }: { children: ReactNo
   return <span className={cx(styles.label, className)}>{children}</span>;
 }
 
-export const TextInput = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<"input">>(function TextInput({ className, ...props }, ref) {
-  return <input {...props} ref={ref} className={cx(styles.control, className)} />;
-});
+export function TextInput({ className, ...props }: ComponentProps<"input">) {
+  return <input {...props} className={cx(styles.control, className)} />;
+}
 
-export const Select = forwardRef<HTMLSelectElement, ComponentPropsWithoutRef<"select">>(function Select({ className, ...props }, ref) {
-  return <select {...props} ref={ref} className={cx(styles.control, styles.select, className)} />;
-});
+export function Select({ className, ...props }: ComponentProps<"select">) {
+  return <select {...props} className={cx(styles.control, styles.select, className)} />;
+}
 
-export const TextArea = forwardRef<HTMLTextAreaElement, ComponentPropsWithoutRef<"textarea">>(function TextArea({ className, ...props }, ref) {
-  return <textarea {...props} ref={ref} className={cx(styles.control, styles.textarea, className)} />;
-});
+export function TextArea({ className, ...props }: ComponentProps<"textarea">) {
+  return <textarea {...props} className={cx(styles.control, styles.textarea, className)} />;
+}

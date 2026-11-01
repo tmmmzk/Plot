@@ -204,11 +204,6 @@ div.item:hover {
   --skeleton-background: var(--panel-soft);
 }
 
-/* The portrait keeps its own flat background, in the skeleton colour. */
-.grid .itemSkeleton .image {
-  background-color: var(--panel-soft);
-}
-
 .listError {
   display: grid;
   gap: var(--space-2);
@@ -219,30 +214,12 @@ div.item:hover {
   height: 1px;
 }
 
-.itemSkeleton {
-  cursor: default;
-}
-
-.itemSkeleton .image {
-  border-radius: var(--radius-control);
-}
-
-.itemSkeleton div {
-  display: grid;
-  gap: var(--space-1);
-}
-
 .itemSkeletonLine {
   width: 80%;
-  height: 14px;
 }
 
 .itemSkeletonLineShort {
   width: 50%;
-}
-
-.itemSkeleton:hover {
-  background: var(--panel);
 }
 
 .detailContent {

@@ -1,3 +1,4 @@
+import type { MediaCategory, StoredMediaType } from "../types/media";
 import type { UserPreferences } from "../types/preferences";
 
 export const queryKeys = {
@@ -40,10 +41,10 @@ export const queryKeys = {
     smartPreview: (rules: string) => ["mediaLists", "smartPreview", rules] as const,
     smartOptions: ["mediaLists", "smartOptions"] as const,
     libraryMemberships: (mediaId: number) => ["mediaListMemberships", "library", mediaId] as const,
-    catalogMemberships: (providerKey: string, mediaType: string, providerId: string) =>
+    catalogMemberships: (providerKey: string, mediaType: StoredMediaType, providerId: string) =>
       ["mediaListMemberships", "catalog", providerKey, mediaType, providerId] as const,
-    pickerSearch: (query: string, mediaType: string, sources: UserPreferences["search_sources"]) =>
-      ["search", "list-picker", query, mediaType, sources] as const
+    pickerSearch: (query: string, category: MediaCategory | "", sources: UserPreferences["search_sources"]) =>
+      ["search", "list-picker", query, category, sources] as const
   },
   notifications: {
     channels: ["notification-channels"] as const,
@@ -54,28 +55,28 @@ export const queryKeys = {
     catalogSettings: ["catalog-settings"] as const,
     search: ["search"] as const,
     catalog: ["catalog"] as const,
-    catalogDetail: (providerKey: string, providerId: string, mediaType: string, posterUrl: string) =>
+    catalogDetail: (providerKey: string, providerId: string, mediaType: StoredMediaType, posterUrl: string) =>
       ["catalog", providerKey, providerId, mediaType, posterUrl] as const,
-    catalogCredits: (providerKey: string, providerId: string, mediaType: string, collection: string, query: string, group = "") =>
+    catalogCredits: (providerKey: string, providerId: string, mediaType: StoredMediaType, collection: string, query: string, group = "") =>
       ["catalog-credits", providerKey, providerId, mediaType, collection, query, group] as const,
-    catalogGroupCredits: (providerKey: string, providerId: string, mediaType: string, group: string) =>
+    catalogGroupCredits: (providerKey: string, providerId: string, mediaType: StoredMediaType, group: string) =>
       ["catalog-credits", providerKey, providerId, mediaType, "group", group] as const,
-    catalogRating: (source: string, providerKey: string, providerId: string, mediaType: string) =>
+    catalogRating: (source: string, providerKey: string, providerId: string, mediaType: StoredMediaType) =>
       ["catalog-rating", source, providerKey, providerId, mediaType] as const,
     catalogStructure: ["catalog-structure"] as const,
-    catalogStructureDetail: (providerKey: string, providerId: string, mediaType: string, group: string) =>
+    catalogStructureDetail: (providerKey: string, providerId: string, mediaType: StoredMediaType, group: string) =>
       ["catalog-structure", providerKey, providerId, mediaType, group] as const,
     searchSourceOptions: ["search-source-options"] as const
   },
   search: {
     numbered: (
       query: string,
-      mediaType: string,
+      category: MediaCategory | "",
       sources: UserPreferences["search_sources"],
       page: number
-    ) => ["search", "numbered", query, mediaType, sources, page] as const
+    ) => ["search", "numbered", query, category, sources, page] as const
   },
-  discover: (mediaType?: string) => mediaType === undefined ? ["discover"] as const : ["discover", mediaType] as const,
+  discover: (category?: MediaCategory) => category === undefined ? ["discover"] as const : ["discover", category] as const,
   characters: {
     all: ["character-detail"] as const,
     detail: (provider: string, entityType: string, entityId: string) => ["character-detail", provider, entityType, entityId] as const

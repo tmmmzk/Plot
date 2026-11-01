@@ -3,32 +3,34 @@ import { useMemo } from "react";
 
 import { getDiscover } from "../../api/catalog";
 import { PosterShelfFrame } from "../../components/poster/PosterLayout";
+import { PosterHeadingSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
-import { ActionButton, Notice, PageHeading, PageScreen, SearchResultCardSkeleton, SegmentedControl, Select } from "../../components/ui";
-import { SkeletonBlock } from "../../components/ui/Skeleton";
-import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
+import { SearchResultCardSkeleton } from "../../components/search/SearchSkeleton";
+import { ActionButton, Notice, PageHeading, PageScreen, SegmentedControl, Select } from "../../components/ui";
+import { SkeletonRegion } from "../../components/ui/Skeleton";
+import { getCategoryLabel, getProviderName, mediaCategories, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
-import type { DiscoverSection, MediaType, SearchResult } from "../../types/media";
+import type { DiscoverSection, MediaCategory, SearchResult } from "../../types/media";
 import discoverStyles from "./discover.module.css";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
-const typeOptions = mediaTypes.map((type) => ({ label: type.label, value: type.value }));
+const typeOptions = mediaCategories.map((type) => ({ label: type.label, value: type.value }));
 
 export function DiscoverScreen({
-  mediaType,
-  onMediaTypeChange,
+  category,
+  onCategoryChange,
   onOpenCatalog
 }: {
-  mediaType: MediaType;
-  onMediaTypeChange: (mediaType: MediaType) => void;
+  category: MediaCategory;
+  onCategoryChange: (category: MediaCategory) => void;
   onOpenCatalog: (result: SearchResult) => void;
 }) {
   const discoverQuery = useQuery({
-    queryKey: queryKeys.discover(mediaType),
-    queryFn: ({ signal }) => getDiscover(mediaType, signal),
+    queryKey: queryKeys.discover(category),
+    queryFn: ({ signal }) => getDiscover(category, signal),
     staleTime: discoverCacheTtlMs,
     gcTime: discoverCacheTtlMs
   });
@@ -49,20 +51,20 @@ export function DiscoverScreen({
           ariaLabel="둘러볼 미디어 종류"
           className={discoverStyles.typeControl}
           options={typeOptions}
-          value={mediaType}
-          onChange={onMediaTypeChange}
+          value={category}
+          onChange={onCategoryChange}
         />
       </div>
       <Select
         aria-label="둘러볼 미디어 종류"
         className={discoverStyles.typeSelect}
-        value={mediaType}
-        onChange={(event) => onMediaTypeChange(event.target.value as MediaType)}
+        value={category}
+        onChange={(event) => onCategoryChange(event.target.value as MediaCategory)}
       >
         {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </Select>
 
-      {discoverQuery.isLoading && <DiscoverSkeleton />}
+      {discoverQuery.isLoading && <DiscoverSkeleton category={category} />}
       {discoverQuery.error && (
         <Notice state="error">
           {discoverQuery.error.message}
@@ -76,15 +78,15 @@ export function DiscoverScreen({
         </Notice>
       )}
       {!discoverQuery.isLoading && !discoverQuery.error && !sections.length && (
-        <Notice>{problems.length ? "표시할 둘러보기 항목이 없습니다." : `${getMediaTypeLabel(mediaType)} 둘러보기 항목이 아직 없습니다.`}</Notice>
+        <Notice>{problems.length ? "표시할 둘러보기 항목이 없습니다." : `${getCategoryLabel(category)} 둘러보기 항목이 아직 없습니다.`}</Notice>
       )}
 
       {!!sections.length && (
         <div className={discoverStyles.sections}>
           {sections.map((section) => (
             <DiscoverRail
-              key={`${mediaType}:${section.key}`}
-              mediaType={mediaType}
+              key={`${category}:${section.key}`}
+              category={category}
               section={section}
               onOpenCatalog={onOpenCatalog}
             />
@@ -96,11 +98,11 @@ export function DiscoverScreen({
 }
 
 function DiscoverRail({
-  mediaType,
+  category,
   onOpenCatalog,
   section
 }: {
-  mediaType: MediaType;
+  category: MediaCategory;
   onOpenCatalog: (result: SearchResult) => void;
   section: DiscoverSection;
 }) {
@@ -114,7 +116,7 @@ function DiscoverRail({
         variant="poster"
       >
         {section.items.map((result, index) => {
-          const summary = getSearchResultSummary(result, mediaType, false) || getProviderName(result.source.provider);
+          const summary = getSearchResultSummary(result, category, false) || getProviderName(result.source.provider);
           return (
             <SearchResultCard
               key={workKey(result)}
@@ -142,23 +144,25 @@ function uniqueItems(items: SearchResult[]) {
   });
 }
 
-function DiscoverSkeleton() {
+function DiscoverSkeleton({ category }: { category: MediaCategory }) {
+  // A rail is as tall as its longest title, and film and TV titles rarely take a second line.
+  const titleLines = category === "movie" || category === "tv" ? 1 : 2;
   return (
-    <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className={discoverStyles.sections}>
+    <SkeletonRegion announce="둘러보기 작품을 불러오는 중입니다" className={discoverStyles.sections}>
       {Array.from({ length: 3 }, (_, sectionIndex) => (
         <PosterShelfFrame key={sectionIndex}>
           <DragScrollRailSkeleton
-            heading={<SkeletonBlock className={discoverStyles.skeletonHeading} />}
+            heading={<PosterHeadingSkeleton />}
             locked
             reserveControlSpace
             variant="poster"
           >
             {Array.from({ length: 7 }, (_, itemIndex) => (
-              <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
+              <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={titleLines} />
             ))}
           </DragScrollRailSkeleton>
         </PosterShelfFrame>
       ))}
-    </div>
+    </SkeletonRegion>
   );
 }

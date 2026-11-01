@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { getTimeline } from "../src/api/activity";
 import { TimelineScreen } from "../src/features/timeline/TimelineScreen";
-import { defaultPreferences } from "../src/lib/mediaDefinitions";
+import { defaultPreferences, storedMediaType } from "../src/lib/mediaDefinitions";
 import type { Timeline, TimelineItem, TimelineRecord } from "../src/types/activity";
 
 vi.mock("../src/api/activity", () => ({ getTimeline: vi.fn() }));
@@ -14,7 +14,7 @@ vi.mock("../src/features/timeline/ActivityHeatmap", () => ({ default: () => null
 
 // A series watched over one evening: two episodes of its first season, then a note on the work's second playthrough.
 const harbor: TimelineItem = {
-  id: 7, slug: "night-harbor", title: "밤의 항구", original_title: null, media_type: "tv", release_year: 2024, progress_unit: "episode",
+  id: 7, slug: "night-harbor", title: "밤의 항구", original_title: null, media_type: storedMediaType("tv"), release_year: 2024, progress_unit: "episode",
   source: { provider: "tmdb", id: "700", url: "" }, images: { poster: { url: "/images/media/7/poster/work" } },
   classification: { automatic: "tv", override: null, effective: "tv" }
 };

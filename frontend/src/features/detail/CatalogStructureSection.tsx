@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { ActionButton, Notice } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import type { MediaStructure, StructureItem } from "../../types/library";
-import type { ItemSummary } from "../../types/media";
+import { storedMediaType } from "../../lib/mediaDefinitions";
+import type { ItemSummary, StoredMediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { EpisodeRowsSkeleton, StructureSkeleton } from "./DetailSkeleton";
+import { GroupEpisodesSkeleton, StructureSkeleton } from "./DetailSkeleton";
 import { RelatedMediaRail } from "./MediaOverview";
 import { EpisodeRow, SeasonRail, StructureItemRow } from "./StructureContent";
 import structureStyles from "./detail-structure.module.css";
@@ -27,7 +28,7 @@ export function CatalogStructureSection({
   // On a season page, that season's episodes once its own response has arrived; the structure is the series'.
   items?: StructureItem[];
   loading: boolean;
-  mediaType: string;
+  mediaType: StoredMediaType;
   onOpenRelated: (work: ItemSummary) => void;
   // Asks for what failed again.
   onRetry?: () => void;
@@ -41,7 +42,7 @@ export function CatalogStructureSection({
   const [visibleCount, setVisibleCount] = useState(24);
   useEffect(() => setVisibleCount(24), [season, structure?.selected_group]);
 
-  if (loading && !structure) return <StructureSkeleton mediaType={mediaType} rows={4} seasonDetail={season !== undefined} />;
+  if (loading && !structure) return <StructureSkeleton mediaType={mediaType} seasonDetail={season !== undefined} />;
   if (error && !structure) return <section className={structureStyles.section}><Notice state="error">{error}</Notice></section>;
   if (!structure) return null;
 
@@ -61,7 +62,7 @@ export function CatalogStructureSection({
       {(!!visibleItems.length || season !== undefined) && (
         <div className={structureStyles.block}>
           <div className={structureStyles.heading}><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
-          {itemsLoading && <EpisodeRowsSkeleton />}
+          {itemsLoading && <GroupEpisodesSkeleton group={season} groups={structure.groups} />}
           {itemsKnown && !visibleItems.length && <p className={structureStyles.empty}>아직 등록된 에피소드가 없습니다.</p>}
           {!!visibleItems.length && <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
             {visibleItems.map((item) => structure.kind === "episodes" ? <EpisodeRow item={item} key={item.id} preferences={preferences} /> : (
@@ -70,7 +71,7 @@ export function CatalogStructureSection({
                 {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
                   <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
                     source: { provider: structure.provider, id: item.id, url: item.external_url }, title: item.title, original_title: null,
-                    media_type: "book", images: { poster: { url: item.image_url } }, release_year: null
+                    media_type: storedMediaType("book"), images: { poster: { url: item.image_url } }, release_year: null
                   })}>이 판본으로 기록</ActionButton>
                 )}
               </div>

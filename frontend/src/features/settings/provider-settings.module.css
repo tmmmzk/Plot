@@ -157,18 +157,10 @@
 
 .providerSkeletonName {
   width: 148px;
-  height: 16px;
 }
 
 .providerSkeletonMeta {
   width: 220px;
-  height: 12px;
-}
-
-.providerSkeletonManage {
-  width: 70px;
-  height: var(--button-height-compact);
-  border-radius: var(--button-radius-compact);
 }
 
 .providerSkeletonSwitch {

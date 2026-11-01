@@ -1,9 +1,9 @@
-import type { MediaType, SearchResult } from "../../types/media";
+import type { MediaCategory, SearchResult } from "../../types/media";
 import { getMediaByline } from "../../lib/mediaByline";
-import { getMediaTypeLabel, getProviderName, mediaFormatLabels } from "../../lib/mediaDefinitions";
+import { catalogCategory, getCategoryLabel, getProviderName, mediaFormatLabels } from "../../lib/mediaDefinitions";
 
-export function getSearchResultSummary(result: SearchResult, searchCategory: MediaType | "", showProvider = false): string {
-  const { preview } = result; const category = result.context_category || result.classification?.automatic || result.media_type;
+export function getSearchResultSummary(result: SearchResult, searchCategory: MediaCategory | "", showProvider = false): string {
+  const { preview } = result; const category = catalogCategory(result);
   const compact = (value: string) => value.replace(/\s+/g, "").toLowerCase(); const title = compact(result.title);
   const gameType = preview.game_type;
   const edition = preview.edition?.trim() || ""; let volume = preview.volume?.trim() || "";
@@ -15,7 +15,7 @@ export function getSearchResultSummary(result: SearchResult, searchCategory: Med
     gameType && gameType !== "Main Game" ? mediaFormatLabels[gameType] : "",
     getMediaByline(result)
   ].filter((value): value is string => !!value?.trim() && !title.includes(compact(value)));
-  const parts = [category !== searchCategory ? getMediaTypeLabel(category) : "", ...details, result.release_year ? String(result.release_year) : "", showProvider ? getProviderName(result.source.provider) : ""];
+  const parts = [category !== searchCategory ? getCategoryLabel(category) : "", ...details, result.release_year ? String(result.release_year) : "", showProvider ? getProviderName(result.source.provider) : ""];
   const seen = new Set<string>();
   return parts.filter((value) => { const key = compact(value); if (!key || seen.has(key)) return false; seen.add(key); return true; }).map((value) => value.trim()).join(" · ");
 }

@@ -1,5 +1,5 @@
 import { CharacterSection, CharacterSectionSkeleton } from "./CharacterSection";
-import { hasCredits } from "./characterPresentation";
+import { expectedCreditKind, hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowUpRightFromSquare, faListUl, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { type ReactNode, useState } from "react";
@@ -17,12 +17,12 @@ import type { LibraryRecord } from "../../types/library";
 import type { CatalogDetail, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSection, Notice } from "../../components/ui";
+import { LoadingAnnouncement } from "../../components/ui/Skeleton";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
-import type { createCatalogDetailModel } from "./detailModels";
+import { isDetailLoading, type createCatalogDetailModel, type DetailLoading } from "./detailModels";
 import { NextReleaseSection } from "./NextReleaseSection";
-import { FactsSkeleton, ScoreCardsSkeleton } from "./DetailSkeleton";
-import type { SeasonLoading } from "./seasonOverview";
+import { FactsSkeleton, factRowsFor, ScoreCardsSkeleton } from "./DetailSkeleton";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
@@ -52,8 +52,8 @@ export function CatalogDetailContent({
   // A season page's season, whose own cast the full list reads.
   creditGroup?: string;
   error?: string;
-  // A season page's parts that wait for that season.
-  loading?: SeasonLoading;
+  // The parts that wait for the work's details, or on a season page for that season.
+  loading?: DetailLoading;
   model: ReturnType<typeof createCatalogDetailModel>;
   nextRelease?: CatalogDetail["next_release"];
   onOpenCatalog: (result: SearchResult) => void;
@@ -77,15 +77,19 @@ export function CatalogDetailContent({
 
   return (
     <section className={detailStyles.screen}>
+      {/* One word for the page: its parts wait as busy regions of their own, without each speaking up. */}
+      {isDetailLoading(loading) && <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>}
       <MediaHero
         actions={(
           <>
-            <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
+            {/* Adding takes the category and totals the details give. */}
+            <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} disabled={!existing && loading?.actions} onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
               {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />{addLabel}</>}
             </ActionButton>
             <ActionButton
               aria-label="리스트에 추가"
               className={heroStyles.catalogAddToListButton}
+              disabled={loading?.actions}
               onClick={() => setAddingToList(true)}
               size="large"
               title="리스트에 추가"
@@ -120,7 +124,7 @@ export function CatalogDetailContent({
         {hasOverviewContent && (
           <div className={cx(detailStyles.primary, detailStyles.catalogDetailPrimary)}>
             {hasTimeToBeat && <GameTimeToBeatSection game={game} />}
-            {loading?.cast ? <CharacterSectionSkeleton /> : hasCredits(credits) && (
+            {loading?.cast ? <CharacterSectionSkeleton kind={expectedCreditKind(result) ?? "person"} /> : hasCredits(credits) && (
               <CharacterSection
                 credits={credits}
                 onOpenRelated={openRelated}
@@ -136,7 +140,7 @@ export function CatalogDetailContent({
           )}
           <DetailSection className={detailStyles.factsSection}>
             <h2>작품 정보</h2>
-            {loading?.facts ? <FactsSkeleton rows={7} /> : (
+            {loading?.facts ? <FactsSkeleton rows={factRowsFor(result.media_type, creditGroup !== undefined)} /> : (
               <dl className={detailStyles.factList}>
                 {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 <div>

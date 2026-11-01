@@ -1,11 +1,11 @@
 import { faArrowLeft, faHouse } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getAuthPosterManifest } from "../../api/admin";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { ActionButton } from "../../components/ui";
-import { summaryToSearchResult, workKey } from "../../lib/mediaDefinitions";
+import { ActionButton, DocumentTitle } from "../../components/ui";
+import { storedMediaType, summaryToSearchResult, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
@@ -99,14 +99,9 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
   )).slice(0, 8 - libraryPosters.length);
   const failPoster = (src: string) => setFailedSources((current) => current.includes(src) ? current : [...current, src]);
 
-  useEffect(() => {
-    const previousTitle = document.title;
-    document.title = `${isLibraryItem ? "작품을 찾을 수 없습니다" : "페이지를 찾을 수 없습니다"} · Plot`;
-    return () => { document.title = previousTitle; };
-  }, [isLibraryItem]);
-
   return (
     <section className={styles.screen} aria-labelledby="not-found-title">
+      <DocumentTitle title={isLibraryItem ? "작품을 찾을 수 없습니다" : "페이지를 찾을 수 없습니다"} />
       <div className={styles.content}>
         <div className={styles.visual}>
           <div className={styles.posterRing}>
@@ -120,7 +115,7 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
                 onClick={() => onOpenCatalog(summaryToSearchResult({
                   title: poster.title,
                   original_title: null,
-                  media_type: poster.media_type,
+                  media_type: storedMediaType(poster.media_type),
                   release_year: poster.year,
                   source: { provider: "tmdb", id: String(poster.tmdb_id), url: `https://www.themoviedb.org/${poster.media_type}/${poster.tmdb_id}` },
                   images: { poster: { url: poster.image_url } }

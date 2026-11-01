@@ -1,4 +1,4 @@
-import type { MediaType } from "./media";
+import type { MediaCategory } from "./media";
 
 export type HomeSectionKey = "in_progress" | "planned" | "recent" | "completed" | "highly_rated" | "movie" | "tv" | "anime" | "manga" | "game" | "book";
 export type BuiltinHomeSection = { key: HomeSectionKey; limit: number };
@@ -8,7 +8,7 @@ export type HomeSectionPreference = BuiltinHomeSection | ListHomeSection;
 export type UserPreferences = {
   theme: "system" | "light" | "dark";
   setup_completed: boolean;
-  search_sources: Partial<Record<MediaType, string[]>>;
+  search_sources: Partial<Record<MediaCategory, string[]>>;
   date_format: "yyyy-mm-dd" | "yyyy.mm.dd" | "dd/mm/yyyy" | "mm/dd/yyyy";
   time_format: "24h" | "12h";
   week_starts_on: "monday" | "sunday" | "saturday";

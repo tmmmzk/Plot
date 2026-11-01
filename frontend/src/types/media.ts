@@ -1,6 +1,7 @@
-export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book";
-
 import type { components } from "./catalog.generated";
+import type { MediaCategory } from "./workKinds";
+
+export type { MediaCategory, StoredMediaType } from "./workKinds";
 
 export type EntityRef = components["schemas"]["EntityRef"];
 export type CreditEntity = components["schemas"]["CreditEntity"];
@@ -10,8 +11,8 @@ export type PerformerCredit = components["schemas"]["PerformerCredit"];
 export type PerformanceCredit = components["schemas"]["PerformanceCredit"];
 export type CatalogCredits = components["schemas"]["CatalogCreditsOut"];
 // One page of a work's whole character or performer list; `next` goes back unchanged as the cursor.
-export type CharacterCreditPage = components["schemas"]["CharacterCreditPageOut"];
-export type PerformerCreditPage = components["schemas"]["PerformerCreditPageOut"];
+type CharacterCreditPage = components["schemas"]["CharacterCreditPageOut"];
+type PerformerCreditPage = components["schemas"]["PerformerCreditPageOut"];
 export type CreditPage = CharacterCreditPage | PerformerCreditPage;
 export type CreditCollection = "characters" | "performers";
 export type CatalogContributors = components["schemas"]["CatalogContributorsOut"];
@@ -26,7 +27,6 @@ export type Publication = components["schemas"]["Publication"];
 export type PartialDate = components["schemas"]["PartialDate"];
 export type PublicationQuantity = components["schemas"]["PublicationQuantity"];
 export type CharacterAppearance = components["schemas"]["CharacterAppearanceOut"];
-export type CharacterAlternativeName = components["schemas"]["CharacterAlternativeNameOut"];
 export type CharacterDetail = components["schemas"]["CharacterDetailOut"];
 export type PersonDetail = components["schemas"]["PersonDetailOut"];
 export type CreditDetail = CharacterDetail | PersonDetail;
@@ -39,26 +39,25 @@ export type ReleaseCode = NonNullable<ReleaseStatus["code"]>;
 export type ProgressUnit = components["schemas"]["MediaItemOut"]["progress_unit"];
 
 // Every response that points at a work names it this way; the work response holds the same fields.
-export type ItemSummary = Pick<components["schemas"]["RelatedMediaOut"], "title" | "original_title" | "media_type" | "release_year" | "source" | "images">;
-export type CatalogFacts = { catalog: Catalog; progress_unit: ProgressUnit };
-export type CatalogClassification = components["schemas"]["CatalogClassificationOut"];
-export type SearchResult = Omit<ItemSummary, "media_type" | "images"> & {
-  media_type: MediaType;
+export type ItemSummary = Pick<components["schemas"]["RelatedMediaOut"], "title" | "original_title" | "media_type" | "release_year" | "source" | "images"> & { classification?: Pick<components["schemas"]["CatalogClassificationOut"], "automatic"> };
+type CatalogFacts = { catalog: Catalog; progress_unit: ProgressUnit };
+type CatalogClassification = components["schemas"]["CatalogClassificationOut"];
+export type SearchResult = Omit<ItemSummary, "images"> & {
   // A work opened from a list is already filed, so it has no basis.
   classification?: Pick<CatalogClassification, "automatic"> & Partial<Pick<CatalogClassification, "basis">>;
   // The provider backdrop through the image proxy; "" for none.
   images: { poster: { url: string }; backdrop: { url: string } };
   total: number | null;
   // The category the screen it was opened from shows; the server's own is classification.automatic.
-  context_category?: MediaType;
+  context_category?: MediaCategory;
   // What its card shows; the catalog screen fetches the work's details.
   preview: CatalogPreview;
   progress_unit: ProgressUnit;
 };
 export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "catalog"> & CatalogFacts;
-export type SearchProblem = { provider_key: string; provider_name: string; message: string };
+type SearchProblem = { provider_key: string; provider_name: string; message: string };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; title: string; items: SearchResult[] };
-export type DiscoverResponse = { media_type: MediaType; sections: DiscoverSection[]; problems: SearchProblem[] };
+export type DiscoverResponse = { media_type: MediaCategory; sections: DiscoverSection[]; problems: SearchProblem[] };
 export type RelationCode = components["schemas"]["RelatedMediaOut"]["relation"];
 export type RelatedMedia = components["schemas"]["RelatedMediaOut"];

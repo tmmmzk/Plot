@@ -6,8 +6,7 @@
   gap: 24px;
 }
 
-.dialogLoading,
-.pickerLoading {
+.dialogLoading {
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -274,10 +273,6 @@ button.coverCard.hasCover:hover::after {
   scrollbar-gutter: stable;
   align-content: start;
   padding: 4px;
-}
-
-.itemsDialog .pickerLoading {
-  align-content: center;
 }
 
 /* Cards keep their own height in the picker's grid rows. */

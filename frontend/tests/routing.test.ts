@@ -5,7 +5,7 @@ import {
   authModeFromPath, detailScreenForItem, seasonScreenForItem, publicRouteFromPath, screenFromLocation, screenFromUrl, screenPath, useScreenNavigation, type Screen
 } from "../src/app/routing";
 import { emptyPreview, progressUnits } from "../src/lib/mediaDefinitions";
-import type { MediaType, SearchResult } from "../src/types/media";
+import type { MediaCategory, SearchResult } from "../src/types/media";
 import { searchResult } from "./factories";
 
 // Opens a path as a fresh tab would: no state left in history.
@@ -13,6 +13,7 @@ function visit(path: string) {
   window.history.replaceState(null, "", path);
   return screenFromLocation();
 }
+const libraryClassification = (category: MediaCategory) => ({ automatic: category, effective: category, override: null });
 const at = (path: string, state?: unknown) => screenFromUrl(new URL(path, "http://localhost"), state);
 const roundTrip = (screen: Screen) => visit(screenPath(screen));
 
@@ -22,29 +23,37 @@ afterEach(() => {
 
 describe("검색 주소", () => {
   test("검색어/종류/페이지 → 새로고침해도 그대로", () => {
-    expect(roundTrip({ kind: "search", query: "가상 만화", mediaType: "manga", page: 3 })).toEqual({ kind: "search", query: "가상 만화", mediaType: "manga", page: 3 });
+    expect(roundTrip({ kind: "search", query: "가상 만화", category: "manga", page: 3 })).toEqual({ kind: "search", query: "가상 만화", category: "manga", page: 3 });
   });
 
   test.each(["page=0", "page=abc", "page=10001", "page=1&cursor=x"])("잘못된 페이지 %s → 1페이지, 커서 없음", (suffix) => {
-    expect(visit(`/search?query=test&${suffix}`)).toEqual({ kind: "search", query: "test", mediaType: "", page: 1 });
+    expect(visit(`/search?query=test&${suffix}`)).toEqual({ kind: "search", query: "test", category: "", page: 1 });
   });
 
   test("새 검색 주소 → 페이지/커서 없음", () => {
-    expect(screenPath({ kind: "search", query: "new", mediaType: "manga" })).not.toMatch(/page=|cursor=/);
+    expect(screenPath({ kind: "search", query: "new", category: "manga" })).not.toMatch(/page=|cursor=/);
   });
 
   test("앞뒤 공백/잘못된 종류/페이지 → 정리", () => {
-    expect(at("/search?query=%20test%20&type=invalid&page=abc")).toEqual({ kind: "search", query: "test", mediaType: "", page: 1 });
+    expect(at("/search?query=%20test%20&type=invalid&page=abc")).toEqual({ kind: "search", query: "test", category: "", page: 1 });
   });
 });
 
 describe("상세 주소", () => {
-  test.each<MediaType>(["movie", "book", "tv"])("%s 작품 → 직접 들어와도 그 작품", (mediaType) => {
-    expect(roundTrip(detailScreenForItem({ media_type: mediaType, slug: "작품-42" }))).toEqual({ kind: "detail", mediaType, slug: "작품-42" });
+  test.each<MediaCategory>(["movie", "book", "tv"])("%s 작품 → 직접 들어와도 그 작품", (mediaType) => {
+    expect(roundTrip(detailScreenForItem({ classification: libraryClassification(mediaType), slug: "작품-42" }))).toEqual({ kind: "detail", category: mediaType, slug: "작품-42" });
   });
 
   test.each(["0", "2"])("TV 시즌 %s → 직접 들어와도 그 시즌", (season) => {
-    expect(roundTrip(seasonScreenForItem({ slug: "작품-42" }, season))).toEqual({ kind: "season", season, target: { kind: "library", slug: "작품-42" } });
+    expect(roundTrip(seasonScreenForItem({ classification: libraryClassification("anime"), slug: "작품-42" }, season))).toEqual({ kind: "season", season, target: { kind: "library", category: "anime", slug: "작품-42" } });
+  });
+
+  test("분류를 따르는 시즌 주소", () => {
+    expect(screenPath(seasonScreenForItem({ classification: libraryClassification("anime"), slug: "edgerunners" }, "1"))).toBe("/anime/edgerunners/season/1");
+  });
+
+  test("옛 TV 시즌 주소 → 시즌 화면", () => {
+    expect(at("/tv/edgerunners/season/1")).toEqual({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "edgerunners" } });
   });
 
   test("옛 기록 주소 → 기록 번호", () => {
@@ -53,13 +62,13 @@ describe("상세 주소", () => {
 });
 
 describe("카탈로그 주소", () => {
-  const work = (media_type: MediaType): SearchResult => searchResult({
+  const work = (media_type: MediaCategory): SearchResult => searchResult({
     media_type, title: "A: 작품 - 원제!", release_year: 2026, total: 12,
     source: { provider: "open-library", id: "/works/OL123W", url: "https://example.com/work" },
     images: { poster: { url: "/poster?size=2" }, backdrop: { url: "" } }
   });
 
-  test.each<MediaType>(["movie", "tv", "book"])("%s → 새 탭에서도 작품 요약 그대로", (mediaType) => {
+  test.each<MediaCategory>(["movie", "tv", "book"])("%s → 새 탭에서도 작품 요약 그대로", (mediaType) => {
     const screen: Screen = { kind: "catalog", result: work(mediaType) };
     const restored = roundTrip(screen);
     expect(restored).toMatchObject({ kind: "catalog", result: {
@@ -76,7 +85,7 @@ describe("카탈로그 주소", () => {
     expect(screenPath(restored)).toBe(screenPath(screen));
   });
 
-  test.each<[string, MediaType, MediaType]>([["kakao-books", "book", "manga"], ["tmdb", "tv", "anime"]])("%s %s를 %s 탭에서 엶 → 그 카테고리, 분류는 서버가 다시", (provider, native, category) => {
+  test.each<[string, MediaCategory, MediaCategory]>([["kakao-books", "book", "manga"], ["tmdb", "tv", "anime"]])("%s %s를 %s 탭에서 엶 → 그 카테고리, 분류는 서버가 다시", (provider, native, category) => {
     const screen: Screen = { kind: "catalog", result: searchResult({ media_type: native, source: { provider, id: "123", url: "" }, classification: { automatic: category, basis: "genres" } }) };
     const restored = roundTrip(screen);
     if (restored.kind !== "catalog") throw new Error("카탈로그가 아님");
@@ -93,7 +102,7 @@ describe("카탈로그 주소", () => {
 describe("화면 주소", () => {
   test.each<[string, Screen]>([
     ["/lists", { kind: "lists" }], ["/lists/42", { kind: "lists", listId: 42 }], ["/timeline", { kind: "timeline" }], ["/setup", { kind: "setup" }],
-    ["/discover", { kind: "discover", mediaType: "movie" }], ["/discover/anime", { kind: "discover", mediaType: "anime" }],
+    ["/discover", { kind: "discover", category: "movie" }], ["/discover/anime", { kind: "discover", category: "anime" }],
     ["/stats/replay", { kind: "replay" }], ["/tools", { kind: "tools" }], ["/tools/collage", { kind: "tools", tool: "collage" }],
     ["/settings/login-screen", { kind: "settings", tab: "login-screen" }]
   ])("%s ↔ 화면", (path, screen) => {
@@ -187,7 +196,7 @@ describe("기록에 남은 옛 카탈로그 화면", () => {
 test("뒤로/앞으로 → 주소에서 화면을 다시 읽음", () => {
   window.scrollTo = () => {};
   const { result } = renderHook(() => useScreenNavigation());
-  act(() => result.current.navigate({ kind: "category", mediaType: "movie" }));
+  act(() => result.current.navigate({ kind: "category", category: "movie" }));
   expect(window.location.pathname).toBe("/movie");
   expect(result.current.screen.kind).toBe("category");
   act(() => {
@@ -195,5 +204,5 @@ test("뒤로/앞으로 → 주소에서 화면을 다시 읽음", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
   // The season list that lived here is gone; its old address opens the TV tab.
-  expect(result.current.screen).toEqual({ kind: "category", mediaType: "tv" });
+  expect(result.current.screen).toEqual({ kind: "category", category: "tv" });
 });
