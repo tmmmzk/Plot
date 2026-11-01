@@ -204,11 +204,6 @@ div.item:hover {
   --skeleton-background: var(--panel-soft);
 }
 
-/* The portrait keeps its own flat background, in the skeleton colour. */
-.grid .itemSkeleton .image {
-  background-color: var(--panel-soft);
-}
-
 .listError {
   display: grid;
   gap: var(--space-2);

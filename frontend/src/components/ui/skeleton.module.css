@@ -1,6 +1,6 @@
-/* Placeholder blocks shown while content loads. A caller's class sizes and shapes each block, and a
-   container can tint the blocks with --skeleton-background. They stay hidden for --skeleton-delay, so a
-   quick answer replaces them before they can flash. */
+/* Placeholder blocks shown while content loads. A caller's class sizes and shapes each block, often the real
+   element's class, and a container can tint the blocks with --skeleton-background. They stay hidden for
+   --skeleton-delay, so a quick answer replaces them before they can flash. */
 
 @layer base, components;
 
@@ -15,7 +15,8 @@
     display: block;
     overflow: hidden;
     border-radius: var(--radius-control);
-    background: var(--skeleton-background, var(--surface-muted));
+    /* The real element's class brings its own colour, which would set some blocks apart from the rest. */
+    background: var(--skeleton-background, var(--surface-muted)) !important;
     animation: global(contentReveal) var(--motion-control) var(--ease-ui) var(--skeleton-delay) backwards;
   }
 
