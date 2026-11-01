@@ -36,7 +36,7 @@ export function LibraryStructureSection({
   useEffect(() => setVisibleCount(24), [structure?.selected_group, structure?.items.length]);
 
   if (loading && !structure)
-    return <StructureSkeleton mediaType={item.media_type} rows={4} />;
+    return <StructureSkeleton mediaType={item.media_type} />;
   if (error && !structure)
     return (
       <section className={structureStyles.section}>

@@ -276,17 +276,19 @@
 }
 
 .channelSkeletonName {
-  width: min(220px, 60%);
-  height: 14px;
+  width: min(120px, 40%);
 }
 
-.channelSkeletonMeta {
+.channelSkeletonDestination {
   width: min(160px, 44%);
-  height: 11px;
+}
+
+.channelSkeletonTiming {
+  width: min(180px, 54%);
 }
 
 .channelSkeletonAction {
-  width: 66px;
+  width: 72px;
   height: var(--button-height-compact);
   border-radius: var(--button-radius-compact);
 }

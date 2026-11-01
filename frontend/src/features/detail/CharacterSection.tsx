@@ -6,7 +6,7 @@ import { ActionButton, ActionLink, DetailSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
-import { LoadingAnnouncement, SkeletonRegion } from "../../components/ui/Skeleton";
+import { SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
 import type { CatalogCredits, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -78,11 +78,10 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
 
 // A work's or a season's cast while it is on its way.
 export function CharacterSectionSkeleton({ kind = "person" }: { kind?: CreditCard["kind"] }) {
-  const { heading, sectionLoadingLabel } = characterSectionLabels(kind);
+  const { heading } = characterSectionLabels(kind);
   return <DetailSection className={detailStyles.charactersSection}>
-    <SkeletonRegion>
-      <LoadingAnnouncement>{sectionLoadingLabel}</LoadingAnnouncement>
-      <DragScrollRailSkeleton className={characterStyles.rail} heading={<h2>{heading}</h2>} headingClassName={detailStyles.sectionHeading} locked reserveControlSpace>
+    <SkeletonRegion className={detailStyles.charactersSkeleton}>
+      <DragScrollRailSkeleton className={characterStyles.rail} heading={<h2>{heading}</h2>} headingClassName={detailStyles.sectionHeading} locked>
         {Array.from({ length: 4 }, (_, index) => <CreditCardSkeleton key={index} />)}
       </DragScrollRailSkeleton>
     </SkeletonRegion>

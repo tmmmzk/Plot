@@ -93,9 +93,9 @@ export function AddListItemsDialog({
           <TopSearchBar inline activeMediaType={mediaType} initialQuery={searchTerm} onSearch={(query, type) => { setSearchTerm(query); setMediaType(type); }} />
           {catalogQuery.error && <Notice state="error">{catalogQuery.error.message}</Notice>}
           {!searchTerm && <Notice>라이브러리에 없는 작품도 제목으로 검색해 추가할 수 있습니다.</Notice>}
-          {!catalogQuery.isFetching && searchTerm && !catalogQuery.error && !results.length && <Notice>검색 결과가 없습니다</Notice>}
+          {!catalogQuery.isLoading && searchTerm && !catalogQuery.error && !results.length && <Notice>검색 결과가 없습니다</Notice>}
           {!!catalogQuery.data?.problems.length && <Notice state="warning">{catalogQuery.data.problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>}
-          {catalogQuery.isFetching ? <PosterGridSkeleton className={styles.pickerScroll} count={6} showAction slotClassName={styles.pickerSlot} /> : (
+          {catalogQuery.isLoading ? <PosterGridSkeleton className={styles.pickerScroll} count={6} showAction slotClassName={styles.pickerSlot} /> : (
             <PosterGridFrame className={styles.pickerScroll}>
               {results.map((result) => {
                 const key = workKey(result);

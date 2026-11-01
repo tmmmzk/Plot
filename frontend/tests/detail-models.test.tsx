@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
+import { episodeRowsFor } from "../src/features/detail/DetailSkeleton";
 import { LibraryRecordsSection } from "../src/features/detail/LibraryRecordsSection";
 import { createCatalogDetailModel, createLibraryDetailModel, workDetailLoading } from "../src/features/detail/detailModels";
 import { createCatalogSeasonModel, createLibrarySeasonModel } from "../src/features/detail/seasonModels";
@@ -16,6 +17,10 @@ test.each([
   ["movie", { backdrop: true, genres: true, originalTitle: true }]
 ] as const)("상세 응답 전 자리: %s → 그 종류가 주는 값만", (media_type, expected) => {
   expect(workDetailLoading(searchResult({ media_type }))).toMatchObject(expected);
+});
+
+test.each([[7, 7], [null, 10], [0, 10], [40, 24]])("에피소드 스켈레톤 줄 수: %s화 → %s줄", (itemCount, rows) => {
+  expect(episodeRowsFor(itemCount)).toBe(rows);
 });
 
 describe("카탈로그 상세 모델", () => {

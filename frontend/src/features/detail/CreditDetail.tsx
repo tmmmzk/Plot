@@ -380,7 +380,7 @@ function DetailFacts({ children, rows }: { children?: ReactNode; rows: [string, 
 
 function CharacterDetailSkeleton({ label }: { label: string }) {
   return (
-    <SkeletonRegion aria-label={label} className={cx(characterStyles.detailContent, characterStyles.detailSkeleton)}>
+    <SkeletonRegion announce={label} className={cx(characterStyles.detailContent, characterStyles.detailSkeleton)}>
       <div className={characterStyles.detailLead}>
         <SkeletonBlock className={characterStyles.detailPortrait} />
         <div className={characterStyles.detailSkeletonCopy}>

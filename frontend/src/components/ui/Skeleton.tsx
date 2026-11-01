@@ -2,21 +2,34 @@ import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import styles from "./skeleton.module.css";
 
-export function SkeletonBlock({ as: Element = "span", children, className = "" }: { as?: "div" | "span"; children?: ReactNode; className?: string }) {
+type SkeletonElement = "div" | "small" | "span" | "strong";
+
+export function SkeletonBlock({ as: Element = "span", children, className = "" }: { as?: SkeletonElement; children?: ReactNode; className?: string }) {
   return <Element aria-hidden="true" className={cx(styles.block, className)}>{children}</Element>;
 }
 
-/** A line of text: as tall as a line of the text around it, drawn a little thinner. Stacked lines need a grid or flex parent, where their margins stay apart. */
-export function SkeletonLine({ className = "" }: { className?: string }) {
-  return <SkeletonBlock className={cx(styles.line, className)} />;
+/**
+ * A line of text: as tall as a line of the text it stands for, drawn a little thinner. `as` gives it the tag of
+ * that text, so the styles for that text set its size. Stacked lines need a grid or flex parent, where their
+ * margins stay apart.
+ */
+export function SkeletonLine({ as, className = "" }: { as?: SkeletonElement; className?: string }) {
+  return <SkeletonBlock as={as} className={cx(styles.line, className)} />;
 }
 
-type SkeletonRegionProps = HTMLAttributes<HTMLElement> & { as?: "div" | "dl" | "section" | "ul" };
+type SkeletonRegionProps = HTMLAttributes<HTMLElement> & {
+  /** What is being loaded, said to screen readers from beside the region: inside it, busy would hold the words back. */
+  announce?: string;
+  as?: "div" | "dl" | "section" | "ul";
+};
 
 /** The element that holds a set of skeleton blocks; it is marked busy unless told otherwise. */
-export const SkeletonRegion = forwardRef<HTMLElement, SkeletonRegionProps>(function SkeletonRegion({ as: Element = "div", className = "", ...props }, ref) {
-  // The tag varies, so the ref is typed for any of them.
-  return <Element aria-busy="true" {...props} className={cx(styles.region, className)} ref={ref as never} />;
+export const SkeletonRegion = forwardRef<HTMLElement, SkeletonRegionProps>(function SkeletonRegion({ announce, as: Element = "div", className = "", ...props }, ref) {
+  return <>
+    {announce && <LoadingAnnouncement>{announce}</LoadingAnnouncement>}
+    {/* The tag varies, so the ref is typed for any of them. */}
+    <Element aria-busy="true" {...props} className={cx(styles.region, className)} ref={ref as never} />
+  </>;
 });
 
 export function LoadingAnnouncement({ children }: { children: string }) {

@@ -10,7 +10,7 @@ import type { MediaItem, MediaStructure, StructureItem } from "../../types/libra
 import type { ItemSummary } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { EpisodeWatchDialog } from "../tracking/TrackingActivityDialogs";
-import { EpisodeRowsSkeleton, StructureSkeleton } from "./DetailSkeleton";
+import { episodeRowsFor, EpisodeRowsSkeleton, StructureSkeleton } from "./DetailSkeleton";
 import { RelatedMediaRail } from "./MediaOverview";
 import { EpisodeRow } from "./StructureContent";
 import structureStyles from "./detail-structure.module.css";
@@ -62,7 +62,7 @@ export function SeasonEpisodesSection({
   useEffect(() => setSelectedEpisode(null), [seasonNumber]);
 
   if (!structure && !error)
-    return <StructureSkeleton mediaType={item.media_type} rows={4} seasonDetail />;
+    return <StructureSkeleton mediaType={item.media_type} seasonDetail />;
   if (!structure)
     return (
       <section className={structureStyles.section}>
@@ -109,7 +109,7 @@ export function SeasonEpisodesSection({
               })}
             </div>
           )}
-          {items === undefined && !error && <EpisodeRowsSkeleton />}
+          {items === undefined && !error && <EpisodeRowsSkeleton rows={episodeRowsFor(structure.groups.find((group) => group.id === selectedGroup)?.item_count)} />}
           {items !== undefined && !visibleItems.length && <p className={structureStyles.empty}>아직 공개된 항목이 없습니다</p>}
           {items !== undefined && visibleCount < items.length && (
             <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)}>

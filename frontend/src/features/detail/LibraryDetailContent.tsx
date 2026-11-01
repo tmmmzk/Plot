@@ -21,7 +21,7 @@ import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { MediaArtworkDialog } from "./MediaArtworkDialog";
 import { PersonalScoreCard } from "./PersonalScoreCard";
 import { AddToListDialog } from "../lists/AddToListDialog";
-import type { createLibraryDetailModel, DetailLoading } from "./detailModels";
+import { isDetailLoading, type createLibraryDetailModel, type DetailLoading } from "./detailModels";
 import type { useLibraryDetailData } from "./useDetailData";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -94,8 +94,9 @@ export function LibraryDetailContent({
     if (!change.trackings.some((record) => record.scope.season_number === null)) onRemoved();
   };
   return (
-    <section aria-busy={loading?.actions || undefined} className={detailStyles.screen}>
-      {loading?.actions && <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>}
+    <section className={detailStyles.screen}>
+      {/* One word for the page: its parts wait as busy regions of their own, without each speaking up. */}
+      {isDetailLoading(loading) && <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>}
       <MediaHero
         actions={
           <>

@@ -26,7 +26,9 @@ test("둘러보기 응답 전 → 안내와 함께 불러오는 중 영역 표�
   renderWithQueries(<DiscoverScreen mediaType="anime" onMediaTypeChange={vi.fn()} onOpenCatalog={vi.fn()} />);
   const announcement = screen.getByRole("status");
   expect(announcement).toHaveTextContent("둘러보기 작품을 불러오는 중입니다");
-  expect(announcement.parentElement).toHaveAttribute("aria-busy", "true");
+  // Beside the busy region, not inside it, where a screen reader would hold it back.
+  expect(announcement.closest("[aria-busy='true']")).toBeNull();
+  expect(announcement.nextElementSibling).toHaveAttribute("aria-busy", "true");
 });
 
 test("홈 리스트 응답 전 → 작품 레일 자리에 카드 틀 표시", () => {
