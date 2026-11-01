@@ -10,7 +10,7 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, Notice, OverflowText, Reveal, SettingsSection, Switch, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import { passwordManagerIgnore } from "../../lib/passwordManagers";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
@@ -236,7 +236,7 @@ function ProviderSettingsRow({
   const hasConfiguration = credentialFields.length > 0;
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
   const changed = hasCredentialChanges;
-  const categoryLabel = categories.map(getMediaTypeLabel).join(" · ");
+  const categoryLabel = categories.map(getCategoryLabel).join(" · ");
   useEffect(() => {
     onDirtyChange(provider.provider_key, changed);
     return () => onDirtyChange(provider.provider_key, false);

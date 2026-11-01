@@ -5,7 +5,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { getStatsReplay, getStatsSummary } from "../../api/activity";
 import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdrop";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { mediaTypes, statusChartColors, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
+import { mediaCategories, statusChartColors, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
 import type { StatsSummary } from "../../types/activity";
@@ -25,7 +25,7 @@ const statsMediaColors: Record<string, string> = {
   book: "#c7cccf"
 };
 
-const mediaSeries = mediaTypes.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
+const mediaSeries = mediaCategories.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
 const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statusChartColors[status] }));
 
 export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
@@ -84,13 +84,13 @@ function chartData({ score_distribution: scores, status_counts: statuses }: Stat
     rows.reduce((sum, row) => matches(row) ? sum + row.count : sum, 0)
   );
   return {
-    mediaRatio: mediaTypes
+    mediaRatio: mediaCategories
       .map((type) => ({ key: type.value, name: type.label, value: count(statuses, (row) => row.category === type.value) }))
       .filter((entry) => entry.value > 0),
     progressRatio: statusOrder
       .map((status) => ({ key: status, name: statusLabels[status], value: count(statuses, (row) => row.status === status) }))
       .filter((entry) => entry.value > 0),
-    mediaStatus: mediaTypes.map((type) => ({
+    mediaStatus: mediaCategories.map((type) => ({
       name: type.label,
       ...Object.fromEntries(statusOrder.map((status) => [
         status, count(statuses, (row) => row.category === type.value && row.status === status)
@@ -98,7 +98,7 @@ function chartData({ score_distribution: scores, status_counts: statuses }: Stat
     })),
     scoreDistribution: Array.from({ length: 11 }, (_, score) => ({
       score: String(score),
-      ...Object.fromEntries(mediaTypes.map((type) => [
+      ...Object.fromEntries(mediaCategories.map((type) => [
         type.value, count(scores, (row) => row.category === type.value && row.score_point === score)
       ]))
     }))

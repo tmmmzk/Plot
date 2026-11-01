@@ -13,7 +13,7 @@ import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, FormFieldGroup, Notice, OverflowText, Select, TextArea, TextInput } from "../../components/ui";
 import { getMediaByline } from "../../lib/mediaByline";
-import { getMediaTypeLabel, mediaTypes, seasonNumberLabel, statusLabels, statusOrder, type TrackingStatus } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, mediaCategories, seasonNumberLabel, statusLabels, statusOrder, type TrackingStatus } from "../../lib/mediaDefinitions";
 import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
 import styles from "./tracking.module.css";
@@ -366,8 +366,8 @@ function TrackingForm({
         {seasonField}
         <FormField label="카테고리">{(controlId) =>
           <Select id={controlId} value={draft.libraryCategory} onChange={(event) => update("libraryCategory", event.target.value as TrackingDraft["libraryCategory"])}>
-            <option value="">자동 ({getMediaTypeLabel(draft.automaticCategory)})</option>
-            {mediaTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            <option value="">자동 ({getCategoryLabel(draft.automaticCategory)})</option>
+            {mediaCategories.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </Select>
         }</FormField>
         <FormField label="상태">{(controlId) =>

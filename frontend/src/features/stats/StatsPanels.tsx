@@ -5,7 +5,7 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { OverflowText, Select } from "../../components/ui";
 import { getTrackingNumber } from "../../lib/librarySelectors";
-import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, categoryLabels } from "../../lib/mediaDefinitions";
 import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -78,7 +78,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
           >
             <option value={ALL_MEDIA_TYPES}>전체 분야</option>
             {availableMediaTypes.map((type) => (
-              <option key={type} value={type}>{getMediaTypeLabel(type)}</option>
+              <option key={type} value={type}>{getCategoryLabel(type)}</option>
             ))}
           </Select>
         </label>
@@ -130,7 +130,7 @@ function Poster({ item: { item } }: { item: LibraryRecord }) {
     <img alt="" className={statsStyles.poster} loading="lazy" src={item.images.poster.url} />
   ) : (
     <span aria-hidden="true" className={cx(statsStyles.poster, statsStyles.posterFallback)}>
-      {getMediaTypeLabel(item.classification.effective).slice(0, 2)}
+      {getCategoryLabel(item.classification.effective).slice(0, 2)}
     </span>
   );
 }
@@ -149,7 +149,7 @@ function RankingList({ items }: { items: RankedRecord[] }) {
               <OverflowText as="strong" tooltip={record.item.title}>{record.item.title}</OverflowText>
               {getTrackingNumber(record) > 1 && <PosterSeasonBadge>{getTrackingNumber(record)}회차</PosterSeasonBadge>}
             </div>
-            <span>{getMediaTypeLabel(record.item.classification.effective)}</span>
+            <span>{getCategoryLabel(record.item.classification.effective)}</span>
           </div>
           <b aria-label={`${score.toFixed(1)}점`} className={statsStyles.score}>
             {score.toFixed(1)}
@@ -170,7 +170,7 @@ function addRanks(items: ScoredRecord[]): RankedRecord[] {
 }
 
 function collectMediaTypes(items: ScoredRecord[]) {
-  const configuredOrder = Object.keys(mediaTypeLabels);
+  const configuredOrder = Object.keys(categoryLabels);
   const available: string[] = [...new Set(items.map(({ record }) => record.item.classification.effective).filter(Boolean))];
   return available.sort((left, right) => {
     const leftIndex = configuredOrder.indexOf(left);

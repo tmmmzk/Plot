@@ -3,7 +3,7 @@ import { faChevronLeft, faChevronRight, faMagnifyingGlass } from "@fortawesome/f
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
-import { getGenreLabel, getMediaTypeLabel, getRelationLabel } from "../../lib/mediaDefinitions";
+import { getGenreLabel, getCategoryLabel, getRelationLabel } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterButton } from "../../components/poster/PosterCards";
@@ -321,7 +321,7 @@ export function RelatedMediaRail({
                 href={external ? item.source.url || undefined : undefined}
                 label={meta ? `${item.title}: ${meta}` : item.title}
                 onOpen={() => onOpenRelated(item)}
-                placeholder={getMediaTypeLabel(item.classification.automatic).slice(0, 2)}
+                placeholder={getCategoryLabel(item.classification.automatic).slice(0, 2)}
                 posterUrl={item.images.poster.url}
                 title={item.title}
               />

@@ -1,4 +1,4 @@
-import { mediaTypeLabels, seasonNumberLabel } from "../lib/mediaDefinitions";
+import { categoryLabels, seasonNumberLabel } from "../lib/mediaDefinitions";
 import type { Screen } from "./routing";
 import { settingsTabs } from "./settingsTabs";
 
@@ -6,7 +6,7 @@ import { settingsTabs } from "./settingsTabs";
 export function screenTitle(screen: Screen, work?: { title: string }) {
   switch (screen.kind) {
     case "discover": return "둘러보기";
-    case "category": return mediaTypeLabels[screen.mediaType];
+    case "category": return categoryLabels[screen.category];
     case "detail": return work?.title;
     case "catalog": return work?.title ?? screen.result.title;
     case "season": {

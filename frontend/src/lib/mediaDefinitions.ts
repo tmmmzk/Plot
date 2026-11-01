@@ -1,17 +1,17 @@
 import { faBook, faBookOpen, faBookmark, faCheck, faCircleQuestion, faFilm, faGamepad, faHouse, faPause, faPlay, faTv, faWandMagicSparkles, faXmark } from "@fortawesome/free-solid-svg-icons";
-import type { Catalog, CatalogContributors, CatalogPreview, ItemSummary, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
+import type { Catalog, CatalogContributors, CatalogPreview, ItemSummary, MediaCategory, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
 import type { HomeSectionKey, UserPreferences } from "../types/preferences";
 
 export type LibrarySort = "recent" | "title" | "release" | "progress";
 export type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
-export const mediaTypes: Array<{ value: MediaType; label: string; icon: typeof faHouse }> = [
+export const mediaCategories: Array<{ value: MediaCategory; label: string; icon: typeof faHouse }> = [
   { value: "movie", label: "영화", icon: faFilm }, { value: "tv", label: "TV", icon: faTv },
   { value: "anime", label: "애니메이션", icon: faWandMagicSparkles }, { value: "manga", label: "만화", icon: faBookOpen },
   { value: "game", label: "게임", icon: faGamepad }, { value: "book", label: "도서", icon: faBook }
 ];
-export const mediaTypeLabels: Record<MediaType, string> = { movie: "영화", tv: "TV", anime: "애니메이션", manga: "만화", game: "게임", book: "도서" };
+export const categoryLabels: Record<MediaCategory, string> = { movie: "영화", tv: "TV", anime: "애니메이션", manga: "만화", game: "게임", book: "도서" };
 // The server's unit for each kind, for a work whose details have not loaded yet.
-export const progressUnits: Record<MediaType, ProgressUnit> = { movie: "item", tv: "episode", anime: "episode", manga: "chapter", game: "hour", book: "page" };
+export const progressUnits: Record<MediaCategory, ProgressUnit> = { movie: "item", tv: "episode", anime: "episode", manga: "chapter", game: "hour", book: "page" };
 export const statusLabels: Record<TrackingStatus, string> = { planned: "계획됨", in_progress: "진행 중", completed: "완료", paused: "중단", dropped: "그만둠" };
 export const statusOrder: TrackingStatus[] = ["in_progress", "planned", "completed", "paused", "dropped"];
 // The muted colours charts give each status, the same in both themes: the stats screen's and the rating sites' spreads.
@@ -80,10 +80,10 @@ export const emptyCatalog: Catalog = {
   contributors: emptyContributors("not_requested")
 };
 export const emptyPreview: CatalogPreview = { edition: null, volume: null, game_type: null, version_title: null, platforms: [], creators: [] };
-export function unloadedCatalogFacts(mediaType: MediaType) { return { preview: emptyPreview, progress_unit: progressUnits[mediaType] ?? "item" }; }
-export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
+export function unloadedCatalogFacts(mediaType: MediaCategory) { return { preview: emptyPreview, progress_unit: progressUnits[mediaType] ?? "item" }; }
+export function getCategoryLabel(mediaType: string) { return categoryLabels[mediaType as MediaCategory] ?? mediaType; }
 /** The category a work outside the library shows under: the screen's it was opened from, or the server's. `media_type` only names the provider's kind of record. */
-export function catalogCategory(result: Pick<SearchResult, "classification" | "context_category" | "media_type">): MediaType { return result.context_category || result.classification?.automatic || result.media_type; }
+export function catalogCategory(result: Pick<SearchResult, "classification" | "context_category" | "media_type">): MediaCategory { return result.context_category || result.classification?.automatic || result.media_type; }
 export function getPublicationTotal(mediaType: string, catalog: Catalog): number | null {
   const publication = catalog.publication;
   const value = mediaType === "book" ? publication?.edition?.pages : mediaType === "manga" ? publication?.chapters : undefined;
@@ -104,7 +104,7 @@ export function seasonNumberLabel(number: string | number) { return Number(numbe
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
 // A work another screen points at, opened on the catalog screen; the screen fetches its facts.
 export function summaryToSearchResult(work: ItemSummary): SearchResult {
-  const mediaType = work.media_type as MediaType;
+  const mediaType = work.media_type as MediaCategory;
   return {
     title: work.title, original_title: work.original_title, media_type: mediaType, classification: work.classification, release_year: work.release_year, source: work.source,
     images: { poster: work.images.poster, backdrop: { url: "" } }, total: null, ...unloadedCatalogFacts(mediaType)

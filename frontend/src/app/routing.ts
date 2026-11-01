@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { emptyPreview, unloadedCatalogFacts } from "../lib/mediaDefinitions";
-import type { MediaType, SearchResult } from "../types/media";
+import type { MediaCategory, SearchResult } from "../types/media";
 import type { LibraryRecord } from "../types/library";
 import { settingsTabFromPath, type SettingsTab } from "./settingsTabs";
 
@@ -15,12 +15,12 @@ export type Screen =
   | { kind: "home" }
   | { kind: "setup" }
   | { kind: "not-found" }
-  | { kind: "discover"; mediaType: MediaType }
-  | { kind: "category"; mediaType: MediaType }
-  | { kind: "detail"; entryId?: number; category?: MediaType; slug?: string }
+  | { kind: "discover"; category: MediaCategory }
+  | { kind: "category"; category: MediaCategory }
+  | { kind: "detail"; entryId?: number; category?: MediaCategory; slug?: string }
   | { kind: "catalog"; result: SearchResult }
-  | { kind: "season"; season: string; target: { kind: "library"; category: MediaType; slug: string } | { kind: "catalog"; result: SearchResult } }
-  | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
+  | { kind: "season"; season: string; target: { kind: "library"; category: MediaCategory; slug: string } | { kind: "catalog"; result: SearchResult } }
+  | { kind: "search"; query: string; category: MediaCategory | ""; page?: number }
   /** editRules is a one-off intent from in-app navigation and is not kept in the URL. */
   | { kind: "lists"; listId?: number; editRules?: boolean }
   | { kind: "calendar"; month?: string; view?: CalendarView }
@@ -32,10 +32,10 @@ export type Screen =
   | { kind: "tools"; tool?: Tool }
   | { kind: "settings"; tab: SettingsTab };
 
-const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book"]);
+const mediaCategories = new Set<MediaCategory>(["movie", "tv", "anime", "manga", "game", "book"]);
 
-function mediaType(value: string | undefined): MediaType | "" {
-  return value && mediaTypes.has(value as MediaType) ? value as MediaType : "";
+function categoryFrom(value: string | undefined): MediaCategory | "" {
+  return value && mediaCategories.has(value as MediaCategory) ? value as MediaCategory : "";
 }
 
 function positiveInteger(value: string | undefined) {
@@ -142,24 +142,24 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   }
   if (parts[0] === "setup" && parts.length === 1) return { kind: "setup" };
   if (parts[0] === "discover" && parts.length <= 2) {
-    const type = mediaType(parts[1]);
-    if (parts.length === 1 || type) return { kind: "discover", mediaType: type || "movie" };
+    const type = categoryFrom(parts[1]);
+    if (parts.length === 1 || type) return { kind: "discover", category: type || "movie" };
   }
   // The season list that was here is gone; its address opens the TV tab rather than a work called "series".
   if (parts[0] === "tv" && parts[1] === "series" && parts.length === 2) {
-    return { kind: "category", mediaType: "tv" };
+    return { kind: "category", category: "tv" };
   }
   if (parts[0] === "library" && parts[1] === "entry" && parts.length === 3) {
     const entryId = positiveInteger(parts[2]);
     if (entryId) return { kind: "detail", entryId };
   }
   if (parts[0] === "library" && parts.length <= 3) {
-    const type = mediaType(parts[1]);
+    const type = categoryFrom(parts[1]);
     const slug = decodeSegment(parts[2]);
     if (type && slug) return { kind: "detail", category: type, slug };
-    if (type && parts.length === 2) return { kind: "category", mediaType: type };
+    if (type && parts.length === 2) return { kind: "category", category: type };
   }
-  const seasonCategory = mediaType(parts[0]);
+  const seasonCategory = categoryFrom(parts[0]);
   if (seasonCategory && parts.length === 4 && parts[2] === "season" && parts[1] && parts[3]) {
     const slug = decodeSegment(parts[1]);
     const season = decodeSegment(parts[3]);
@@ -170,7 +170,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     return {
       kind: "search",
       query: (url.searchParams.get("query") ?? "").trim(),
-      mediaType: mediaType(url.searchParams.get("type") ?? undefined),
+      category: categoryFrom(url.searchParams.get("type") ?? undefined),
       page: Number.isSafeInteger(page) && page > 1 && page <= 10000 ? page : 1
     };
   }
@@ -192,7 +192,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     };
   }
   if (parts[0] === "catalog" && (parts.length === 4 || parts.length === 5)) {
-    const type = mediaType(parts[1]);
+    const type = categoryFrom(parts[1]);
     const providerKey = decodeSegment(parts[2]);
     const providerId = decodeSegment(parts[3]);
     const pathTitle = parts.length === 5 ? decodeSegment(parts[4]) : undefined;
@@ -201,7 +201,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
       const parsedYear = Number(url.searchParams.get("year"));
       // The address carries a preview of the work until the screen fetches its details.
       const preview = {
-        context_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
+        context_category: categoryFrom(url.searchParams.get("category") ?? undefined) || undefined,
         title: url.searchParams.get("title") || pathTitle?.replace(/-/g, " ") || "상세 정보",
         original_title: null,
         media_type: type,
@@ -218,11 +218,11 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
         : { kind: "catalog", result };
     }
   }
-  const rootType = mediaType(parts[0]);
+  const rootType = categoryFrom(parts[0]);
   if (rootType && parts.length <= 2) {
     const slug = decodeSegment(parts[1]);
     if (slug) return { kind: "detail", category: rootType, slug };
-    if (parts.length === 1) return { kind: "category", mediaType: rootType };
+    if (parts.length === 1) return { kind: "category", category: rootType };
   }
   if (parts[0] === "stats" && parts.length === 1) return { kind: "stats" };
   if (parts[0] === "stats" && parts[1] === "replay" && parts.length <= 3) {
@@ -250,8 +250,8 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "home") return "/";
   if (screen.kind === "setup") return "/setup";
   if (screen.kind === "not-found") return "/404";
-  if (screen.kind === "discover") return screen.mediaType === "movie" ? "/discover" : `/discover/${screen.mediaType}`;
-  if (screen.kind === "category") return `/${screen.mediaType}`;
+  if (screen.kind === "discover") return screen.category === "movie" ? "/discover" : `/discover/${screen.category}`;
+  if (screen.kind === "category") return `/${screen.category}`;
   if (screen.kind === "detail") {
     if (screen.category && screen.slug) {
       return `/${screen.category}/${encodeURIComponent(screen.slug)}`;
@@ -272,7 +272,7 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "settings") return `/settings/${screen.tab}`;
   if (screen.kind === "search") {
     const params = new URLSearchParams({ query: screen.query });
-    if (screen.mediaType) params.set("type", screen.mediaType);
+    if (screen.category) params.set("type", screen.category);
     if (screen.page && screen.page > 1) {
       params.set("page", String(screen.page));
     }
@@ -289,7 +289,7 @@ export function screenPath(screen: Screen) {
 function catalogPath(result: SearchResult, season?: string) {
   const path = `/catalog/${result.media_type}/${encodeURIComponent(result.source.provider)}/${encodeURIComponent(result.source.id)}/${encodeURIComponent(titleSlug(result.title))}`;
   const params = new URLSearchParams({ title: result.title });
-  const category = mediaType(result.context_category || result.classification?.automatic);
+  const category = categoryFrom(result.context_category || result.classification?.automatic);
   if (category) params.set("category", category);
   if (result.images.poster.url) params.set("poster", result.images.poster.url);
   if (result.source.url) params.set("external", result.source.url);

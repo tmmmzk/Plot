@@ -1,13 +1,13 @@
 import type { MediaStructure } from "../types/library";
-import type { CatalogCredits, CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverResponse, MediaType, Rating, SearchResponse, SearchResult } from "../types/media";
+import type { CatalogCredits, CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverResponse, MediaCategory, Rating, SearchResponse, SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
-export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal, page = 1): Promise<SearchResponse> {
-  const params = new URLSearchParams({ query }); if (page > 1) params.set("page", String(page)); if (mediaType) params.set("media_type", mediaType);
+export function searchMedia(query: string, category: MediaCategory | "", signal?: AbortSignal, page = 1): Promise<SearchResponse> {
+  const params = new URLSearchParams({ query }); if (page > 1) params.set("page", String(page)); if (category) params.set("media_type", category);
   return apiFetch(`/api/media/search?${params.toString()}`, { signal });
 }
-export function getDiscover(mediaType: MediaType, signal?: AbortSignal): Promise<DiscoverResponse> {
-  return apiFetch(`/api/media/discover?${new URLSearchParams({ media_type: mediaType }).toString()}`, { signal });
+export function getDiscover(category: MediaCategory, signal?: AbortSignal): Promise<DiscoverResponse> {
+  return apiFetch(`/api/media/discover?${new URLSearchParams({ media_type: category }).toString()}`, { signal });
 }
 export function clearSearchCache(): Promise<{ ok: boolean }> { return apiFetch("/api/media/search/cache", { method: "DELETE" }); }
 export function getCatalogDetail(result: Pick<SearchResult, "source" | "media_type" | "images">, signal?: AbortSignal): Promise<CatalogDetail> {

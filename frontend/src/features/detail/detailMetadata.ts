@@ -2,7 +2,7 @@ import type { Catalog, CatalogContributors, CompanyContribution, Overview, Perso
 import type { LibraryClassification } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { formatAverageScore, formatLanguage, formatPartialDate, formatPublicationQuantity } from "../../lib/format";
-import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
 
 // People who made the work, as the library's creator filter counts them; translators and the like are not.
 const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
@@ -69,7 +69,7 @@ export type DetailRowsSource = {
 };
 
 export function getDetailRows(item: DetailRowsSource, preferences: UserPreferences, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
-  const common: Array<[string, string]> = [["카테고리", getMediaTypeLabel(item.classification?.effective ?? (item.library_category || item.media_type))]];
+  const common: Array<[string, string]> = [["카테고리", getCategoryLabel(item.classification?.effective ?? (item.library_category || item.media_type))]];
   const { contributors, overview, screen, game, publication } = item.catalog;
   if (["book", "manga"].includes(item.media_type)) {
     const edition = publication?.edition;

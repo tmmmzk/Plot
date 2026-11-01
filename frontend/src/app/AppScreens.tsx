@@ -68,34 +68,34 @@ export function AppScreens({
           library={model.cards}
           preferences={preferences}
           onOpenCatalog={onOpenCatalog}
-          onOpenDiscover={() => navigate({ kind: "discover", mediaType: "movie" })}
+          onOpenDiscover={() => navigate({ kind: "discover", category: "movie" })}
           onOpenDetail={onOpenDetail}
           onOpenWork={(work) => navigate(detailScreenForItem(work))}
         />
       )}
       {screen.kind === "discover" && (
         <DiscoverScreen
-          mediaType={screen.mediaType}
-          onMediaTypeChange={(mediaType) => navigate({ kind: "discover", mediaType })}
+          category={screen.category}
+          onCategoryChange={(category) => navigate({ kind: "discover", category })}
           onOpenCatalog={onOpenCatalog}
         />
       )}
       {screen.kind === "category" && (
         <CategoryScreen
           library={model.cardEntries}
-          mediaType={screen.mediaType}
+          category={screen.category}
           preferences={preferences}
-          onOpenDiscover={() => navigate({ kind: "discover", mediaType: screen.mediaType })}
+          onOpenDiscover={() => navigate({ kind: "discover", category: screen.category })}
           onOpenDetail={onOpenDetail}
         />
       )}
       {screen.kind === "search" && (
         <SearchScreen
-          key={JSON.stringify([screen.query, screen.mediaType, preferences.search_sources])}
+          key={JSON.stringify([screen.query, screen.category, preferences.search_sources])}
           page={screen.page || 1}
-          onPageChange={(page) => navigate({ kind: "search", query: screen.query, mediaType: screen.mediaType, page })}
+          onPageChange={(page) => navigate({ kind: "search", query: screen.query, category: screen.category, page })}
           library={model.library}
-          mediaType={screen.mediaType}
+          category={screen.category}
           preferences={preferences}
           query={screen.query}
           onOpenCatalog={onOpenCatalog}

@@ -1,9 +1,9 @@
 import type { EpisodeWatch, LibraryRecord, TrackingRecord } from "../types/library";
 import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
-import { getStatusLabel, mediaTypes, progressUnits, seasonNumberLabel } from "./mediaDefinitions";
+import { getStatusLabel, mediaCategories, progressUnits, seasonNumberLabel } from "./mediaDefinitions";
 import { isNextReleaseAhead } from "./nextRelease";
-import type { ItemSummary, MediaType, ProgressUnit } from "../types/media";
+import type { ItemSummary, MediaCategory, ProgressUnit } from "../types/media";
 
 // The library row of a work another screen points at, matched by its provider identity.
 export function findCatalogEntry(work: Pick<ItemSummary, "source" | "media_type">, library: LibraryRecord[]) {
@@ -18,7 +18,7 @@ export function getNextRelease({ item: { next_release: nextRelease } }: LibraryR
   return nextRelease && isNextReleaseAhead(nextRelease) ? nextRelease : null;
 }
 export function getMediaCounts(library: LibraryRecord[]) {
-  return mediaTypes.reduce<Record<string, number>>((counts, type) => {
+  return mediaCategories.reduce<Record<string, number>>((counts, type) => {
     counts[type.value] = library.filter((row) => row.item.classification.effective === type.value).length;
     return counts;
   }, {});
@@ -56,7 +56,7 @@ export function getPosterDate(item: LibraryRecord, preferences: UserPreferences)
 }
 const progressUnitLabels: Record<ProgressUnit, string> = { item: "회", episode: "에피소드", chapter: "챕터", hour: "시간", page: "페이지" };
 export function getProgressUnit(work: { media_type: string; progress_unit?: ProgressUnit }) {
-  return progressUnitLabels[work.progress_unit || progressUnits[work.media_type as MediaType] || "item"];
+  return progressUnitLabels[work.progress_unit || progressUnits[work.media_type as MediaCategory] || "item"];
 }
 export function getRowProgressUnit(row: LibraryRecord) { return getProgressUnit({ media_type: row.item.media_type, progress_unit: row.progress.unit }); }
 // The season a card stands for; none on the card of a work or a series.

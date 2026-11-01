@@ -2,7 +2,7 @@
 import { emptyCatalog, unloadedCatalogFacts } from "../src/lib/mediaDefinitions";
 import type { LibraryItem, LibraryRecord, MediaItem, RecordScope, TrackingRecord } from "../src/types/library";
 import type {
-  CatalogContributors, CatalogCredits, CatalogDetail, CharacterCredit, CreditEntity, MediaType, PerformanceCredit, PerformerCredit, SearchResult
+  CatalogContributors, CatalogCredits, CatalogDetail, CharacterCredit, CreditEntity, MediaCategory, PerformanceCredit, PerformerCredit, SearchResult
 } from "../src/types/media";
 
 export function workScope(overrides: Partial<RecordScope> = {}): RecordScope {
@@ -33,7 +33,7 @@ export function libraryRecord({ item, ...overrides }: Partial<Omit<LibraryRecord
 }
 
 // A search result as the catalog screen gets it, before its details load.
-export function searchResult(overrides: Partial<SearchResult> & { media_type?: MediaType } = {}): SearchResult {
+export function searchResult(overrides: Partial<SearchResult> & { media_type?: MediaCategory } = {}): SearchResult {
   const kind = overrides.media_type ?? "movie";
   return {
     title: "작품", original_title: null, release_year: null, media_type: kind, total: null,

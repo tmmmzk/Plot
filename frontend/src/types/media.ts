@@ -1,4 +1,4 @@
-export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book";
+export type MediaCategory = "movie" | "tv" | "anime" | "manga" | "game" | "book";
 
 import type { components } from "./catalog.generated";
 
@@ -43,14 +43,14 @@ export type ItemSummary = Pick<components["schemas"]["RelatedMediaOut"], "title"
 export type CatalogFacts = { catalog: Catalog; progress_unit: ProgressUnit };
 export type CatalogClassification = components["schemas"]["CatalogClassificationOut"];
 export type SearchResult = Omit<ItemSummary, "media_type" | "images"> & {
-  media_type: MediaType;
+  media_type: MediaCategory;
   // A work opened from a list is already filed, so it has no basis.
   classification?: Pick<CatalogClassification, "automatic"> & Partial<Pick<CatalogClassification, "basis">>;
   // The provider backdrop through the image proxy; "" for none.
   images: { poster: { url: string }; backdrop: { url: string } };
   total: number | null;
   // The category the screen it was opened from shows; the server's own is classification.automatic.
-  context_category?: MediaType;
+  context_category?: MediaCategory;
   // What its card shows; the catalog screen fetches the work's details.
   preview: CatalogPreview;
   progress_unit: ProgressUnit;
@@ -59,6 +59,6 @@ export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "cat
 export type SearchProblem = { provider_key: string; provider_name: string; message: string };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; title: string; items: SearchResult[] };
-export type DiscoverResponse = { media_type: MediaType; sections: DiscoverSection[]; problems: SearchProblem[] };
+export type DiscoverResponse = { media_type: MediaCategory; sections: DiscoverSection[]; problems: SearchProblem[] };
 export type RelationCode = components["schemas"]["RelatedMediaOut"]["relation"];
 export type RelatedMedia = components["schemas"]["RelatedMediaOut"];
