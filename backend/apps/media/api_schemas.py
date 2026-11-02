@@ -411,6 +411,8 @@ class StructureGroupOut(Schema):
     rating: Rating | None = None
     # The runtime all the season's episodes share; none when they differ.
     runtime: Runtime | None = None
+    # The colour of its poster, worked out for the selected season; "" when none was found.
+    point_color: str | None = None
 
 
 class StructureItemOut(Schema):

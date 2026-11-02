@@ -10,7 +10,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
 from PIL import Image, UnidentifiedImageError
 from django.conf import settings
@@ -21,7 +21,7 @@ from .image_sources import (
     CUSTOM_ARTWORK_KINDS, EXTENSION_CONTENT_TYPES, VALID_EXTENSIONS,
     DownloadedImage, ImageCacheError, ImageFetchError, ImageSourceError, StoredImage,
     download_remote_image, source_digest, auth_poster_source_url,
-    is_proxy_image_url, normalize_remote_image_url, source_revision, unwrap_proxy_image_url,
+    is_proxy_image_url, normalize_remote_image_url, public_image_payload, source_revision, unwrap_proxy_image_url,
 )
 from .models import MediaItem, MediaList, UserMediaArtwork
 
@@ -307,6 +307,17 @@ def remote_artwork_point_color(source_url: str) -> str:
     point_color = _point_color_from_path(image.path)
     _cache_point_color(source, point_color)
     return point_color
+
+
+def public_structure_payload(structure: dict[str, Any]) -> dict[str, Any]:
+    """A work's structure as a response gives it. The selected group gets the colour of its poster, as it gets the
+    other facts that opening it works out, whether it was asked for or is the work's default."""
+    payload = public_image_payload(structure)
+    return {**payload, "groups": [
+        {**item, "point_color": remote_artwork_point_color(item["poster_url"])}
+        if item["id"] == payload["selected_group"] and item.get("poster_url") else item
+        for item in payload["groups"]
+    ]}
 
 
 def promote_media_image(media_id: int, kind: str, source_url: str) -> bool:

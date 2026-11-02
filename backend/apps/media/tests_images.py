@@ -493,6 +493,27 @@ class CatalogImageApiTests(ImageApiTestCase):
         self.assertTrue(response.json()["groups"][0]["poster_url"].startswith("/images/proxy/"))
         self.assertTrue(response.json()["items"][0]["image_url"].startswith("/images/proxy/"))
 
+    @patch("apps.media.image_storage.remote_artwork_point_color", return_value="#445566")
+    @patch("apps.media.serializers.get_or_refresh_structure")
+    def test_the_selected_season_comes_with_its_poster_colour(self, get_structure, point_color):
+        media = MediaItem.objects.create(media_type="tv", title="Season Series", primary_provider="tmdb", primary_provider_id="9")
+        TrackingEntry.objects.create(user=self.user, media=media)
+        get_structure.return_value = {
+            "kind": "episodes", "provider": "tmdb", "selected_group": "2", "items": [], "related": [],
+            "groups": [
+                {"id": "1", "number": 1, "title": "", "item_count": 8, "poster_url": "https://images.example.com/first.jpg"},
+                {"id": "2", "number": 2, "title": "", "item_count": 8, "poster_url": "https://images.example.com/season.jpg"},
+            ],
+        }
+
+        whole = self.client.get(f"/api/media/items/{media.id}/structure")
+        season = self.client.get(f"/api/media/items/{media.id}/structure", {"group": "2"})
+
+        # The work's default season is the selected one too, and the season pages that open it read this response.
+        for response in (whole, season):
+            self.assertEqual([group["point_color"] for group in response.json()["groups"]], [None, "#445566"])
+        point_color.assert_called_with(season.json()["groups"][1]["poster_url"])
+
 
 class HomeBackgroundApiTests(ImageApiTestCase):
     def upload(self, data, name="background.png", content_type="image/png", **headers):
