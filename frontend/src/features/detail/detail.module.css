@@ -107,10 +107,6 @@
   color: var(--text);
 }
 
-.headingButton:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
 .activityHistoryButton {
   width: auto;
   min-height: 36px;

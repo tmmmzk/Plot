@@ -138,27 +138,13 @@
 
 /* A season page's title is its series' and opens it, as a quiet link. */
 .titleButton {
-  padding: 0;
-  border: 0;
-  background: none;
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* Words have no surface to change, and nothing shows through them. */
-.titleButton:active,
-.readMoreButton:active {
-  --surface-press: var(--surface);
-  opacity: 0.78;
 }
 
 .titleButton:hover {
-  text-decoration: underline;
   text-decoration-thickness: 2px;
-  text-underline-offset: 0.12em;
 }
 
 .originalTitle {
@@ -264,22 +250,9 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  display: flex;
-  align-items: center;
   height: var(--synopsis-line);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
   font-size: var(--font-size-label);
-  font-weight: 600;
   line-height: 1;
-}
-
-/* Words without a surface answer like the title above them. */
-.readMoreButton:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.12em;
 }
 
 .scores {
@@ -653,24 +626,16 @@ button.ratingSiteSummary[aria-expanded="true"] {
 }
 
 .status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  --button-content-gap: var(--space-1);
   align-self: start;
-  gap: var(--space-1);
   min-width: 138px;
   min-height: 42px;
   margin-top: var(--space-1);
   padding: 0 var(--space-2);
-  border: 0;
   border-radius: var(--radius-pill);
   font-size: var(--font-size-body);
   font-weight: 600;
   box-shadow: none;
-}
-
-button.status:hover {
-  background: var(--surface-hover);
 }
 
 .status svg {

@@ -1,7 +1,7 @@
 import { faCheck, faChevronDown } from "@fortawesome/free-solid-svg-icons";
 import { type KeyboardEvent, useEffect, useRef } from "react";
 
-import { Popover, usePopover } from "../../components/ui";
+import { ActionButton, Popover, usePopover } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { StructureGroup } from "../../types/library";
 import { cx } from "../../lib/cx";
@@ -47,11 +47,11 @@ export function SeasonNavigation({ groups, onChange, season, workTitles }: {
   return (
     <nav aria-label="시즌 이동" className={styles.navigation} data-season-navigation-open={popover.mounted || undefined}>
       <div className={styles.anchor} {...popover.root}>
-        <button {...popover.button} aria-label={`시즌 선택: ${label}`} className={styles.trigger} disabled={!canSwitch}>
+        <ActionButton {...popover.button} aria-label={`시즌 선택: ${label}`} className={styles.trigger} disabled={!canSwitch} variant="text">
           <span>{label}</span>
           {/* Always there, so the picker keeps its width when the seasons arrive and the heading stays put. */}
           <FontAwesomeIcon className={cx(styles.chevron, !canSwitch && styles.chevronHidden)} icon={faChevronDown} />
-        </button>
+        </ActionButton>
         {popover.mounted && (
           <Popover className={styles.menu} label="시즌 선택" panel={popover.panel} panelRef={panelRef}>
             <ul className={styles.options} onKeyDown={moveFocus}>

@@ -133,12 +133,9 @@
   }
 
   .quickProgress {
-    display: grid;
+    --button-icon-size: 1em;
     width: 24px;
     height: 24px;
-    padding: 0;
-    place-items: center;
-    border: 0;
     border-radius: var(--radius-circle);
     background: transparent;
     color: var(--muted);
@@ -148,7 +145,6 @@
   }
 
   .quickProgress:hover:not(:disabled) {
-    background: var(--surface-hover);
     color: var(--text);
   }
 

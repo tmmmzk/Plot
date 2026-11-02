@@ -3,7 +3,7 @@ import { useId, useMemo, useState } from "react";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
-import { OverflowText, Select } from "../../components/ui";
+import { ActionButton, OverflowText, Select } from "../../components/ui";
 import { getTrackingNumber } from "../../lib/librarySelectors";
 import { getCategoryLabel, categoryLabels } from "../../lib/mediaDefinitions";
 import type { MediaCategory } from "../../types/media";
@@ -89,14 +89,13 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
         <>
           <RankingList items={rankedItems} />
           {sortedRanking.length > ranking.length && (
-            <button
+            <ActionButton
               aria-label={`최고 평점 작품 ${sortedRanking.length}개 보기`}
               className={statsStyles.rankingMore}
               onClick={() => setRankingDialogOpen(true)}
-              type="button"
             >
               더보기
-            </button>
+            </ActionButton>
           )}
         </>
       ) : (
