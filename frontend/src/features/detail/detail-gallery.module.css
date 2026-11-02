@@ -121,12 +121,12 @@
   background: color-mix(in srgb, var(--text) 55%, transparent);
 }
 
-.pagination button:active {
-  background: color-mix(in srgb, var(--text) 75%, transparent);
-}
-
 .pagination button[aria-pressed="true"] {
   background: var(--text);
+}
+
+.pagination button:active {
+  background: color-mix(in srgb, var(--text) 75%, transparent);
 }
 
 @media (max-width: 720px) {
