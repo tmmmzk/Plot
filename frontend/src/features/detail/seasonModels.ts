@@ -46,11 +46,14 @@ export function createLibrarySeasonModel({ item, records, events, seasonData, se
   };
 }
 
-export function createCatalogSeasonModel({ seasonData, ...input }: Parameters<typeof createCatalogDetailModel>[0] & {
+export function createCatalogSeasonModel({ detailFailed, seasonData, ...input }: Parameters<typeof createCatalogDetailModel>[0] & {
+  // The work's details failed, so the series' colour is known to be missing rather than on its way.
+  detailFailed: boolean;
   seasonData: SeasonData;
 }) {
   const base = createCatalogDetailModel(input);
-  const overview = seasonOverview(input.result.title, input.result.images.poster.url, input.detail?.images.point_color ?? null, base.enrichedResult.catalog, seasonData);
+  const seriesPointColor = input.detail?.images.point_color ?? (detailFailed ? "" : null);
+  const overview = seasonOverview(input.result.title, input.result.images.poster.url, seriesPointColor, base.enrichedResult.catalog, seasonData);
   return {
     ...base,
     displayCatalog: overview.catalog,
