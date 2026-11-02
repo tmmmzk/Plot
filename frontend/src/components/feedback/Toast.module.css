@@ -79,10 +79,6 @@
     color: var(--text);
   }
 
-  .toast button:active {
-    background: var(--surface-press);
-  }
-
   @media (max-width: 600px) {
     .viewport {
       right: 16px;

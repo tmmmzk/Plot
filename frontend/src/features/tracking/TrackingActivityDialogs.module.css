@@ -54,10 +54,6 @@
   background: var(--surface-hover);
   color: var(--danger-text);
 }
-
-.activityHistoryList li > button:active:not(:disabled) {
-  background: var(--surface-press);
-}
 .activityHistoryList li > button:disabled {
   opacity: 0.4;
 }

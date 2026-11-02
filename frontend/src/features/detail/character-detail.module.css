@@ -32,7 +32,7 @@
   background: var(--surface-hover);
 }
 
-.item:active {
+a.item:active {
   background: var(--surface-press);
 }
 
@@ -40,7 +40,7 @@ div.item {
   cursor: default;
 }
 
-div.item:is(:hover, :active) {
+div.item:hover {
   background: var(--surface);
 }
 
@@ -369,6 +369,7 @@ div.item:is(:hover, :active) {
 }
 
 .detailSpoiler.isRevealed:active {
+  --surface-press: var(--surface);
   opacity: 0.78;
 }
 
@@ -378,10 +379,6 @@ div.item:is(:hover, :active) {
 
 .detailSpoiler:not(.isRevealed):hover {
   background: var(--surface-hover);
-}
-
-.detailSpoiler:not(.isRevealed):active {
-  background: var(--surface-press);
 }
 
 .detailAliasSpoiler {
@@ -430,7 +427,7 @@ div.item:is(:hover, :active) {
   background: var(--surface-hover);
 }
 
-.appearanceList > :is(a, button):active {
+.appearanceList > a:active {
   background: var(--surface-press);
 }
 

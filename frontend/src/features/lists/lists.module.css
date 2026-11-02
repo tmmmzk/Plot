@@ -117,10 +117,6 @@ button.coverCard:hover {
   background: var(--surface-hover);
 }
 
-button.coverCard:active {
-  background: var(--surface-press);
-}
-
 button.coverCard.hasCover:hover::after {
   opacity: 0.9;
 }

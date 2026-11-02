@@ -323,10 +323,6 @@
   background: var(--surface-hover);
 }
 
-.action:active:not(:disabled) {
-  background: var(--surface-press);
-}
-
 .poster {
   display: grid;
   width: 44px;

@@ -123,6 +123,7 @@
   }
 
   .focusSelector {
+    --surface-press: var(--surface);
     position: relative;
     display: block;
     width: min(620px, 100%);

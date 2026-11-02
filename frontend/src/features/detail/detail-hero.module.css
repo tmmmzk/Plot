@@ -74,6 +74,7 @@
 }
 
 .poster {
+  --surface: var(--media-placeholder);
   position: relative;
   grid-area: poster;
   width: 100%;
@@ -81,7 +82,7 @@
   height: auto;
   overflow: hidden;
   border-radius: var(--radius);
-  background: var(--media-placeholder);
+  background: var(--surface);
 }
 
 .poster img {
@@ -150,6 +151,7 @@
 /* Words have no surface to change, and nothing shows through them. */
 .titleButton:active,
 .readMoreButton:active {
+  --surface-press: var(--surface);
   opacity: 0.78;
 }
 
@@ -193,6 +195,7 @@
 }
 
 .genreList .genreOverflow {
+  --surface-press: var(--surface);
   cursor: default;
 }
 
@@ -315,10 +318,6 @@
 button.scoreCard:hover,
 button.scoreCard[aria-expanded="true"] {
   background: var(--surface-hover);
-}
-
-button.scoreCard:active {
-  background: var(--surface-press);
 }
 
 button.scoreCard[aria-expanded="true"] {
@@ -506,10 +505,6 @@ button.ratingSiteSummary[aria-expanded="true"] {
   background: var(--surface-hover);
 }
 
-button.ratingSiteSummary:active {
-  background: var(--surface-press);
-}
-
 .ratingSiteLogo {
   flex: none;
   width: 20px;
@@ -676,10 +671,6 @@ button.ratingSiteSummary:active {
 
 button.status:hover {
   background: var(--surface-hover);
-}
-
-button.status:active {
-  background: var(--surface-press);
 }
 
 .status svg {

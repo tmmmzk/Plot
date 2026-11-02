@@ -32,6 +32,7 @@
 }
 
 .trigger:active:not(:disabled) {
+  --surface-press: var(--surface);
   opacity: 0.78;
 }
 
@@ -98,10 +99,6 @@
 
 .option:hover {
   background: var(--surface-hover);
-}
-
-.option:active {
-  background: var(--surface-press);
 }
 
 /* A season's own name, when it has one, sits under its number. */

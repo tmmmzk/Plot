@@ -72,10 +72,6 @@
   background: var(--surface-hover);
 }
 
-.toolCard:active {
-  background: var(--surface-press);
-}
-
 .toolCard:hover .toolText span {
   color: var(--text);
 }

@@ -179,10 +179,6 @@
   color: var(--danger-text);
 }
 
-.layoutRowActions button:active {
-  background: var(--surface-press);
-}
-
 /* The select keeps the height of the add button beside it. */
 .layoutAdd {
   --control-height: var(--button-height);

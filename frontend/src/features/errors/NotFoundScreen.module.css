@@ -98,9 +98,11 @@
 }
 
 .posterButton {
+  --surface: var(--media-placeholder);
+  --surface-press: var(--surface);
   padding: 0;
   border: 0;
-  background: var(--media-placeholder);
+  background: var(--surface);
   pointer-events: auto;
   transition:
     opacity var(--motion-hover) var(--ease-ui),

@@ -43,8 +43,4 @@
   .token:hover:not(:disabled) {
     background: var(--surface-hover);
   }
-
-  .token:active:not(:disabled) {
-    background: var(--surface-press);
-  }
 }

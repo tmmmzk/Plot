@@ -141,10 +141,6 @@
   background: var(--surface-hover);
 }
 
-.todayButton:active:not(:disabled) {
-  background: var(--surface-press);
-}
-
 .todayButton:disabled {
   color: var(--muted);
   opacity: 0.48;
@@ -179,17 +175,19 @@
 }
 
 .day {
+  --surface: var(--surface-subtle);
   position: relative;
   min-width: 0;
   min-height: 150px;
   overflow: hidden;
   padding: var(--space-1);
   border-radius: 15px;
-  background: var(--surface-subtle);
+  background: var(--surface);
 }
 
 .day.isOutside {
-  background: color-mix(in srgb, var(--surface-subtle) 48%, transparent);
+  --surface: color-mix(in srgb, var(--surface-subtle) 48%, transparent);
+  background: var(--surface);
   box-shadow: none;
 }
 
@@ -239,10 +237,6 @@
   background: var(--surface-hover);
 }
 
-.gridEvent:active {
-  background: var(--surface-press);
-}
-
 .gridEventCopy {
   display: grid;
   gap: var(--space-half);
@@ -285,6 +279,7 @@
 }
 
 .mobileDay:active {
+  --surface-press: var(--surface);
   opacity: 0.78;
 }
 
@@ -354,10 +349,6 @@
 
 .listEvent:hover:not(:disabled) {
   background: var(--surface-hover);
-}
-
-.listEvent:active:not(:disabled) {
-  background: var(--surface-press);
 }
 
 .listPoster {

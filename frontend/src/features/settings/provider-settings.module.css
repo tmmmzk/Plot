@@ -78,6 +78,7 @@
 }
 
 .summary:active {
+  --surface-press: var(--surface);
   opacity: 0.78;
 }
 

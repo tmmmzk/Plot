@@ -31,6 +31,7 @@
   }
 
   .brand:active {
+    --surface-press: var(--surface);
     opacity: 0.78;
   }
 
@@ -78,10 +79,6 @@
   .trigger:hover,
   .trigger[aria-expanded="true"] {
     background: var(--surface-hover);
-  }
-
-  .trigger:active {
-    background: var(--surface-press);
   }
 
   .triggerName {
@@ -149,10 +146,6 @@
     background: var(--surface-hover);
   }
 
-  .flyout > button:active {
-    background: var(--surface-press);
-  }
-
   .flyout > .logout {
     color: var(--danger-text);
   }
@@ -192,10 +185,6 @@
 
   .item:hover {
     background: var(--surface-hover);
-  }
-
-  .item:active {
-    background: var(--surface-press);
   }
 
   .categoryNav .item {
@@ -424,10 +413,6 @@
     .topBar .trigger:hover,
     .topBar .trigger[aria-expanded="true"] {
       background: transparent;
-    }
-
-    .topBar .trigger:active {
-      background: var(--surface-press);
     }
 
     .topBar .triggerName,

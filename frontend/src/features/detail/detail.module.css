@@ -111,10 +111,6 @@
   background: var(--surface-hover);
 }
 
-.headingButton:active:not(:disabled) {
-  background: var(--surface-press);
-}
-
 .activityHistoryButton {
   width: auto;
   min-height: 36px;
@@ -388,10 +384,6 @@
 
 .recordCardEditTarget:hover {
   background: var(--surface-hover);
-}
-
-.recordCardEditTarget:active {
-  background: var(--surface-press);
 }
 
 .recordCard > span {

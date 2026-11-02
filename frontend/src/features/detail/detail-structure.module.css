@@ -182,7 +182,6 @@ a.episode:hover {
   background: var(--surface-hover);
 }
 
-button.episode:active:not(:disabled),
 a.episode:active {
   background: var(--surface-press);
 }

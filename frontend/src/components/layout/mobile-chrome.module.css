@@ -23,6 +23,7 @@
     }
 
     .brand:active {
+      --surface-press: var(--surface);
       opacity: 0.78;
     }
 
@@ -81,13 +82,14 @@
     }
 
     .navigationScrim {
+      --surface: var(--overlay);
       position: fixed;
       inset: 0;
       z-index: 190;
       width: 100%;
       padding: 0;
       border: 0;
-      background: var(--overlay);
+      background: var(--surface);
       opacity: 0;
       pointer-events: none;
       transition: opacity var(--motion-surface) var(--ease-ui);
@@ -201,11 +203,6 @@
       font-weight: 600;
     }
 
-    .libraryNav button:active,
-    .utilityNav button:active {
-      background: var(--surface-press);
-    }
-
     .libraryNav button > svg,
     .utilityNav button > svg {
       width: 17px;
@@ -234,12 +231,13 @@
     }
 
     .searchScrim {
+      --surface: var(--overlay);
       position: fixed;
       inset: 0;
       z-index: 190;
       padding: 0;
       border: 0;
-      background: var(--overlay);
+      background: var(--surface);
       opacity: 0;
       pointer-events: none;
       transition: opacity var(--motion-surface) var(--ease-ui);
@@ -345,10 +343,6 @@
     .scopeRail button[aria-pressed="true"] {
       --surface: var(--panel);
       font-weight: 650;
-    }
-
-    .scopeRail button:active {
-      background: var(--surface-press);
     }
   }
 }

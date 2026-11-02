@@ -152,10 +152,6 @@
     color: var(--text);
   }
 
-  .quickProgress:active:not(:disabled) {
-    background: var(--surface-press);
-  }
-
   .quickProgress:disabled {
     opacity: 0.35;
   }
@@ -169,6 +165,7 @@
   }
 
   .card {
+    --surface-press: var(--surface);
     display: grid;
     align-content: start;
     flex: 0 0 190px;

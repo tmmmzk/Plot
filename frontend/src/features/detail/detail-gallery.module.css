@@ -26,6 +26,7 @@
 }
 
 .trigger:active {
+  --surface-press: var(--surface);
   opacity: 0.78;
 }
 
@@ -125,8 +126,8 @@
   background: var(--text);
 }
 
-.pagination button:active {
-  background: color-mix(in srgb, var(--text) 75%, transparent);
+.pagination button {
+  --surface-press: color-mix(in srgb, var(--text) 75%, transparent);
 }
 
 @media (max-width: 720px) {

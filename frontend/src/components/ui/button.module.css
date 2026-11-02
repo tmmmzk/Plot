@@ -103,6 +103,6 @@
   background: var(--surface-hover);
 }
 
-:is(.button, .iconButton):active:not(:disabled) {
+a.button:active {
   background: var(--surface-press);
 }
