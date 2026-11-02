@@ -24,6 +24,17 @@
   line-height: 1;
 }
 
+/* A heading-sized label, so it answers like the work's title rather than with a surface. */
+.trigger:hover:not(:disabled) {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.12em;
+}
+
+.trigger:active:not(:disabled) {
+  opacity: 0.78;
+}
+
 .trigger:focus:not(:focus-visible) {
   outline: none;
 }
@@ -80,9 +91,17 @@
   --focus-ring-offset: -2px;
 }
 
-.option:hover,
 .option[aria-current="page"] {
-  background: var(--control);
+  --surface: var(--control);
+  background: var(--surface);
+}
+
+.option:hover {
+  background: var(--surface-hover);
+}
+
+.option:active {
+  background: var(--surface-press);
 }
 
 /* A season's own name, when it has one, sits under its number. */

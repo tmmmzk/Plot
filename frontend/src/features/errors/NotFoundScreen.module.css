@@ -134,10 +134,6 @@
   }
 }
 
-.posterButton:active:not(:disabled) {
-  opacity: var(--poster-opacity);
-}
-
 .posterButton:active:not(:disabled) img {
   opacity: 0.78;
 }

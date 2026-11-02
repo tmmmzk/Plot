@@ -116,6 +116,10 @@
   color: var(--text);
 }
 
+.replayBanner:active > span {
+  opacity: 0.78;
+}
+
 @media (max-width: 460px) {
   .replayHint {
     display: none;
@@ -326,6 +330,7 @@
 }
 
 .rankingMore {
+  --surface: var(--control);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -334,14 +339,18 @@
   padding: 0 16px;
   border: 0;
   border-radius: 13px;
-  background: var(--control);
+  background: var(--surface);
   color: var(--text);
   font-size: 13px;
   font-weight: 650;
 }
 
 .rankingMore:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--surface-hover);
+}
+
+.rankingMore:active:not(:disabled) {
+  background: var(--surface-press);
 }
 
 .rankingDialog {

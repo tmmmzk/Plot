@@ -77,6 +77,10 @@
   color: var(--text);
 }
 
+.summary:active {
+  opacity: 0.78;
+}
+
 .summary[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
 }

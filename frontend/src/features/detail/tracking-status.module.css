@@ -1,26 +1,31 @@
 /* Colours for a record's status, on the detail screen's status button and record badges. */
 
 .in_progress {
-  background: var(--status-progress-fill);
+  --surface: var(--status-progress-fill);
+  background: var(--surface);
   color: var(--text-inverse);
 }
 
 .planned {
-  background: var(--warning-fill);
+  --surface: var(--warning-fill);
+  background: var(--surface);
   color: var(--warning-text);
 }
 
 .completed {
-  background: var(--success-fill);
+  --surface: var(--success-fill);
+  background: var(--surface);
   color: var(--success-text);
 }
 
 .paused {
-  background: var(--status-paused-fill);
+  --surface: var(--status-paused-fill);
+  background: var(--surface);
   color: var(--status-paused-text);
 }
 
 .dropped {
-  background: var(--danger-fill);
+  --surface: var(--danger-fill);
+  background: var(--surface);
   color: var(--danger-text);
 }

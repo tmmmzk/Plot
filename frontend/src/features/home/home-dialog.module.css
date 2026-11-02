@@ -175,8 +175,12 @@
 }
 
 .layoutRowActions button:hover {
-  background: var(--panel);
+  background: var(--surface-hover);
   color: var(--danger-text);
+}
+
+.layoutRowActions button:active {
+  background: var(--surface-press);
 }
 
 /* The select keeps the height of the add button beside it. */

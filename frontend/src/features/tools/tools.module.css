@@ -8,6 +8,7 @@
 /* Each tool as a long banner, like Replay's way in: its name on the left and a small wall of the sign-in posters on
    the right, fading into the banner toward the name. */
 .toolCard {
+  --surface: var(--panel);
   position: relative;
   display: flex;
   align-items: center;
@@ -16,7 +17,7 @@
   padding: 24px 28px;
   border: 0;
   border-radius: var(--radius-large);
-  background: var(--panel);
+  background: var(--surface);
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -65,6 +66,14 @@
   color: var(--muted);
   font-size: var(--font-size-body);
   transition: color var(--motion-hover) var(--ease-ui);
+}
+
+.toolCard:hover {
+  background: var(--surface-hover);
+}
+
+.toolCard:active {
+  background: var(--surface-press);
 }
 
 .toolCard:hover .toolText span {

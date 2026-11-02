@@ -95,6 +95,7 @@
 
 /* Buttons in a section heading are icon-sized; the labelled ones below size to their text. */
 .headingButton {
+  --surface: var(--control);
   display: inline-grid;
   width: 36px;
   height: 36px;
@@ -102,8 +103,16 @@
   place-items: center;
   border: 0;
   border-radius: var(--radius-control);
-  background: var(--control);
+  background: var(--surface);
   color: var(--text);
+}
+
+.headingButton:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.headingButton:active:not(:disabled) {
+  background: var(--surface-press);
 }
 
 .activityHistoryButton {
@@ -377,8 +386,12 @@
   background: transparent;
 }
 
-.recordCard:has(.recordCardEditTarget:hover) {
-  background: var(--panel);
+.recordCardEditTarget:hover {
+  background: var(--surface-hover);
+}
+
+.recordCardEditTarget:active {
+  background: var(--surface-press);
 }
 
 .recordCard > span {

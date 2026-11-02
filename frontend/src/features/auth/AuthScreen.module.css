@@ -142,6 +142,10 @@ body:has(.screen) {
   font-weight: 600;
 }
 
+.modePrompt button:active {
+  opacity: 0.78;
+}
+
 .modePrompt button:hover {
   color: var(--accent-strong);
   text-decoration: underline;

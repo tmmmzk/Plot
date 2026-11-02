@@ -47,8 +47,12 @@
 }
 
 .tabs button:hover {
-  background: rgb(var(--panel-rgb) / 0.62);
+  background: var(--surface-hover);
   color: var(--text);
+}
+
+.tabs button:active {
+  background: var(--surface-press);
 }
 
 .tabs button.active {
@@ -501,10 +505,11 @@
 }
 
 .avatarCropZoomButton {
+  --surface: var(--control);
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: var(--control);
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -807,15 +812,23 @@
   gap: 10px;
 }
 .aboutCredits a {
+  --surface: var(--control);
   display: grid;
   grid-template-rows: 40px max-content;
   align-content: start;
   gap: 4px;
   padding: var(--space-2);
   border-radius: 18px;
-  background: var(--control);
+  background: var(--surface);
   color: var(--text);
   text-decoration: none;
+  transition: background-color var(--motion-hover) var(--ease-ui);
+}
+.aboutCredits a:hover {
+  background: var(--surface-hover);
+}
+.aboutCredits a:active {
+  background: var(--surface-press);
 }
 .aboutCreditLogo {
   display: flex;
@@ -959,9 +972,22 @@
   border: 0;
   border-radius: inherit;
   background: transparent;
+  /* Over a picture, the mix darkens it as the app's poster cards do. */
+  color: #000000;
   opacity: 0;
   visibility: hidden;
-  transition: opacity var(--motion-hover) var(--ease-ui), visibility var(--motion-hover);
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    opacity var(--motion-hover) var(--ease-ui),
+    visibility var(--motion-hover);
+}
+
+.authPosterRemove:hover {
+  background: var(--surface-hover);
+}
+
+.authPosterRemove:active {
+  background: var(--surface-press);
 }
 
 .authPosterSelectedGrid.isManaging .authPosterRemove {
