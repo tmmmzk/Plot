@@ -52,11 +52,44 @@
     color: var(--danger-text);
   }
 
+  /* Kinds of button that don't change their background; see styles/interaction.css. */
+  .plainButton,
+  .textButton,
+  .imageButton,
+  .button[data-variant="text"] {
+    --surface-hover: var(--surface);
+    --surface-press: var(--surface);
+  }
+
+  .textButton,
+  .button[data-variant="text"] {
+    --press-opacity: 0.78;
+  }
+
+  .imageButton::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: #000000;
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-hover) var(--ease-ui);
+  }
+
+  @media (hover: hover) {
+    button.imageButton:hover::after {
+      opacity: var(--image-hover-opacity);
+    }
+  }
+
+  button.imageButton:active::after {
+    opacity: var(--image-press-opacity);
+  }
+
   /* Words with no surface of their own: hover underlines them and press dims them. */
   .button[data-variant="text"] {
     --surface: transparent;
-    --surface-hover: transparent;
-    --surface-press: var(--surface);
     min-height: 0;
     padding: 0;
     border-radius: 0;
@@ -68,10 +101,6 @@
   .button[data-variant="text"]:hover:not(:disabled) {
     text-decoration: underline;
     text-underline-offset: 0.12em;
-  }
-
-  .button[data-variant="text"]:active:not(:disabled) {
-    opacity: 0.78;
   }
 
   .content {
@@ -120,8 +149,8 @@
   }
 }
 
-/* Outside the layer, because a caller's own surface would otherwise outrank a shared hover. */
-:is(.button, .iconButton):hover:not(:disabled) {
+/* A link is not a button, so styles/interaction.css does not reach it. Outside the layer for the same reason. */
+a.button:hover {
   background: var(--surface-hover);
 }
 

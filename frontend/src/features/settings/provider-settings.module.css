@@ -52,6 +52,7 @@
 
 /* The provider's name, which opens its details where it has any. */
 .summary {
+  composes: textButton from "../../components/ui/button.module.css";
   display: flex;
   flex: 1 1 auto;
   align-items: center;
@@ -75,11 +76,6 @@
 
 .summary:hover .chevron {
   color: var(--text);
-}
-
-.summary:active {
-  --surface-press: var(--surface);
-  opacity: 0.78;
 }
 
 .summary[aria-expanded="true"] .chevron {

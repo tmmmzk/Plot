@@ -253,14 +253,6 @@ select {
   --surface-press: color-mix(in srgb, currentColor 10%, var(--surface));
 }
 
-/*
- * Press lives here, once, so no button can lose it to a rule of its own, and !important because no hover or
- * selected state should outrank it. A button that answers another way sets --surface-press to var(--surface).
- */
-button:active:not(:disabled) {
-  background-color: var(--surface-press) !important;
-}
-
 button:disabled,
 input:disabled,
 select:disabled {

@@ -378,10 +378,6 @@
   background: transparent;
 }
 
-.recordCardEditTarget:hover {
-  background: var(--surface-hover);
-}
-
 .recordCard > span {
   display: flex;
   align-items: center;

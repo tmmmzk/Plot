@@ -16,6 +16,7 @@
   }
 
   .chip {
+    composes: textButton from "./button.module.css";
     min-height: 36px;
     padding: 0 14px;
     border: 0;
@@ -33,13 +34,8 @@
     color: var(--text);
   }
 
-  .chip:active:not(:disabled) {
-    --surface-press: var(--surface);
-    opacity: 0.78;
-  }
-
   .chip[aria-pressed="true"] {
-    background: var(--panel);
+    --surface: var(--panel);
     color: var(--text);
   }
 

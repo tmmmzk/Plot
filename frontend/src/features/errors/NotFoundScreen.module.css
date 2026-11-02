@@ -98,8 +98,8 @@
 }
 
 .posterButton {
+  composes: plainButton from "../../components/ui/button.module.css";
   --surface: var(--media-placeholder);
-  --surface-press: var(--surface);
   padding: 0;
   border: 0;
   background: var(--surface);

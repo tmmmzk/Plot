@@ -28,7 +28,7 @@
   transition: background var(--motion-hover) var(--ease-ui);
 }
 
-.item:hover {
+a.item:hover {
   background: var(--surface-hover);
 }
 
@@ -38,10 +38,6 @@ a.item:active {
 
 div.item {
   cursor: default;
-}
-
-div.item:hover {
-  background: var(--surface);
 }
 
 .item:focus-visible {
@@ -364,21 +360,15 @@ div.item:hover {
 }
 
 .detailSpoiler.isRevealed {
+  --surface-hover: var(--surface);
+  --surface-press: var(--surface);
+  --press-opacity: 0.78;
   --surface: transparent;
   color: var(--text);
 }
 
-.detailSpoiler.isRevealed:active {
-  --surface-press: var(--surface);
-  opacity: 0.78;
-}
-
 .detailSpoiler:not(.isRevealed) {
   padding-left: var(--space-1);
-}
-
-.detailSpoiler:not(.isRevealed):hover {
-  background: var(--surface-hover);
 }
 
 .detailAliasSpoiler {
@@ -423,7 +413,7 @@ div.item:hover {
   transition: background var(--motion-hover) var(--ease-ui);
 }
 
-.appearanceList > :is(a, button):hover {
+.appearanceList > a:hover {
   background: var(--surface-hover);
 }
 

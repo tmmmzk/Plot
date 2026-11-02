@@ -47,7 +47,6 @@
 }
 
 .tabs button:hover {
-  background: var(--surface-hover);
   color: var(--text);
 }
 
@@ -775,7 +774,7 @@
   color: var(--muted);
 }
 .passkeyRow > button:hover:not(:disabled) {
-  background: var(--danger-fill);
+  --surface-hover: var(--danger-fill);
   color: var(--danger-text);
 }
 
@@ -978,10 +977,6 @@
     visibility var(--motion-hover);
 }
 
-.authPosterRemove:hover {
-  background: var(--surface-hover);
-}
-
 .authPosterSelectedGrid.isManaging .authPosterRemove {
   opacity: 1;
   visibility: visible;
@@ -1148,8 +1143,12 @@
   animation: global(contentDismiss) var(--motion-control) var(--ease-exit) both;
 }
 
+.authPosterSelectionButton {
+  composes: imageButton from "../../components/ui/button.module.css";
+}
+
 .authPosterSelectionPile button {
-  --surface-press: var(--surface);
+  --surface: var(--control);
   position: relative;
   display: block;
   width: 84px;
@@ -1157,29 +1156,9 @@
   padding: 0;
   border: 0;
   border-radius: 6px;
-  background: var(--control);
   box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
   transform: rotate(var(--poster-tilt, 0deg));
   cursor: grab;
-}
-
-.authPosterSelectionPile button::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: #000000;
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--motion-hover) var(--ease-ui);
-}
-
-.authPosterSelectionPile button:hover::after {
-  opacity: var(--image-hover-opacity);
-}
-
-.authPosterSelectionPile button:active::after {
-  opacity: var(--image-press-opacity);
 }
 
 .authPosterSelectionPile.isDragging,
@@ -1446,10 +1425,6 @@
     padding-inline: 12px;
     border-radius: 12px;
     text-align: center;
-  }
-
-  .tabs button:hover {
-    background: var(--surface);
   }
 
   .tabGroup {

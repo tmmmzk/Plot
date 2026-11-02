@@ -222,10 +222,6 @@
   text-align: left;
 }
 
-.gridEvent:hover {
-  background: var(--surface-hover);
-}
-
 .gridEventCopy {
   display: grid;
   gap: var(--space-half);
@@ -264,12 +260,8 @@
 }
 
 .mobileDay {
+  composes: textButton from "../../components/ui/button.module.css";
   display: none;
-}
-
-.mobileDay:active {
-  --surface-press: var(--surface);
-  opacity: 0.78;
 }
 
 .list {
@@ -334,10 +326,6 @@
   background: var(--surface);
   color: var(--text);
   text-align: left;
-}
-
-.listEvent:hover:not(:disabled) {
-  background: var(--surface-hover);
 }
 
 .listPoster {

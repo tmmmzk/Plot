@@ -82,10 +82,6 @@
   background: var(--surface);
 }
 
-.option:hover {
-  background: var(--surface-hover);
-}
-
 /* A season's own name, when it has one, sits under its number. */
 .optionText {
   display: flex;

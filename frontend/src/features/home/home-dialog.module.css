@@ -175,7 +175,6 @@
 }
 
 .layoutRowActions button:hover {
-  background: var(--surface-hover);
   color: var(--danger-text);
 }
 

@@ -170,7 +170,8 @@
   padding: var(--space-half) var(--space-1);
   border: 0;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--genre) 12%, var(--background));
+  --surface: color-mix(in srgb, var(--genre) 12%, var(--background));
+  background: var(--surface);
   color: var(--accent-strong);
   font-size: var(--font-size-label);
   font-weight: 600;
@@ -181,22 +182,23 @@
 }
 
 .genreList .genreOverflow {
+  --surface-hover: var(--surface);
   --surface-press: var(--surface);
   cursor: default;
 }
 
 .genreList.hasPointColor .genreBadge {
-  background: color-mix(in srgb, var(--genre-point-color) 16%, var(--background));
+  --surface: color-mix(in srgb, var(--genre-point-color) 16%, var(--background));
   color: color-mix(in srgb, var(--genre-point-color) 52%, var(--text));
 }
 
 :root[data-theme="dark"] .genreList .genreBadge {
-  background: var(--surface-subtle);
+  --surface: var(--surface-subtle);
   color: var(--muted);
 }
 
 :root[data-theme="dark"] .genreList.hasPointColor .genreBadge {
-  background: color-mix(in srgb, var(--genre-point-color) 30%, var(--surface-subtle));
+  --surface: color-mix(in srgb, var(--genre-point-color) 30%, var(--surface-subtle));
   color: color-mix(in srgb, var(--genre-point-color) 48%, var(--text));
 }
 
@@ -288,8 +290,7 @@
   white-space: nowrap;
 }
 
-button.scoreCard:hover,
-button.scoreCard[aria-expanded="true"] {
+.scoreCard[aria-expanded="true"] {
   background: var(--surface-hover);
 }
 
@@ -473,8 +474,7 @@ button.ratingSiteSummary {
   cursor: pointer;
 }
 
-button.ratingSiteSummary:hover,
-button.ratingSiteSummary[aria-expanded="true"] {
+.ratingSiteSummary[aria-expanded="true"] {
   background: var(--surface-hover);
 }
 

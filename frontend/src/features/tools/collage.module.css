@@ -255,6 +255,7 @@
 
 /* The toggle reaches over the whole heading; the action sits above it. */
 .foldToggle {
+  composes: textButton from "../../components/ui/button.module.css";
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -265,11 +266,6 @@
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-}
-
-.foldToggle:active {
-  --surface-press: var(--surface);
-  opacity: 0.78;
 }
 
 .foldToggle::after {
@@ -353,6 +349,7 @@
 }
 
 .swatch {
+  composes: textButton from "../../components/ui/button.module.css";
   --surface: var(--swatch);
   width: 100%;
   max-width: 26px;
@@ -366,11 +363,6 @@
 
 .swatch[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text);
-}
-
-.swatch:active {
-  --surface-press: var(--surface);
-  opacity: 0.78;
 }
 
 .exportDialog {
