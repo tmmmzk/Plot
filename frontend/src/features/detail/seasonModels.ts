@@ -12,7 +12,7 @@ export function createLibrarySeasonModel({ item, records, events, seasonData, se
   season: string;
 }): ReturnType<typeof createLibraryDetailModel> & { loading: SeasonLoading } {
   const number = Number(season);
-  const overview = seasonOverview(item.title, item.images.poster.url, item.catalog, seasonData);
+  const overview = seasonOverview(item.title, item.images.poster.url, item.images.point_color, item.catalog, seasonData);
   const displayItem: MediaItem = {
     ...item,
     catalog: overview.catalog,
@@ -37,6 +37,7 @@ export function createLibrarySeasonModel({ item, records, events, seasonData, se
     isGame: false,
     loading: overview.loading,
     latest: visibleRecords[0] ?? null,
+    pointColor: overview.pointColor,
     seasonOptions: [],
     // Creating another season record starts from the latest series record.
     seriesRecord: sortRecords(records.filter((record) => record.scope.season_number === null))[0] ?? null,
@@ -49,13 +50,14 @@ export function createCatalogSeasonModel({ seasonData, ...input }: Parameters<ty
   seasonData: SeasonData;
 }) {
   const base = createCatalogDetailModel(input);
-  const overview = seasonOverview(input.result.title, input.result.images.poster.url, base.enrichedResult.catalog, seasonData);
+  const overview = seasonOverview(input.result.title, input.result.images.poster.url, input.detail?.images.point_color ?? null, base.enrichedResult.catalog, seasonData);
   return {
     ...base,
     displayCatalog: overview.catalog,
     credits: overview.credits,
     displayTitle: overview.title,
     loading: overview.loading,
+    pointColor: overview.pointColor,
     posterUrl: overview.posterUrl,
     rows: getCatalogDetailRows({ ...base.enrichedResult, catalog: overview.catalog, release_year: overview.year, total: overview.total }, input.preferences)
   };

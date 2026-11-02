@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -72,14 +72,44 @@ test("카탈로그 시즌 전환 → 작품 제목은 유지하고 에피소드�
   expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
 });
 
-test("시즌 화면 장르 배지 → 시리즈 상세와 같은 작품 색", async () => {
+// The server colours the selected season, so the work's default response colours season 1 as well.
+const colouredStructure = (season: string, colours: Record<string, string>): MediaStructure => {
+  const structure = structureFor(season);
+  return { ...structure, groups: structure.groups.map((group) => group.id === season ? { ...group, point_color: colours[season] } : group) };
+};
+const badgeColour = () => screen.getByText("드라마").parentElement?.style.getPropertyValue("--genre-point-color");
+
+const renderColouredSeason = (seriesColour: string, seasonColours: Record<string, string>) => {
   vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail({
     catalog: { ...catalogDetail().catalog, overview: { description: "", genres: ["드라마"], rating: null, source_material: null } },
-    images: { backdrop: { url: "" }, point_color: "#336699" }
+    images: { backdrop: { url: "" }, point_color: seriesColour }
   }));
+  vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") => reply(season || "1", () => colouredStructure(season || "1", seasonColours)));
   renderSeason();
-  const badge = await screen.findByText("드라마");
-  expect(badge.parentElement?.style.getPropertyValue("--genre-point-color")).toBe("#336699");
+};
+
+test("시즌 화면 장르 배지 → 시즌 포스터 색, 다음 시즌 색이 올 때까지 앞 색 유지", async () => {
+  renderColouredSeason("#336699", { "1": "#445566", "2": "#778899" });
+  await screen.findByText("선택한 시즌 1 에피소드");
+  await waitFor(() => expect(badgeColour()).toBe("#445566"));
+
+  held.set("2", () => {});
+  await chooseSeason("1", "2");
+  expect(badgeColour()).toBe("#445566");
+  await act(async () => held.get("2")?.());
+  await waitFor(() => expect(badgeColour()).toBe("#778899"));
+});
+
+test("시즌 화면 장르 배지 → 다음 시즌에 색이 없으면 응답 뒤 앞 색을 버림", async () => {
+  renderColouredSeason("", { "1": "#445566", "2": "" });
+  await screen.findByText("선택한 시즌 1 에피소드");
+  await waitFor(() => expect(badgeColour()).toBe("#445566"));
+
+  held.set("2", () => {});
+  await chooseSeason("1", "2");
+  expect(badgeColour()).toBe("#445566");
+  await act(async () => held.get("2")?.());
+  await waitFor(() => expect(badgeColour()).toBe(""));
 });
 
 test("시즌 화면 제목 → 시리즈 화면으로 이동", async () => {

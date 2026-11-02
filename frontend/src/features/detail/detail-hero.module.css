@@ -181,6 +181,9 @@
   font-size: var(--font-size-label);
   font-weight: 600;
   line-height: 1;
+  transition:
+    background-color var(--motion-progress) var(--ease-ui),
+    color var(--motion-progress) var(--ease-ui);
 }
 
 .genreList .genreOverflow {

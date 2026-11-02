@@ -93,7 +93,7 @@ function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onOpenSerie
   }
   if (structure && !current.listed) return <SeasonNotFound />;
   return (
-    <CatalogDetailContent addLabel="시리즈 추가" artworkPointColor={detailQuery.data?.images.point_color} creditGroup={season}
+    <CatalogDetailContent addLabel="시리즈 추가" artworkPointColor={model.pointColor} creditGroup={season}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season}
         workTitles={[result.title, model.enrichedResult.original_title]} />}
       error={detailQuery.error?.message} loading={detailQuery.isLoading ? seasonDetailLoading(model.loading) : model.loading}

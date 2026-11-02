@@ -52,6 +52,8 @@ export type SeasonLoading = ReturnType<typeof seasonOverview>["loading"];
 export function seasonOverview(
   title: string,
   posterUrl: string,
+  // Null while the series' details are still on their way.
+  seriesPointColor: string | null,
   catalog: Catalog,
   season: SeasonData
 ) {
@@ -63,6 +65,9 @@ export function seasonOverview(
     title,
     // A season TMDB has no poster for shows the series' poster, once that is known to be so.
     posterUrl: group?.poster_url || posterUrl,
+    // The colour of the poster shown, so a season's waits for its response; null while it is on its way, and "" once
+    // there is none.
+    pointColor: !listed || (group?.poster_url && !season.settled) ? null : season.detail?.point_color || seriesPointColor,
     year: released && released.precision !== "text" ? Number(released.value.slice(0, 4)) : null,
     total: group?.item_count ?? null,
     loading: {

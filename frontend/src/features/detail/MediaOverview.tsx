@@ -71,7 +71,7 @@ export function MediaHero({
   title
 }: {
   actions?: ReactNode;
-  artworkPointColor?: string;
+  artworkPointColor?: string | null;
   backdrop: { url: string; focusX?: number; focusY?: number };
   description: string;
   genres: string[];
@@ -89,7 +89,11 @@ export function MediaHero({
 }) {
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [synopsisRef, synopsisClipped] = useClipped<HTMLParagraphElement>(description, 3);
-  const pointColor = artworkPointColor || "";
+  // A colour still on its way (null or undefined), such as a season's when moving to it, keeps the last one shown, so
+  // the badges move from one colour to the next rather than through grey. "" is a colour known to be missing.
+  const [shownPointColor, setShownPointColor] = useState(artworkPointColor ?? "");
+  if (artworkPointColor != null && artworkPointColor !== shownPointColor) setShownPointColor(artworkPointColor);
+  const pointColor = artworkPointColor ?? shownPointColor;
   const genreStyle: GenreStyle | undefined = /^#[0-9a-f]{6}$/i.test(pointColor)
     ? { "--genre-point-color": pointColor }
     : undefined;
