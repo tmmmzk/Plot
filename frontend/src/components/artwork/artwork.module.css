@@ -123,6 +123,7 @@
   }
 
   .focusSelector {
+    --surface-press: var(--surface);
     position: relative;
     display: block;
     width: min(620px, 100%);
@@ -272,10 +273,11 @@
   }
 
   .zoomButton {
+    --surface: var(--control);
     width: 36px;
     height: 36px;
     border-radius: 11px;
-    background: var(--control);
+    background: var(--surface);
     color: var(--text);
   }
 

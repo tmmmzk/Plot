@@ -33,6 +33,11 @@
     color: var(--text);
   }
 
+  .chip:active:not(:disabled) {
+    --surface-press: var(--surface);
+    opacity: 0.78;
+  }
+
   .chip[aria-pressed="true"] {
     background: var(--panel);
     color: var(--text);

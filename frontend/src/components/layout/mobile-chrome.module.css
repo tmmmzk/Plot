@@ -22,6 +22,11 @@
       text-align: left;
     }
 
+    .brand:active {
+      --surface-press: var(--surface);
+      opacity: 0.78;
+    }
+
     .chrome {
       display: contents;
     }
@@ -72,17 +77,19 @@
     }
 
     .menuButton[aria-expanded="true"] {
-      background: var(--panel);
+      --surface: var(--panel);
+      background: var(--surface);
     }
 
     .navigationScrim {
+      --surface: var(--overlay);
       position: fixed;
       inset: 0;
       z-index: 190;
       width: 100%;
       padding: 0;
       border: 0;
-      background: var(--overlay);
+      background: var(--surface);
       opacity: 0;
       pointer-events: none;
       transition: opacity var(--motion-surface) var(--ease-ui);
@@ -182,7 +189,7 @@
       padding: 0 12px;
       border: 0;
       border-radius: 14px;
-      background: transparent;
+      background: var(--surface);
       color: var(--text);
       font-size: 14px;
       font-weight: 450;
@@ -191,7 +198,7 @@
 
     .utilityNav button[aria-current="page"],
     .libraryNav button[aria-current="page"] {
-      background: var(--panel);
+      --surface: var(--panel);
       color: var(--text);
       font-weight: 600;
     }
@@ -224,12 +231,13 @@
     }
 
     .searchScrim {
+      --surface: var(--overlay);
       position: fixed;
       inset: 0;
       z-index: 190;
       padding: 0;
       border: 0;
-      background: var(--overlay);
+      background: var(--surface);
       opacity: 0;
       pointer-events: none;
       transition: opacity var(--motion-surface) var(--ease-ui);
@@ -320,19 +328,20 @@
     }
 
     .scopeRail button {
+      --surface: var(--surface-muted);
       flex: 0 0 auto;
       min-height: 36px;
       padding: 0 12px;
       border: 0;
       border-radius: 12px;
-      background: var(--surface-muted);
+      background: var(--surface);
       color: var(--text);
       font-size: 13px;
       font-weight: 500;
     }
 
     .scopeRail button[aria-pressed="true"] {
-      background: var(--panel);
+      --surface: var(--panel);
       font-weight: 650;
     }
   }

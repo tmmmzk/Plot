@@ -75,7 +75,7 @@
   }
 
   .toast button:hover {
-    background: var(--control);
+    background: var(--surface-hover);
     color: var(--text);
   }
 

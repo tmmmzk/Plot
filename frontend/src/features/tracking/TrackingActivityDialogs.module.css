@@ -51,7 +51,7 @@
   color: var(--muted);
 }
 .activityHistoryList li > button:hover:not(:disabled) {
-  background: var(--media-placeholder);
+  background: var(--surface-hover);
   color: var(--danger-text);
 }
 .activityHistoryList li > button:disabled {

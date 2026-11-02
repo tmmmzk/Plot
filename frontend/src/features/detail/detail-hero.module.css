@@ -74,6 +74,7 @@
 }
 
 .poster {
+  --surface: var(--media-placeholder);
   position: relative;
   grid-area: poster;
   width: 100%;
@@ -81,7 +82,7 @@
   height: auto;
   overflow: hidden;
   border-radius: var(--radius);
-  background: var(--media-placeholder);
+  background: var(--surface);
 }
 
 .poster img {
@@ -147,6 +148,13 @@
   cursor: pointer;
 }
 
+/* Words have no surface to change, and nothing shows through them. */
+.titleButton:active,
+.readMoreButton:active {
+  --surface-press: var(--surface);
+  opacity: 0.78;
+}
+
 .titleButton:hover {
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -187,13 +195,8 @@
 }
 
 .genreList .genreOverflow {
+  --surface-press: var(--surface);
   cursor: default;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .genreList .genreOverflow:active {
-    opacity: 1;
-  }
 }
 
 .genreList.hasPointColor .genreBadge {
@@ -273,6 +276,12 @@
   line-height: 1;
 }
 
+/* Words without a surface answer like the title above them. */
+.readMoreButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
 .scores {
   display: flex;
   flex-wrap: wrap;
@@ -293,13 +302,14 @@
 
 /* Wide enough for "10.0", so a score changing its digit count leaves the card as it was. */
 .scoreCard {
+  --surface: rgb(var(--panel-rgb) / 0.58);
   display: grid;
   gap: var(--space-half);
   min-width: 108px;
   padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius);
-  background: rgb(var(--panel-rgb) / 0.58);
+  background: var(--surface);
   color: inherit;
   text-align: left;
   white-space: nowrap;
@@ -307,7 +317,7 @@
 
 button.scoreCard:hover,
 button.scoreCard[aria-expanded="true"] {
-  background: rgb(var(--panel-rgb) / 0.82);
+  background: var(--surface-hover);
 }
 
 button.scoreCard[aria-expanded="true"] {
@@ -431,10 +441,13 @@ button.scoreCard[aria-expanded="true"] {
 }
 
 .scoreConfirm {
+  --surface: var(--text);
   border-radius: var(--radius-circle);
-  background: var(--text);
+  background: var(--surface);
   color: var(--panel);
-  transition: opacity var(--motion-control) var(--ease-ui);
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    opacity var(--motion-control) var(--ease-ui);
 }
 
 .scoreClear {
@@ -444,7 +457,6 @@ button.scoreCard[aria-expanded="true"] {
 }
 
 .scoreClear:hover:not(:disabled) {
-  background: var(--surface-subtle);
   color: var(--text);
 }
 
@@ -490,7 +502,7 @@ button.ratingSiteSummary {
 
 button.ratingSiteSummary:hover,
 button.ratingSiteSummary[aria-expanded="true"] {
-  background: var(--surface-subtle);
+  background: var(--surface-hover);
 }
 
 .ratingSiteLogo {
@@ -657,6 +669,10 @@ button.ratingSiteSummary[aria-expanded="true"] {
   box-shadow: none;
 }
 
+button.status:hover {
+  background: var(--surface-hover);
+}
+
 .status svg {
   width: var(--detail-icon-size);
   height: var(--detail-icon-size);
@@ -697,6 +713,7 @@ button.ratingSiteSummary[aria-expanded="true"] {
 
 .libraryAddToListButton,
 .metadataRefreshButton {
+  --surface: rgb(var(--panel-rgb) / 0.86);
   display: grid;
   flex: 0 0 var(--button-height-large);
   width: var(--button-height-large);
@@ -705,7 +722,7 @@ button.ratingSiteSummary[aria-expanded="true"] {
   place-items: center;
   border: 0;
   border-radius: var(--radius-circle);
-  background: rgb(var(--panel-rgb) / 0.86);
+  background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
@@ -856,10 +873,10 @@ button.ratingSiteSummary[aria-expanded="true"] {
   }
 
   .scoreCard {
+    --surface: var(--panel);
     min-width: 0;
     min-height: 64px;
     padding: 10px 12px;
-    background: var(--panel);
   }
 
   .skeletonScores .scoreCard {
@@ -909,6 +926,7 @@ button.ratingSiteSummary[aria-expanded="true"] {
 }
 
 .artworkEditButton {
+  --surface: rgb(var(--panel-rgb) / 0.86);
   display: grid;
   flex: 0 0 var(--button-height-large);
   width: var(--button-height-large);
@@ -917,7 +935,7 @@ button.ratingSiteSummary[aria-expanded="true"] {
   place-items: center;
   border: 0;
   border-radius: var(--radius-circle);
-  background: rgb(var(--panel-rgb) / 0.86);
+  background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);

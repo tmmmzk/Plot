@@ -109,7 +109,6 @@
 }
 
 .monthButton:hover {
-  background: var(--panel);
   color: var(--text);
 }
 
@@ -123,6 +122,7 @@
 }
 
 .todayButton {
+  --surface: var(--surface-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -131,10 +131,14 @@
   padding: 0 14px;
   border: 0;
   border-radius: var(--button-radius);
-  background: var(--surface-muted);
+  background: var(--surface);
   color: var(--text);
   font-size: 11px;
   font-weight: 650;
+}
+
+.todayButton:hover:not(:disabled) {
+  background: var(--surface-hover);
 }
 
 .todayButton:disabled {
@@ -171,17 +175,19 @@
 }
 
 .day {
+  --surface: var(--surface-subtle);
   position: relative;
   min-width: 0;
   min-height: 150px;
   overflow: hidden;
   padding: var(--space-1);
   border-radius: 15px;
-  background: var(--surface-subtle);
+  background: var(--surface);
 }
 
 .day.isOutside {
-  background: color-mix(in srgb, var(--surface-subtle) 48%, transparent);
+  --surface: color-mix(in srgb, var(--surface-subtle) 48%, transparent);
+  background: var(--surface);
   box-shadow: none;
 }
 
@@ -213,6 +219,7 @@
 }
 
 .gridEvent {
+  --surface: color-mix(in srgb, var(--panel) 88%, transparent);
   display: grid;
   align-items: center;
   width: 100%;
@@ -221,14 +228,13 @@
   padding: var(--space-half) var(--space-1);
   border: 0;
   border-radius: var(--button-radius-compact);
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  background: var(--surface);
   color: var(--text);
   text-align: left;
 }
 
 .gridEvent:hover {
-  background: var(--panel);
-  box-shadow: 0 5px 14px rgba(27, 27, 24, 0.06);
+  background: var(--surface-hover);
 }
 
 .gridEventCopy {
@@ -270,6 +276,11 @@
 
 .mobileDay {
   display: none;
+}
+
+.mobileDay:active {
+  --surface-press: var(--surface);
+  opacity: 0.78;
 }
 
 .list {
@@ -320,6 +331,7 @@
 }
 
 .listEvent {
+  --surface: var(--control);
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
@@ -330,13 +342,13 @@
   padding: var(--space-1) var(--button-padding-inline-compact);
   border: 0;
   border-radius: var(--button-radius-compact);
-  background: var(--control);
+  background: var(--surface);
   color: var(--text);
   text-align: left;
 }
 
 .listEvent:hover:not(:disabled) {
-  opacity: 0.86;
+  background: var(--surface-hover);
 }
 
 .listPoster {

@@ -74,6 +74,8 @@
 /* Replay's way in: a long box of Plot's colors dithered on the left behind its name, turning into the panel color the
    other cards and buttons have toward the right. */
 .replayBanner {
+  --surface: var(--panel);
+  --surface-press: var(--surface);
   --dither-base: var(--panel);
   --dither-height: 100%;
   position: relative;
@@ -87,7 +89,7 @@
   padding: 0 26px;
   border: 0;
   border-radius: var(--radius-large);
-  background: var(--panel);
+  background: var(--surface);
   color: var(--text);
   cursor: pointer;
 }
@@ -114,6 +116,10 @@
 
 .replayBanner:hover > span {
   color: var(--text);
+}
+
+.replayBanner:active > span {
+  opacity: 0.78;
 }
 
 @media (max-width: 460px) {
@@ -326,6 +332,7 @@
 }
 
 .rankingMore {
+  --surface: var(--control);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -334,14 +341,14 @@
   padding: 0 16px;
   border: 0;
   border-radius: 13px;
-  background: var(--control);
+  background: var(--surface);
   color: var(--text);
   font-size: 13px;
   font-weight: 650;
 }
 
 .rankingMore:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--surface-hover);
 }
 
 .rankingDialog {

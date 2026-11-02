@@ -46,7 +46,13 @@
     font-weight: 650;
   }
 
+  .option:hover:not(:disabled),
   .option[aria-pressed="true"] {
     color: var(--text);
+  }
+
+  .option:active:not(:disabled) {
+    --surface-press: var(--surface);
+    opacity: 0.78;
   }
 }

@@ -4,12 +4,14 @@
  * --button-height, --button-padding-inline, --button-radius and their -compact/-large forms,
  * --button-content-gap, --button-min-width, --button-font-size(-compact), --button-padding-block,
  * --button-line-height and --button-icon-size (the loading spinner).
+ * A caller that changes a button's background sets --surface instead, which hover and press start from.
  */
 
 @layer base, components;
 
 @layer components {
   .button {
+    --surface: var(--control);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -23,26 +25,30 @@
     font-weight: 600;
     line-height: var(--button-line-height, 1);
     text-align: center;
-    background: var(--control);
+    background: var(--surface);
     color: var(--text);
   }
 
   a.button {
     text-decoration: none;
+    transition: background-color var(--motion-hover) var(--ease-ui);
   }
 
   .button[data-variant="primary"] {
-    background: var(--text);
+    --surface: var(--text);
+    background: var(--surface);
     color: var(--panel);
   }
 
   .button[data-variant="raised"] {
-    background: var(--control-raised);
+    --surface: var(--control-raised);
+    background: var(--surface);
     color: var(--text);
   }
 
   .button[data-variant="danger"] {
-    background: var(--danger-fill);
+    --surface: var(--danger-fill);
+    background: var(--surface);
     color: var(--danger-text);
   }
 
@@ -76,11 +82,7 @@
     font-size: var(--button-font-size-compact, 13px);
   }
 
-  .button:hover:not(:disabled) {
-    opacity: 0.86;
-  }
-
-  /* Icon-only controls: the structure is shared, and each caller owns the size and surface. */
+  /* Icon-only controls: the structure is shared, and each caller owns the size and --surface. */
   .iconButton {
     display: inline-grid;
     padding: 0;
@@ -94,4 +96,13 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+}
+
+/* Outside the layer, because a caller's own surface would otherwise outrank a shared hover. */
+:is(.button, .iconButton):hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+a.button:active {
+  background: var(--surface-press);
 }

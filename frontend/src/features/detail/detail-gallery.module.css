@@ -25,6 +25,11 @@
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
+.trigger:active {
+  --surface-press: var(--surface);
+  opacity: 0.78;
+}
+
 .trigger:hover .triggerHint,
 .trigger:focus-visible .triggerHint {
   opacity: 1;
@@ -62,6 +67,7 @@
 }
 
 .arrow {
+  --surface: rgba(0, 0, 0, 0.58);
   position: absolute;
   top: 50%;
   display: grid;
@@ -71,13 +77,9 @@
   border: 0;
   border-radius: var(--radius-circle);
   place-items: center;
-  background: rgba(0, 0, 0, 0.58);
+  background: var(--surface);
   color: var(--text-inverse);
   transform: translateY(-50%);
-}
-
-.arrow:hover {
-  background: rgba(0, 0, 0, 0.78);
 }
 .arrow.isPrevious {
   left: 14px;
@@ -115,8 +117,17 @@
   background: #17171659;
 }
 
+/* A dot is too small for the usual mix, so it steps toward the selected dot. */
+.pagination button:hover {
+  background: color-mix(in srgb, var(--text) 55%, transparent);
+}
+
 .pagination button[aria-pressed="true"] {
   background: var(--text);
+}
+
+.pagination button {
+  --surface-press: color-mix(in srgb, var(--text) 75%, transparent);
 }
 
 @media (max-width: 720px) {

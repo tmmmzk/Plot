@@ -148,7 +148,7 @@
   }
 
   .quickProgress:hover:not(:disabled) {
-    background: var(--media-placeholder);
+    background: var(--surface-hover);
     color: var(--text);
   }
 
@@ -165,6 +165,7 @@
   }
 
   .card {
+    --surface-press: var(--surface);
     display: grid;
     align-content: start;
     flex: 0 0 190px;
@@ -191,7 +192,6 @@
     /* A grid of small cards sets --poster-artwork-radius. */
     border-radius: var(--poster-artwork-radius, 17px);
     background: var(--media-placeholder);
-    transition: box-shadow var(--motion-control) var(--ease-ui);
   }
 
   .artwork img {
@@ -209,17 +209,28 @@
     transition: none;
   }
 
-  /* No fill mode: once the fade ends, hover and a selected card set the picture's opacity again. */
+  /* No fill mode: once the fade ends, a selected card sets the picture's opacity again. */
   .artwork img.imageFade {
     animation: global(contentReveal) var(--motion-control) var(--ease-ui);
   }
 
-  .card:hover .artwork img {
-    opacity: 0.94;
+  /* A wash over the picture, so nothing behind it shows through and only its opacity animates. */
+  .artwork::before {
+    position: absolute;
+    inset: 0;
+    background: #000000;
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-hover) var(--ease-ui);
   }
 
-  .card:hover .artwork {
-    box-shadow: var(--shadow-soft);
+  .card:hover .artwork::before {
+    opacity: var(--image-hover-opacity);
+  }
+
+  .card:active:not(:disabled) .artwork::before {
+    opacity: var(--image-press-opacity);
   }
 
   /* A card that only shows a work, such as a shared list's or one being reordered, does not answer the pointer. */
@@ -227,12 +238,8 @@
     cursor: default;
   }
 
-  .static:hover .artwork {
-    box-shadow: none;
-  }
-
-  .static:hover .artwork img {
-    opacity: 1;
+  .card.static:is(:hover, :active) .artwork::before {
+    opacity: 0;
   }
 
   .card:disabled {
@@ -344,9 +351,13 @@
   }
 
   /* Hover and a disabled card (already in the list) keep the same fade, not a stronger or weaker one. */
-  .selected .artwork img,
-  .selected:hover .artwork img {
+  .selected .artwork img {
     opacity: 0.55;
+  }
+
+  .selected:disabled .artwork::before,
+  .selected:hover:not(:active) .artwork::before {
+    opacity: 0;
   }
 
   .selected:disabled {
@@ -484,10 +495,6 @@
       height: auto;
       aspect-ratio: 2 / 3;
       border-radius: var(--poster-artwork-radius, 15px);
-    }
-
-    .card:hover .artwork {
-      box-shadow: none;
     }
 
     .cardTitle {

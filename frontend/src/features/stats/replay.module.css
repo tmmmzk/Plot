@@ -131,6 +131,9 @@
 /* Works */
 
 .poster {
+  --surface: var(--media-placeholder);
+  --surface-press: var(--surface);
+  position: relative;
   display: grid;
   place-items: center;
   width: 40px;
@@ -138,29 +141,36 @@
   padding: 0;
   border: 0;
   border-radius: 8px;
-  background: var(--media-placeholder);
+  background: var(--surface);
   color: var(--muted);
   font-size: var(--font-size-micro);
   aspect-ratio: 2 / 3;
   cursor: pointer;
-  transition: box-shadow var(--motion-control) var(--ease-ui);
 }
 
 .poster img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Hover and press as the app's poster cards have them: a wash over the picture. */
+.poster::after {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
-/* Hover as the app's poster cards have it: a soft shadow and the image a touch lighter. */
-
-.poster:hover {
-  box-shadow: var(--shadow-soft);
+.poster:hover::after {
+  opacity: var(--image-hover-opacity);
 }
 
-.poster:hover img {
-  opacity: 0.94;
+.poster:active::after {
+  opacity: var(--image-press-opacity);
 }
 
 .clipped {
