@@ -111,11 +111,22 @@ test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한
   const structure: MediaStructure = { kind: "episodes", provider: "tmdb", selected_group: "1", items: [], related: [],
     groups: [{ id: "1", number: 1, title, item_count: 8, poster_url: "", description: "" }] };
   const model = createCatalogSeasonModel({
-    library: [], preferences, result: searchResult({ media_type: "tv", title }),
+    detailFailed: false, library: [], preferences, result: searchResult({ media_type: "tv", title }),
     seasonData: seasonData(structure, { data: structure, isError: false }, { isError: false }, "1")
   });
   expect(model.displayTitle).toBe(title);
   expect(model.rows.map(([label]) => label)).not.toContain("시즌 이름");
+});
+
+test("카탈로그 시즌 포스터 색 → 작품 정보를 기다리는 동안 대기, 실패하면 없음", () => {
+  const structure: MediaStructure = { kind: "episodes", provider: "tmdb", selected_group: "1", items: [], related: [],
+    groups: [{ id: "1", number: 1, title: "", item_count: 8, poster_url: "/season-1.jpg", description: "", point_color: "" }] };
+  const pointColor = (detailFailed: boolean) => createCatalogSeasonModel({
+    detailFailed, library: [], preferences, result: searchResult({ media_type: "tv" }),
+    seasonData: seasonData(structure, { data: structure, isError: false }, { isError: false }, "1")
+  }).pointColor;
+  expect(pointColor(false)).toBeNull();
+  expect(pointColor(true)).toBe("");
 });
 
 test("TV 시리즈 기록 카드 → 상태만, 시즌과 회차 없음", () => {

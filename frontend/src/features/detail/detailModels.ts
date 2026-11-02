@@ -110,6 +110,8 @@ export function createLibraryDetailModel({
     facts,
     isGame,
     latest,
+    // The colour of the poster shown; a season's is null while it is still on its way.
+    pointColor: item.images.point_color as string | null,
     seasonOptions,
     seriesRecord: latest,
     visibleEvents: events.filter((event) => sortedRelated.some((record) => record.id === event.record.id)),

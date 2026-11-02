@@ -143,7 +143,7 @@ export function LibraryDetailContent({
             )}
           </>
         }
-        artworkPointColor={item.images.point_color}
+        artworkPointColor={model.pointColor}
         backdrop={{ url: item.images.backdrop.url, focusX: item.images.backdrop.focus.x, focusY: item.images.backdrop.focus.y }}
         description={displayItem.catalog.overview?.description ?? ""}
         genres={displayItem.catalog.overview?.genres ?? []}

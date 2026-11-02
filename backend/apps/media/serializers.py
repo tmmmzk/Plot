@@ -5,6 +5,7 @@ from typing import Any
 from django.utils import timezone
 
 from apps.media.artwork_service import ARTWORK_UNSET, entry_artwork, resolved_artwork, user_artwork_map
+from apps.media.image_storage import public_structure_payload
 from apps.media.image_sources import media_image_url, public_image_payload, public_image_url, season_image_url
 from apps.media.media_summary import media_summary
 from apps.providers.genres import genre_keys
@@ -446,5 +447,4 @@ def episode_watch_payload(watch: EpisodeWatch) -> dict[str, Any]:
 
 
 def structure_payload(media: MediaItem, group: str = "") -> dict[str, Any]:
-    structure = get_or_refresh_structure(media, group)
-    return public_image_payload(structure)
+    return public_structure_payload(get_or_refresh_structure(media, group))

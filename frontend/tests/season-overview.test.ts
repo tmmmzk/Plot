@@ -32,17 +32,17 @@ const nothing: SeasonData = { settled: false, castSettled: false };
 
 describe("시즌 개요", () => {
   test("시즌 정보 → 작품 제목을 유지하고 연도/회차 수/포스터는 시즌 것", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, arrived);
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", "#123456", series, arrived);
     expect(season).toMatchObject({ title: "드라마 시리즈", year: 2026, total: 8, posterUrl: "/season-2.jpg" });
   });
 
   test("시즌 정보 → 줄거리/평점은 시즌 것, 장르는 시리즈 것", () => {
-    const { overview } = seasonOverview("드라마 시리즈", "/series.jpg", series, arrived).catalog;
+    const { overview } = seasonOverview("드라마 시리즈", "/series.jpg", "#123456", series, arrived).catalog;
     expect(overview).toEqual({ description: "시즌 줄거리", genres: ["드라마"], rating: { value: 7.5, scale: 10 }, source_material: null });
   });
 
   test("시즌 정보 → 방영 정보는 시즌 것, 언어/형식/방송 분기는 비움", () => {
-    const { screen } = seasonOverview("드라마 시리즈", "/series.jpg", series, arrived).catalog;
+    const { screen } = seasonOverview("드라마 시리즈", "/series.jpg", "#123456", series, arrived).catalog;
     expect(screen).toEqual({
       runtime: seasonTwo.runtime, original_language: null, format: null, broadcast_season: null,
       status: { code: "finished", source_text: "finished" }, episode_count: 8,
@@ -51,43 +51,61 @@ describe("시즌 개요", () => {
   });
 
   test("시즌 → 시리즈의 제작진/회사 비움", () => {
-    const { contributors } = seasonOverview("드라마 시리즈", "/series.jpg", series, arrived).catalog;
+    const { contributors } = seasonOverview("드라마 시리즈", "/series.jpg", "#123456", series, arrived).catalog;
     expect(contributors).toEqual(emptyContributors("unavailable"));
   });
 
   test("시즌 목록만 도착 → 머리 정보는 목록 것, 에피소드에서 나오는 사실만 로딩", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, listedOnly);
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", "#123456", series, listedOnly);
     expect(season).toMatchObject({ year: 2026, total: 8, posterUrl: "/season-2.jpg" });
     expect(season.catalog.overview).toMatchObject({ description: "시즌 줄거리", rating: { value: 7.5, scale: 10 } });
     expect(season.loading).toEqual({ poster: false, score: false, synopsis: false, facts: true, cast: true });
   });
 
   test("시즌 목록에 줄거리 없음 → 다른 언어 줄거리가 올 수 있으니 시즌 응답까지 로딩", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, { listed: { ...listedTwo, description: "" }, settled: false, castSettled: false });
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", "#123456", series, { listed: { ...listedTwo, description: "" }, settled: false, castSettled: false });
     expect(season.loading.synopsis).toBe(true);
   });
 
   test("시즌 정보 없음 → 시리즈 포스터/줄거리로 채우지 않고 전부 로딩", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, nothing);
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", "#123456", series, nothing);
     expect(season.loading).toEqual({ poster: true, score: true, synopsis: true, facts: true, cast: true });
     expect(season.catalog.overview).toMatchObject({ description: null, rating: null });
   });
 
   test("시즌 응답 실패 → 목록 정보로 확정하고 로딩 끝", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, { listed: listedTwo, settled: true, castSettled: true });
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", "#123456", series, { listed: listedTwo, settled: true, castSettled: true });
     expect(season.loading).toEqual({ poster: false, score: false, synopsis: false, facts: false, cast: false });
   });
 
   test("출연진 → 시즌 것만, 시즌 출연진이 없으면 시리즈 것으로 채우지 않음", () => {
     const seriesCast = { ...series, credits: { ...series.credits, performers: { ...series.credits.performers, total: 273 } } };
     const seasonCast = { ...emptyCatalog.credits, performers: { ...emptyCatalog.credits.performers, total: 48 } };
-    expect(seasonOverview("드라마 시리즈", "/series.jpg", seriesCast, { ...arrived, credits: seasonCast }).credits.performers.total).toBe(48);
-    expect(seasonOverview("드라마 시리즈", "/series.jpg", seriesCast, { ...arrived, credits: undefined }).credits.performers.total).toBe(0);
+    expect(seasonOverview("드라마 시리즈", "/series.jpg", "#123456", seriesCast, { ...arrived, credits: seasonCast }).credits.performers.total).toBe(48);
+    expect(seasonOverview("드라마 시리즈", "/series.jpg", "#123456", seriesCast, { ...arrived, credits: undefined }).credits.performers.total).toBe(0);
   });
 
   test("포스터 없는 시즌 → 목록이 도착한 뒤에만 시리즈 포스터", () => {
-    const season = seasonOverview("드라마 시리즈", "/series.jpg", series, { listed: { ...listedTwo, poster_url: "" }, settled: true, castSettled: true });
+    const season = seasonOverview("드라마 시리즈", "/series.jpg", "#123456", series, { listed: { ...listedTwo, poster_url: "" }, settled: true, castSettled: true });
     expect(season.posterUrl).toBe("/series.jpg");
+  });
+});
+
+describe("시즌 포스터 색", () => {
+  const posterless: SeasonData = { listed: { ...listedTwo, poster_url: "" }, settled: false, castSettled: false };
+
+  // null is a colour still on its way, so the last one shown stays; "" is one known to be missing.
+  test.each<[string, SeasonData, string | null, string | null]>([
+    ["시즌 응답 도착", { ...arrived, detail: { ...seasonTwo, point_color: "#445566" } }, "#123456", "#445566"],
+    ["시즌 응답 대기", listedOnly, "#123456", null],
+    ["목록 대기", nothing, "#123456", null],
+    ["시즌 포스터 없음", posterless, "#123456", "#123456"],
+    ["시즌 포스터 없음, 시리즈 색 대기", posterless, null, null],
+    ["색 계산 실패", { ...arrived, detail: { ...seasonTwo, point_color: "" } }, "#123456", "#123456"],
+    ["시즌 응답 실패", { listed: listedTwo, settled: true, castSettled: true }, "#123456", "#123456"],
+    ["시즌 색도 시리즈 색도 없음", { ...arrived, detail: { ...seasonTwo, point_color: "" } }, "", ""]
+  ])("%s → %s", (_, data, seriesColor, expected) => {
+    expect(seasonOverview("드라마 시리즈", "/series.jpg", seriesColor, series, data).pointColor).toBe(expected);
   });
 });
 
