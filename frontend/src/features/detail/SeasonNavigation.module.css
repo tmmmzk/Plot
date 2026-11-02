@@ -10,30 +10,15 @@
 }
 
 .trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  box-shadow: none;
+  --button-content-gap: var(--space-1);
   font-size: 18px;
   font-weight: 500;
   line-height: 1;
 }
 
-/* A heading-sized label, so it answers like the work's title rather than with a surface. */
+/* A heading-sized label, so its underline is as heavy as the work's title. */
 .trigger:hover:not(:disabled) {
-  text-decoration: underline;
   text-decoration-thickness: 2px;
-  text-underline-offset: 0.12em;
-}
-
-.trigger:active:not(:disabled) {
-  --surface-press: var(--surface);
-  opacity: 0.78;
 }
 
 .trigger:focus:not(:focus-visible) {

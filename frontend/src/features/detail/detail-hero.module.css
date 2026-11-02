@@ -138,27 +138,13 @@
 
 /* A season page's title is its series' and opens it, as a quiet link. */
 .titleButton {
-  padding: 0;
-  border: 0;
-  background: none;
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* Words have no surface to change, and nothing shows through them. */
-.titleButton:active,
-.readMoreButton:active {
-  --surface-press: var(--surface);
-  opacity: 0.78;
 }
 
 .titleButton:hover {
-  text-decoration: underline;
   text-decoration-thickness: 2px;
-  text-underline-offset: 0.12em;
 }
 
 .originalTitle {
@@ -264,22 +250,9 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  display: flex;
-  align-items: center;
   height: var(--synopsis-line);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
   font-size: var(--font-size-label);
-  font-weight: 600;
   line-height: 1;
-}
-
-/* Words without a surface answer like the title above them. */
-.readMoreButton:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.12em;
 }
 
 .scores {

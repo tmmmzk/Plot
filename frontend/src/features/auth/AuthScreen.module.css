@@ -134,22 +134,11 @@ body:has(.screen) {
 }
 
 .modePrompt button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
   font-size: 13px;
-  font-weight: 600;
-}
-
-.modePrompt button:active {
-  --surface-press: var(--surface);
-  opacity: 0.78;
 }
 
 .modePrompt button:hover {
   color: var(--accent-strong);
-  text-decoration: underline;
   text-underline-offset: 3px;
 }
 

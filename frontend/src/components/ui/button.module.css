@@ -52,6 +52,28 @@
     color: var(--danger-text);
   }
 
+  /* Words with no surface of their own: hover underlines them and press dims them. */
+  .button[data-variant="text"] {
+    --surface: transparent;
+    --surface-hover: transparent;
+    --surface-press: var(--surface);
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    background: var(--surface);
+    line-height: inherit;
+    text-align: inherit;
+  }
+
+  .button[data-variant="text"]:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 0.12em;
+  }
+
+  .button[data-variant="text"]:active:not(:disabled) {
+    opacity: 0.78;
+  }
+
   .content {
     display: inline-flex;
     align-items: center;
