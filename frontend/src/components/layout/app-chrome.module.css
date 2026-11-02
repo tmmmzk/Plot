@@ -426,6 +426,10 @@
       background: transparent;
     }
 
+    .topBar .trigger:active {
+      background: var(--surface-press);
+    }
+
     .topBar .triggerName,
     .topBar .chevron {
       display: none;
