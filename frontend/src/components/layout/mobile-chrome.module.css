@@ -22,6 +22,10 @@
       text-align: left;
     }
 
+    .brand:active {
+      opacity: 0.78;
+    }
+
     .chrome {
       display: contents;
     }
