@@ -881,15 +881,6 @@ button.ratingSiteSummary[aria-expanded="true"] {
     margin: 0;
     border-radius: var(--button-radius-large);
   }
-
-  .metadataRefreshButton {
-    width: var(--button-height-large);
-    height: var(--button-height-large);
-    min-height: var(--button-height-large);
-    border-radius: var(--button-radius-large);
-    border: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
-    box-shadow: none;
-  }
 }
 
 @media (max-width: 360px) {
