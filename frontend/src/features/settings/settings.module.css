@@ -1163,6 +1163,25 @@
   height: 126px;
   padding: 0;
   border: 0;
+.authPosterSelectionPile button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #000000;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.authPosterSelectionPile button:hover::after {
+  opacity: var(--image-hover-opacity);
+}
+
+.authPosterSelectionPile button:active::after {
+  opacity: var(--image-press-opacity);
+}
+
   border-radius: 6px;
   background: var(--control);
   box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
