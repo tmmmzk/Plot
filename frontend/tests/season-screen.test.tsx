@@ -72,6 +72,16 @@ test("카탈로그 시즌 전환 → 작품 제목은 유지하고 에피소드�
   expect(screen.queryByText("선택한 시즌 1 에피소드")).not.toBeInTheDocument();
 });
 
+test("시즌 화면 장르 배지 → 시리즈 상세와 같은 작품 색", async () => {
+  vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail({
+    catalog: { ...catalogDetail().catalog, overview: { description: "", genres: ["드라마"], rating: null, source_material: null } },
+    images: { backdrop: { url: "" }, point_color: "#336699" }
+  }));
+  renderSeason();
+  const badge = await screen.findByText("드라마");
+  expect(badge.parentElement?.style.getPropertyValue("--genre-point-color")).toBe("#336699");
+});
+
 test("시즌 화면 제목 → 시리즈 화면으로 이동", async () => {
   const onOpenSeries = vi.fn();
   renderSeason("1", onOpenSeries);

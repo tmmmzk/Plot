@@ -44,7 +44,8 @@ export function CatalogDetailContent({
   result
 }: {
   addLabel?: string;
-  artworkPointColor?: string;
+  // What the server found; undefined until the details arrive.
+  artworkPointColor: string | undefined;
   headingContent?: ReactNode;
   // A season page opens its series from the title.
   onOpenSeries?: () => void;

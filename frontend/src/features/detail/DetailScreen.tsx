@@ -28,7 +28,6 @@ export function DetailScreen({ onOpenCatalog, onRemoved, onOpenSeason, preferenc
   return (
     <LibraryDetailContent
       activityOpen={activityOpen} onActivityOpenChange={setActivityOpen}
-      artworkPointColor={item.images.point_color}
       createDisabled={item.media_type === "tv" && !model.seasonOptions.length}
       data={data} item={item} model={model} preferences={preferences}
       loading={libraryDetailLoading(item, { details: itemQuery.isPlaceholderData, records: trackingsQuery.isLoading })}
