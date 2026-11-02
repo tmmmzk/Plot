@@ -74,6 +74,7 @@
 }
 
 .coverCard {
+  --surface: #394b50;
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -86,7 +87,7 @@
   padding: 24px;
   border: 0;
   border-radius: var(--radius);
-  background: #394b50;
+  background: var(--surface);
   color: #fff;
   text-align: left;
   animation: global(contentReveal) var(--motion-surface) var(--ease-ui) both;
@@ -109,6 +110,15 @@
   content: "";
   background: linear-gradient(180deg, rgb(26 48 54 / 0.18), rgb(15 29 34 / 0.82));
   transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+/* The card's own fill keeps its opacity at 1, so the card answers with its surface. */
+button.coverCard:hover {
+  background: var(--surface-hover);
+}
+
+button.coverCard:active {
+  background: var(--surface-press);
 }
 
 button.coverCard.hasCover:hover::after {
