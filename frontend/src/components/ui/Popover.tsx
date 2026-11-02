@@ -73,9 +73,13 @@ export function usePopover(onClose?: () => void) {
   }, [close, open]);
 
   const toggle = () => {
-    if (open) close(false);
-    else if (mounted) setOpen(true);
-    else setMounted(true);
+    if (open) {
+      close(false);
+      return;
+    }
+    // The closing motion can end just before this press with neither drawn yet, so `mounted` here can be out of date.
+    setMounted(true);
+    if (mounted) setOpen(true);
   };
 
   return {

@@ -38,7 +38,8 @@ export function ProviderScoreCard({ item, score }: { item: ProviderScoreWork; sc
   const popover = usePopover();
   const value = <>
     <em>{source} 평점</em>
-    <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{score === null ? "-" : score.toFixed(1)}</strong><small>/ 10</small></span>
+    {/* "/ 10" stays in the number's line, on its baseline, as it does in the card for the user's own score. */}
+    <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{score === null ? "-" : score.toFixed(1)}<small>{" / 10"}</small></strong></span>
   </>;
 
   if (!item.source.rating_sources.length) return <span className={heroStyles.scoreCard}>{value}</span>;

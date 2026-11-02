@@ -144,7 +144,7 @@ describe("제공처 평점 카드", () => {
   test("평균 없음 → 카드와 줄은 \"-\"로, 펼쳐서 분포와 순위 보기", async () => {
     vi.mocked(getRating).mockResolvedValue(rated({ score: null, mean: null }));
     renderCard(anime, null);
-    expect(screen.getByRole("button", { name: /AniList 평점/ })).toHaveTextContent("AniList 평점-/ 10");
+    expect(screen.getByRole("button", { name: /AniList 평점/ })).toHaveTextContent("AniList 평점- / 10");
     await openCard();
     expect(await openSite(/AniList/)).toHaveTextContent("AniList-/ 10100명");
     expect(screen.getByText("역대 TV 시리즈 인기 12위")).toBeInTheDocument();

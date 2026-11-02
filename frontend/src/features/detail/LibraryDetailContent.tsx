@@ -33,7 +33,6 @@ export function LibraryDetailContent({
   activityOpen,
   onActivityOpenChange,
   artworkEditable = true,
-  artworkPointColor,
   headingContent,
   children,
   onOpenSeries,
@@ -52,7 +51,6 @@ export function LibraryDetailContent({
   activityOpen: boolean;
   onActivityOpenChange: (open: boolean) => void;
   artworkEditable?: boolean;
-  artworkPointColor?: string;
   headingContent?: ReactNode;
   // A season page opens its series from the title.
   onOpenSeries?: () => void;
@@ -145,7 +143,7 @@ export function LibraryDetailContent({
             )}
           </>
         }
-        artworkPointColor={artworkPointColor}
+        artworkPointColor={item.images.point_color}
         backdrop={{ url: item.images.backdrop.url, focusX: item.images.backdrop.focus.x, focusY: item.images.backdrop.focus.y }}
         description={displayItem.catalog.overview?.description ?? ""}
         genres={displayItem.catalog.overview?.genres ?? []}
