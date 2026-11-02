@@ -62,6 +62,7 @@
   }
 
   .controls button {
+    --surface: var(--control);
     display: inline-grid;
     flex: 0 0 var(--rail-control-size);
     width: var(--rail-control-size);
@@ -70,7 +71,7 @@
     place-items: center;
     border: 0;
     border-radius: var(--radius-pill);
-    background: var(--control);
+    background: var(--surface);
     color: var(--text);
   }
 

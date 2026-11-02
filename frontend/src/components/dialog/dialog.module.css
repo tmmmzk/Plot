@@ -82,21 +82,23 @@
   }
 
   .close {
+    --surface: var(--control);
     flex: 0 0 38px;
     width: 38px;
     height: 38px;
     margin-left: auto;
     border-radius: 13px;
-    background: var(--control);
+    background: var(--surface);
     color: var(--text);
   }
 
   .back {
+    --surface: var(--control);
     flex: 0 0 38px;
     width: 38px;
     height: 38px;
     border-radius: 13px;
-    background: var(--control);
+    background: var(--surface);
     color: var(--text);
   }
 
@@ -226,10 +228,10 @@
   }
 
   .media .close {
+    --surface: rgba(0, 0, 0, 0.58);
     position: absolute;
     top: 12px;
     right: 12px;
-    background: rgba(0, 0, 0, 0.58);
     color: var(--text-inverse);
     pointer-events: auto;
   }

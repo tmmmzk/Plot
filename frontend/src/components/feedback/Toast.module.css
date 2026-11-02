@@ -75,8 +75,12 @@
   }
 
   .toast button:hover {
-    background: var(--control);
+    background: var(--surface-hover);
     color: var(--text);
+  }
+
+  .toast button:active {
+    background: var(--surface-press);
   }
 
   @media (max-width: 600px) {

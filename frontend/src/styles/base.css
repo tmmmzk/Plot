@@ -77,6 +77,9 @@
   --motion-surface: 340ms;
   --motion-progress: 480ms;
   --skeleton-delay: 200ms;
+  /* The black wash over a picture, the same in both themes. */
+  --image-hover-opacity: 0.06;
+  --image-press-opacity: 0.12;
   --button-height: 44px;
   --button-height-compact: 40px;
   --button-height-large: 48px;
@@ -234,8 +237,20 @@ button {
     box-shadow var(--motion-control) var(--ease-ui);
 }
 
-button:active:not(:disabled) {
-  opacity: 0.78;
+/*
+ * A control names its resting background in --surface, and hover and press mix its own text colour into
+ * that, so every surface answers the same way and stays opaque. On a transparent control the mix is the
+ * colour alone, which lies over whatever is behind it. These are declared here because var() resolves on
+ * the element that declares it.
+ */
+button,
+a,
+summary,
+label,
+select {
+  --surface: transparent;
+  --surface-hover: color-mix(in srgb, currentColor 6%, var(--surface));
+  --surface-press: color-mix(in srgb, currentColor 10%, var(--surface));
 }
 
 button:disabled,

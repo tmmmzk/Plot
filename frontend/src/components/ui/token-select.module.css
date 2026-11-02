@@ -17,6 +17,7 @@
   }
 
   .token {
+    --surface: var(--control-background, var(--control));
     display: inline-flex;
     min-width: 0;
     max-width: 100%;
@@ -26,7 +27,7 @@
     padding: 0 var(--button-padding-inline-compact);
     border: 0;
     border-radius: var(--button-radius-compact);
-    background: var(--control-background, var(--control));
+    background: var(--surface);
     color: var(--text);
     cursor: pointer;
     font-size: 11px;
@@ -40,6 +41,10 @@
   }
 
   .token:hover:not(:disabled) {
-    background: var(--control-focus);
+    background: var(--surface-hover);
+  }
+
+  .token:active:not(:disabled) {
+    background: var(--surface-press);
   }
 }

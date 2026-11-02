@@ -43,11 +43,33 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .poster::after {
+    position: absolute;
+    inset: 0;
+    background: #000000;
+    content: "";
+    opacity: 0;
+    pointer-events: none;
     transition: opacity var(--motion-hover) var(--ease-ui);
   }
 
-  .poster:hover img {
-    opacity: 0.88;
+  .poster:hover::after {
+    opacity: var(--image-hover-opacity);
+  }
+
+  .poster:active::after {
+    opacity: var(--image-press-opacity);
+  }
+
+  .resultTitle:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .resultTitle:active {
+    opacity: 0.78;
   }
 
   .resultTitle {
