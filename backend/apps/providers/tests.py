@@ -1496,6 +1496,31 @@ class StructureTests(AdapterTestCase):
         structure = fetch_tmdb_structure(provider, "7", "tv")
         self.assertEqual(structure["groups"][0]["description"], "")
 
+    @patch("apps.providers.structure.fetch_provider_detail")
+    @patch("apps.providers.structure.client")
+    def test_tmdb_untranslated_episodes_take_the_fallback_language(self, client, fetch_detail):
+        provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
+        fetch_detail.return_value = {"seasons": [{"season_number": 1, "name": "시즌 1", "episode_count": 3, "overview": "시즌 줄거리"}]}
+        episode = lambda number, name, overview: {"id": 200 + number, "episode_number": number, "season_number": 1, "name": name, "overview": overview}
+        client.return_value = StubClient(
+            {"overview": "시즌 줄거리", "episodes": [
+                episode(1, "에피소드 1", ""), episode(2, "두 번째 과제", "번역된 줄거리"), episode(3, "에피소드 3", ""),
+            ]},
+            {"overview": "Season synopsis", "episodes": [
+                episode(1, "The Melon Task", "Five comedians face a melon."), episode(2, "The Second Task", "Translated."),
+                episode(3, "Episode 3", ""),
+            ]},
+            {"results": []},
+        )
+        structure = fetch_tmdb_structure(provider, "7", "tv")
+        # TMDB's placeholder title and missing synopsis take the English ones, from one more request for the season.
+        self.assertEqual(
+            [(item["title"], item["description"]) for item in structure["items"]],
+            [("The Melon Task", "Five comedians face a melon."), ("두 번째 과제", "번역된 줄거리"), ("에피소드 3", "")],
+        )
+        self.assertEqual([call[2]["params"].get("language") for call in client.return_value.calls[:2]], ["ko-KR", "en-US"])
+        self.assertEqual(structure["groups"][0]["description"], "시즌 줄거리")
+
     @patch("apps.providers.structure.fetch_provider_detail", return_value={})
     @patch("apps.providers.structure.client")
     def test_tmdb_season_cast_is_kept_until_its_work_is_refreshed(self, client, _detail):

@@ -23,6 +23,11 @@ from .credits import provider_credits
 from .models import ProviderConfig
 from .relation_types import ANILIST_RELATIONS, RelationCode
 
+# What TMDB names an episode it has no title for in a language, which a title in the fallback language replaces.
+TMDB_PLACEHOLDER_EPISODE_TITLES = {
+    "ko-KR": re.compile(r"에피소드 \d+"), "ja-JP": re.compile(r"第\d+話"), "en-US": re.compile(r"Episode \d+"),
+}
+
 IGDB_RELATION_FIELDS: dict[str, RelationCode] = {
     "dlcs": "DLC", "expansions": "EXPANSION", "standalone_expansions": "STANDALONE_EXPANSION",
     "remakes": "REMAKE", "remasters": "REMASTER", "ports": "PORT", "bundles": "BUNDLE",
@@ -65,8 +70,8 @@ def fetch_provider_structure(
         # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles;
         # v11: related works are work summaries; v12: a season's runtime only when its episodes agree;
         # v13: TV episodes carry their rating; v14: a season without a synopsis no longer takes the series';
-        # v15: related works say how they would be filed.
-        "v15",
+        # v15: related works say how they would be filed; v16: untranslated episodes take the fallback language's.
+        "v16",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_language(provider.provider_key),
@@ -212,9 +217,15 @@ def fetch_tmdb_structure(
             season_detail = response.json()
             selected_group = next((item for item in groups if item["id"] == selected), None)
             # A season TMDB has no synopsis for in this language takes its synopsis in the fallback language,
-            # never the series' own, which would read as this season's.
+            # never the series' own, which would read as this season's. Its episodes without a synopsis or with
+            # TMDB's placeholder title take theirs from the same response.
             localized_overview = str(season_detail.get("overview") or (selected_group or {}).get("description") or "")
-            if TMDB_FALLBACK_LOCALE != locale and not localized_overview:
+            episodes = [episode for episode in season_detail.get("episodes", []) if isinstance(episode, dict)]
+            untranslated = [
+                episode for episode in episodes
+                if not episode.get("overview") or _tmdb_placeholder_episode_title(episode.get("name"), locale)
+            ]
+            if TMDB_FALLBACK_LOCALE != locale and (not localized_overview or untranslated):
                 fallback_response = http.get(
                     f"https://api.themoviedb.org/3/tv/{provider_id}/season/{selected}",
                     params={**auth_params, "language": TMDB_FALLBACK_LOCALE},
@@ -222,11 +233,20 @@ def fetch_tmdb_structure(
                 )
                 fallback_response.raise_for_status()
                 fallback = fallback_response.json()
-                localized_overview = str(fallback.get("overview") or "")
+                localized_overview = localized_overview or str(fallback.get("overview") or "")
+                fallback_episodes = {
+                    episode.get("id"): episode for episode in fallback.get("episodes", []) if isinstance(episode, dict)
+                }
+                for episode in untranslated:
+                    other = fallback_episodes.get(episode.get("id"), {})
+                    episode["overview"] = episode.get("overview") or other.get("overview") or ""
+                    if (
+                        _tmdb_placeholder_episode_title(episode.get("name"), locale)
+                        and not _tmdb_placeholder_episode_title(other.get("name"), TMDB_FALLBACK_LOCALE)
+                    ):
+                        episode["name"] = other["name"]
             season_detail["overview"] = localized_overview
-        for episode in season_detail.get("episodes", []):
-            if not isinstance(episode, dict):
-                continue
+        for episode in episodes:
             episode_number = _int_or_none(episode.get("episode_number"))
             items.append(
                 {
@@ -635,6 +655,11 @@ def _text_value(value: Any) -> str:
     if isinstance(value, dict):
         return str(value.get("value") or "")
     return ""
+
+
+def _tmdb_placeholder_episode_title(name: Any, locale: str) -> bool:
+    pattern = TMDB_PLACEHOLDER_EPISODE_TITLES.get(locale)
+    return not name or bool(pattern and pattern.fullmatch(str(name)))
 
 
 def _int_or_none(value: Any) -> int | None:
