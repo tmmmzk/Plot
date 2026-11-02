@@ -1,7 +1,7 @@
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { DetailSection, IconButton, Notice, OverflowText } from "../../components/ui";
+import { ActionButton, DetailSection, IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { formatHourValue, formatRecordDates } from "../../lib/format";
 import { getRecordProgressText, getRecordSectionLabel } from "../../lib/librarySelectors";
@@ -54,9 +54,9 @@ export function LibraryRecordsSection({
       <DragScrollRail
         actions={
           <div className={detailStyles.headingActions}>
-            <button className={cx(detailStyles.headingButton, detailStyles.activityHistoryButton)} onClick={onOpenActivity} type="button">
+            <ActionButton className={cx(detailStyles.headingButton, detailStyles.activityHistoryButton)} onClick={onOpenActivity}>
               활동 히스토리
-            </button>
+            </ActionButton>
             {!isGame && (
               <IconButton className={detailStyles.headingButton} disabled={createDisabled || loading} label="기록 추가" onClick={onCreate}>
                 <FontAwesomeIcon icon={faPlus} />

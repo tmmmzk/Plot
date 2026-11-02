@@ -123,22 +123,11 @@
 
 .todayButton {
   --surface: var(--surface-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--button-radius);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 11px;
+  --button-content-gap: 6px;
+  --button-font-size: 11px;
+  --button-height: 44px;
+  --button-padding-inline: 14px;
   font-weight: 650;
-}
-
-.todayButton:hover:not(:disabled) {
-  background: var(--surface-hover);
 }
 
 .todayButton:disabled {

@@ -332,23 +332,12 @@
 }
 
 .rankingMore {
-  --surface: var(--control);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  --button-font-size: 13px;
+  --button-height: 42px;
+  --button-padding-inline: 16px;
+  --button-radius: 13px;
   width: 100%;
-  min-height: 42px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 13px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
   font-weight: 650;
-}
-
-.rankingMore:hover:not(:disabled) {
-  background: var(--surface-hover);
 }
 
 .rankingDialog {

@@ -653,24 +653,16 @@ button.ratingSiteSummary[aria-expanded="true"] {
 }
 
 .status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  --button-content-gap: var(--space-1);
   align-self: start;
-  gap: var(--space-1);
   min-width: 138px;
   min-height: 42px;
   margin-top: var(--space-1);
   padding: 0 var(--space-2);
-  border: 0;
   border-radius: var(--radius-pill);
   font-size: var(--font-size-body);
   font-weight: 600;
   box-shadow: none;
-}
-
-button.status:hover {
-  background: var(--surface-hover);
 }
 
 .status svg {

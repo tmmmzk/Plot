@@ -275,14 +275,13 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
                 <FontAwesomeIcon icon={faChevronRight} />
               </IconButton>
             </div>
-            <button
+            <ActionButton
               className={styles.todayButton}
               disabled={currentMonthKey === todayMonthKey}
               onClick={() => changeMonth(selectedMonth(todayMonthKey))}
-              type="button"
             >
               <FontAwesomeIcon icon={faCalendarDay} /><span>오늘</span>
-            </button>
+            </ActionButton>
           </div>
           <div className={styles.viewControls}>
             <SegmentedControl
