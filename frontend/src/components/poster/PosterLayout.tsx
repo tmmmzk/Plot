@@ -1,7 +1,7 @@
 import { type ComponentProps, type ComponentPropsWithoutRef } from "react";
 import { cx } from "../../lib/cx";
 import { OverflowText } from "../ui";
-import { PosterCardTitle } from "./PosterCards";
+import { PosterCardTitle, PosterImage } from "./PosterCards";
 import posterStyles from "./poster.module.css";
 
 export function PosterShelfFrame({ className, ...props }: ComponentProps<"section">) {
@@ -26,7 +26,7 @@ export function PosterSeasonBadge({ className, ...props }: ComponentPropsWithout
 }
 export function PosterPresentation({ className, placeholder, posterUrl, title }: { className?: string; placeholder: string; posterUrl: string; title: string }) {
   return <div className={cx(posterStyles.card, posterStyles.static, className)}>
-    <span className={posterStyles.artwork}>{posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}</span>
+    <span className={posterStyles.artwork}>{posterUrl ? <PosterImage key={posterUrl} url={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}</span>
     <PosterCardTitle title={title} />
   </div>;
 }

@@ -203,6 +203,17 @@
     transition: opacity var(--motion-hover) var(--ease-ui);
   }
 
+  /* A picture stays hidden until it has loaded, so it does not show for a frame before its fade starts. */
+  .card .artwork img.imageWaiting {
+    opacity: 0;
+    transition: none;
+  }
+
+  /* No fill mode: once the fade ends, hover and a selected card set the picture's opacity again. */
+  .artwork img.imageFade {
+    animation: global(contentReveal) var(--motion-control) var(--ease-ui);
+  }
+
   .card:hover .artwork img {
     opacity: 0.94;
   }

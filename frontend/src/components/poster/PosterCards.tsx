@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faCheck, faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
@@ -25,6 +25,26 @@ import { LoadingSpinner, Notice, OverflowText, Tooltip } from "../ui";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { cx } from "../../lib/cx";
 import posterStyles from "./poster.module.css";
+
+// A picture fades in once it has loaded instead of popping over the placeholder. One the browser already holds,
+// such as on going back, simply appears.
+export function PosterImage({ url }: { url: string }) {
+  // It starts shown and hides before the first paint only when not loaded yet, so a held picture never changes.
+  const [stage, setStage] = useState<"shown" | "waiting" | "fading">("shown");
+  const imageRef = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const image = imageRef.current;
+    if (image && !(image.complete && image.naturalWidth)) setStage("waiting");
+  }, []);
+  return <img
+    alt=""
+    className={stage === "waiting" ? posterStyles.imageWaiting : stage === "fading" ? posterStyles.imageFade : undefined}
+    loading="lazy"
+    onLoad={() => setStage((current) => current === "waiting" ? "fading" : current)}
+    ref={imageRef}
+    src={url}
+  />;
+}
 
 export function PosterShelf({
   className,
@@ -141,7 +161,7 @@ export function PosterButton({
 }) {
   const content = <>
     <span className={posterStyles.artwork}>
-      {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
+      {posterUrl ? <PosterImage key={posterUrl} url={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
       {selected && <span className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
       {children}
     </span>
