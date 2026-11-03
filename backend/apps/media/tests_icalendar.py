@@ -200,6 +200,8 @@ class ICalendarTests(TestCase):
         self.assertFalse(ReleaseEvent.objects.filter(pk=old.pk).exists())
         game_events = [item for item in self.parsed()[1] if "게임" in str(item["SUMMARY"])]
         self.assertEqual(len(game_events), 1)
+        self.assertEqual(str(game_events[0]["SUMMARY"]), "게임 · 출시 · PC, Switch")
+        self.assertEqual(str(game_events[0]["DESCRIPTION"]), "제공자: igdb")
         self.assertNotEqual(str(game_events[0]["UID"]), old_uid)
 
     def test_request_origin_is_used(self):
