@@ -93,6 +93,24 @@ class EpisodeRowTests(TestCase):
             (episode_four.id, "tv-episode:a", 4),
         ])
 
+    def test_episodes_that_trade_ids_in_one_refresh_both_keep_their_rows(self):
+        airs_at = datetime(2026, 9, 10, 12, tzinfo=UTC)
+        persist_release_definitions(self.media, "tmdb", [
+            self.episode("tv-episode:a", airs_at, episode_number=3),
+            self.episode("tv-episode:b", airs_at, episode_number=4),
+        ], self.refreshed_at)
+        rows = dict(ReleaseEvent.objects.values_list("episode_number", "id"))
+
+        persist_release_definitions(self.media, "tmdb", [
+            self.episode("tv-episode:b", airs_at, episode_number=3),
+            self.episode("tv-episode:a", airs_at, episode_number=4),
+        ], self.refreshed_at)
+
+        self.assertEqual(sorted(ReleaseEvent.objects.values_list("id", "source_event_id", "episode_number")), sorted([
+            (rows[3], "tv-episode:b", 3),
+            (rows[4], "tv-episode:a", 4),
+        ]))
+
     def test_a_second_row_for_the_same_episode_is_refused(self):
         for season_number in (2, None):
             with self.subTest(season_number=season_number):
