@@ -61,11 +61,6 @@
     --surface-press: var(--surface);
   }
 
-  .textButton,
-  .button[data-variant="text"] {
-    --press-opacity: 0.78;
-  }
-
   .imageButton::after {
     position: absolute;
     inset: 0;
@@ -156,4 +151,9 @@ a.button:hover {
 
 a.button:active {
   background: var(--surface-press);
+}
+
+/* Press dims words only, so other buttons keep their own opacity. Outside the layer so a screen's opacity can't outrank it. */
+:is(.textButton, .button[data-variant="text"]):active:not(:disabled) {
+  opacity: 0.78;
 }

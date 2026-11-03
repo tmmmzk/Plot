@@ -362,9 +362,12 @@ div.item {
 .detailSpoiler.isRevealed {
   --surface-hover: var(--surface);
   --surface-press: var(--surface);
-  --press-opacity: 0.78;
   --surface: transparent;
   color: var(--text);
+}
+
+.detailSpoiler.isRevealed:active:not(:disabled) {
+  opacity: 0.78;
 }
 
 .detailSpoiler:not(.isRevealed) {

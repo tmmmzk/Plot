@@ -16,5 +16,4 @@ button {
 
 button:active:not(:disabled) {
   background-color: var(--surface-press);
-  opacity: var(--press-opacity, 1);
 }
