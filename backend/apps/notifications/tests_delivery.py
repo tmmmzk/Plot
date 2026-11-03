@@ -235,22 +235,6 @@ class DeliveryTests(NotificationTestCase):
         )
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
-    def test_a_stale_row_of_the_same_episode_is_not_sent_again(self, send):
-        channel = self.create_discord_channel(lead_minutes=30)
-        newer = ReleaseEvent.objects.create(
-            media=self.media,
-            source="anilist",
-            source_event_id="notification-event-1-rescheduled",
-            episode_number=4,
-            airs_at=self.event.airs_at + timedelta(minutes=10),
-        )
-
-        result = dispatch_due_release_notifications(now=self.now + timedelta(minutes=10))
-
-        self.assertEqual(result.sent_count, 1)
-        self.assertEqual(ReleaseNotificationDelivery.objects.get(channel=channel).release_event, newer)
-
-    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_late_notification_is_sent_until_the_release_but_not_after(self, send):
         self.create_discord_channel(lead_minutes=60)
         aired = ReleaseEvent.objects.create(

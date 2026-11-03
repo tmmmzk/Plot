@@ -42,6 +42,8 @@ def persist_release_definitions(
         valid_source_ids.append(source_event_id)
         values = {key: value for key, value in definition.items() if key != "source_event_id"}
         event = existing.get(source_event_id)
+        if values.get("kind", ReleaseEvent.Kind.EPISODE) == ReleaseEvent.Kind.EPISODE:
+            event = _episode_row(media, source, values, event)
         if event is None:
             event, _ = ReleaseEvent.objects.select_for_update().get_or_create(
                 source=source,
@@ -49,16 +51,42 @@ def persist_release_definitions(
                 defaults={"media": media, **values},
             )
             existing[source_event_id] = event
-        if event.media_id != media.id or any(getattr(event, key) != value for key, value in values.items()):
+        if (
+            event.source_event_id != source_event_id
+            or event.media_id != media.id
+            or any(getattr(event, key) != value for key, value in values.items())
+        ):
             for key, value in values.items():
                 setattr(event, key, value)
+            event.source_event_id = source_event_id
             event.media = media
-            event.save(update_fields=[*values, "media", "updated_at"])
+            event.save(update_fields=[*values, "source_event_id", "media", "updated_at"])
+            existing[source_event_id] = event
     removed = _remove_stale_events(
         media, source, valid_source_ids, reconcile_since if reconcile_since is not None else refreshed_at,
     )
     mark_schedule_refreshed(media, source, refreshed_at)
     return len(definitions), removed
+
+def _episode_row(media: MediaItem, source: str, values: dict, by_id: ReleaseEvent | None) -> ReleaseEvent | None:
+    """The one row an episode keeps, even when the provider gives the episode a new id.
+
+    The row keeps its notification deliveries, so an episode whose id changed is not announced again. A row
+    the new id belonged to, now naming another episode, gives way to the episode's own row.
+    """
+    episode_row = ReleaseEvent.objects.select_for_update().filter(
+        media=media,
+        source=source,
+        kind=ReleaseEvent.Kind.EPISODE,
+        season_number=values.get("season_number"),
+        episode_number=values.get("episode_number"),
+    ).first()
+    if episode_row is None:
+        return by_id
+    if by_id is not None and by_id.pk != episode_row.pk:
+        by_id.delete()
+    return episode_row
+
 
 def _remove_stale_events(
     media: MediaItem,

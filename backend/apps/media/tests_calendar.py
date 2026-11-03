@@ -440,37 +440,6 @@ class ReleaseEventsApiTests(CalendarTestCase):
         self.assertEqual(payload["events"][0]["kind"], "episode")
         self.assertEqual(payload["events"][0]["episode_number"], 11)
 
-    def test_calendar_api_deduplicates_episode_rows(self):
-        old_event = ReleaseEvent.objects.create(
-            media=self.media,
-            source="anilist",
-            source_event_id="old-episode-id",
-            episode_number=1,
-            airs_at=datetime(2026, 7, 22, 12, 30, tzinfo=UTC),
-        )
-        latest_event = ReleaseEvent.objects.create(
-            media=self.media,
-            source="anilist",
-            source_event_id="latest-episode-id",
-            episode_number=1,
-            airs_at=datetime(2026, 7, 22, 13, 30, tzinfo=UTC),
-        )
-        ReleaseScheduleSync.objects.create(
-            media=self.media,
-            source="anilist",
-            refreshed_at=timezone.now(),
-        )
-        self.client.force_login(self.user)
-
-        response = self.client.get("/api/media/release-events?start=2026-07-01&end=2026-08-01")
-
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        events = [item for item in payload["events"] if item["item"]["id"] == self.media.id]
-        self.assertEqual(len(events), 1)
-        self.assertEqual(events[0]["id"], latest_event.id)
-        self.assertNotEqual(events[0]["id"], old_event.id)
-
     @patch("apps.media.releases.refresh_release_events_for_user")
     def test_refreshing_syncs_the_users_works_and_returns_a_summary(self, refresh):
         refreshed_at = timezone.now()

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
@@ -97,18 +96,16 @@ def sync_anilist_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                 ReleaseEvent.objects.filter(id__in=stale_ids).delete()
                 removed_event_count += len(stale_ids)
 
-            events_by_episode: dict[int, list[ReleaseEvent]] = defaultdict(list)
-            for existing_event in existing_events:
-                if existing_event.id not in stale_ids:
-                    events_by_episode[existing_event.episode_number].append(existing_event)
+            # An episode has one row (unique_release_episode), which takes the episode's new id if it changed.
+            events_by_episode = {
+                existing_event.episode_number: existing_event
+                for existing_event in existing_events
+                if existing_event.id not in stale_ids
+            }
 
             for episode, node in schedule_by_episode.items():
                 source_event_id = str(node["source_event_id"])
-                candidates = events_by_episode.get(episode, [])
-                event = next(
-                    (candidate for candidate in candidates if candidate.source_event_id == source_event_id),
-                    candidates[0] if candidates else None,
-                )
+                event = events_by_episode.get(episode)
                 if event is None:
                     event = ReleaseEvent.objects.create(
                         media=item,
@@ -123,10 +120,6 @@ def sync_anilist_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                         release_date=None,
                     )
                 else:
-                    duplicate_ids = [candidate.id for candidate in candidates if candidate.id != event.id]
-                    if duplicate_ids:
-                        ReleaseEvent.objects.filter(id__in=duplicate_ids).delete()
-                        removed_event_count += len(duplicate_ids)
                     new_airtime = datetime.fromtimestamp(node["airing_at"], tz=UTC)
                     if (event.source_event_id, event.label, event.precision, event.airs_at, event.release_date) != (
                         source_event_id, "", ReleaseEvent.Precision.DATETIME, new_airtime, None,

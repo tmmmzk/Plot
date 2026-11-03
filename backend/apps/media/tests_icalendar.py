@@ -64,12 +64,11 @@ class ICalendarTests(TestCase):
         self.assertEqual(self.parsed(zone="America/Los_Angeles")[1][0].decoded("dtstart"), self.event.airs_at)
 
     def test_an_episode_moved_across_the_months_edge_shows_only_on_its_new_day(self):
-        # A newer row for the same episode, as when a provider replaces its ID, moves it to March 1.
-        moved = ReleaseEvent.objects.create(
-            media=self.media, source="anilist", source_event_id="123:3:new", kind="episode",
-            season_number=1, episode_number=3, **date_only_fields(date(2028, 3, 1)),
-        )
-        self.assertGreater(moved.updated_at, self.event.updated_at)
+        # The provider replaces the episode's ID and moves it to March 1; the episode keeps its one row.
+        persist_release_definitions(self.media, "anilist", [{
+            "source_event_id": "123:3:new", "kind": "episode", "season_number": 1, "episode_number": 3,
+            "label": "", **date_only_fields(date(2028, 3, 1)),
+        }], timezone.now())
         self.assertEqual(self.parsed()[1], [])
         march = self.parsed(start=date(2028, 3, 1), end=date(2028, 4, 1))[1]
         self.assertEqual([event.decoded("dtstart") for event in march], [date(2028, 3, 1)])
