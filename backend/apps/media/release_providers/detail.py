@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from ..models import MediaItem, ReleaseEvent, ReleaseScheduleSync
 from ..release_dates import date_only_fields
-from ..release_store import schedule_refresh_cutoff
+from ..release_store import schedule_refresh_cutoff, write_release_definitions
 from ..release_types import ANILIST_SOURCE, TMDB_SOURCE, ReleaseDefinition
 from .values import date_from_iso_value, positive_int
 
@@ -94,9 +94,4 @@ def store_detail_next_episode(media: MediaItem, detail: dict[str, Any]) -> None:
     definition = next_episode_definition(media.primary_provider, media.media_type, detail)
     if definition is None or not awaits_schedule(media):
         return
-    source = media.primary_provider
-    source_event_id = definition["source_event_id"]
-    values = {key: value for key, value in definition.items() if key != "source_event_id"}
-    ReleaseEvent.objects.update_or_create(
-        source=source, source_event_id=source_event_id, defaults={"media": media, **values},
-    )
+    write_release_definitions(media, media.primary_provider, [definition])

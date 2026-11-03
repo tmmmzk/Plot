@@ -1,17 +1,16 @@
 """Build deterministic, read-only snapshots from the saved release schedule."""
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, timedelta
 from hashlib import sha256
-from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.db.models import Q
 from icalendar import Calendar, Event
 
 from .categories import effective_category
 from .models import ReleaseEvent
 from .release_dates import release_day
+from .release_events import events_for_range, release_descriptor
 from .releases import latest_schedule_entries
 
 
@@ -38,69 +37,14 @@ def _event_uid(event: ReleaseEvent) -> str:
 
 
 def _summary(event: ReleaseEvent) -> str:
-    if event.kind == ReleaseEvent.Kind.EPISODE:
-        season = f"S{event.season_number:02d}" if event.season_number is not None else ""
-        return f"{event.media.title} · {season}E{event.episode_number:02d}"
-    category = "개봉" if event.media.media_type == "movie" else "출시"
-    return f"{event.media.title} · {category}"
+    return f"{event.media.title} · {release_descriptor(event, compact=True)}"
 
 
 def _description(event: ReleaseEvent) -> str:
-    details = [event.label] if event.label else []
+    # A release's label is already its summary; an episode's is the episode's own title.
+    details = [event.label] if event.label and event.kind == ReleaseEvent.Kind.EPISODE else []
     details.append(f"제공자: {event.source}")
     return "\n".join(details)
-
-
-def _deduplicate_release_events(events: list[ReleaseEvent]) -> list[ReleaseEvent]:
-    selected: dict[tuple[Any, ...], ReleaseEvent] = {}
-    for event in events:
-        if event.kind == ReleaseEvent.Kind.EPISODE:
-            key = (
-                event.media_id,
-                event.source,
-                event.kind,
-                event.season_number,
-                event.episode_number,
-            )
-        else:
-            key = ("event", event.id)
-        previous = selected.get(key)
-        if previous is None or (event.updated_at, event.id) > (previous.updated_at, previous.id):
-            selected[key] = event
-
-    return sorted(
-        selected.values(),
-        key=lambda event: (
-            event.airs_at,
-            event.media.title,
-            event.season_number if event.season_number is not None else -1,
-            event.episode_number if event.episode_number is not None else -1,
-            event.id,
-        ),
-    )
-
-
-def events_for_range(entries, start: date, end: date, zone: ZoneInfo) -> list[ReleaseEvent]:
-    if not entries:
-        return []
-    # Candidates reach a couple of days past the range: a timed row may fall inside it in any IANA zone,
-    # and a duplicate row of an episode that moved across the range's edge must meet its newer row in
-    # deduplication before the range is applied, or the stale one would show.
-    start_padding = min(2, (start - date.min).days)
-    end_padding = min(2, (date.max - end).days)
-    first_day = start - timedelta(days=start_padding)
-    last_day = end + timedelta(days=end_padding)
-    candidates = ReleaseEvent.objects.filter(
-        Q(precision=ReleaseEvent.Precision.DATE, release_date__gte=first_day, release_date__lt=last_day)
-        | Q(
-            precision=ReleaseEvent.Precision.DATETIME,
-            airs_at__gte=datetime.combine(first_day, time.min, UTC),
-            airs_at__lt=datetime.combine(last_day, time.min, UTC),
-        ),
-        media_id__in=entries,
-    ).select_related("media").defer("media__metadata")
-    selected = _deduplicate_release_events(list(candidates))
-    return [event for event in selected if start <= (release_day(event) or event.airs_at.astimezone(zone).date()) < end]
 
 
 def calendar_bytes(user, start: date, end: date, zone_name: str, request=None) -> bytes:

@@ -29,36 +29,94 @@ def persist_release_definitions(
     reconcile_since: datetime | None = None,
 ) -> tuple[int, int]:
     """Store schedules and remove absent rows within the fetched time horizon."""
-    valid_source_ids: list[str] = []
-    existing = {
+    write_release_definitions(media, source, definitions)
+    removed = _remove_stale_events(
+        media,
+        source,
+        [definition["source_event_id"] for definition in definitions],
+        reconcile_since if reconcile_since is not None else refreshed_at,
+    )
+    mark_schedule_refreshed(media, source, refreshed_at)
+    return len(definitions), removed
+
+
+def write_release_definitions(media: MediaItem, source: str, definitions: list[ReleaseDefinition]) -> None:
+    """Write a work's schedule rows from one source, inside the caller's transaction. Every writer goes here.
+
+    An episode keeps one row (unique_release_episode) even when the provider gives it a new id, so the row keeps
+    its notification deliveries and the episode is not announced again. Every definition's row is chosen
+    before any is written, so ids that moved between episodes in one refresh resolve together.
+    """
+    # Writers of one work take turns, so two that both find an episode missing cannot each insert a row for it.
+    list(MediaItem.objects.select_for_update().filter(pk=media.pk).values_list("pk", flat=True))
+    # A provider listing one episode twice names it by the last entry.
+    definitions = list({
+        _episode_key(definition) or ("id", definition["source_event_id"]): definition for definition in definitions
+    }.values())
+    by_id = {
         event.source_event_id: event
         for event in ReleaseEvent.objects.select_for_update().filter(
-            source=source,
-            source_event_id__in=[definition["source_event_id"] for definition in definitions],
+            source=source, source_event_id__in=[definition["source_event_id"] for definition in definitions],
         )
     }
-    for definition in definitions:
+    episode_rows = {
+        (event.season_number, event.episode_number): event
+        for event in ReleaseEvent.objects.select_for_update().filter(
+            media=media, source=source, kind=ReleaseEvent.Kind.EPISODE,
+        )
+    }
+    keyed = [_episode_key(definition) for definition in definitions]
+    claimed = {episode_rows[key].pk for key in keyed if key in episode_rows}
+    targets: list[tuple[ReleaseDefinition, ReleaseEvent | None]] = []
+    for definition, key in zip(definitions, keyed):
+        event = episode_rows.get(key) if key is not None else None
+        if event is None:
+            event = by_id.get(definition["source_event_id"])
+            if event is not None and key is not None:
+                if event.pk in claimed:
+                    event = None
+                else:
+                    claimed.add(event.pk)
+        targets.append((definition, event))
+
+    # A row whose id another row takes, and which no definition keeps, names an episode the provider no
+    # longer lists under it.
+    kept = {event.pk for _definition, event in targets if event is not None}
+    ReleaseEvent.objects.filter(pk__in=[event.pk for event in by_id.values() if event.pk not in kept]).delete()
+    # Rows trading ids let go of theirs first, so no two rows hold one id at a time.
+    moving = [
+        event.pk for definition, event in targets
+        if event is not None and event.source_event_id != definition["source_event_id"]
+    ]
+    for pk in moving:
+        ReleaseEvent.objects.filter(pk=pk).update(source_event_id=f"~{pk}")
+
+    for definition, event in targets:
         source_event_id = definition["source_event_id"]
-        valid_source_ids.append(source_event_id)
         values = {key: value for key, value in definition.items() if key != "source_event_id"}
-        event = existing.get(source_event_id)
         if event is None:
             event, _ = ReleaseEvent.objects.select_for_update().get_or_create(
                 source=source,
                 source_event_id=source_event_id,
                 defaults={"media": media, **values},
             )
-            existing[source_event_id] = event
-        if event.media_id != media.id or any(getattr(event, key) != value for key, value in values.items()):
+        if (
+            event.pk in moving
+            or event.media_id != media.id
+            or any(getattr(event, key) != value for key, value in values.items())
+        ):
             for key, value in values.items():
                 setattr(event, key, value)
+            event.source_event_id = source_event_id
             event.media = media
-            event.save(update_fields=[*values, "media", "updated_at"])
-    removed = _remove_stale_events(
-        media, source, valid_source_ids, reconcile_since if reconcile_since is not None else refreshed_at,
-    )
-    mark_schedule_refreshed(media, source, refreshed_at)
-    return len(definitions), removed
+            event.save(update_fields=[*values, "source_event_id", "media", "updated_at"])
+
+
+def _episode_key(definition: ReleaseDefinition) -> tuple[int | None, int | None] | None:
+    if definition.get("kind", ReleaseEvent.Kind.EPISODE) != ReleaseEvent.Kind.EPISODE:
+        return None
+    return definition.get("season_number"), definition.get("episode_number")
+
 
 def _remove_stale_events(
     media: MediaItem,

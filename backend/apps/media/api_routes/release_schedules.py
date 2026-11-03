@@ -9,7 +9,8 @@ import apps.media.releases as media_releases
 from apps.media.api_schemas import ReleaseEventFeedOut, ReleaseScheduleRefreshOut
 from apps.media.contract import catalog_auth
 from apps.media.artwork_service import user_artwork_map
-from apps.media.icalendar_service import events_for_range, valid_zone, validate_range
+from apps.media.icalendar_service import valid_zone, validate_range
+from apps.media.release_events import events_for_range
 from apps.media.release_dates import release_day
 from apps.media.releases import ReleaseScheduleError, latest_schedule_entries, release_schedule_freshness
 from apps.media.serializers import release_event_payload

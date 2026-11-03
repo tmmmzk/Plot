@@ -7,11 +7,12 @@ from django.conf import settings
 from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
+from apps.core.korean import josa
 from apps.media.categories import effective_category
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import release_day
+from apps.media.release_events import release_descriptor
 from apps.media.releases import latest_schedule_entries
-from apps.media.tv_tracking import season_label
 
 from .models import (
     DigestNotificationDelivery,
@@ -28,13 +29,6 @@ class DispatchResult:
     discovered_count: int = 0
     sent_count: int = 0
     failed_count: int = 0
-
-
-def _event_descriptor(event: ReleaseEvent) -> str:
-    if event.kind == ReleaseEvent.Kind.EPISODE:
-        season = f"{season_label(event.season_number)} " if event.season_number is not None else ""
-        return f"{season}에피소드 {event.episode_number}"
-    return event.label or "공개"
 
 
 def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
@@ -55,11 +49,11 @@ def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
 
 def release_notification_message(delivery: ReleaseNotificationDelivery, *, now=None) -> tuple[str, str]:
     event = delivery.release_event
-    descriptor = _event_descriptor(event)
+    descriptor = release_descriptor(event)
     schedule = _event_schedule_phrase(event, today=timezone.localdate(now))
     if event.kind == ReleaseEvent.Kind.EPISODE:
         title = f"🔔 방영 예정 알림 - {event.media.title}"
-        body = f"**{event.media.title}**의 에피소드 {event.episode_number}가 {schedule} 방영될 예정이에요."
+        body = f"**{event.media.title}**의 {josa(descriptor, '이')} {schedule} 방영될 예정이에요."
     else:
         title = f"🔔 공개 예정 알림 - {event.media.title}"
         body = f"**{event.media.title}**의 {descriptor} 일정은 {schedule} 예정되어 있어요."
@@ -77,7 +71,7 @@ def digest_notification_message(
         prefix = ""
         if event.precision == ReleaseEvent.Precision.DATETIME:
             prefix = f"{timezone.localtime(event.airs_at):%H:%M} · "
-        lines.append(f"• {prefix}{event.media.title} · {_event_descriptor(event)}")
+        lines.append(f"• {prefix}{event.media.title} · {release_descriptor(event)}")
     remaining = len(events) - len(lines)
     if remaining > 0:
         lines.append(f"• 그 외 {remaining}개 일정")

@@ -74,17 +74,10 @@ class AniListScheduleSyncTests(ReleaseSyncTestCase):
     @patch("apps.media.release_providers.anilist.fetch_anilist_airing_schedules")
     def test_an_episode_whose_id_changed_is_kept_once(self, fetch_schedules):
         now = timezone.now()
-        ReleaseEvent.objects.create(
+        old = ReleaseEvent.objects.create(
             media=self.media,
             source="anilist",
             source_event_id="old-episode-id",
-            episode_number=1,
-            airs_at=now + timedelta(days=2),
-        )
-        ReleaseEvent.objects.create(
-            media=self.media,
-            source="anilist",
-            source_event_id="another-old-episode-id",
             episode_number=1,
             airs_at=now + timedelta(days=2),
         )
@@ -103,7 +96,9 @@ class AniListScheduleSyncTests(ReleaseSyncTestCase):
         self.assertEqual(events[0].source_event_id, "2001")
         self.assertEqual(events[0].episode_number, 1)
         self.assertEqual(events[0].airs_at, datetime.fromtimestamp(int(airing_at.timestamp()), tz=UTC))
-        self.assertEqual(result.removed_event_count, 1)
+        # The episode's own row took the new id, so nothing was removed.
+        self.assertEqual(events[0].id, old.id)
+        self.assertEqual(result.removed_event_count, 0)
 
     @patch("apps.media.release_providers.anilist.client")
     def test_schedule_pages_are_read_to_the_end(self, provider_client):

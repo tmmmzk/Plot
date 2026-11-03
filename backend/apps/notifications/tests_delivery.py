@@ -12,7 +12,7 @@ from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import date_only_fields
 from apps.media.releases import latest_schedule_entries
 
-from .delivery import _event_descriptor, dispatch_due_release_notifications
+from .delivery import dispatch_due_release_notifications
 from .models import DigestNotificationDelivery, NotificationChannel, NotificationRule, ReleaseNotificationDelivery
 from .test_support import NotificationTestCase
 
@@ -111,9 +111,7 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual(before.sent_count, 0)
         self.assertEqual(due.sent_count, 1)
         self.assertTrue(ReleaseNotificationDelivery.objects.filter(channel=channel, release_event=release).exists())
-        self.assertIn("한국 극장 개봉", send.call_args.kwargs["body"])
-        self.assertNotIn("09:00", send.call_args.kwargs["body"])
-        self.assertNotIn("시간 미정", send.call_args.kwargs["body"])
+        self.assertEqual(send.call_args.kwargs["body"], "**Notification Anime**의 한국 극장 개봉 일정은 오늘 예정되어 있어요.")
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_rule_filters_and_excluded_media_are_applied(self, send):
@@ -222,11 +220,19 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual(delivery.status, ReleaseNotificationDelivery.Status.FAILED)
         self.assertEqual(send.call_count, 2)
 
-    def test_an_episode_names_its_season_and_a_special_as_one(self):
-        for season_number, expected in ((None, "에피소드 3"), (2, "시즌 2 에피소드 3"), (0, "스페셜 에피소드 3")):
-            with self.subTest(season_number=season_number):
-                event = ReleaseEvent(kind=ReleaseEvent.Kind.EPISODE, season_number=season_number, episode_number=3)
-                self.assertEqual(_event_descriptor(event), expected)
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_an_episode_message_names_its_season_with_the_right_josa(self, send):
+        self.create_discord_channel(lead_minutes=30)
+        self.event.season_number = 2
+        self.event.episode_number = 3
+        self.event.save(update_fields=["season_number", "episode_number"])
+
+        dispatch_due_release_notifications(now=self.now)
+
+        self.assertEqual(
+            send.call_args.kwargs["body"],
+            "**Notification Anime**의 시즌 2 에피소드 3이 오늘 23:56에 방영될 예정이에요.",
+        )
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_late_notification_is_sent_until_the_release_but_not_after(self, send):
