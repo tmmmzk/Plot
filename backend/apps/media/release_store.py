@@ -47,6 +47,8 @@ def write_release_definitions(media: MediaItem, source: str, definitions: list[R
     its notification deliveries and the episode is not announced again. Every definition's row is chosen
     before any is written, so ids that moved between episodes in one refresh resolve together.
     """
+    # Writers of one work take turns, so two that both find an episode missing cannot each insert a row for it.
+    list(MediaItem.objects.select_for_update().filter(pk=media.pk).values_list("pk", flat=True))
     # A provider listing one episode twice names it by the last entry.
     definitions = list({
         _episode_key(definition) or ("id", definition["source_event_id"]): definition for definition in definitions

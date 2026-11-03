@@ -6,48 +6,58 @@ from unittest.mock import patch
 from django.conf import settings
 from django.db import IntegrityError, close_old_connections, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.db.models.query import QuerySet
 from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.utils import timezone
 
 from .models import MediaItem, ReleaseEvent
 from .release_dates import date_only_fields
 from .release_providers.detail import store_detail_next_episode
+from . import release_store
 from .release_store import persist_release_definitions
 from apps.notifications.models import ReleaseNotificationDelivery
 
 
 class ReleaseStoreConcurrencyTests(TransactionTestCase):
-    @skipUnlessDBFeature("has_select_for_update")
-    def test_concurrent_refreshes_create_one_event(self):
-        media = MediaItem.objects.create(media_type="game", title="Concurrent release")
+    def write_at_once(self, media, definitions):
+        """Two refreshes of one work, each with its own definitions, that reach the writer together."""
         refreshed_at = datetime(2026, 9, 23, tzinfo=UTC)
-        definition = {
-            "source_event_id": "game:77:2026-10-01",
-            "kind": "release",
-            **date_only_fields(date(2026, 10, 1)),
-        }
-        inserting = Barrier(2)
-        original_create = QuerySet.create
+        arriving = Barrier(2)
+        original_write = release_store.write_release_definitions
 
-        def simultaneous_create(queryset, **kwargs):
-            if queryset.model is ReleaseEvent:
-                inserting.wait(timeout=10)
-            return original_create(queryset, **kwargs)
+        def write_together(*args, **kwargs):
+            arriving.wait(timeout=10)
+            return original_write(*args, **kwargs)
 
-        def refresh():
+        def refresh(definition):
             close_old_connections()
             try:
-                return persist_release_definitions(media, "igdb", [definition], refreshed_at)
+                return persist_release_definitions(media, "tmdb", [definition], refreshed_at)
             finally:
                 close_old_connections()
 
-        with patch.object(QuerySet, "create", simultaneous_create):
+        with patch.object(release_store, "write_release_definitions", write_together):
             with ThreadPoolExecutor(max_workers=2) as executor:
-                results = list(executor.map(lambda _: refresh(), range(2)))
+                return list(executor.map(refresh, definitions))
 
-        self.assertEqual(results, [(1, 0), (1, 0)])
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_concurrent_refreshes_create_one_event(self):
+        media = MediaItem.objects.create(media_type="movie", title="Concurrent release")
+        definition = {"source_event_id": "movie:77:release", "kind": "release", **date_only_fields(date(2026, 10, 1))}
+
+        self.assertEqual(self.write_at_once(media, [definition, definition]), [(1, 0), (1, 0)])
         self.assertEqual(ReleaseEvent.objects.count(), 1)
+
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_concurrent_writers_naming_one_episode_by_different_ids_keep_one_row(self):
+        media = MediaItem.objects.create(media_type="tv", title="Concurrent episode")
+        episode = {"kind": "episode", "season_number": 1, "episode_number": 2, "label": "", **date_only_fields(date(2026, 10, 1))}
+
+        self.write_at_once(media, [
+            {"source_event_id": "tv-episode:old", **episode},
+            {"source_event_id": "tv-episode:new", **episode},
+        ])
+
+        self.assertEqual(ReleaseEvent.objects.filter(media=media).count(), 1)
 
 
 class EpisodeRowTests(TestCase):

@@ -59,7 +59,8 @@ def sync_anilist_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     event_count = 0
     removed_event_count = 0
     with transaction.atomic():
-        for provider_id, item in provider_ids.items():
+        # In id order, so two syncs over overlapping works lock them in the same order.
+        for provider_id, item in sorted(provider_ids.items(), key=lambda pair: pair[1].id):
             media_schedule = schedules.get(provider_id, {"episodes": None, "nodes": []})
             total_episodes = positive_int(media_schedule.get("episodes"))
             schedule_by_episode: dict[int, dict[str, int]] = {}
