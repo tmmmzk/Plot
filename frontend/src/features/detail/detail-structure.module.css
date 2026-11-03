@@ -177,7 +177,6 @@ a.episode {
   transition: background-color var(--motion-hover) var(--ease-ui);
 }
 
-button.episode:hover:not(:disabled),
 a.episode:hover {
   background: var(--surface-hover);
 }

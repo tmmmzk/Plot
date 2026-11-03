@@ -123,7 +123,8 @@
   }
 
   .focusSelector {
-    --surface-press: var(--surface);
+    composes: plainButton from "../ui/button.module.css";
+    --surface: var(--black);
     position: relative;
     display: block;
     width: min(620px, 100%);
@@ -132,7 +133,6 @@
     overflow: hidden;
     border: 0;
     border-radius: var(--radius-control);
-    background: var(--black);
     cursor: crosshair;
     touch-action: none;
   }

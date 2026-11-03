@@ -17,6 +17,7 @@
   }
 
   .brand {
+    composes: textButton from "../ui/button.module.css";
     display: block;
     align-self: flex-start;
     width: fit-content;
@@ -28,11 +29,6 @@
     font-size: 24px;
     font-weight: 700;
     line-height: 1.2;
-  }
-
-  .brand:active {
-    --surface-press: var(--surface);
-    opacity: 0.78;
   }
 
   .nav,
@@ -76,9 +72,9 @@
     text-align: left;
   }
 
-  .trigger:hover,
   .trigger[aria-expanded="true"] {
-    background: var(--surface-hover);
+    --surface: color-mix(in srgb, currentColor 6%, transparent);
+    --surface-hover: var(--surface);
   }
 
   .triggerName {
@@ -142,10 +138,6 @@
     text-align: left;
   }
 
-  .flyout > button:hover {
-    background: var(--surface-hover);
-  }
-
   .flyout > .logout {
     color: var(--danger-text);
   }
@@ -181,10 +173,6 @@
     --surface: var(--panel);
     background: var(--surface);
     font-weight: 600;
-  }
-
-  .item:hover {
-    background: var(--surface-hover);
   }
 
   .categoryNav .item {
@@ -400,6 +388,7 @@
     }
 
     .topBar .trigger {
+      --surface-hover: var(--surface);
       --user-avatar-size: 34px;
       display: grid;
       width: 44px;
@@ -410,9 +399,8 @@
       background: transparent;
     }
 
-    .topBar .trigger:hover,
     .topBar .trigger[aria-expanded="true"] {
-      background: transparent;
+      --surface: transparent;
     }
 
     .topBar .triggerName,

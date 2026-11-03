@@ -51,7 +51,6 @@
   color: var(--muted);
 }
 .activityHistoryList li > button:hover:not(:disabled) {
-  background: var(--surface-hover);
   color: var(--danger-text);
 }
 .activityHistoryList li > button:disabled {
@@ -287,6 +286,7 @@
 }
 
 .historyActions > button {
+  --surface: var(--control);
   display: grid;
   width: 34px;
   height: 34px;
@@ -294,7 +294,6 @@
   place-items: center;
   border: 0;
   border-radius: 12px;
-  background: var(--control);
   color: var(--muted);
 }
 

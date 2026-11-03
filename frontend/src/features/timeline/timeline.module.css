@@ -319,10 +319,6 @@
   text-align: left;
 }
 
-.action:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
 .poster {
   display: grid;
   width: 44px;

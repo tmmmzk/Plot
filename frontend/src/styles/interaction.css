@@ -1,0 +1,19 @@
+/*
+ * Hover and press for every button, written once. A screen only sets --surface, here and in its selected
+ * states, and never a button's background of its own in a :hover or :active rule. The rules stay outside the
+ * layers so they outrank a screen's resting background. Buttons that answer another way compose plainButton,
+ * textButton or imageButton from button.module.css.
+ */
+button {
+  background-color: var(--surface);
+}
+
+@media (hover: hover) {
+  button:hover:not(:disabled, :active) {
+    background-color: var(--surface-hover);
+  }
+}
+
+button:active:not(:disabled) {
+  background-color: var(--surface-press);
+}

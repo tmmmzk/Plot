@@ -74,8 +74,8 @@
 /* Replay's way in: a long box of Plot's colors dithered on the left behind its name, turning into the panel color the
    other cards and buttons have toward the right. */
 .replayBanner {
+  composes: plainButton from "../../components/ui/button.module.css";
   --surface: var(--panel);
-  --surface-press: var(--surface);
   --dither-base: var(--panel);
   --dither-height: 100%;
   position: relative;

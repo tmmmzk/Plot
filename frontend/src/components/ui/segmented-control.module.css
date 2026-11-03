@@ -30,6 +30,7 @@
 
   /* An option may pair an icon with its text. */
   .option {
+    composes: textButton from "./button.module.css";
     position: relative;
     z-index: 1;
     display: inline-flex;
@@ -49,10 +50,5 @@
   .option:hover:not(:disabled),
   .option[aria-pressed="true"] {
     color: var(--text);
-  }
-
-  .option:active:not(:disabled) {
-    --surface-press: var(--surface);
-    opacity: 0.78;
   }
 }

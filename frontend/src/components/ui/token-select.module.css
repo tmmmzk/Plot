@@ -39,8 +39,4 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
-  .token:hover:not(:disabled) {
-    background: var(--surface-hover);
-  }
 }

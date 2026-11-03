@@ -161,7 +161,7 @@
   }
 
   .card {
-    --surface-press: var(--surface);
+    composes: plainButton from "../ui/button.module.css";
     display: grid;
     align-content: start;
     flex: 0 0 190px;

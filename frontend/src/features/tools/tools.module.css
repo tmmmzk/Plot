@@ -68,10 +68,6 @@
   transition: color var(--motion-hover) var(--ease-ui);
 }
 
-.toolCard:hover {
-  background: var(--surface-hover);
-}
-
 .toolCard:hover .toolText span {
   color: var(--text);
 }

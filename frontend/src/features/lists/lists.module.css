@@ -112,11 +112,6 @@
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
-/* The card's own fill keeps its opacity at 1, so the card answers with its surface. */
-button.coverCard:hover {
-  background: var(--surface-hover);
-}
-
 button.coverCard.hasCover:hover::after {
   opacity: 0.9;
 }

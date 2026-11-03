@@ -1,6 +1,7 @@
 /* Related media and image gallery. */
 
 .trigger {
+  composes: textButton from "../../components/ui/button.module.css";
   padding: 0;
   border: 0;
   color: inherit;
@@ -23,11 +24,6 @@
   font-weight: 600;
   opacity: 0;
   transition: opacity var(--motion-hover) var(--ease-ui);
-}
-
-.trigger:active {
-  --surface-press: var(--surface);
-  opacity: 0.78;
 }
 
 .trigger:hover .triggerHint,
@@ -114,20 +110,16 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-circle);
-  background: #17171659;
-}
-
-/* A dot is too small for the usual mix, so it steps toward the selected dot. */
-.pagination button:hover {
-  background: color-mix(in srgb, var(--text) 55%, transparent);
+  /* A dot is too small for the usual mix, so it steps toward the selected dot. */
+  --surface: #17171659;
+  --surface-hover: color-mix(in srgb, var(--text) 55%, transparent);
+  --surface-press: color-mix(in srgb, var(--text) 75%, transparent);
+  background: var(--surface);
 }
 
 .pagination button[aria-pressed="true"] {
-  background: var(--text);
-}
-
-.pagination button {
-  --surface-press: color-mix(in srgb, var(--text) 75%, transparent);
+  --surface-hover: var(--surface);
+  --surface: var(--text);
 }
 
 @media (max-width: 720px) {
