@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
+from apps.core.korean import josa
 from apps.media.categories import effective_category
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import release_day
@@ -52,7 +53,7 @@ def release_notification_message(delivery: ReleaseNotificationDelivery, *, now=N
     schedule = _event_schedule_phrase(event, today=timezone.localdate(now))
     if event.kind == ReleaseEvent.Kind.EPISODE:
         title = f"🔔 방영 예정 알림 - {event.media.title}"
-        body = f"**{event.media.title}**의 에피소드 {event.episode_number}가 {schedule} 방영될 예정이에요."
+        body = f"**{event.media.title}**의 {josa(descriptor, '이')} {schedule} 방영될 예정이에요."
     else:
         title = f"🔔 공개 예정 알림 - {event.media.title}"
         body = f"**{event.media.title}**의 {descriptor} 일정은 {schedule} 예정되어 있어요."

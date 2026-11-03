@@ -111,9 +111,7 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual(before.sent_count, 0)
         self.assertEqual(due.sent_count, 1)
         self.assertTrue(ReleaseNotificationDelivery.objects.filter(channel=channel, release_event=release).exists())
-        self.assertIn("한국 극장 개봉", send.call_args.kwargs["body"])
-        self.assertNotIn("09:00", send.call_args.kwargs["body"])
-        self.assertNotIn("시간 미정", send.call_args.kwargs["body"])
+        self.assertEqual(send.call_args.kwargs["body"], "**Notification Anime**의 한국 극장 개봉 일정은 오늘 예정되어 있어요.")
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_rule_filters_and_excluded_media_are_applied(self, send):
@@ -221,6 +219,20 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual(delivery.attempt_count, 2)
         self.assertEqual(delivery.status, ReleaseNotificationDelivery.Status.FAILED)
         self.assertEqual(send.call_count, 2)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_an_episode_message_names_its_season_with_the_right_josa(self, send):
+        self.create_discord_channel(lead_minutes=30)
+        self.event.season_number = 2
+        self.event.episode_number = 3
+        self.event.save(update_fields=["season_number", "episode_number"])
+
+        dispatch_due_release_notifications(now=self.now)
+
+        self.assertEqual(
+            send.call_args.kwargs["body"],
+            "**Notification Anime**의 시즌 2 에피소드 3이 오늘 23:56에 방영될 예정이에요.",
+        )
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_a_stale_row_of_the_same_episode_is_not_sent_again(self, send):
