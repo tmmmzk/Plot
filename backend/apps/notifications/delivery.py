@@ -11,7 +11,7 @@ from apps.core.korean import josa
 from apps.media.categories import effective_category
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import release_day
-from apps.media.release_events import deduplicate_release_events, release_descriptor
+from apps.media.release_events import release_descriptor
 from apps.media.releases import latest_schedule_entries
 
 from .models import (
@@ -221,7 +221,7 @@ def _dispatch_before_rule(
             airs_at__gte=now - timedelta(days=1) - grace,
             airs_at__lte=now + lead + timedelta(days=1),
         ),
-    )
+    ).order_by("airs_at", "id")
     # A notification that was already due when the rule or channel last changed is not newly sent, so
     # widening a rule or switching it back on does not send a burst of late notifications at once.
     changed_at = max(rule.updated_at, rule.channel.updated_at)
@@ -230,7 +230,7 @@ def _dispatch_before_rule(
     failed_count = 0
 
     due = []
-    for event in deduplicate_release_events(events):
+    for event in events:
         scheduled_for = _scheduled_for_event(rule, event)
         if scheduled_for <= now < _delivery_deadline(event, scheduled_for, grace):
             due.append((event, scheduled_for))
@@ -327,11 +327,11 @@ def _dispatch_digest_rule(
     target_date = digest_date + timedelta(days=rule.digest_days_ahead)
     target_start = _aware_local(target_date, datetime.min.time())
     target_end = target_start + timedelta(days=1)
-    events = deduplicate_release_events(
+    events = list(
         _event_queryset(rule, entries).filter(
             Q(precision=ReleaseEvent.Precision.DATE, release_date=target_date)
             | Q(precision=ReleaseEvent.Precision.DATETIME, airs_at__gte=target_start, airs_at__lt=target_end),
-        )
+        ).order_by("airs_at", "media__title", "id")
     )
     if not events:
         return DispatchResult()
