@@ -29,14 +29,34 @@ def persist_release_definitions(
     reconcile_since: datetime | None = None,
 ) -> tuple[int, int]:
     """Store schedules and remove absent rows within the fetched time horizon."""
-    valid_source_ids = [definition["source_event_id"] for definition in definitions]
+    write_release_definitions(media, source, definitions)
+    removed = _remove_stale_events(
+        media,
+        source,
+        [definition["source_event_id"] for definition in definitions],
+        reconcile_since if reconcile_since is not None else refreshed_at,
+    )
+    mark_schedule_refreshed(media, source, refreshed_at)
+    return len(definitions), removed
+
+
+def write_release_definitions(media: MediaItem, source: str, definitions: list[ReleaseDefinition]) -> None:
+    """Write a work's schedule rows from one source, inside the caller's transaction. Every writer goes here.
+
+    An episode keeps one row (unique_release_episode) even when the provider gives it a new id, so the row keeps
+    its notification deliveries and the episode is not announced again. Every definition's row is chosen
+    before any is written, so ids that moved between episodes in one refresh resolve together.
+    """
+    # A provider listing one episode twice names it by the last entry.
+    definitions = list({
+        _episode_key(definition) or ("id", definition["source_event_id"]): definition for definition in definitions
+    }.values())
     by_id = {
         event.source_event_id: event
-        for event in ReleaseEvent.objects.select_for_update().filter(source=source, source_event_id__in=valid_source_ids)
+        for event in ReleaseEvent.objects.select_for_update().filter(
+            source=source, source_event_id__in=[definition["source_event_id"] for definition in definitions],
+        )
     }
-    # An episode keeps one row (unique_release_episode) even when the provider gives it a new id, so the row
-    # keeps its notification deliveries and the episode is not announced again. Every definition's row is
-    # chosen before any is written, so ids that moved between episodes in one refresh resolve together.
     episode_rows = {
         (event.season_number, event.episode_number): event
         for event in ReleaseEvent.objects.select_for_update().filter(
@@ -88,11 +108,6 @@ def persist_release_definitions(
             event.source_event_id = source_event_id
             event.media = media
             event.save(update_fields=[*values, "source_event_id", "media", "updated_at"])
-    removed = _remove_stale_events(
-        media, source, valid_source_ids, reconcile_since if reconcile_since is not None else refreshed_at,
-    )
-    mark_schedule_refreshed(media, source, refreshed_at)
-    return len(definitions), removed
 
 
 def _episode_key(definition: ReleaseDefinition) -> tuple[int | None, int | None] | None:

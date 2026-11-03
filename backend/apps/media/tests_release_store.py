@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from threading import Barrier
 from unittest.mock import patch
 
@@ -8,9 +8,11 @@ from django.db import IntegrityError, close_old_connections, connection, transac
 from django.db.migrations.executor import MigrationExecutor
 from django.db.models.query import QuerySet
 from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
+from django.utils import timezone
 
 from .models import MediaItem, ReleaseEvent
 from .release_dates import date_only_fields
+from .release_providers.detail import store_detail_next_episode
 from .release_store import persist_release_definitions
 from apps.notifications.models import ReleaseNotificationDelivery
 
@@ -112,6 +114,22 @@ class EpisodeRowTests(TestCase):
             (rows[3], "tv-episode:b", 3),
             (rows[4], "tv-episode:a", 4),
         ]))
+
+    def test_details_naming_a_stored_episode_by_a_new_id_update_its_row(self):
+        media = MediaItem.objects.create(media_type="tv", title="Added again", primary_provider="tmdb", primary_provider_id="9")
+        air_date = timezone.localdate() + timedelta(days=5)
+        row = ReleaseEvent.objects.create(
+            media=media, source="tmdb", source_event_id="tv-episode:old", season_number=2, episode_number=3,
+            **date_only_fields(air_date - timedelta(days=1)),
+        )
+
+        store_detail_next_episode(media, {"next_episode_to_air": {
+            "id": 77, "season_number": 2, "episode_number": 3, "air_date": air_date.isoformat(), "name": "",
+        }})
+
+        row.refresh_from_db()
+        self.assertEqual(ReleaseEvent.objects.filter(media=media).count(), 1)
+        self.assertEqual((row.source_event_id, row.release_date), ("tv-episode:77", air_date))
 
     def test_a_second_row_for_the_same_episode_is_refused(self):
         for season_number in (2, None):
