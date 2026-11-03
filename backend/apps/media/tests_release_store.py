@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime
 from threading import Barrier
 from unittest.mock import patch
 
+from django.conf import settings
 from django.db import IntegrityError, close_old_connections, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.db.models.query import QuerySet
@@ -11,6 +12,7 @@ from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 from .models import MediaItem, ReleaseEvent
 from .release_dates import date_only_fields
 from .release_store import persist_release_definitions
+from apps.notifications.models import ReleaseNotificationDelivery
 
 
 class ReleaseStoreConcurrencyTests(TransactionTestCase):
@@ -125,9 +127,10 @@ class EpisodeRowMigrationTests(TransactionTestCase):
     def test_startup_keeps_each_episodes_latest_row_and_then_refuses_another(self):
         previous = ("media", "0069_unique_media_slugs")
         current = ("media", "0071_unique_release_episode")
+        notifications = ("notifications", "0007_legacy_apprise_urls")
         executor = MigrationExecutor(connection)
-        executor.migrate([previous])
-        old_apps = executor.loader.project_state([previous]).apps
+        executor.migrate([previous, notifications])
+        old_apps = executor.loader.project_state([previous, notifications]).apps
         OldMedia = old_apps.get_model("media", "MediaItem")
         OldEvent = old_apps.get_model("media", "ReleaseEvent")
         media = OldMedia.objects.create(title="Duplicated schedule", slug="duplicated-schedule", media_type="anime")
@@ -135,11 +138,25 @@ class EpisodeRowMigrationTests(TransactionTestCase):
         older = OldEvent.objects.create(media=media, source="anilist", source_event_id="older", episode_number=1, airs_at=airs_at)
         latest = OldEvent.objects.create(media=media, source="anilist", source_event_id="latest", episode_number=1, airs_at=airs_at)
         other = OldEvent.objects.create(media=media, source="anilist", source_event_id="other", episode_number=2, airs_at=airs_at)
+        # Only the row about to go was announced; the kept row must carry that, or the episode goes out again.
+        user = old_apps.get_model(*settings.AUTH_USER_MODEL.split(".")).objects.create(username="announced")
+        entry = old_apps.get_model("media", "TrackingEntry").objects.create(user=user, media=media, status="in_progress", kind="work")
+        channel = old_apps.get_model("notifications", "NotificationChannel").objects.create(
+            user=user, name="Discord", provider="discord", encrypted_config="", destination_label="Discord",
+        )
+        rule = old_apps.get_model("notifications", "NotificationRule").objects.create(channel=channel, name="Before")
+        sent = old_apps.get_model("notifications", "ReleaseNotificationDelivery").objects.create(
+            channel=channel, rule=rule, release_event=older, tracking_entry=entry, scheduled_for=airs_at, status="sent",
+        )
         try:
             executor = MigrationExecutor(connection)
             executor.migrate([current])
             self.assertEqual(set(ReleaseEvent.objects.values_list("id", flat=True)), {latest.id, other.id})
             self.assertFalse(ReleaseEvent.objects.filter(id=older.id).exists())
+            self.assertEqual(
+                list(ReleaseNotificationDelivery.objects.values_list("id", "release_event_id", "status")),
+                [(sent.id, latest.id, "sent")],
+            )
             with self.assertRaises(IntegrityError), transaction.atomic():
                 ReleaseEvent.objects.create(media_id=media.id, source="anilist", source_event_id="again", episode_number=1, airs_at=airs_at)
         finally:
