@@ -47,7 +47,10 @@ def merge_rules(apps, schema_editor):
 
 
 def move_deliveries_to_channels(apps, schema_editor):
-    """Key each delivery by its rule's channel, keeping one per channel and release (or day) and preferring a sent one.
+    """Key each delivery by its rule's channel, keeping one per channel and release (or day).
+
+    A sent one is kept first, so nothing goes out twice; otherwise the one with the fewest attempts, so a delivery
+    that can still be retried is not dropped for one that has used up its attempts.
 
     A delivery sent before its rule moved to another channel still names the old one, so the rule decides.
     """
@@ -61,8 +64,8 @@ def move_deliveries_to_channels(apps, schema_editor):
         model.objects.update(channel_id=rule_channel)
         kept = set()
         doomed = []
-        rows = model.objects.values_list("id", "channel_id", key, "status")
-        for delivery_id, channel_id, value, _status in sorted(rows, key=lambda row: (row[3] != "sent", row[0])):
+        rows = model.objects.values_list("id", "channel_id", key, "status", "attempt_count")
+        for delivery_id, channel_id, value, _status, _attempts in sorted(rows, key=lambda row: (row[3] != "sent", row[4], row[0])):
             if (channel_id, value) in kept:
                 doomed.append(delivery_id)
             else:
