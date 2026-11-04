@@ -55,6 +55,8 @@ class NotificationChannelPatchIn(Schema):
     name: str | None = None
     enabled: bool | None = None
     config: dict[str, Any] | None = None
+    # Stored secrets to remove, since a blank one in `config` keeps what is stored. Sent with `config`.
+    clear_secrets: list[str] | None = None
 
 
 class NotificationSettingsPatchIn(Schema):
@@ -205,9 +207,13 @@ def update_notification_channel(request, channel_id: int, payload: NotificationC
     if "enabled" in values:
         channel.enabled = values["enabled"]
         fields.append("enabled")
+    if "clear_secrets" in values and "config" not in values:
+        raise HttpError(400, "알림 연결 정보가 올바르지 않습니다")
     if "config" in values:
         try:
-            config, channel.destination_label = edited_channel_config(channel, values["config"])
+            config, channel.destination_label = edited_channel_config(
+                channel, values["config"], clear=values.get("clear_secrets", []),
+            )
         except NotificationConfigurationError as exc:
             raise HttpError(400, str(exc)) from exc
         if config != channel.get_config():

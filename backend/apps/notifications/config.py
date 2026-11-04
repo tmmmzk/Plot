@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from typing import Any
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
@@ -472,13 +473,18 @@ def validate_channel_config(provider: str, config: dict[str, Any]) -> tuple[dict
     return normalized, label
 
 
-def edited_channel_config(channel: NotificationChannel, config: dict[str, Any]) -> tuple[dict[str, Any], str]:
-    """Check an edit of a channel's connection; a secret left blank keeps the stored one, unless the server
-    changed, so a secret never goes to a server it was not entered for."""
-    if not isinstance(config, dict):
+def edited_channel_config(
+    channel: NotificationChannel, config: dict[str, Any], *, clear: Collection[str] = (),
+) -> tuple[dict[str, Any], str]:
+    """Check an edit of a channel's connection; a secret left blank keeps the stored one, unless it is in `clear`
+    or the server changed, so a secret never goes to a server it was not entered for."""
+    if not isinstance(config, dict) or not set(clear) <= SECRET_CONFIG_KEYS & set(CHANNEL_CONFIG_KEYS[channel.provider]):
         raise NotificationConfigurationError("알림 연결 정보가 올바르지 않습니다")
     stored = channel.get_config()
-    kept = {key: value for key, value in stored.items() if key in SECRET_CONFIG_KEYS and config.get(key) in (None, "")}
+    kept = {
+        key: value for key, value in stored.items()
+        if key in SECRET_CONFIG_KEYS and key not in clear and config.get(key) in (None, "")
+    }
     normalized, label = validate_channel_config(channel.provider, {**config, **kept})
     if not kept or all(normalized.get(key) == stored.get(key) for key in ADDRESS_CONFIG_KEYS):
         return normalized, label

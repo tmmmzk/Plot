@@ -204,6 +204,20 @@ class ChannelApiTests(NotificationTestCase):
         channel.refresh_from_db()
         self.assertEqual(channel.get_config()["password"], "smtp_living_room")
 
+    def test_a_stored_secret_can_be_cleared(self):
+        channel, _payload = self.create_ntfy_channel()
+        config = {"server_url": "https://ntfy.sh", "topic": "plot_old", "token": ""}
+
+        for values in ({"clear_secrets": ["token"]}, {"config": config, "clear_secrets": ["topic"]}):
+            with self.subTest(values=values):
+                self.assertEqual(self.patch_channel(channel, values).status_code, 400)
+        response = self.patch_channel(channel, {"config": config, "clear_secrets": ["token"]})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["stored_secrets"], [])
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config()["token"], "")
+
     def test_a_new_server_asks_for_a_required_secret_again(self):
         self.client.force_login(self.user)
         created = self.client.post(
