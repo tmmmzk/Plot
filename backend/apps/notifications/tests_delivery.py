@@ -12,6 +12,7 @@ from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import date_only_fields
 from apps.media.releases import latest_schedule_entries
 
+from . import delivery as delivery_module
 from .delivery import dispatch_due_release_notifications
 from .models import DigestNotificationDelivery, NotificationChannel, NotificationRule, ReleaseNotificationDelivery
 from .test_support import NotificationTestCase
@@ -271,6 +272,32 @@ class DeliveryTests(NotificationTestCase):
             "**Notification Anime**의 에피소드 7이 오늘 23:56에 방영될 예정이에요.",
         )
         self.assertEqual(send.call_count, 2)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_a_worker_stopped_while_claiming_a_batch_claims_none_of_it(self, send):
+        self.create_discord_channel(lead_minutes=30)
+        self.add_episode(5)
+        claim = delivery_module._claim_delivery
+        calls = []
+
+        def stop_on_second(*args, **kwargs):
+            calls.append(args)
+            if len(calls) == 2:
+                raise RuntimeError("worker stopped")
+            return claim(*args, **kwargs)
+
+        with patch("apps.notifications.delivery._claim_delivery", side_effect=stop_on_second):
+            with self.assertRaises(RuntimeError):
+                dispatch_due_release_notifications(now=self.now)
+        self.assertFalse(ReleaseNotificationDelivery.objects.exists())
+
+        # The next pass finds the whole batch unclaimed and sends it as one.
+        result = dispatch_due_release_notifications(now=self.now + timedelta(minutes=1))
+        self.assertEqual(result.sent_count, 1)
+        self.assertEqual(
+            send.call_args.kwargs["body"],
+            "**Notification Anime**의 에피소드 4–5가 오늘 23:56에 방영될 예정이에요.",
+        )
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_a_digest_gives_episodes_released_together_one_line(self, send):

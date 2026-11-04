@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
@@ -249,23 +250,17 @@ def _dispatch_before_rule(
     # Episodes released together go out as one message. Each keeps its own delivery, so one that joins the batch
     # after the message went out is still sent, and one already sent is not named again.
     for batch in release_batches(due):
-        claimed = []
-        for event in batch:
-            delivery, created = _prepared_delivery(
-                rule, event, scheduled[event.id], existing.get(event.id), entries,
-                changed_at=changed_at, max_attempts=max_attempts,
-            )
-            discovered_count += int(created)
-            if delivery is None or not _claim_delivery(
-                ReleaseNotificationDelivery,
-                delivery.id,
-                now=now,
-                retry_delay=retry_delay,
-                stale_processing=stale_processing,
-                max_attempts=max_attempts,
-            ):
-                continue
-            claimed.append(event)
+        if not any(
+            _may_send(existing.get(event.id), scheduled[event.id], changed_at=changed_at, max_attempts=max_attempts)
+            for event in batch
+        ):
+            continue
+        claimed, created = _claim_batch(
+            rule, batch, scheduled, entries,
+            now=now, changed_at=changed_at, retry_delay=retry_delay,
+            stale_processing=stale_processing, max_attempts=max_attempts,
+        )
+        discovered_count += created
         if not claimed:
             continue
 
@@ -296,25 +291,69 @@ def _dispatch_before_rule(
     return DispatchResult(discovered_count, sent_count, failed_count)
 
 
+def _may_send(delivery: ReleaseNotificationDelivery | None, scheduled_for, *, changed_at, max_attempts) -> bool:
+    """Whether an event's delivery, or its absence, still leaves the event to be sent under the rule."""
+    if delivery is None:
+        return scheduled_for >= changed_at
+    if delivery.status == ReleaseNotificationDelivery.Status.SENT:
+        return False
+    return delivery.status == ReleaseNotificationDelivery.Status.PENDING or delivery.attempt_count < max_attempts
+
+
+@transaction.atomic
+def _claim_batch(
+    rule: NotificationRule,
+    batch: list[ReleaseEvent],
+    scheduled: dict[int, datetime],
+    entries: dict[int, TrackingEntry],
+    *,
+    now,
+    changed_at,
+    retry_delay,
+    stale_processing,
+    max_attempts,
+) -> tuple[list[ReleaseEvent], int]:
+    """Claim a batch's deliveries as one, returning the events claimed and how many deliveries were created.
+
+    Workers take turns on a rule, so two that overlap cannot each claim part of a batch and send it in pieces,
+    and a worker stopped partway claims none of it.
+    """
+    list(NotificationRule.objects.select_for_update().filter(pk=rule.pk).values_list("pk", flat=True))
+    current = {
+        delivery.release_event_id: delivery
+        for delivery in ReleaseNotificationDelivery.objects.filter(
+            rule=rule, release_event_id__in=[event.id for event in batch],
+        )
+    }
+    claimed = []
+    created_count = 0
+    for event in batch:
+        delivery = current.get(event.id)
+        if not _may_send(delivery, scheduled[event.id], changed_at=changed_at, max_attempts=max_attempts):
+            continue
+        delivery, created = _prepared_delivery(rule, event, scheduled[event.id], delivery, entries)
+        created_count += int(created)
+        if _claim_delivery(
+            ReleaseNotificationDelivery,
+            delivery.id,
+            now=now,
+            retry_delay=retry_delay,
+            stale_processing=stale_processing,
+            max_attempts=max_attempts,
+        ):
+            claimed.append(event)
+    return claimed, created_count
+
+
 def _prepared_delivery(
     rule: NotificationRule,
     event: ReleaseEvent,
     scheduled_for,
     delivery: ReleaseNotificationDelivery | None,
     entries: dict[int, TrackingEntry],
-    *,
-    changed_at,
-    max_attempts,
-) -> tuple[ReleaseNotificationDelivery | None, bool]:
-    """The event's delivery under the rule, up to date and created if needed, or None when it is not to be sent."""
-    if delivery is not None and (
-        delivery.status == ReleaseNotificationDelivery.Status.SENT
-        or (delivery.status != ReleaseNotificationDelivery.Status.PENDING and delivery.attempt_count >= max_attempts)
-    ):
-        return None, False
+) -> tuple[ReleaseNotificationDelivery, bool]:
+    """The event's delivery under the rule, created if missing and brought up to date otherwise."""
     if delivery is None:
-        if scheduled_for < changed_at:
-            return None, False
         delivery, created = ReleaseNotificationDelivery.objects.get_or_create(
             rule=rule,
             release_event=event,
@@ -326,16 +365,15 @@ def _prepared_delivery(
         )
         if created:
             return delivery, True
-    if delivery.status != ReleaseNotificationDelivery.Status.SENT:
-        updates = {}
-        if delivery.channel_id != rule.channel_id:
-            updates["channel"] = rule.channel
-        if delivery.tracking_entry_id != entries[event.media_id].id:
-            updates["tracking_entry"] = entries[event.media_id]
-        if delivery.scheduled_for != scheduled_for:
-            updates["scheduled_for"] = scheduled_for
-        if updates:
-            ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(**updates)
+    updates = {}
+    if delivery.channel_id != rule.channel_id:
+        updates["channel"] = rule.channel
+    if delivery.tracking_entry_id != entries[event.media_id].id:
+        updates["tracking_entry"] = entries[event.media_id]
+    if delivery.scheduled_for != scheduled_for:
+        updates["scheduled_for"] = scheduled_for
+    if updates:
+        ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(**updates)
     return delivery, False
 
 
