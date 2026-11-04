@@ -126,6 +126,148 @@ class ChannelApiTests(NotificationTestCase):
             channel.refresh_from_db()
             self.assertEqual(channel.enabled, enabled)
 
+    def create_ntfy_channel(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            "/api/notifications/channels",
+            data={
+                "name": "ntfy", "provider": "ntfy", "enabled": True,
+                "config": {"server_url": "https://ntfy.sh", "topic": "plot_old", "token": "tk_living_room_secret"},
+            },
+            content_type="application/json",
+        )
+        return NotificationChannel.objects.get(pk=response.json()["id"]), response.json()
+
+    def patch_channel(self, channel, values):
+        return self.client.patch(f"/api/notifications/channels/{channel.id}", data=values, content_type="application/json")
+
+    def test_a_channel_shows_its_connection_without_the_secrets(self):
+        _channel, payload = self.create_ntfy_channel()
+
+        self.assertEqual(payload["config"], {"server_url": "https://ntfy.sh", "topic": "plot_old"})
+        self.assertEqual(payload["stored_secrets"], ["token"])
+        self.assertNotIn("tk_living_room_secret", self.client.get("/api/notifications/channels").content.decode())
+
+    def test_editing_a_channel_keeps_a_secret_left_blank(self):
+        channel, _payload = self.create_ntfy_channel()
+        channel.last_tested_at = self.now
+        channel.last_test_success = True
+        channel.save()
+
+        response = self.patch_channel(channel, {
+            "name": "거실 ntfy", "config": {"server_url": "https://ntfy.sh", "topic": "plot_new", "token": ""},
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["name"], "거실 ntfy")
+        self.assertEqual(response.json()["destination_label"], "ntfy · plot_new")
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config(), {
+            "server_url": "https://ntfy.sh", "topic": "plot_new", "token": "tk_living_room_secret",
+        })
+        self.assertIsNone(channel.last_test_success)
+        self.assertIsNone(channel.last_tested_at)
+
+    def test_a_stored_secret_never_goes_to_a_new_server(self):
+        # Compared as typed, as the edit form does, so even the same server written another way drops it.
+        for server_url in ("https://ntfy.sh/", "https://ntfy.example.com"):
+            with self.subTest(server_url=server_url):
+                channel, _payload = self.create_ntfy_channel()
+
+                moved = self.patch_channel(channel, {"config": {"server_url": server_url, "topic": "plot_old", "token": ""}})
+
+                self.assertEqual(moved.status_code, 200)
+                self.assertEqual(moved.json()["stored_secrets"], [])
+                channel.refresh_from_db()
+                self.assertEqual(channel.get_config()["token"], "")
+
+    def test_a_new_smtp_port_or_security_asks_for_the_password_again(self):
+        self.client.force_login(self.user)
+        smtp = {
+            "smtp_host": "smtp.example.test", "smtp_port": "587", "security": "starttls", "username": "viewer",
+            "password": "smtp_living_room", "from_email": "plot@example.test", "to_email": "viewer@example.test",
+        }
+        created = self.client.post(
+            "/api/notifications/channels",
+            data={"name": "Email", "provider": "email", "enabled": True, "config": smtp},
+            content_type="application/json",
+        )
+        channel = NotificationChannel.objects.get(pk=created.json()["id"])
+
+        for change in ({"smtp_port": "2525"}, {"security": "none"}):
+            with self.subTest(change=change):
+                response = self.patch_channel(channel, {"config": {**smtp, "password": "", **change}})
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.patch_channel(channel, {"config": {**smtp, "password": ""}}).status_code, 200)
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config()["password"], "smtp_living_room")
+
+    def test_a_stored_secret_can_be_cleared(self):
+        channel, _payload = self.create_ntfy_channel()
+        config = {"server_url": "https://ntfy.sh", "topic": "plot_old", "token": ""}
+
+        for values in ({"clear_secrets": ["token"]}, {"config": config, "clear_secrets": ["topic"]}):
+            with self.subTest(values=values):
+                self.assertEqual(self.patch_channel(channel, values).status_code, 400)
+        response = self.patch_channel(channel, {"config": config, "clear_secrets": ["token"]})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["stored_secrets"], [])
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config()["token"], "")
+
+    def test_a_new_server_asks_for_a_required_secret_again(self):
+        self.client.force_login(self.user)
+        created = self.client.post(
+            "/api/notifications/channels",
+            data={"name": "Gotify", "provider": "gotify", "enabled": True,
+                  "config": {"server_url": "https://push.example.test", "token": "gotify_living_room"}},
+            content_type="application/json",
+        )
+        channel = NotificationChannel.objects.get(pk=created.json()["id"])
+
+        response = self.patch_channel(channel, {"config": {"server_url": "https://push.other.test", "token": ""}})
+
+        self.assertEqual(response.status_code, 400)
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config()["server_url"], "https://push.example.test")
+
+    def test_renaming_a_channel_keeps_its_test_result(self):
+        channel, _payload = self.create_ntfy_channel()
+        channel.last_test_success = True
+        channel.save()
+
+        response = self.patch_channel(channel, {"name": "침실 ntfy", "config": {"server_url": "https://ntfy.sh", "topic": "plot_old"}})
+
+        self.assertEqual(response.status_code, 200)
+        channel.refresh_from_db()
+        self.assertTrue(channel.last_test_success)
+
+    def test_an_invalid_edit_changes_nothing(self):
+        channel, _payload = self.create_ntfy_channel()
+
+        response = self.patch_channel(channel, {"name": "새 이름", "config": {"server_url": "https://ntfy.sh", "topic": "공백 토픽"}})
+
+        self.assertEqual(response.status_code, 400)
+        channel.refresh_from_db()
+        self.assertEqual((channel.name, channel.get_config()["topic"]), ("ntfy", "plot_old"))
+
+    def test_exclusions_still_change_after_an_excluded_work_leaves_the_library(self):
+        self.create_discord_channel()
+        other = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Other Movie", primary_provider="tmdb", primary_provider_id="552")
+        TrackingEntry.objects.create(user=self.user, media=other, status=TrackingEntry.Status.PLANNED)
+        self.notification_settings.excluded_media.set([self.media, other])
+        self.entry.delete()
+        self.client.force_login(self.user)
+
+        response = self.patch_settings({"excluded_media_ids": [self.media.id]})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["excluded_media_ids"], [self.media.id])
+        self.assertEqual(self.patch_settings({"excluded_media_ids": []}).status_code, 200)
+        # Once off the list, a work outside the library cannot go back on it.
+        self.assertEqual(self.patch_settings({"excluded_media_ids": [self.media.id]}).status_code, 400)
+
 
 class RuleMergeMigrationTests(TransactionTestCase):
     """0009 folds each user's per-channel rules into one set of settings."""

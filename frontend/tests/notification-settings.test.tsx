@@ -9,7 +9,7 @@ import { describe, expect, test, vi } from "vitest";
 import { listLibrary } from "../src/api/library";
 import { getNotificationSettings, listNotificationChannels, updateNotificationSettings } from "../src/api/notifications";
 import { ToastProvider } from "../src/components/feedback/Toast";
-import { channelDraftIsComplete, channelDraftTouched, channelPayload, emptyChannelDraft, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
+import { addressConfigKeys, channelDraftIsComplete, channelDraftTouched, channelEditDraft, channelEditIsComplete, channelEditPayload, channelPayload, droppedSecretKeys, emptyChannelDraft, keptSecretKeys, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
 import { useNotificationSettings } from "../src/features/settings/useNotificationSettings";
 import { queryKeys } from "../src/lib/queryKeys";
 import type { NotificationChannel, NotificationSettings } from "../src/types/notifications";
@@ -18,7 +18,7 @@ vi.mock("../src/api/notifications");
 vi.mock("../src/api/library", () => ({ listLibrary: vi.fn() }));
 
 const channel: NotificationChannel = {
-  id: 1, name: "알림", provider: "discord", provider_label: "Discord", enabled: true, destination_label: "Discord",
+  id: 1, name: "알림", provider: "discord", provider_label: "Discord", enabled: true, destination_label: "Discord", config: {}, stored_secrets: ["webhook_url"],
   last_tested_at: null, last_test_success: null, last_error: "", created_at: "", updated_at: ""
 };
 const settings: NotificationSettings = { release_enabled: true, lead_minutes: 60, digest_enabled: false, digest_time: "09:00", excluded_media_ids: [3] };
@@ -39,6 +39,11 @@ describe("서버 알림 정의와 일치", () => {
   test("알림 수단 목록 → 서버와 같음", () => {
     expect(clientProviders).toEqual(Object.values(serverProviders).sort());
     expect(Object.keys(serverKeys).sort()).toEqual(clientProviders);
+  });
+
+  test("주소로 보는 칸 → 서버와 같음", () => {
+    const serverAddressKeys = configSource.match(/^ADDRESS_CONFIG_KEYS = \(([^)]*)\)$/m)?.[1] ?? "";
+    expect([...serverAddressKeys.matchAll(/"([^"]+)"/g)].map((key) => key[1])).toEqual(addressConfigKeys);
   });
 
   test.each(clientProviders)("%s 입력칸 → 서버 연결 키와 같음", (provider) => {
@@ -76,6 +81,59 @@ describe("알림 수단 입력", () => {
     ["기본 포트 바꿈", "email", { ...emptyChannelDraft("email"), smtp_port: "465" }, true]
   ] as const)("닫기 전 확인: %s → %s", (_, provider, draft, touched) => {
     expect(channelDraftTouched(provider, draft)).toBe(touched);
+  });
+});
+
+describe("알림 연결 수정", () => {
+  const ntfy: NotificationChannel = { ...channel, provider: "ntfy", name: "거실 ntfy", config: { server_url: "https://ntfy.sh", topic: "plot_old" }, stored_secrets: ["token"] };
+  const email: NotificationChannel = {
+    ...channel, provider: "email", stored_secrets: [],
+    config: { smtp_host: "smtp.example.test", smtp_port: 587, security: "starttls", username: "", from_email: "sender@example.test", to_email: "viewer@example.test" }
+  };
+
+  test("저장된 연결 → 입력칸에 채움, 비밀 값은 비움", () => {
+    expect(channelEditDraft(ntfy)).toEqual({ server_url: "https://ntfy.sh", topic: "plot_old", token: "" });
+    expect(channelEditDraft(email).smtp_port).toBe("587");
+    expect([...keptSecretKeys(ntfy, channelEditDraft(ntfy))]).toEqual(["token"]);
+  });
+
+  test("비밀 값 비움 → 저장된 값을 쓰니 입력 완료", () => {
+    expect(channelEditIsComplete(channel, { webhook_url: "" })).toBe(true);
+    expect([...keptSecretKeys({ ...ntfy, stored_secrets: [] }, channelEditDraft(ntfy))]).toEqual([]);
+    expect(channelEditIsComplete(email, channelEditDraft(email))).toBe(true);
+    expect(channelEditIsComplete(ntfy, { ...channelEditDraft(ntfy), topic: " " })).toBe(false);
+  });
+
+  test("서버 주소 바꿈 → 저장된 비밀 값은 새 서버로 안 보내니 다시 입력", () => {
+    const gotify: NotificationChannel = { ...channel, provider: "gotify", config: { server_url: "https://push.example.test" }, stored_secrets: ["token"] };
+    const moved = { ...channelEditDraft(gotify), server_url: "https://push.other.test" };
+    expect([...keptSecretKeys(gotify, moved)]).toEqual([]);
+    expect(channelEditIsComplete(gotify, moved)).toBe(false);
+    expect(channelEditIsComplete(gotify, { ...moved, token: "gotify_new_token" })).toBe(true);
+    expect([...keptSecretKeys(email, { ...channelEditDraft(email), smtp_host: "smtp.other.test" })]).toEqual([]);
+  });
+
+  test("서버 주소 바꿈 → 안 쓰게 된 비밀 값을 칸에서 안내", () => {
+    expect([...droppedSecretKeys(ntfy, channelEditDraft(ntfy))]).toEqual([]);
+    expect([...droppedSecretKeys(ntfy, { ...channelEditDraft(ntfy), server_url: "https://ntfy.other.test" })]).toEqual(["token"]);
+    const signedIn: NotificationChannel = { ...email, config: { ...email.config, username: "viewer" }, stored_secrets: ["password"] };
+    expect([...droppedSecretKeys(signedIn, { ...channelEditDraft(signedIn), smtp_host: "smtp.other.test" })]).toEqual(["password"]);
+    expect([...droppedSecretKeys(signedIn, { ...channelEditDraft(signedIn), smtp_port: "2525" })]).toEqual(["password"]);
+    expect([...droppedSecretKeys(signedIn, { ...channelEditDraft(signedIn), security: "none" })]).toEqual(["password"]);
+  });
+
+  test("비밀 값 지움 → 유지 목록에서 빠지고 저장할 때 삭제 요청", () => {
+    const cleared = new Set(["token"]);
+    expect([...keptSecretKeys(ntfy, channelEditDraft(ntfy), cleared)]).toEqual([]);
+    expect([...droppedSecretKeys(ntfy, channelEditDraft(ntfy))]).toEqual([]);
+    expect(channelEditPayload(ntfy, "거실 ntfy", channelEditDraft(ntfy), cleared).clear_secrets).toEqual(["token"]);
+    expect("clear_secrets" in channelEditPayload(ntfy, "거실 ntfy", channelEditDraft(ntfy))).toBe(false);
+  });
+
+  test("수정 → 이름과 연결 키, 값은 앞뒤 공백 정리", () => {
+    expect(channelEditPayload(ntfy, " 침실 ntfy ", { ...channelEditDraft(ntfy), topic: " plot_new " })).toEqual({
+      name: "침실 ntfy", config: { server_url: "https://ntfy.sh", topic: "plot_new", token: "" }
+    });
   });
 });
 

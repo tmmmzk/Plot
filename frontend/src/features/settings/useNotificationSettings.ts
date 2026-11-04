@@ -13,7 +13,7 @@ import {
 import { listLibrary } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { queryKeys } from "../../lib/queryKeys";
-import type { NotificationChannel, NotificationChannelCreate, NotificationSettings, NotificationSettingsPatch } from "../../types/notifications";
+import type { NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationSettings, NotificationSettingsPatch } from "../../types/notifications";
 import { latestNotificationMedia } from "./notificationOptions";
 
 function replaceChannel(channels: NotificationChannel[] | undefined, updated: NotificationChannel) {
@@ -39,7 +39,7 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
     onSuccess: (created) => {
       queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => [...(channels ?? []), created]);
       onCreated();
-      showToast("알림 채널을 추가했습니다");
+      showToast("알림을 추가했습니다");
     }
   });
   // Switches show the new value at once; a failed save reads the server's again. Saves go one at a time, so
@@ -49,7 +49,7 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
   const enabledMutation = useMutation({
     mutationKey: enabledMutationKey,
     scope: { id: "notification-channel-enabled" },
-    mutationFn: ({ channelId, enabled }: { channelId: number; enabled: boolean }) => updateNotificationChannel(channelId, enabled),
+    mutationFn: ({ channelId, enabled }: { channelId: number; enabled: boolean }) => updateNotificationChannel(channelId, { enabled }),
     onMutate: ({ channelId, enabled }) => queryClient.setQueryData<NotificationChannel[]>(
       queryKeys.notifications.channels,
       (channels) => channels?.map((channel) => channel.id === channelId ? { ...channel, enabled } : channel)
@@ -58,8 +58,15 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
       if (!queued(enabledMutationKey)) queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, updated));
     },
     onError: (error) => {
-      showToast(error.message || "알림 채널을 바꾸지 못했습니다", "error");
+      showToast(error.message || "알림을 바꾸지 못했습니다", "error");
       return queryClient.invalidateQueries({ queryKey: queryKeys.notifications.channels });
+    }
+  });
+  const editMutation = useMutation({
+    mutationFn: ({ channelId, patch }: { channelId: number; patch: NotificationChannelPatch }) => updateNotificationChannel(channelId, patch),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, updated));
+      showToast("알림을 저장했습니다");
     }
   });
   const settingsMutation = useMutation({
@@ -92,9 +99,9 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
     onSuccess: (_result, channelId) => {
       queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => channels?.filter((channel) => channel.id !== channelId));
       onDeleted();
-      showToast("알림 채널을 삭제했습니다");
+      showToast("알림을 삭제했습니다");
     }
   });
 
-  return { channelsQuery, createMutation, deleteMutation, enabledMutation, mediaOptions, settingsMutation, settingsQuery, testMutation };
+  return { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, mediaOptions, settingsMutation, settingsQuery, testMutation };
 }

@@ -1,4 +1,4 @@
-import type { NotificationChannelCreate, NotificationProvider } from "../../types/notifications";
+import type { NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationProvider } from "../../types/notifications";
 
 /** Connection input keyed by the server's config keys (`CHANNEL_CONFIG_KEYS` in notifications/config.py). */
 export type ChannelDraft = Record<string, string>;
@@ -128,4 +128,37 @@ export function channelPayload(provider: NotificationProvider, draft: ChannelDra
   const name = providerOptions.find(([value]) => value === provider)?.[1] ?? "알림";
   const config = Object.fromEntries(connectionFields(provider).map((field) => [field.key, draft[field.key].trim()]));
   return { name, provider, enabled: true, config };
+}
+
+/** Keys naming where and how a channel's secrets are sent (`ADDRESS_CONFIG_KEYS` in notifications/config.py).
+ * Compared as typed, as the server does, so both always agree on whether the address changed. */
+export const addressConfigKeys = ["server_url", "smtp_host", "smtp_port", "security"];
+
+/** Stored secrets of a channel; they never come back from the server, and left blank they stay as they are,
+ * unless cleared. Once the server address is changed none stay, so they are typed again for the new server. */
+export function keptSecretKeys(channel: NotificationChannel, draft: ChannelDraft, cleared: ReadonlySet<string> = new Set()) {
+  const addressChanged = addressConfigKeys.some((key) => key in channel.config && draft[key]?.trim() !== String(channel.config[key]));
+  return new Set(addressChanged ? [] : channel.stored_secrets.filter((key) => !cleared.has(key)));
+}
+
+/** The edit form starts from the stored connection, with the secrets blank. */
+export function channelEditDraft(channel: NotificationChannel): ChannelDraft {
+  return Object.fromEntries(connectionFields(channel.provider).map((field) => [field.key, String(channel.config[field.key] ?? "")]));
+}
+
+/** Like `channelDraftIsComplete`, but a stored secret counts as filled. Fields required together are left to the server. */
+export function channelEditIsComplete(channel: NotificationChannel, draft: ChannelDraft, cleared?: ReadonlySet<string>) {
+  const kept = keptSecretKeys(channel, draft, cleared);
+  return connectionFields(channel.provider).every((field) => field.optional || kept.has(field.key) || Boolean(draft[field.key].trim()));
+}
+
+/** Stored secrets the edit no longer uses because the server address changed; left blank, they are cleared. */
+export function droppedSecretKeys(channel: NotificationChannel, draft: ChannelDraft) {
+  const kept = keptSecretKeys(channel, draft);
+  return new Set(channel.stored_secrets.filter((key) => !kept.has(key)));
+}
+
+export function channelEditPayload(channel: NotificationChannel, name: string, draft: ChannelDraft, cleared: ReadonlySet<string> = new Set()): NotificationChannelPatch {
+  const config = Object.fromEntries(connectionFields(channel.provider).map((field) => [field.key, draft[field.key].trim()]));
+  return { name: name.trim(), config, ...(cleared.size ? { clear_secrets: [...cleared] } : {}) };
 }

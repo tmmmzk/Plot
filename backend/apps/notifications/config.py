@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from typing import Any
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
@@ -65,6 +66,16 @@ CHANNEL_CONFIG_KEYS: dict[str, tuple[str, ...]] = {
     Provider.SYNOLOGY_CHAT: ("server_url", "token"),
     Provider.WEBEX: ("access_token", "room_id"),
 }
+# Keys holding a secret, or a URL with one in it. They never leave the server, and leaving one blank when
+# editing a channel keeps what is stored.
+SECRET_CONFIG_KEYS = frozenset({
+    "access_token", "app_token", "bot_token", "device_key", "password", "service_url", "token", "user_key",
+    "webhook_key", "webhook_url",
+})
+# Keys naming where and how a channel's secrets are sent: a server URL carries its scheme and port, and SMTP
+# splits them into fields. A stored secret is only reused while these stay as typed; the edit form compares
+# them the same way (`addressConfigKeys` in notificationConfig.ts), so both always agree.
+ADDRESS_CONFIG_KEYS = ("server_url", "smtp_host", "smtp_port", "security")
 # Sent by Plot itself (see sender) so each message carries the work's poster as a thumbnail or attachment,
 # and Discord never parses mentions from titles. Apprise can only attach its own icon or re-upload a
 # downloaded file. Every other provider is sent through Apprise.
@@ -461,6 +472,34 @@ def validate_channel_config(provider: str, config: dict[str, Any]) -> tuple[dict
     if provider not in DIRECT_PROVIDERS:
         _validate_apprise_service_url(_apprise_url(provider, normalized))
     return normalized, label
+
+
+def _as_typed(value: Any) -> str:
+    return "" if value is None else str(value).strip()
+
+
+def edited_channel_config(
+    channel: NotificationChannel, config: dict[str, Any], *, clear: Collection[str] = (),
+) -> tuple[dict[str, Any], str]:
+    """Check an edit of a channel's connection; a secret left blank keeps the stored one, unless it is in `clear`
+    or the address changed, so a secret never goes to a server it was not entered for."""
+    if not isinstance(config, dict) or not set(clear) <= SECRET_CONFIG_KEYS & set(CHANNEL_CONFIG_KEYS[channel.provider]):
+        raise NotificationConfigurationError("알림 연결 정보가 올바르지 않습니다")
+    stored = channel.get_config()
+    if any(_as_typed(config.get(key)) != _as_typed(stored[key]) for key in ADDRESS_CONFIG_KEYS if key in stored):
+        return validate_channel_config(channel.provider, config)
+    kept = {
+        key: value for key, value in stored.items()
+        if key in SECRET_CONFIG_KEYS and key not in clear and config.get(key) in (None, "")
+    }
+    return validate_channel_config(channel.provider, {**config, **kept})
+
+
+def public_channel_config(channel: NotificationChannel) -> tuple[dict[str, Any], list[str]]:
+    """The stored connection fields that are safe to show, to fill the edit form, and the secrets that are set."""
+    config = channel.get_config()
+    public = {key: value for key, value in config.items() if key not in SECRET_CONFIG_KEYS}
+    return public, sorted(key for key, value in config.items() if key in SECRET_CONFIG_KEYS and value)
 
 
 def channel_config(channel: NotificationChannel) -> dict[str, Any]:

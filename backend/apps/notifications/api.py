@@ -13,7 +13,12 @@ from ninja.security import django_auth
 from apps.core.csrf import require_csrf
 from apps.media.models import TrackingEntry
 
-from .config import NotificationConfigurationError, validate_channel_config
+from .config import (
+    NotificationConfigurationError,
+    edited_channel_config,
+    public_channel_config,
+    validate_channel_config,
+)
 from .models import NotificationChannel, NotificationSettings
 from .sender import send_test_notification
 
@@ -37,6 +42,8 @@ class NotificationChannelOut(Schema):
     provider_label: str
     enabled: bool
     destination_label: str
+    config: dict[str, Any]
+    stored_secrets: list[str]
     last_tested_at: datetime | None
     last_test_success: bool | None
     last_error: str
@@ -45,7 +52,11 @@ class NotificationChannelOut(Schema):
 
 
 class NotificationChannelPatchIn(Schema):
-    enabled: bool
+    name: str | None = None
+    enabled: bool | None = None
+    config: dict[str, Any] | None = None
+    # Stored secrets to remove, since a blank one in `config` keeps what is stored. Sent with `config`.
+    clear_secrets: list[str] | None = None
 
 
 class NotificationSettingsPatchIn(Schema):
@@ -90,27 +101,33 @@ def _lead_minutes(value: Any) -> int:
     return value
 
 
-def _excluded_media_ids(user, value: Any) -> list[int]:
-    if not isinstance(value, list) or len(value) > MAX_EXCLUDED_MEDIA:
-        raise HttpError(400, f"제외 작품은 최대 {MAX_EXCLUDED_MEDIA}개까지 설정할 수 있습니다")
+def _excluded_media_ids(user, value: Any, current_ids: set[int]) -> list[int]:
+    """Check a new exclusion list against the one stored. Only added works must be in the library, so a work
+    removed from it can still be taken off the list, and a list already over the cap can still shrink."""
+    if not isinstance(value, list):
+        raise HttpError(400, "제외 작품이 올바르지 않습니다")
     if any(not isinstance(media_id, int) or isinstance(media_id, bool) or media_id < 1 for media_id in value):
         raise HttpError(400, "제외 작품이 올바르지 않습니다")
     media_ids = list(dict.fromkeys(value))
-    if not media_ids:
-        return []
+    if len(media_ids) > MAX_EXCLUDED_MEDIA and len(media_ids) > len(current_ids):
+        raise HttpError(400, f"제외 작품은 최대 {MAX_EXCLUDED_MEDIA}개까지 설정할 수 있습니다")
+    added_ids = set(media_ids) - current_ids
+    if not added_ids:
+        return media_ids
     owned_ids = set(
         TrackingEntry.objects.filter(
             user=user,
             season_number__isnull=True,
-            media_id__in=media_ids,
+            media_id__in=added_ids,
         ).values_list("media_id", flat=True)
     )
-    if owned_ids != set(media_ids):
+    if owned_ids != added_ids:
         raise HttpError(400, "라이브러리에 있는 지원 작품만 제외할 수 있습니다")
     return media_ids
 
 
 def channel_payload(channel: NotificationChannel) -> dict[str, Any]:
+    config, stored_secrets = public_channel_config(channel)
     return {
         "id": channel.id,
         "name": channel.name,
@@ -118,6 +135,8 @@ def channel_payload(channel: NotificationChannel) -> dict[str, Any]:
         "provider_label": channel.get_provider_display(),
         "enabled": channel.enabled,
         "destination_label": channel.destination_label,
+        "config": config,
+        "stored_secrets": stored_secrets,
         "last_tested_at": channel.last_tested_at,
         "last_test_success": channel.last_test_success,
         "last_error": channel.last_error,
@@ -139,7 +158,7 @@ def settings_payload(notification_settings: NotificationSettings) -> dict[str, A
 def user_channel(request, channel_id: int) -> NotificationChannel:
     channel = NotificationChannel.objects.filter(pk=channel_id, user=request.user).first()
     if channel is None:
-        raise HttpError(404, "알림 채널을 찾을 수 없습니다")
+        raise HttpError(404, "알림을 찾을 수 없습니다")
     return channel
 
 
@@ -153,7 +172,7 @@ def list_notification_channels(request):
 def create_notification_channel(request, payload: NotificationChannelCreateIn):
     require_csrf(request)
     if NotificationChannel.objects.filter(user=request.user).count() >= MAX_NOTIFICATION_CHANNELS:
-        raise HttpError(400, f"알림 채널은 최대 {MAX_NOTIFICATION_CHANNELS}개까지 만들 수 있습니다")
+        raise HttpError(400, f"알림은 최대 {MAX_NOTIFICATION_CHANNELS}개까지 추가할 수 있습니다")
     provider = _provider(payload.provider)
     try:
         config, destination_label = validate_channel_config(provider, payload.config)
@@ -161,7 +180,7 @@ def create_notification_channel(request, payload: NotificationChannelCreateIn):
         raise HttpError(400, str(exc)) from exc
     channel = NotificationChannel(
         user=request.user,
-        name=_name(payload.name, label="알림 채널 이름"),
+        name=_name(payload.name, label="알림 이름"),
         provider=provider,
         enabled=payload.enabled,
         destination_label=destination_label,
@@ -177,9 +196,35 @@ def create_notification_channel(request, payload: NotificationChannelCreateIn):
 @router.patch("/channels/{channel_id}", response=NotificationChannelOut, auth=django_auth)
 def update_notification_channel(request, channel_id: int, payload: NotificationChannelPatchIn):
     require_csrf(request)
+    values = payload.dict(exclude_unset=True)
+    if any(value is None for value in values.values()):
+        raise HttpError(400, "알림 값이 올바르지 않습니다")
     channel = user_channel(request, channel_id)
-    channel.enabled = payload.enabled
-    channel.save(update_fields=["enabled", "updated_at"])
+    fields = ["updated_at"]
+    if "name" in values:
+        channel.name = _name(values["name"], label="알림 이름")
+        fields.append("name")
+    if "enabled" in values:
+        channel.enabled = values["enabled"]
+        fields.append("enabled")
+    if "clear_secrets" in values and "config" not in values:
+        raise HttpError(400, "알림 연결 정보가 올바르지 않습니다")
+    if "config" in values:
+        try:
+            config, channel.destination_label = edited_channel_config(
+                channel, values["config"], clear=values.get("clear_secrets", []),
+            )
+        except NotificationConfigurationError as exc:
+            raise HttpError(400, str(exc)) from exc
+        if config != channel.get_config():
+            # A test of the old connection says nothing about the new one.
+            channel.last_tested_at = channel.last_test_success = None
+            channel.last_error = ""
+            fields += ["last_tested_at", "last_test_success", "last_error"]
+        channel.set_config(config)
+        fields += ["encrypted_config", "destination_label"]
+    # Only the fields sent, so switching a channel while its edit is saved keeps both.
+    channel.save(update_fields=fields)
     return channel_payload(channel)
 
 
@@ -231,9 +276,10 @@ def update_notification_settings(request, payload: NotificationSettingsPatchIn):
     if "lead_minutes" in values:
         _lead_minutes(values["lead_minutes"])
     excluded_ids = values.pop("excluded_media_ids", None)
-    if excluded_ids is not None:
-        excluded_ids = _excluded_media_ids(request.user, excluded_ids)
     notification_settings = user_settings(request.user)
+    if excluded_ids is not None:
+        current_ids = set(notification_settings.excluded_media.values_list("id", flat=True))
+        excluded_ids = _excluded_media_ids(request.user, excluded_ids, current_ids)
     for name, value in values.items():
         setattr(notification_settings, name, value)
     # Only the fields sent, so two saves at once each keep what the other changed.
