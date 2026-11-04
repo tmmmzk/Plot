@@ -151,7 +151,7 @@ def settings_payload(notification_settings: NotificationSettings) -> dict[str, A
         "lead_minutes": notification_settings.lead_minutes,
         "digest_enabled": notification_settings.digest_enabled,
         "digest_time": notification_settings.digest_time.strftime("%H:%M"),
-        "excluded_media_ids": sorted(media.id for media in notification_settings.excluded_media.all()),
+        "excluded_media_ids": list(notification_settings.excluded_media.order_by("id").values_list("id", flat=True)),
     }
 
 
