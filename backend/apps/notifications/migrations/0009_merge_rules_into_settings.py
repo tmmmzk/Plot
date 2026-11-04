@@ -1,0 +1,66 @@
+from django.db import migrations
+
+
+def merge_rules(apps, schema_editor):
+    """Fold each user's per-channel rules into one set of settings that every channel sends.
+
+    The rules of switched-on channels decide, so a channel left off does not change what the others send. A mode any
+    of them used stays on, with the oldest such rule's time; every excluded work stays excluded. A channel whose
+    rule was off is switched off, so nothing starts arriving there that did not before.
+    """
+    NotificationChannel = apps.get_model("notifications", "NotificationChannel")
+    NotificationRule = apps.get_model("notifications", "NotificationRule")
+    NotificationSettings = apps.get_model("notifications", "NotificationSettings")
+    user_ids = NotificationChannel.objects.order_by().values_list("user_id", flat=True).distinct()
+    for user_id in user_ids:
+        rules = list(
+            NotificationRule.objects.filter(channel__user_id=user_id)
+            .select_related("channel")
+            .prefetch_related("excluded_media")
+            .order_by("created_at", "id")
+        )
+        for channel_id in {rule.channel_id for rule in rules if rule.channel.enabled}:
+            if not any(rule.enabled for rule in rules if rule.channel_id == channel_id):
+                NotificationChannel.objects.filter(pk=channel_id).update(enabled=False)
+        deciding = [rule for rule in rules if rule.channel.enabled and rule.enabled] or rules
+        before = [rule for rule in deciding if rule.delivery_mode == "before"]
+        digest = [rule for rule in deciding if rule.delivery_mode == "daily_digest"]
+        values = {"release_enabled": bool(before) or not digest, "digest_enabled": bool(digest)}
+        if before:
+            values["lead_minutes"] = before[0].lead_minutes
+        if digest:
+            values["digest_time"] = digest[0].digest_time
+        settings = NotificationSettings.objects.create(user_id=user_id, **values)
+        settings.excluded_media.set({media.id for rule in deciding for media in rule.excluded_media.all()})
+
+
+def move_deliveries_to_channels(apps, schema_editor):
+    """Key each delivery by its channel, keeping one per channel and release (or day) and preferring a sent one."""
+    for model_name, key in (
+        ("ReleaseNotificationDelivery", "release_event_id"),
+        ("DigestNotificationDelivery", "digest_date"),
+    ):
+        model = apps.get_model("notifications", model_name)
+        if model_name == "DigestNotificationDelivery":
+            for delivery in model.objects.select_related("rule").iterator():
+                model.objects.filter(pk=delivery.pk).update(channel_id=delivery.rule.channel_id)
+        kept = set()
+        doomed = []
+        rows = model.objects.values_list("id", "channel_id", key, "status")
+        for delivery_id, channel_id, value, _status in sorted(rows, key=lambda row: (row[3] != "sent", row[0])):
+            if (channel_id, value) in kept:
+                doomed.append(delivery_id)
+            else:
+                kept.add((channel_id, value))
+        model.objects.filter(id__in=doomed).delete()
+
+
+class Migration(migrations.Migration):
+    dependencies = [
+        ("notifications", "0008_notification_settings"),
+    ]
+
+    operations = [
+        migrations.RunPython(merge_rules, migrations.RunPython.noop),
+        migrations.RunPython(move_deliveries_to_channels, migrations.RunPython.noop),
+    ]

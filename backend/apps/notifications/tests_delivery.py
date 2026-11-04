@@ -14,7 +14,7 @@ from apps.media.releases import latest_schedule_entries
 
 from . import delivery as delivery_module
 from .delivery import dispatch_due_release_notifications
-from .models import DigestNotificationDelivery, NotificationChannel, NotificationRule, ReleaseNotificationDelivery
+from .models import DigestNotificationDelivery, NotificationChannel, NotificationSettings, ReleaseNotificationDelivery
 from .test_support import NotificationTestCase
 
 
@@ -53,7 +53,7 @@ class DeliveryTests(NotificationTestCase):
             primary_provider_id="excluded",
             metadata={"raw": {"payload": "x" * 10_000}},
         )
-        channel.rules.get().excluded_media.add(excluded)
+        self.notification_settings.excluded_media.add(excluded)
 
         with CaptureQueriesContext(connection) as queries:
             result = dispatch_due_release_notifications(now=self.now)
@@ -68,14 +68,9 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual(send.call_args.kwargs["image_url"], self.media.poster_url)
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
-    def test_rules_for_same_user_share_schedule_entry_query(self, send):
-        channel = self.create_discord_channel(lead_minutes=30)
-        NotificationRule.objects.create(
-            channel=channel,
-            name="두 번째 일정 알림",
-            lead_minutes=30,
-        )
-        self.settle(channel)
+    def test_channels_of_one_user_share_schedule_entry_query(self, send):
+        self.create_discord_channel(lead_minutes=30)
+        self.create_discord_channel(lead_minutes=30, name="두 번째 Discord")
 
         with patch(
             "apps.notifications.delivery.latest_schedule_entries",
@@ -90,11 +85,8 @@ class DeliveryTests(NotificationTestCase):
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_generic_release_notification_uses_release_label_without_fake_time(self, send):
         channel = self.create_discord_channel(lead_minutes=60)
-        rule = channel.rules.get()
         local_date = timezone.localdate()
-        now = timezone.make_aware(datetime.combine(local_date, time(8, 0)))
-        rule.date_only_time = time(8, 5)
-        rule.save(update_fields=["date_only_time"])
+        now = timezone.make_aware(datetime.combine(local_date, time(8, 55)))
         self.event.delete()
         release = ReleaseEvent.objects.create(
             media=self.media,
@@ -115,18 +107,10 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual(send.call_args.kwargs["body"], "**Notification Anime**의 한국 극장 개봉 일정은 오늘 예정되어 있어요.")
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
-    def test_rule_filters_and_excluded_media_are_applied(self, send):
-        channel = self.create_discord_channel(lead_minutes=30)
-        rule = channel.rules.get()
-        rule.event_kinds = [ReleaseEvent.Kind.RELEASE]
-        rule.save(update_fields=["event_kinds"])
+    def test_an_excluded_work_is_not_sent(self, send):
+        self.create_discord_channel(lead_minutes=30)
+        self.notification_settings.excluded_media.add(self.media)
 
-        result = dispatch_due_release_notifications(now=self.now)
-        self.assertEqual(result.sent_count, 0)
-
-        rule.event_kinds = [ReleaseEvent.Kind.EPISODE]
-        rule.excluded_media.add(self.media)
-        rule.save(update_fields=["event_kinds"])
         result = dispatch_due_release_notifications(now=self.now)
 
         self.assertEqual(result.sent_count, 0)
@@ -134,26 +118,18 @@ class DeliveryTests(NotificationTestCase):
         send.assert_not_called()
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
-    def test_rule_follows_the_category_the_work_is_filed_under(self, send):
-        channel = self.create_discord_channel(lead_minutes=30)
-        rule = channel.rules.get()
-        self.media.library_category = "anime"
-        self.media.save(update_fields=["library_category"])
-        entry = TrackingEntry.objects.get(media=self.media, season_number__isnull=True)
-        for chosen, override, sent in (
-            (["tv"], "", 0),
-            (["anime"], "tv", 0),
-            (["tv"], "tv", 1),
-            (["anime"], "", 1),
-        ):
-            with self.subTest(chosen=chosen, override=override):
-                ReleaseNotificationDelivery.objects.all().delete()
-                entry.library_category = override
-                entry.save(update_fields=["library_category"])
-                rule.media_types = chosen
-                rule.save(update_fields=["media_types"])
-                result = dispatch_due_release_notifications(now=self.now)
-                self.assertEqual(result.sent_count, sent)
+    def test_release_alerts_and_the_daily_digest_both_go_out_when_both_are_on(self, send):
+        now = timezone.make_aware(datetime.combine(timezone.localdate(), time(9, 5)))
+        self.event.airs_at = now + timedelta(minutes=30)
+        self.event.save(update_fields=["airs_at", "updated_at"])
+        self.create_discord_channel(lead_minutes=60)
+        NotificationSettings.objects.filter(user=self.user).update(digest_enabled=True)
+
+        result = dispatch_due_release_notifications(now=now)
+
+        self.assertEqual(result.sent_count, 2)
+        self.assertEqual(ReleaseNotificationDelivery.objects.count(), 1)
+        self.assertEqual(DigestNotificationDelivery.objects.count(), 1)
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_daily_digest_groups_matching_events_and_sends_once(self, send):
@@ -161,10 +137,7 @@ class DeliveryTests(NotificationTestCase):
         now = local_now
         self.event.airs_at = now.replace(hour=13, minute=0)
         self.event.save(update_fields=["airs_at", "updated_at"])
-        channel = self.create_discord_channel(delivery_mode=NotificationRule.DeliveryMode.DAILY_DIGEST)
-        rule = channel.rules.get()
-        rule.digest_time = time(9, 0)
-        rule.save(update_fields=["digest_time", "updated_at"])
+        self.create_discord_channel(digest=True)
         ReleaseEvent.objects.create(
             media=self.media,
             source="tmdb",
@@ -305,7 +278,7 @@ class DeliveryTests(NotificationTestCase):
         self.event.airs_at = now.replace(hour=13, minute=0)
         self.event.save(update_fields=["airs_at", "updated_at"])
         self.add_episode(5)
-        self.create_discord_channel(delivery_mode=NotificationRule.DeliveryMode.DAILY_DIGEST)
+        self.create_discord_channel(digest=True)
 
         dispatch_due_release_notifications(now=now)
 
@@ -360,10 +333,12 @@ class DeliveryTests(NotificationTestCase):
     @override_settings(PLOT_NOTIFICATION_RETRY_SECONDS=30, PLOT_NOTIFICATION_MAX_ATTEMPTS=3)
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_a_notification_time_just_before_midnight_gets_no_grace_past_it(self, send):
-        channel = self.create_discord_channel(lead_minutes=60)
+        self.create_discord_channel(lead_minutes=60)
         release_day = timezone.localdate()
         self.a_release_with_only_a_day(release_day)
-        NotificationRule.objects.filter(channel=channel).update(date_only_time=time(23, 55))
+        late_morning = patch.object(delivery_module, "DATE_ONLY_NOTIFY_TIME", time(23, 55))
+        late_morning.start()
+        self.addCleanup(late_morning.stop)
         midnight = timezone.make_aware(datetime.combine(release_day + timedelta(days=1), time.min))
 
         # Neither a new delivery nor a retry of a failed one goes out after midnight.
@@ -404,17 +379,17 @@ class DeliveryTests(NotificationTestCase):
         self.a_release_day_saved_in_another_zone()
         with override_settings(TIME_ZONE="Pacific/Honolulu"):
             day_before = self.release_day - timedelta(days=1)
-            digest = self.create_discord_channel(delivery_mode=NotificationRule.DeliveryMode.DAILY_DIGEST)
+            digest = self.create_discord_channel(digest=True)
             self.settle(digest, at=self.at(day_before, 0))
             self.assertEqual(dispatch_due_release_notifications(now=self.at(day_before, 9, 30)).sent_count, 0)
             self.assertEqual(dispatch_due_release_notifications(now=self.at(self.release_day, 9, 30)).sent_count, 1)
         self.assertIn("극장 개봉", send.call_args.kwargs["body"])
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
-    def test_a_rule_or_channel_change_holds_back_notifications_that_were_already_due(self, send):
+    def test_a_settings_or_channel_change_holds_back_notifications_that_were_already_due(self, send):
         channel = self.create_discord_channel(lead_minutes=60)
         # Due half an hour ago, but one of them changed ten minutes ago, so it would come as a late surprise.
-        for changed in (NotificationChannel.objects.filter(pk=channel.pk), NotificationRule.objects.filter(channel=channel)):
+        for changed in (NotificationChannel.objects.filter(pk=channel.pk), NotificationSettings.objects.filter(user=self.user)):
             with self.subTest(changed=changed.model.__name__):
                 self.settle(channel)
                 changed.update(updated_at=self.now - timedelta(minutes=10))
@@ -426,7 +401,6 @@ class DeliveryTests(NotificationTestCase):
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_notifications_already_sent_do_not_add_queries_on_each_pass(self, send):
         channel = self.create_discord_channel(lead_minutes=10_080)
-        rule = channel.rules.get()
         self.event.delete()
 
         def queries_with_sent(count):
@@ -436,7 +410,7 @@ class DeliveryTests(NotificationTestCase):
                     episode_number=index + 1, airs_at=self.now + timedelta(days=1, minutes=index),
                 )
                 ReleaseNotificationDelivery.objects.create(
-                    channel=channel, rule=rule, release_event=event, tracking_entry=self.entry,
+                    channel=channel, release_event=event, tracking_entry=self.entry,
                     scheduled_for=event.airs_at - timedelta(days=7), status=ReleaseNotificationDelivery.Status.SENT,
                 )
             with CaptureQueriesContext(connection) as queries:

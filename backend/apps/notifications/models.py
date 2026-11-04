@@ -6,6 +6,7 @@ from django.db import models
 from apps.providers.crypto import decrypt_json, encrypt_json
 
 
+# Defaults of the old per-channel rules, kept for the migrations that built them.
 def default_notification_media_types() -> list[str]:
     return ["movie", "tv", "anime", "manga", "game", "book"]
 
@@ -71,54 +72,36 @@ class NotificationChannel(models.Model):
         return f"{self.user} - {self.name}"
 
 
-class NotificationRule(models.Model):
-    class DeliveryMode(models.TextChoices):
-        BEFORE = "before", "Before schedule"
-        DAILY_DIGEST = "daily_digest", "Daily digest"
+class NotificationSettings(models.Model):
+    """What a user is notified of; every channel of theirs sends the same."""
 
-    channel = models.ForeignKey(
-        NotificationChannel,
-        related_name="rules",
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        related_name="notification_settings",
         on_delete=models.CASCADE,
     )
-    name = models.CharField(max_length=80)
-    enabled = models.BooleanField(default=True)
-    delivery_mode = models.CharField(
-        max_length=20,
-        choices=DeliveryMode.choices,
-        default=DeliveryMode.BEFORE,
-    )
+    release_enabled = models.BooleanField(default=True)
     lead_minutes = models.PositiveIntegerField(default=60)
-    include_date_only = models.BooleanField(default=True)
-    date_only_time = models.TimeField(default=time(9, 0))
+    digest_enabled = models.BooleanField(default=False)
     digest_time = models.TimeField(default=time(9, 0))
-    digest_days_ahead = models.PositiveSmallIntegerField(default=0)
-    media_types = models.JSONField(default=default_notification_media_types)
-    event_kinds = models.JSONField(default=default_notification_event_kinds)
-    tracking_statuses = models.JSONField(default=default_notification_tracking_statuses)
     excluded_media = models.ManyToManyField(
         "media.MediaItem",
-        related_name="excluded_notification_rules",
+        related_name="excluded_notification_settings",
         blank=True,
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["created_at", "id"]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(lead_minutes__lte=10_080),
-                name="notification_rule_lead_lte_week",
-            ),
-            models.CheckConstraint(
-                condition=models.Q(digest_days_ahead__lte=7),
-                name="notification_digest_days_lte_week",
+                name="notification_settings_lead_lte_week",
             ),
         ]
 
     def __str__(self) -> str:
-        return f"{self.channel} - {self.name}"
+        return f"{self.user} notification settings"
 
 
 class ReleaseNotificationDelivery(models.Model):
@@ -130,11 +113,6 @@ class ReleaseNotificationDelivery(models.Model):
 
     channel = models.ForeignKey(
         NotificationChannel,
-        related_name="release_deliveries",
-        on_delete=models.CASCADE,
-    )
-    rule = models.ForeignKey(
-        NotificationRule,
         related_name="release_deliveries",
         on_delete=models.CASCADE,
     )
@@ -167,13 +145,13 @@ class ReleaseNotificationDelivery(models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["rule", "release_event"],
-                name="unique_rule_release_delivery",
+                fields=["channel", "release_event"],
+                name="unique_channel_release_delivery",
             )
         ]
 
     def __str__(self) -> str:
-        return f"{self.rule} - {self.release_event}"
+        return f"{self.channel} - {self.release_event}"
 
 
 class DigestNotificationDelivery(models.Model):
@@ -183,8 +161,8 @@ class DigestNotificationDelivery(models.Model):
         SENT = "sent", "Sent"
         FAILED = "failed", "Failed"
 
-    rule = models.ForeignKey(
-        NotificationRule,
+    channel = models.ForeignKey(
+        NotificationChannel,
         related_name="digest_deliveries",
         on_delete=models.CASCADE,
     )
@@ -209,10 +187,10 @@ class DigestNotificationDelivery(models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["rule", "digest_date"],
-                name="unique_rule_digest_delivery",
+                fields=["channel", "digest_date"],
+                name="unique_channel_digest_delivery",
             )
         ]
 
     def __str__(self) -> str:
-        return f"{self.rule} - {self.target_date}"
+        return f"{self.channel} - {self.target_date}"
