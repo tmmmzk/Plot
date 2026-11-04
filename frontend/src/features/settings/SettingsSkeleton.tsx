@@ -36,7 +36,6 @@ export function NotificationChannelsSkeleton() {
               <SkeletonLine as="strong" className={notificationStyles.channelSkeletonName} />
               <SkeletonLine as="small" className={notificationStyles.channelSkeletonDestination} />
             </div>
-            <SkeletonLine className={cx(notificationStyles.timingSummary, notificationStyles.channelSkeletonTiming)} />
           </div>
           <SkeletonBlock className={notificationStyles.channelSkeletonAction} />
         </li>

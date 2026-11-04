@@ -1,11 +1,8 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormError, FormField, Notice, OverflowText, Select, Switch, TextInput, TokenSelect } from "../../components/ui";
-import { categoryLabels } from "../../lib/mediaDefinitions";
-import type { LibraryRecord } from "../../types/library";
-import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
-import { createScheduleDraft, leadOptions, sameSchedule, scheduleDraftIsComplete, schedulePatch, type ScheduleDraft } from "./notificationSchedule";
+import { ActionButton, OverflowText } from "../../components/ui";
+import type { NotificationChannel } from "../../types/notifications";
 import notificationStyles from "./notifications.module.css";
 
 export function channelDestinationIdentifier(channel: NotificationChannel) {
@@ -13,87 +10,35 @@ export function channelDestinationIdentifier(channel: NotificationChannel) {
   return segments[segments.length - 1] ?? channel.destination_label;
 }
 
-export function NotificationScheduleDialog({ channel, deleteError, deletePending, mediaOptions, onClose, onDelete, onSave, onTest, rule, saveError, savePending, testPending }: {
+export function NotificationChannelDialog({ channel, deleteError, deletePending, onClose, onDelete, onTest, testPending }: {
   channel: NotificationChannel;
   deleteError: Error | null;
   deletePending: boolean;
-  mediaOptions: LibraryRecord[];
   onClose: () => void;
   onDelete: () => void;
-  onSave: (rulePatch: NotificationRulePatch) => void;
   onTest: () => void;
-  rule?: NotificationRule;
-  saveError: Error | null;
-  savePending: boolean;
   testPending: boolean;
 }) {
-  const [schedule, setSchedule] = useState<ScheduleDraft | null>(() => rule ? createScheduleDraft(channel, rule) : null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  useEffect(() => {
-    setSchedule(rule ? createScheduleDraft({ enabled: channel.enabled }, rule) : null);
-    setConfirmingDelete(false);
-  }, [channel.enabled, channel.id, rule]);
-  const pending = deletePending || savePending || testPending;
-  const changed = Boolean(schedule && rule && !sameSchedule(schedule, createScheduleDraft(channel, rule)));
-  const save = (event: FormEvent) => {
-    event.preventDefault();
-    if (pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
-    onSave(schedulePatch(schedule));
-  };
-  return <DialogFrame className={notificationStyles.dialog} closeDisabled={pending} dirty={changed} discardDescription="알림 설정 변경은 저장되지 않습니다." onClose={onClose} question={confirmingDelete ? {
-    confirmLabel: "알림 삭제", subject: channel.name,
-    description: "채널과 연결된 알림 규칙을 삭제합니다. 삭제하면 되돌릴 수 없습니다.",
-    error: deleteError?.message, loading: deletePending, loadingLabel: "알림 삭제 중",
+  useEffect(() => setConfirmingDelete(false), [channel.id]);
+  const pending = deletePending || testPending;
+  return <DialogFrame className={notificationStyles.dialog} closeDisabled={pending} onClose={onClose} question={confirmingDelete ? {
+    confirmLabel: "삭제", subject: channel.name,
+    description: "삭제하면 되돌릴 수 없습니다.",
+    error: deleteError?.message, loading: deletePending, loadingLabel: "삭제 중",
     onCancel: () => setConfirmingDelete(false), onConfirm: onDelete, title: "알림 삭제"
   } : null} title="알림 관리">
-    <form aria-busy={pending} className={notificationStyles.settingsForm} onSubmit={save}>
+    <div aria-busy={pending} className={notificationStyles.settingsForm}>
       <div className={notificationStyles.dialogIdentity}><div>
         <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>
         <OverflowText tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
-      </div><Switch checked={schedule?.enabled ?? false} className={notificationStyles.identitySwitch} disabled={pending || !rule} label={`${channel.name} 활성화`} onChange={(event) => setSchedule((current) => current ? { ...current, enabled: event.target.checked } : current)} /></div>
-      {schedule ? <ScheduleFields draft={schedule} mediaOptions={mediaOptions} setDraft={(update) => setSchedule((current) => current ? update(current) : current)} /> : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
-      <FormError message={saveError?.message} />
+      </div></div>
       <div className={notificationStyles.dialogActions}>
         <ActionButton variant="danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">삭제</ActionButton>
         <div>
           <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">테스트</ActionButton>
-          <ActionButton variant="primary" disabled={pending || !changed || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">저장</ActionButton>
         </div>
       </div>
-    </form>
-  </DialogFrame>;
-}
-
-function ScheduleFields({ draft, mediaOptions, setDraft }: {
-  draft: ScheduleDraft;
-  mediaOptions: LibraryRecord[];
-  setDraft: (update: (current: ScheduleDraft) => ScheduleDraft) => void;
-}) {
-  return <div className={notificationStyles.scheduleFields}>
-    <div className={notificationStyles.timingFields}>
-      <FormField label="알림 방식">{(controlId) => <Select id={controlId} onChange={(event) => setDraft((current) => ({ ...current, deliveryMode: event.target.value as ScheduleDraft["deliveryMode"] }))} value={draft.deliveryMode}>
-        <option value="before">일정마다 알림</option><option value="daily_digest">하루 한 번 요약</option>
-      </Select>}</FormField>
-      {draft.deliveryMode === "before" ? <FormField label="알림 시각">{(controlId) => <Select id={controlId} onChange={(event) => setDraft((current) => ({ ...current, leadMinutes: Number(event.target.value) }))} value={draft.leadMinutes}>
-        {leadOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </Select>}</FormField> : <FormField label="요약 시간">{(controlId) => <TextInput id={controlId} onChange={(event) => setDraft((current) => ({ ...current, digestTime: event.target.value }))} type="time" value={draft.digestTime} />}</FormField>}
     </div>
-    <details className={notificationStyles.exceptions} open={draft.excludedMediaIds.length > 0}>
-      <summary>제외 작품{draft.excludedMediaIds.length > 0 && <span>{draft.excludedMediaIds.length}</span>}</summary>
-      <TokenSelect
-        ariaLabel="제외 작품 추가"
-        className={notificationStyles.exceptionBody}
-        emptyLabel="더 추가할 작품이 없습니다"
-        missingLabel={(mediaId) => `작품 ${mediaId}`}
-        options={mediaOptions.map(({ item }) => ({
-          label: item.title,
-          value: item.id,
-          detail: categoryLabels[item.classification.effective as NotificationMediaType]
-        }))}
-        placeholder="알림을 받지 않을 작품 추가…"
-        values={draft.excludedMediaIds}
-        onChange={(excludedMediaIds) => setDraft((current) => ({ ...current, excludedMediaIds }))}
-      />
-    </details>
-  </div>;
+  </DialogFrame>;
 }
