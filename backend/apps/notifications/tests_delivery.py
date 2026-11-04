@@ -12,6 +12,7 @@ from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import date_only_fields
 from apps.media.releases import latest_schedule_entries
 
+from . import delivery as delivery_module
 from .delivery import dispatch_due_release_notifications
 from .models import DigestNotificationDelivery, NotificationChannel, NotificationRule, ReleaseNotificationDelivery
 from .test_support import NotificationTestCase
@@ -233,6 +234,82 @@ class DeliveryTests(NotificationTestCase):
             send.call_args.kwargs["body"],
             "**Notification Anime**의 시즌 2 에피소드 3이 오늘 23:56에 방영될 예정이에요.",
         )
+
+    def add_episode(self, episode_number):
+        return ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id=f"notification-event-{episode_number}",
+            episode_number=episode_number,
+            airs_at=self.event.airs_at,
+        )
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_episodes_released_together_go_out_as_one_message(self, send):
+        channel = self.create_discord_channel(lead_minutes=30)
+        self.add_episode(5)
+        self.add_episode(6)
+
+        first = dispatch_due_release_notifications(now=self.now)
+
+        self.assertEqual((first.discovered_count, first.sent_count), (3, 1))
+        self.assertEqual(
+            send.call_args.kwargs["body"],
+            "**Notification Anime**의 에피소드 4–6이 오늘 23:56에 방영될 예정이에요.",
+        )
+        self.assertEqual(
+            set(ReleaseNotificationDelivery.objects.filter(channel=channel).values_list("status", flat=True)),
+            {ReleaseNotificationDelivery.Status.SENT},
+        )
+
+        # An episode the provider adds to the batch later goes out alone, without naming those already sent.
+        self.add_episode(7)
+        later = dispatch_due_release_notifications(now=self.now + timedelta(minutes=1))
+
+        self.assertEqual(later.sent_count, 1)
+        self.assertEqual(
+            send.call_args.kwargs["body"],
+            "**Notification Anime**의 에피소드 7이 오늘 23:56에 방영될 예정이에요.",
+        )
+        self.assertEqual(send.call_count, 2)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_a_worker_stopped_while_claiming_a_batch_claims_none_of_it(self, send):
+        self.create_discord_channel(lead_minutes=30)
+        self.add_episode(5)
+        claim = delivery_module._claim_delivery
+        calls = []
+
+        def stop_on_second(*args, **kwargs):
+            calls.append(args)
+            if len(calls) == 2:
+                raise RuntimeError("worker stopped")
+            return claim(*args, **kwargs)
+
+        with patch("apps.notifications.delivery._claim_delivery", side_effect=stop_on_second):
+            with self.assertRaises(RuntimeError):
+                dispatch_due_release_notifications(now=self.now)
+        self.assertFalse(ReleaseNotificationDelivery.objects.exists())
+
+        # The next pass finds the whole batch unclaimed and sends it as one.
+        result = dispatch_due_release_notifications(now=self.now + timedelta(minutes=1))
+        self.assertEqual(result.sent_count, 1)
+        self.assertEqual(
+            send.call_args.kwargs["body"],
+            "**Notification Anime**의 에피소드 4–5가 오늘 23:56에 방영될 예정이에요.",
+        )
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_a_digest_gives_episodes_released_together_one_line(self, send):
+        now = timezone.make_aware(datetime.combine(timezone.localdate(), time(9, 5)))
+        self.event.airs_at = now.replace(hour=13, minute=0)
+        self.event.save(update_fields=["airs_at", "updated_at"])
+        self.add_episode(5)
+        self.create_discord_channel(delivery_mode=NotificationRule.DeliveryMode.DAILY_DIGEST)
+
+        dispatch_due_release_notifications(now=now)
+
+        self.assertEqual(send.call_args.kwargs["body"], "• 13:00 · Notification Anime · 에피소드 4–5")
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_late_notification_is_sent_until_the_release_but_not_after(self, send):

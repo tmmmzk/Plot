@@ -10,19 +10,29 @@ from .release_dates import release_day
 from .tv_tracking import season_label
 
 
-def release_descriptor(event: ReleaseEvent, *, compact: bool = False) -> str:
-    """The event's name next to its work's title, as the calendar screen writes it."""
+def release_descriptor(batch: list[ReleaseEvent], *, compact: bool = False) -> str:
+    """A batch's name next to its work's title, as the calendar screen writes it: its episodes as a range when they
+    run on, each listed when they skip."""
+    event = batch[0]
     if event.kind != ReleaseEvent.Kind.EPISODE:
         return event.label or "공개"
-    if event.episode_number is None:
+    numbers = batch_episode_numbers(batch)
+    if not numbers:
         return event.label or "에피소드"
     if compact:
-        episode = f"E{event.episode_number:02d}"
         if event.season_number is None:
-            return f"EP {event.episode_number}"
-        return f"스페셜 {episode}" if event.season_number == 0 else f"S{event.season_number:02d}{episode}"
+            return f"EP {episode_numbers_label(numbers)}"
+        episodes = episode_numbers_label(numbers, lambda number: f"E{number:02d}")
+        return f"스페셜 {episodes}" if event.season_number == 0 else f"S{event.season_number:02d}{episodes}"
     season = f"{season_label(event.season_number)} " if event.season_number is not None else ""
-    return f"{season}에피소드 {event.episode_number}"
+    return f"{season}에피소드 {episode_numbers_label(numbers)}"
+
+
+def episode_numbers_label(numbers: list[int], format=str) -> str:
+    """Episode numbers as a range when they run on, otherwise listed; the frontend's episodeNumbersLabel matches."""
+    if len(numbers) > 1 and all(number == previous + 1 for previous, number in zip(numbers, numbers[1:])):
+        return f"{format(numbers[0])}–{format(numbers[-1])}"
+    return ", ".join(format(number) for number in numbers)
 
 
 def release_batch_key(event: ReleaseEvent) -> tuple:

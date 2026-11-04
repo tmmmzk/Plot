@@ -50,6 +50,18 @@ class ICalendarTests(TestCase):
         self.assertEqual(self.parsed(self.other)[1], [])
         self.assertIn(b"BEGIN:VCALENDAR", contents)
 
+    def test_episodes_released_together_are_one_event_known_by_the_first(self):
+        uid = str(self.parsed()[1][0]["UID"])
+        ReleaseEvent.objects.create(
+            media=self.media, source="anilist", source_event_id="123:4", kind="episode",
+            season_number=1, episode_number=4, label="다음 회차", **date_only_fields(date(2028, 2, 29)),
+        )
+        events = self.parsed()[1]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(str(events[0]["SUMMARY"]), "긴 작품 🗓️,;\\\n제목 · S01E03–E04")
+        self.assertEqual(str(events[0]["DESCRIPTION"]), "제목,;\\\n줄바꿈\n다음 회차\n제공자: anilist")
+        self.assertEqual(str(events[0]["UID"]), uid)
+
     def test_link_follows_the_category_the_user_chose(self):
         TrackingEntry.objects.filter(user=self.user, media=self.media).update(library_category="tv")
         self.assertIn("/tv/%EB%8B%AC%EB%A0%A5-%EC%9E%91%ED%92%88", str(self.parsed()[1][0]["URL"]))
