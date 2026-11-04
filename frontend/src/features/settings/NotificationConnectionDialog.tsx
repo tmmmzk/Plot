@@ -2,7 +2,7 @@ import { faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-ic
 import { type ChangeEvent, type FormEvent } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormError, FormField, Select, TextInput } from "../../components/ui";
+import { ActionButton, FormError, FormField, SecretInput, Select, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { NotificationProvider } from "../../types/notifications";
 import {
@@ -13,17 +13,21 @@ import {
   type ChannelDraft
 } from "./notificationConfig";
 import { cx } from "../../lib/cx";
-import { passwordManagerIgnore } from "../../lib/passwordManagers";
 import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 
-export function ConnectionFields({ draft, droppedSecrets, keptSecrets, provider, setDraft }: {
+export function ConnectionFields({ draft, provider, secrets, setDraft }: {
   draft: ChannelDraft;
-  /** Stored secrets an edit no longer uses, said in the placeholder so saying it never moves the form. */
-  droppedSecrets?: Set<string>;
-  /** Secrets already stored, which stay as they are while their field is blank. */
-  keptSecrets?: Set<string>;
   provider: NotificationProvider;
+  /** When editing: the stored secrets, which stay while their field is blank (`kept`), are dropped because the
+   * address changed, or are cleared with the field's button. */
+  secrets?: {
+    stored: string[];
+    kept: ReadonlySet<string>;
+    dropped: ReadonlySet<string>;
+    cleared: ReadonlySet<string>;
+    setCleared: (key: string, cleared: boolean) => void;
+  };
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
   const configuration = providerConnectionConfigurations[provider];
@@ -38,14 +42,23 @@ export function ConnectionFields({ draft, droppedSecrets, keptSecrets, provider,
         ? <Select id={controlId} onChange={change(field.key)} value={draft[field.key]}>
           {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
-        : <TextInput
-          autoComplete={field.type === "password" ? "off" : undefined}
+        : field.type === "password" ? <SecretInput
           id={controlId}
-          {...(field.type === "password" ? passwordManagerIgnore : {})}
+          onChange={change(field.key)}
+          // Only an optional secret can go; a needed one is replaced by typing a new one.
+          onRemove={field.optional && secrets?.stored.includes(field.key) ? () => secrets.setCleared(field.key, true) : undefined}
+          onRestore={secrets?.cleared.has(field.key) && !secrets.dropped.has(field.key) ? () => secrets.setCleared(field.key, false) : undefined}
+          placeholder={field.placeholder}
+          removed={secrets?.dropped.has(field.key) || secrets?.cleared.has(field.key)}
+          removedPlaceholder={secrets?.dropped.has(field.key) ? "주소가 변경되어 기존 값이 삭제됩니다" : undefined}
+          stored={secrets?.kept.has(field.key)}
+          value={draft[field.key]}
+        /> : <TextInput
+          id={controlId}
           max={field.max}
           min={field.min}
           onChange={change(field.key)}
-          placeholder={droppedSecrets?.has(field.key) ? "주소가 변경되어 기존 값이 삭제됩니다" : keptSecrets?.has(field.key) ? "••••••••" : field.placeholder}
+          placeholder={field.placeholder}
           type={field.type ?? "text"}
           value={draft[field.key]}
         />}</FormField>)}

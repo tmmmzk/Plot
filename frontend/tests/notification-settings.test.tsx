@@ -117,6 +117,14 @@ describe("알림 연결 수정", () => {
     expect([...droppedSecretKeys(signedIn, { ...channelEditDraft(signedIn), security: "none" })]).toEqual(["password"]);
   });
 
+  test("비밀 값 지움 → 유지 목록에서 빠지고 저장할 때 삭제 요청", () => {
+    const cleared = new Set(["token"]);
+    expect([...keptSecretKeys(ntfy, channelEditDraft(ntfy), cleared)]).toEqual([]);
+    expect([...droppedSecretKeys(ntfy, channelEditDraft(ntfy))]).toEqual([]);
+    expect(channelEditPayload(ntfy, "거실 ntfy", channelEditDraft(ntfy), cleared).clear_secrets).toEqual(["token"]);
+    expect("clear_secrets" in channelEditPayload(ntfy, "거실 ntfy", channelEditDraft(ntfy))).toBe(false);
+  });
+
   test("수정 → 이름과 연결 키, 값은 앞뒤 공백 정리", () => {
     expect(channelEditPayload(ntfy, " 침실 ntfy ", { ...channelEditDraft(ntfy), topic: " plot_new " })).toEqual({
       name: "침실 ntfy", config: { server_url: "https://ntfy.sh", topic: "plot_new", token: "" }

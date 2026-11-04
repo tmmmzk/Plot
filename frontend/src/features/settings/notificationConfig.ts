@@ -133,11 +133,11 @@ export function channelPayload(provider: NotificationProvider, draft: ChannelDra
 /** Keys naming where and how a channel's secrets are sent (`ADDRESS_CONFIG_KEYS` in notifications/config.py). */
 const addressKeys = ["server_url", "smtp_host", "smtp_port", "security"];
 
-/** Stored secrets of a channel; they never come back from the server, and left blank they stay as they are.
- * Once the server address is changed none stay, so they are typed again for the new server. */
-export function keptSecretKeys(channel: NotificationChannel, draft: ChannelDraft) {
+/** Stored secrets of a channel; they never come back from the server, and left blank they stay as they are,
+ * unless cleared. Once the server address is changed none stay, so they are typed again for the new server. */
+export function keptSecretKeys(channel: NotificationChannel, draft: ChannelDraft, cleared: ReadonlySet<string> = new Set()) {
   const addressChanged = addressKeys.some((key) => key in channel.config && draft[key]?.trim() !== String(channel.config[key]));
-  return new Set(addressChanged ? [] : channel.stored_secrets);
+  return new Set(addressChanged ? [] : channel.stored_secrets.filter((key) => !cleared.has(key)));
 }
 
 /** The edit form starts from the stored connection, with the secrets blank. */
@@ -146,8 +146,8 @@ export function channelEditDraft(channel: NotificationChannel): ChannelDraft {
 }
 
 /** Like `channelDraftIsComplete`, but a stored secret counts as filled. Fields required together are left to the server. */
-export function channelEditIsComplete(channel: NotificationChannel, draft: ChannelDraft) {
-  const kept = keptSecretKeys(channel, draft);
+export function channelEditIsComplete(channel: NotificationChannel, draft: ChannelDraft, cleared?: ReadonlySet<string>) {
+  const kept = keptSecretKeys(channel, draft, cleared);
   return connectionFields(channel.provider).every((field) => field.optional || kept.has(field.key) || Boolean(draft[field.key].trim()));
 }
 
@@ -157,7 +157,7 @@ export function droppedSecretKeys(channel: NotificationChannel, draft: ChannelDr
   return new Set(channel.stored_secrets.filter((key) => !kept.has(key)));
 }
 
-export function channelEditPayload(channel: NotificationChannel, name: string, draft: ChannelDraft): NotificationChannelPatch {
+export function channelEditPayload(channel: NotificationChannel, name: string, draft: ChannelDraft, cleared: ReadonlySet<string> = new Set()): NotificationChannelPatch {
   const config = Object.fromEntries(connectionFields(channel.provider).map((field) => [field.key, draft[field.key].trim()]));
-  return { name: name.trim(), config };
+  return { name: name.trim(), config, ...(cleared.size ? { clear_secrets: [...cleared] } : {}) };
 }

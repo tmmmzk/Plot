@@ -29,13 +29,14 @@ export function NotificationChannelDialog({ channel, deleteError, deletePending,
   const initialDraft = useMemo(() => channelEditDraft(channel), [channel]);
   const [name, setName] = useState(channel.name);
   const [draft, setDraft] = useState<ChannelDraft>(initialDraft);
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => setConfirmingDelete(false), [channel.id]);
-  const dirty = name !== channel.name || Object.keys(initialDraft).some((key) => draft[key] !== initialDraft[key]);
-  const complete = Boolean(name.trim()) && channelEditIsComplete(channel, draft);
+  const dirty = name !== channel.name || cleared.size > 0 || Object.keys(initialDraft).some((key) => draft[key] !== initialDraft[key]);
+  const complete = Boolean(name.trim()) && channelEditIsComplete(channel, draft, cleared);
   const pending = deletePending || testPending || savePending;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (dirty && complete) onSave(channelEditPayload(channel, name, draft));
+    if (dirty && complete) onSave(channelEditPayload(channel, name, draft, cleared));
   };
   return <DialogFrame className={notificationStyles.dialog} closeDisabled={pending} dirty={dirty} onClose={onClose} question={confirmingDelete ? {
     confirmLabel: "삭제", subject: channel.name,
@@ -49,7 +50,17 @@ export function NotificationChannelDialog({ channel, deleteError, deletePending,
         <option value={channel.provider}>{channel.provider_label}</option>
       </Select>}</FormField>
       <FormField label="이름">{(controlId) => <TextInput id={controlId} maxLength={80} onChange={(event) => setName(event.target.value)} value={name} />}</FormField>
-      <ConnectionFields draft={draft} droppedSecrets={droppedSecretKeys(channel, draft)} keptSecrets={keptSecretKeys(channel, draft)} provider={channel.provider} setDraft={setDraft} />
+      <ConnectionFields draft={draft} provider={channel.provider} secrets={{
+        stored: channel.stored_secrets,
+        kept: keptSecretKeys(channel, draft, cleared),
+        dropped: droppedSecretKeys(channel, draft),
+        cleared,
+        setCleared: (key, value) => setCleared((current) => {
+          const next = new Set(current);
+          if (value) next.add(key); else next.delete(key);
+          return next;
+        })
+      }} setDraft={setDraft} />
       <FormError message={saveError} />
       <div className={notificationStyles.dialogActions}>
         <ActionButton variant="danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">삭제</ActionButton>
