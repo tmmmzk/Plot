@@ -40,7 +40,9 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
     }
   });
   // Switches show the new value at once; a failed save reads the server's again.
+  // One at a time, so switching off and straight back on cannot reach the server in the other order.
   const enabledMutation = useMutation({
+    scope: { id: "notification-channel-enabled" },
     mutationFn: ({ channelId, enabled }: { channelId: number; enabled: boolean }) => updateNotificationChannel(channelId, enabled),
     onMutate: ({ channelId, enabled }) => queryClient.setQueryData<NotificationChannel[]>(
       queryKeys.notifications.channels,
