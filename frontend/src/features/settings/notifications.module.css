@@ -223,6 +223,17 @@
   width: min(160px, 44%);
 }
 
+.kindSkeleton {
+  width: 200px;
+  height: var(--button-height);
+  border-radius: var(--radius-control);
+}
+
+.exclusionSkeleton {
+  height: var(--button-height);
+  border-radius: var(--radius-control);
+}
+
 .channelSkeletonAction {
   width: 72px;
   height: var(--button-height-compact);

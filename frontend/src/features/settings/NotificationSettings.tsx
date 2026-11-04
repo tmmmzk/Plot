@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { ActionButton, Notice, OverflowText, Select, SettingsRow, SettingsRows, SettingsSection, Switch, TextInput, TokenSelect } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { SkeletonBlock } from "../../components/ui/Skeleton";
 import { categoryLabels } from "../../lib/mediaDefinitions";
 import type { LibraryRecord } from "../../types/library";
 import type { NotificationChannel, NotificationMediaType, NotificationProvider, NotificationSettings as Settings, NotificationSettingsPatch } from "../../types/notifications";
@@ -11,7 +12,7 @@ import { NotificationConnectionDialog } from "./NotificationConnectionDialog";
 import { NotificationChannelsSkeleton } from "./SettingsSkeleton";
 import { channelDestinationIdentifier, NotificationChannelDialog } from "./NotificationChannelDialog";
 import { channelDraftIsComplete, channelPayload, emptyChannelDraft, type ChannelDraft } from "./notificationConfig";
-import { leadOptions } from "./notificationSchedule";
+import { leadOptions } from "./notificationOptions";
 import { useNotificationSettings } from "./useNotificationSettings";
 import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
@@ -64,8 +65,9 @@ export default function NotificationSettings() {
       </ul>}
     </SettingsSection>
 
-    {settingsQuery.error && <Notice state="error">{settingsQuery.error.message}</Notice>}
-    {settingsQuery.data && <NotificationKinds mediaOptions={mediaOptions} onChange={(patch) => settingsMutation.mutate(patch)} settings={settingsQuery.data} />}
+    {settingsQuery.error
+      ? <Notice state="error">{settingsQuery.error.message}</Notice>
+      : <NotificationKinds mediaOptions={mediaOptions} onChange={(patch) => settingsMutation.mutate(patch)} settings={settingsQuery.data} />}
 
     <DialogPresence>{creating && <NotificationConnectionDialog
       draft={channelForm}
@@ -113,29 +115,31 @@ function NotificationChannelListItem({ channel, onEnabledChange, onManage }: {
 function NotificationKinds({ mediaOptions, onChange, settings }: {
   mediaOptions: LibraryRecord[];
   onChange: (patch: NotificationSettingsPatch) => void;
-  settings: Settings;
+  /** Missing while loading; the sections keep their place with placeholders. */
+  settings?: Settings;
 }) {
+  const placeholder = <SkeletonBlock className={notificationStyles.kindSkeleton} />;
   return <>
     <SettingsSection className={notificationStyles.kinds} title="알림 종류">
       <SettingsRows>
         <SettingsRow description="공개 일정마다 미리 알립니다." label="일정 알림">
-          <div className={notificationStyles.kindControls}>
+          {settings ? <div className={notificationStyles.kindControls}>
             <Select aria-label="일정 알림 시각" disabled={!settings.release_enabled} onChange={(event) => onChange({ lead_minutes: Number(event.target.value) })} value={settings.lead_minutes}>
               {leadOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
             <Switch checked={settings.release_enabled} label="일정 알림 사용" onChange={(event) => onChange({ release_enabled: event.target.checked })} />
-          </div>
+          </div> : placeholder}
         </SettingsRow>
         <SettingsRow description="그날 일정을 모아 한 번에 알립니다." label="하루 요약">
-          <div className={notificationStyles.kindControls}>
+          {settings ? <div className={notificationStyles.kindControls}>
             <TextInput aria-label="하루 요약 시각" disabled={!settings.digest_enabled} onChange={(event) => { if (event.target.value) onChange({ digest_time: event.target.value }); }} type="time" value={settings.digest_time} />
             <Switch checked={settings.digest_enabled} label="하루 요약 사용" onChange={(event) => onChange({ digest_enabled: event.target.checked })} />
-          </div>
+          </div> : placeholder}
         </SettingsRow>
       </SettingsRows>
     </SettingsSection>
     <SettingsSection title="제외 작품">
-      <TokenSelect
+      {settings ? <TokenSelect
         ariaLabel="제외 작품 추가"
         emptyLabel="더 추가할 작품이 없습니다"
         missingLabel={(mediaId) => `작품 ${mediaId}`}
@@ -147,7 +151,7 @@ function NotificationKinds({ mediaOptions, onChange, settings }: {
         placeholder="작품 추가…"
         values={settings.excluded_media_ids}
         onChange={(excludedMediaIds) => onChange({ excluded_media_ids: excludedMediaIds })}
-      />
+      /> : <SkeletonBlock className={notificationStyles.exclusionSkeleton} />}
     </SettingsSection>
   </>;
 }
