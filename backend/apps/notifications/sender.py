@@ -140,5 +140,5 @@ def send_test_notification(channel: NotificationChannel) -> tuple[bool, str]:
     return send_notification(
         channel,
         title="Plot 알림 테스트",
-        body="이 메시지가 보이면 알림 채널이 정상적으로 연결되었습니다.",
+        body="이 메시지가 보이면 알림이 정상적으로 연결되었습니다.",
     )

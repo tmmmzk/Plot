@@ -126,6 +126,68 @@ class ChannelApiTests(NotificationTestCase):
             channel.refresh_from_db()
             self.assertEqual(channel.enabled, enabled)
 
+    def create_ntfy_channel(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            "/api/notifications/channels",
+            data={
+                "name": "ntfy", "provider": "ntfy", "enabled": True,
+                "config": {"server_url": "https://ntfy.sh", "topic": "plot_old", "token": "tk_living_room_secret"},
+            },
+            content_type="application/json",
+        )
+        return NotificationChannel.objects.get(pk=response.json()["id"]), response.json()
+
+    def patch_channel(self, channel, values):
+        return self.client.patch(f"/api/notifications/channels/{channel.id}", data=values, content_type="application/json")
+
+    def test_a_channel_shows_its_connection_without_the_secrets(self):
+        _channel, payload = self.create_ntfy_channel()
+
+        self.assertEqual(payload["config"], {"server_url": "https://ntfy.sh", "topic": "plot_old"})
+        self.assertEqual(payload["stored_secrets"], ["token"])
+        self.assertNotIn("tk_living_room_secret", self.client.get("/api/notifications/channels").content.decode())
+
+    def test_editing_a_channel_keeps_a_secret_left_blank(self):
+        channel, _payload = self.create_ntfy_channel()
+        channel.last_tested_at = self.now
+        channel.last_test_success = True
+        channel.save()
+
+        response = self.patch_channel(channel, {
+            "name": "거실 ntfy", "config": {"server_url": "https://ntfy.example.com", "topic": "plot_new", "token": ""},
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["name"], "거실 ntfy")
+        self.assertEqual(response.json()["destination_label"], "ntfy · plot_new")
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config(), {
+            "server_url": "https://ntfy.example.com", "topic": "plot_new", "token": "tk_living_room_secret",
+        })
+        self.assertIsNone(channel.last_test_success)
+        self.assertIsNone(channel.last_tested_at)
+
+    def test_renaming_a_channel_keeps_its_test_result(self):
+        channel, _payload = self.create_ntfy_channel()
+        channel.last_test_success = True
+        channel.save()
+
+        response = self.patch_channel(channel, {"name": "침실 ntfy", "config": {"server_url": "https://ntfy.sh", "topic": "plot_old"}})
+
+        self.assertEqual(response.status_code, 200)
+        channel.refresh_from_db()
+        self.assertTrue(channel.last_test_success)
+
+    def test_an_invalid_edit_changes_nothing(self):
+        channel, _payload = self.create_ntfy_channel()
+
+        response = self.patch_channel(channel, {"name": "새 이름", "config": {"server_url": "https://ntfy.sh", "topic": "공백 토픽"}})
+
+        self.assertEqual(response.status_code, 400)
+        channel.refresh_from_db()
+        self.assertEqual((channel.name, channel.get_config()["topic"]), ("ntfy", "plot_old"))
+
     def test_exclusions_still_change_after_an_excluded_work_leaves_the_library(self):
         self.create_discord_channel()
         other = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Other Movie", primary_provider="tmdb", primary_provider_id="552")

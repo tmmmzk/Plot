@@ -65,6 +65,12 @@ CHANNEL_CONFIG_KEYS: dict[str, tuple[str, ...]] = {
     Provider.SYNOLOGY_CHAT: ("server_url", "token"),
     Provider.WEBEX: ("access_token", "room_id"),
 }
+# Keys holding a secret, or a URL with one in it. They never leave the server, and leaving one blank when
+# editing a channel keeps what is stored.
+SECRET_CONFIG_KEYS = frozenset({
+    "access_token", "app_token", "bot_token", "device_key", "password", "service_url", "token", "user_key",
+    "webhook_key", "webhook_url",
+})
 # Sent by Plot itself (see sender) so each message carries the work's poster as a thumbnail or attachment,
 # and Discord never parses mentions from titles. Apprise can only attach its own icon or re-upload a
 # downloaded file. Every other provider is sent through Apprise.
@@ -461,6 +467,24 @@ def validate_channel_config(provider: str, config: dict[str, Any]) -> tuple[dict
     if provider not in DIRECT_PROVIDERS:
         _validate_apprise_service_url(_apprise_url(provider, normalized))
     return normalized, label
+
+
+def edited_channel_config(channel: NotificationChannel, config: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """Check an edit of a channel's connection; a secret left blank keeps the stored one."""
+    if not isinstance(config, dict):
+        raise NotificationConfigurationError("알림 연결 정보가 올바르지 않습니다")
+    kept = {
+        key: value for key, value in channel.get_config().items()
+        if key in SECRET_CONFIG_KEYS and config.get(key) in (None, "")
+    }
+    return validate_channel_config(channel.provider, {**config, **kept})
+
+
+def public_channel_config(channel: NotificationChannel) -> tuple[dict[str, Any], list[str]]:
+    """The stored connection fields that are safe to show, to fill the edit form, and the secrets that are set."""
+    config = channel.get_config()
+    public = {key: value for key, value in config.items() if key not in SECRET_CONFIG_KEYS}
+    return public, sorted(key for key, value in config.items() if key in SECRET_CONFIG_KEYS and value)
 
 
 def channel_config(channel: NotificationChannel) -> dict[str, Any]:

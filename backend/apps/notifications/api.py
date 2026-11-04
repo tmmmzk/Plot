@@ -13,7 +13,12 @@ from ninja.security import django_auth
 from apps.core.csrf import require_csrf
 from apps.media.models import TrackingEntry
 
-from .config import NotificationConfigurationError, validate_channel_config
+from .config import (
+    NotificationConfigurationError,
+    edited_channel_config,
+    public_channel_config,
+    validate_channel_config,
+)
 from .models import NotificationChannel, NotificationSettings
 from .sender import send_test_notification
 
@@ -37,6 +42,8 @@ class NotificationChannelOut(Schema):
     provider_label: str
     enabled: bool
     destination_label: str
+    config: dict[str, Any]
+    stored_secrets: list[str]
     last_tested_at: datetime | None
     last_test_success: bool | None
     last_error: str
@@ -45,7 +52,9 @@ class NotificationChannelOut(Schema):
 
 
 class NotificationChannelPatchIn(Schema):
-    enabled: bool
+    name: str | None = None
+    enabled: bool | None = None
+    config: dict[str, Any] | None = None
 
 
 class NotificationSettingsPatchIn(Schema):
@@ -116,6 +125,7 @@ def _excluded_media_ids(user, value: Any, current_ids: set[int]) -> list[int]:
 
 
 def channel_payload(channel: NotificationChannel) -> dict[str, Any]:
+    config, stored_secrets = public_channel_config(channel)
     return {
         "id": channel.id,
         "name": channel.name,
@@ -123,6 +133,8 @@ def channel_payload(channel: NotificationChannel) -> dict[str, Any]:
         "provider_label": channel.get_provider_display(),
         "enabled": channel.enabled,
         "destination_label": channel.destination_label,
+        "config": config,
+        "stored_secrets": stored_secrets,
         "last_tested_at": channel.last_tested_at,
         "last_test_success": channel.last_test_success,
         "last_error": channel.last_error,
@@ -144,7 +156,7 @@ def settings_payload(notification_settings: NotificationSettings) -> dict[str, A
 def user_channel(request, channel_id: int) -> NotificationChannel:
     channel = NotificationChannel.objects.filter(pk=channel_id, user=request.user).first()
     if channel is None:
-        raise HttpError(404, "알림 채널을 찾을 수 없습니다")
+        raise HttpError(404, "알림을 찾을 수 없습니다")
     return channel
 
 
@@ -158,7 +170,7 @@ def list_notification_channels(request):
 def create_notification_channel(request, payload: NotificationChannelCreateIn):
     require_csrf(request)
     if NotificationChannel.objects.filter(user=request.user).count() >= MAX_NOTIFICATION_CHANNELS:
-        raise HttpError(400, f"알림 채널은 최대 {MAX_NOTIFICATION_CHANNELS}개까지 만들 수 있습니다")
+        raise HttpError(400, f"알림은 최대 {MAX_NOTIFICATION_CHANNELS}개까지 추가할 수 있습니다")
     provider = _provider(payload.provider)
     try:
         config, destination_label = validate_channel_config(provider, payload.config)
@@ -166,7 +178,7 @@ def create_notification_channel(request, payload: NotificationChannelCreateIn):
         raise HttpError(400, str(exc)) from exc
     channel = NotificationChannel(
         user=request.user,
-        name=_name(payload.name, label="알림 채널 이름"),
+        name=_name(payload.name, label="알림 이름"),
         provider=provider,
         enabled=payload.enabled,
         destination_label=destination_label,
@@ -182,9 +194,31 @@ def create_notification_channel(request, payload: NotificationChannelCreateIn):
 @router.patch("/channels/{channel_id}", response=NotificationChannelOut, auth=django_auth)
 def update_notification_channel(request, channel_id: int, payload: NotificationChannelPatchIn):
     require_csrf(request)
+    values = payload.dict(exclude_unset=True)
+    if any(value is None for value in values.values()):
+        raise HttpError(400, "알림 값이 올바르지 않습니다")
     channel = user_channel(request, channel_id)
-    channel.enabled = payload.enabled
-    channel.save(update_fields=["enabled", "updated_at"])
+    fields = ["updated_at"]
+    if "name" in values:
+        channel.name = _name(values["name"], label="알림 이름")
+        fields.append("name")
+    if "enabled" in values:
+        channel.enabled = values["enabled"]
+        fields.append("enabled")
+    if "config" in values:
+        try:
+            config, channel.destination_label = edited_channel_config(channel, values["config"])
+        except NotificationConfigurationError as exc:
+            raise HttpError(400, str(exc)) from exc
+        if config != channel.get_config():
+            # A test of the old connection says nothing about the new one.
+            channel.last_tested_at = channel.last_test_success = None
+            channel.last_error = ""
+            fields += ["last_tested_at", "last_test_success", "last_error"]
+        channel.set_config(config)
+        fields += ["encrypted_config", "destination_label"]
+    # Only the fields sent, so switching a channel while its edit is saved keeps both.
+    channel.save(update_fields=fields)
     return channel_payload(channel)
 
 
