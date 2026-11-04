@@ -11,7 +11,7 @@ from apps.core.korean import josa
 from apps.media.categories import effective_category
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import release_day
-from apps.media.release_events import release_descriptor
+from apps.media.release_events import release_batches, release_descriptor
 from apps.media.releases import latest_schedule_entries
 
 from .models import (
@@ -47,9 +47,10 @@ def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
     return f"{date_label}에"
 
 
-def release_notification_message(delivery: ReleaseNotificationDelivery, *, now=None) -> tuple[str, str]:
-    event = delivery.release_event
-    descriptor = release_descriptor([event])
+def release_notification_message(batch: list[ReleaseEvent], *, now=None) -> tuple[str, str]:
+    """One message for events released together, naming every one of them."""
+    event = batch[0]
+    descriptor = release_descriptor(batch)
     schedule = _event_schedule_phrase(event, today=timezone.localdate(now))
     if event.kind == ReleaseEvent.Kind.EPISODE:
         title = f"🔔 방영 예정 알림 - {event.media.title}"
@@ -67,12 +68,15 @@ def digest_notification_message(
     target_date = delivery.target_date
     title = f"🔔 일정 요약 - {target_date:%Y-%m-%d}"
     lines: list[str] = []
-    for event in events[:DIGEST_ITEM_LIMIT]:
+    # Episodes released together share a line.
+    batches = release_batches(events)
+    for batch in batches[:DIGEST_ITEM_LIMIT]:
+        event = batch[0]
         prefix = ""
         if event.precision == ReleaseEvent.Precision.DATETIME:
             prefix = f"{timezone.localtime(event.airs_at):%H:%M} · "
-        lines.append(f"• {prefix}{event.media.title} · {release_descriptor([event])}")
-    remaining = len(events) - len(lines)
+        lines.append(f"• {prefix}{event.media.title} · {release_descriptor(batch)}")
+    remaining = len(batches) - len(lines)
     if remaining > 0:
         lines.append(f"• 그 외 {remaining}개 일정")
     return title, "\n".join(lines)
@@ -230,84 +234,109 @@ def _dispatch_before_rule(
     failed_count = 0
 
     due = []
+    scheduled = {}
     for event in events:
         scheduled_for = _scheduled_for_event(rule, event)
         if scheduled_for <= now < _delivery_deadline(event, scheduled_for, grace):
-            due.append((event, scheduled_for))
+            due.append(event)
+            scheduled[event.id] = scheduled_for
     # One query for the rule's deliveries, so notifications already sent cost nothing on each pass.
     existing = {
         delivery.release_event_id: delivery
-        for delivery in ReleaseNotificationDelivery.objects.filter(
-            rule=rule, release_event_id__in=[event.id for event, _scheduled_for in due],
-        )
+        for delivery in ReleaseNotificationDelivery.objects.filter(rule=rule, release_event_id__in=scheduled)
     }
 
-    for event, scheduled_for in due:
-        delivery = existing.get(event.id)
-        created = False
-        if delivery is not None and (
-            delivery.status == ReleaseNotificationDelivery.Status.SENT
-            or (delivery.status != ReleaseNotificationDelivery.Status.PENDING and delivery.attempt_count >= max_attempts)
-        ):
-            continue
-        if delivery is None:
-            if scheduled_for < changed_at:
-                continue
-            delivery, created = ReleaseNotificationDelivery.objects.get_or_create(
-                rule=rule,
-                release_event=event,
-                defaults={
-                    "channel": rule.channel,
-                    "tracking_entry": entries[event.media_id],
-                    "scheduled_for": scheduled_for,
-                },
+    # Episodes released together go out as one message. Each keeps its own delivery, so one that joins the batch
+    # after the message went out is still sent, and one already sent is not named again.
+    for batch in release_batches(due):
+        claimed = []
+        for event in batch:
+            delivery, created = _prepared_delivery(
+                rule, event, scheduled[event.id], existing.get(event.id), entries,
+                changed_at=changed_at, max_attempts=max_attempts,
             )
-        if created:
-            discovered_count += 1
-        elif delivery.status != ReleaseNotificationDelivery.Status.SENT:
-            updates = {}
-            if delivery.channel_id != rule.channel_id:
-                updates["channel"] = rule.channel
-            if delivery.tracking_entry_id != entries[event.media_id].id:
-                updates["tracking_entry"] = entries[event.media_id]
-            if delivery.scheduled_for != scheduled_for:
-                updates["scheduled_for"] = scheduled_for
-            if updates:
-                ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(**updates)
-
-        if not _claim_delivery(
-            ReleaseNotificationDelivery,
-            delivery.id,
-            now=now,
-            retry_delay=retry_delay,
-            stale_processing=stale_processing,
-            max_attempts=max_attempts,
-        ):
+            discovered_count += int(created)
+            if delivery is None or not _claim_delivery(
+                ReleaseNotificationDelivery,
+                delivery.id,
+                now=now,
+                retry_delay=retry_delay,
+                stale_processing=stale_processing,
+                max_attempts=max_attempts,
+            ):
+                continue
+            claimed.append(event)
+        if not claimed:
             continue
 
-        delivery.release_event = event
-        title, body = release_notification_message(delivery, now=now)
+        title, body = release_notification_message(claimed, now=now)
         success, error = send_notification(
             rule.channel,
             title=title,
             body=body,
-            image_url=delivery.release_event.media.poster_url,
+            image_url=claimed[0].media.poster_url,
+        )
+        deliveries = ReleaseNotificationDelivery.objects.filter(
+            rule=rule, release_event_id__in=[event.id for event in claimed],
         )
         if success:
-            ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(
+            deliveries.update(
                 status=ReleaseNotificationDelivery.Status.SENT,
                 sent_at=timezone.now(),
                 error="",
             )
             sent_count += 1
         else:
-            ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(
+            deliveries.update(
                 status=ReleaseNotificationDelivery.Status.FAILED,
                 error=(error or "알림을 전송하지 못했습니다")[:255],
             )
             failed_count += 1
 
     return DispatchResult(discovered_count, sent_count, failed_count)
+
+
+def _prepared_delivery(
+    rule: NotificationRule,
+    event: ReleaseEvent,
+    scheduled_for,
+    delivery: ReleaseNotificationDelivery | None,
+    entries: dict[int, TrackingEntry],
+    *,
+    changed_at,
+    max_attempts,
+) -> tuple[ReleaseNotificationDelivery | None, bool]:
+    """The event's delivery under the rule, up to date and created if needed, or None when it is not to be sent."""
+    if delivery is not None and (
+        delivery.status == ReleaseNotificationDelivery.Status.SENT
+        or (delivery.status != ReleaseNotificationDelivery.Status.PENDING and delivery.attempt_count >= max_attempts)
+    ):
+        return None, False
+    if delivery is None:
+        if scheduled_for < changed_at:
+            return None, False
+        delivery, created = ReleaseNotificationDelivery.objects.get_or_create(
+            rule=rule,
+            release_event=event,
+            defaults={
+                "channel": rule.channel,
+                "tracking_entry": entries[event.media_id],
+                "scheduled_for": scheduled_for,
+            },
+        )
+        if created:
+            return delivery, True
+    if delivery.status != ReleaseNotificationDelivery.Status.SENT:
+        updates = {}
+        if delivery.channel_id != rule.channel_id:
+            updates["channel"] = rule.channel
+        if delivery.tracking_entry_id != entries[event.media_id].id:
+            updates["tracking_entry"] = entries[event.media_id]
+        if delivery.scheduled_for != scheduled_for:
+            updates["scheduled_for"] = scheduled_for
+        if updates:
+            ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(**updates)
+    return delivery, False
 
 
 def _dispatch_digest_rule(
