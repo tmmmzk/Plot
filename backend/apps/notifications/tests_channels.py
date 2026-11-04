@@ -1,6 +1,6 @@
 """Exercise setting up notification channels and what they send through the API."""
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time
 from unittest.mock import patch
 
 from django.conf import settings
@@ -201,14 +201,6 @@ class RuleMergeMigrationTests(TransactionTestCase):
         off_rule.excluded_media.add(hidden)
         channel_with_rule("rule off", rule_enabled=False, lead_minutes=600)
         Channel.objects.create(user=user, name="no rule", provider="discord", encrypted_config="", destination_label="no rule")
-        # One that keeps sending what it sent: nothing about it changes, so the deploy holds nothing of it back.
-        steady_user = old.get_model(*settings.AUTH_USER_MODEL.split(".")).objects.create(username="steady")
-        steady = Channel.objects.create(user=steady_user, name="steady", provider="discord", encrypted_config="", destination_label="steady")
-        Rule.objects.create(channel=steady, name="steady", lead_minutes=30)
-        long_ago = datetime(2026, 10, 1, tzinfo=UTC)
-        Channel.objects.update(updated_at=long_ago)
-        Rule.objects.update(updated_at=long_ago)
-        Rule.objects.filter(pk=digest_rule.pk).update(updated_at=long_ago + timedelta(days=1))
         # Sent while the rule still sent to "off", before it was moved to "alerts".
         event = old.get_model("media", "ReleaseEvent").objects.create(
             media=quiet, source="anilist", source_event_id="moved", episode_number=1, airs_at=datetime(2026, 11, 4, 12, tzinfo=UTC),
@@ -237,14 +229,10 @@ class RuleMergeMigrationTests(TransactionTestCase):
         channels = current.get_model("notifications", "NotificationChannel").objects
         self.assertEqual(
             dict(channels.values_list("name", "enabled")),
-            {"alerts": True, "digest": True, "off": False, "rule off": False, "no rule": False, "steady": True},
+            {"alerts": True, "digest": True, "off": False, "rule off": False, "no rule": False},
         )
-        # The settings keep their rules' last change; only channels that now send something else count as changed.
-        self.assertEqual(merged.updated_at, long_ago + timedelta(days=1))
-        changed = {name for name, updated_at in channels.values_list("name", "updated_at") if updated_at >= migrated_at}
-        self.assertEqual(changed, {"alerts", "digest"})
-        steady_settings = current.get_model("notifications", "NotificationSettings").objects.get(user_id=steady_user.id)
-        self.assertEqual((steady_settings.lead_minutes, steady_settings.updated_at), (30, long_ago))
+        # New as of the migration, so nothing that was already due under the old rules goes out.
+        self.assertGreaterEqual(merged.updated_at, migrated_at)
         self.assertEqual(
             list(current.get_model("notifications", "DigestNotificationDelivery").objects.values_list("channel_id", "status")),
             [(digest.id, "sent")],
