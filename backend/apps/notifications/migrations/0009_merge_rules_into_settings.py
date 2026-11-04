@@ -5,7 +5,7 @@ def merge_rules(apps, schema_editor):
     """Fold each user's per-channel rules into one set of settings that every channel sends.
 
     The rules of switched-on channels decide, so a channel left off does not change what the others send. A mode any
-    of them used stays on, with the oldest such rule's time; every excluded work stays excluded. A channel whose
+    of them used stays on, with the oldest such rule's time; a work excluded by any rule stays excluded. A channel whose
     rule was off is switched off, so nothing starts arriving there that did not before.
     """
     NotificationChannel = apps.get_model("notifications", "NotificationChannel")
@@ -31,7 +31,8 @@ def merge_rules(apps, schema_editor):
         if digest:
             values["digest_time"] = digest[0].digest_time
         settings = NotificationSettings.objects.create(user_id=user_id, **values)
-        settings.excluded_media.set({media.id for rule in deciding for media in rule.excluded_media.all()})
+        # Exclusions come from every rule, so a channel switched back on later still skips what it skipped.
+        settings.excluded_media.set({media.id for rule in rules for media in rule.excluded_media.all()})
 
 
 def move_deliveries_to_channels(apps, schema_editor):

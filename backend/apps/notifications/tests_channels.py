@@ -182,7 +182,7 @@ class RuleMergeMigrationTests(TransactionTestCase):
         old = executor.loader.project_state([self.media, self.before]).apps
         user = old.get_model(*settings.AUTH_USER_MODEL.split(".")).objects.create(username="merged")
         Media = old.get_model("media", "MediaItem")
-        quiet, loud = (Media.objects.create(title=title, slug=title, media_type="anime") for title in ("quiet", "loud"))
+        quiet, loud, hidden = (Media.objects.create(title=title, slug=title, media_type="anime") for title in ("quiet", "loud", "hidden"))
         Channel = old.get_model("notifications", "NotificationChannel")
         Rule = old.get_model("notifications", "NotificationRule")
 
@@ -196,7 +196,8 @@ class RuleMergeMigrationTests(TransactionTestCase):
         alerts_rule.excluded_media.add(quiet)
         digest, digest_rule = channel_with_rule("digest", delivery_mode="daily_digest", digest_time=time(8, 0))
         digest_rule.excluded_media.add(loud)
-        channel_with_rule("off", enabled=False, lead_minutes=600)
+        _off, off_rule = channel_with_rule("off", enabled=False, lead_minutes=600)
+        off_rule.excluded_media.add(hidden)
         channel_with_rule("rule off", rule_enabled=False, lead_minutes=600)
         old.get_model("notifications", "DigestNotificationDelivery").objects.create(
             rule=digest_rule, digest_date=date(2026, 11, 4), target_date=date(2026, 11, 4),
@@ -212,7 +213,7 @@ class RuleMergeMigrationTests(TransactionTestCase):
             (merged.release_enabled, merged.lead_minutes, merged.digest_enabled, merged.digest_time),
             (True, 30, True, time(8, 0)),
         )
-        self.assertEqual({media.id for media in merged.excluded_media.all()}, {quiet.id, loud.id})
+        self.assertEqual({media.id for media in merged.excluded_media.all()}, {quiet.id, loud.id, hidden.id})
         channels = current.get_model("notifications", "NotificationChannel").objects
         self.assertEqual(
             dict(channels.values_list("name", "enabled")),
