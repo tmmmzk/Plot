@@ -192,13 +192,22 @@ class RuleMergeMigrationTests(TransactionTestCase):
             )
             return channel, Rule.objects.create(channel=channel, name=name, enabled=rule_enabled, **rule)
 
-        _alerts, alerts_rule = channel_with_rule("alerts", lead_minutes=30)
+        alerts, alerts_rule = channel_with_rule("alerts", lead_minutes=30)
         alerts_rule.excluded_media.add(quiet)
         digest, digest_rule = channel_with_rule("digest", delivery_mode="daily_digest", digest_time=time(8, 0))
         digest_rule.excluded_media.add(loud)
-        _off, off_rule = channel_with_rule("off", enabled=False, lead_minutes=600)
+        off, off_rule = channel_with_rule("off", enabled=False, lead_minutes=600)
         off_rule.excluded_media.add(hidden)
         channel_with_rule("rule off", rule_enabled=False, lead_minutes=600)
+        # Sent while the rule still sent to "off", before it was moved to "alerts".
+        event = old.get_model("media", "ReleaseEvent").objects.create(
+            media=quiet, source="anilist", source_event_id="moved", episode_number=1, airs_at=datetime(2026, 11, 4, 12, tzinfo=UTC),
+        )
+        entry = old.get_model("media", "TrackingEntry").objects.create(user=user, media=quiet, status="in_progress", kind="work")
+        old.get_model("notifications", "ReleaseNotificationDelivery").objects.create(
+            channel=off, rule=alerts_rule, release_event=event, tracking_entry=entry,
+            scheduled_for=event.airs_at, status="sent",
+        )
         old.get_model("notifications", "DigestNotificationDelivery").objects.create(
             rule=digest_rule, digest_date=date(2026, 11, 4), target_date=date(2026, 11, 4),
             scheduled_for=datetime(2026, 11, 4, 8, tzinfo=UTC), status="sent",
@@ -222,4 +231,8 @@ class RuleMergeMigrationTests(TransactionTestCase):
         self.assertEqual(
             list(current.get_model("notifications", "DigestNotificationDelivery").objects.values_list("channel_id", "status")),
             [(digest.id, "sent")],
+        )
+        self.assertEqual(
+            list(current.get_model("notifications", "ReleaseNotificationDelivery").objects.values_list("channel_id", "release_event_id")),
+            [(alerts.id, event.id)],
         )
