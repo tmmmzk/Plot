@@ -102,3 +102,27 @@ test("알림 설정 저장 → 바로 화면에, 실패하면 서버 값으로 �
   expect(shown()?.lead_minutes).toBe(30);
   client.clear();
 });
+
+test("연달아 바꿈 → 앞 저장의 응답이 뒤 값을 덮지 않음", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  vi.mocked(listNotificationChannels).mockResolvedValue([channel]);
+  vi.mocked(getNotificationSettings).mockResolvedValue(settings);
+  vi.mocked(listLibrary).mockResolvedValue([]);
+  const answers: Array<() => void> = [];
+  vi.mocked(updateNotificationSettings).mockImplementation((patch) => new Promise((resolve) => {
+    answers.push(() => resolve({ ...settings, ...patch }));
+  }));
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ToastProvider>{children}</ToastProvider></QueryClientProvider>;
+  const { result } = renderHook(() => useNotificationSettings({ onCreated() {}, onDeleted() {} }), { wrapper });
+  await waitFor(() => expect(result.current.settingsQuery.data).toEqual(settings));
+  const shown = () => client.getQueryData<NotificationSettings>(queryKeys.notifications.settings);
+
+  act(() => { result.current.settingsMutation.mutate({ digest_enabled: true }); result.current.settingsMutation.mutate({ digest_enabled: false }); });
+  await waitFor(() => expect(answers).toHaveLength(1));
+  await act(async () => answers[0]());
+  expect(shown()?.digest_enabled).toBe(false);
+  await waitFor(() => expect(answers).toHaveLength(2));
+  await act(async () => answers[1]());
+  await waitFor(() => expect(shown()?.digest_enabled).toBe(false));
+  client.clear();
+});

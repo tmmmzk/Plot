@@ -20,6 +20,9 @@ function replaceChannel(channels: NotificationChannel[] | undefined, updated: No
   return channels?.map((channel) => channel.id === updated.id ? updated : channel);
 }
 
+const enabledMutationKey = ["notification-channel-enabled"] as const;
+const settingsMutationKey = ["notification-settings"] as const;
+
 export function useNotificationSettings({ onCreated, onDeleted }: {
   onCreated: () => void;
   onDeleted: () => void;
@@ -39,29 +42,37 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
       showToast("알림 채널을 추가했습니다");
     }
   });
-  // Switches show the new value at once; a failed save reads the server's again.
-  // One at a time, so switching off and straight back on cannot reach the server in the other order.
+  // Switches show the new value at once; a failed save reads the server's again. Saves go one at a time, so
+  // switching off and straight back on cannot reach the server in the other order, and an answer with another
+  // save still queued behind it leaves the screen on the newer value.
+  const queued = (mutationKey: readonly string[]) => queryClient.isMutating({ mutationKey }) > 1;
   const enabledMutation = useMutation({
+    mutationKey: enabledMutationKey,
     scope: { id: "notification-channel-enabled" },
     mutationFn: ({ channelId, enabled }: { channelId: number; enabled: boolean }) => updateNotificationChannel(channelId, enabled),
     onMutate: ({ channelId, enabled }) => queryClient.setQueryData<NotificationChannel[]>(
       queryKeys.notifications.channels,
       (channels) => channels?.map((channel) => channel.id === channelId ? { ...channel, enabled } : channel)
     ),
-    onSuccess: (updated) => queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, updated)),
+    onSuccess: (updated) => {
+      if (!queued(enabledMutationKey)) queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, updated));
+    },
     onError: (error) => {
       showToast(error.message || "알림 채널을 바꾸지 못했습니다", "error");
       return queryClient.invalidateQueries({ queryKey: queryKeys.notifications.channels });
     }
   });
   const settingsMutation = useMutation({
+    mutationKey: settingsMutationKey,
     scope: { id: "notification-settings" },
     mutationFn: (patch: NotificationSettingsPatch) => updateNotificationSettings(patch),
     onMutate: (patch) => queryClient.setQueryData<NotificationSettings>(
       queryKeys.notifications.settings,
       (current) => current && { ...current, ...patch }
     ),
-    onSuccess: (updated) => queryClient.setQueryData(queryKeys.notifications.settings, updated),
+    onSuccess: (updated) => {
+      if (!queued(settingsMutationKey)) queryClient.setQueryData(queryKeys.notifications.settings, updated);
+    },
     onError: (error) => {
       showToast(error.message || "알림 설정을 저장하지 못했습니다", "error");
       return queryClient.invalidateQueries({ queryKey: queryKeys.notifications.settings });
