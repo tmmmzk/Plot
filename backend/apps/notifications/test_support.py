@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 
 from .config import validate_channel_config
-from .models import NotificationChannel, NotificationRule
+from .models import NotificationChannel, NotificationSettings
 
 
 class NotificationTestCase(TestCase):
@@ -41,37 +41,26 @@ class NotificationTestCase(TestCase):
             airs_at=self.now + timedelta(minutes=30),
         )
 
-    def create_discord_channel(
-        self,
-        *,
-        lead_minutes=60,
-        delivery_mode=NotificationRule.DeliveryMode.BEFORE,
-    ):
+    def create_discord_channel(self, *, lead_minutes=30, digest=False, name="Discord"):
         config, label = validate_channel_config(
             NotificationChannel.Provider.DISCORD,
             {"webhook_url": "https://discord.com/api/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz_123456"},
         )
         channel = NotificationChannel(
             user=self.user,
-            name="Discord",
+            name=name,
             provider=NotificationChannel.Provider.DISCORD,
             enabled=True,
             destination_label=label,
         )
         channel.set_config(config)
         channel.save()
-        NotificationRule.objects.create(
-            channel=channel,
-            name="기본 일정 알림",
-            delivery_mode=delivery_mode,
-            lead_minutes=lead_minutes,
+        NotificationSettings.objects.update_or_create(
+            user=self.user,
+            defaults={"release_enabled": not digest, "digest_enabled": digest, "lead_minutes": lead_minutes},
         )
-        self.settle(channel)
         return channel
 
-    def settle(self, channel, at=None):
-        """Date the channel's settings well before the test's clock, as if configured long ago."""
-        at = at or self.now - timedelta(days=30)
-        NotificationChannel.objects.filter(pk=channel.pk).update(updated_at=at)
-        NotificationRule.objects.filter(channel=channel).update(updated_at=at)
-        channel.refresh_from_db()
+    @property
+    def notification_settings(self):
+        return NotificationSettings.objects.get(user=self.user)
