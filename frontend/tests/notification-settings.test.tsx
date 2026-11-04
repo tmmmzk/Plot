@@ -113,6 +113,8 @@ describe("알림 연결 수정", () => {
     expect([...droppedSecretKeys(ntfy, { ...channelEditDraft(ntfy), server_url: "https://ntfy.other.test" })]).toEqual(["token"]);
     const signedIn: NotificationChannel = { ...email, config: { ...email.config, username: "viewer" }, stored_secrets: ["password"] };
     expect([...droppedSecretKeys(signedIn, { ...channelEditDraft(signedIn), smtp_host: "smtp.other.test" })]).toEqual(["password"]);
+    expect([...droppedSecretKeys(signedIn, { ...channelEditDraft(signedIn), smtp_port: "2525" })]).toEqual(["password"]);
+    expect([...droppedSecretKeys(signedIn, { ...channelEditDraft(signedIn), security: "none" })]).toEqual(["password"]);
   });
 
   test("수정 → 이름과 연결 키, 값은 앞뒤 공백 정리", () => {

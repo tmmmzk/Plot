@@ -183,6 +183,27 @@ class ChannelApiTests(NotificationTestCase):
         self.assertEqual(channel.get_config()["token"], "")
         self.assertEqual(moved.json()["stored_secrets"], [])
 
+    def test_a_new_smtp_port_or_security_asks_for_the_password_again(self):
+        self.client.force_login(self.user)
+        smtp = {
+            "smtp_host": "smtp.example.test", "smtp_port": "587", "security": "starttls", "username": "viewer",
+            "password": "smtp_living_room", "from_email": "plot@example.test", "to_email": "viewer@example.test",
+        }
+        created = self.client.post(
+            "/api/notifications/channels",
+            data={"name": "Email", "provider": "email", "enabled": True, "config": smtp},
+            content_type="application/json",
+        )
+        channel = NotificationChannel.objects.get(pk=created.json()["id"])
+
+        for change in ({"smtp_port": "2525"}, {"security": "none"}):
+            with self.subTest(change=change):
+                response = self.patch_channel(channel, {"config": {**smtp, "password": "", **change}})
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.patch_channel(channel, {"config": {**smtp, "password": ""}}).status_code, 200)
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config()["password"], "smtp_living_room")
+
     def test_a_new_server_asks_for_a_required_secret_again(self):
         self.client.force_login(self.user)
         created = self.client.post(

@@ -130,8 +130,8 @@ export function channelPayload(provider: NotificationProvider, draft: ChannelDra
   return { name, provider, enabled: true, config };
 }
 
-/** Keys naming the server a channel's secrets go to (`ADDRESS_CONFIG_KEYS` in notifications/config.py). */
-const addressKeys = ["server_url", "smtp_host"];
+/** Keys naming where and how a channel's secrets are sent (`ADDRESS_CONFIG_KEYS` in notifications/config.py). */
+const addressKeys = ["server_url", "smtp_host", "smtp_port", "security"];
 
 /** Stored secrets of a channel; they never come back from the server, and left blank they stay as they are.
  * Once the server address is changed none stay, so they are typed again for the new server. */

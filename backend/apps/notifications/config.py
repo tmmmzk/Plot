@@ -71,8 +71,9 @@ SECRET_CONFIG_KEYS = frozenset({
     "access_token", "app_token", "bot_token", "device_key", "password", "service_url", "token", "user_key",
     "webhook_key", "webhook_url",
 })
-# Keys naming the server a channel's secrets go to. A stored secret is only reused while these stay the same.
-ADDRESS_CONFIG_KEYS = ("server_url", "smtp_host")
+# Keys naming where and how a channel's secrets are sent: a server URL carries its scheme and port, and SMTP
+# splits them into fields. A stored secret is only reused while these stay the same.
+ADDRESS_CONFIG_KEYS = ("server_url", "smtp_host", "smtp_port", "security")
 # Sent by Plot itself (see sender) so each message carries the work's poster as a thumbnail or attachment,
 # and Discord never parses mentions from titles. Apprise can only attach its own icon or re-upload a
 # downloaded file. Every other provider is sent through Apprise.
