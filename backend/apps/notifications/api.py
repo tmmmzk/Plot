@@ -90,22 +90,27 @@ def _lead_minutes(value: Any) -> int:
     return value
 
 
-def _excluded_media_ids(user, value: Any) -> list[int]:
-    if not isinstance(value, list) or len(value) > MAX_EXCLUDED_MEDIA:
-        raise HttpError(400, f"제외 작품은 최대 {MAX_EXCLUDED_MEDIA}개까지 설정할 수 있습니다")
+def _excluded_media_ids(user, value: Any, current_ids: set[int]) -> list[int]:
+    """Check a new exclusion list against the one stored. Only added works must be in the library, so a work
+    removed from it can still be taken off the list, and a list already over the cap can still shrink."""
+    if not isinstance(value, list):
+        raise HttpError(400, "제외 작품이 올바르지 않습니다")
     if any(not isinstance(media_id, int) or isinstance(media_id, bool) or media_id < 1 for media_id in value):
         raise HttpError(400, "제외 작품이 올바르지 않습니다")
     media_ids = list(dict.fromkeys(value))
-    if not media_ids:
-        return []
+    if len(media_ids) > MAX_EXCLUDED_MEDIA and len(media_ids) > len(current_ids):
+        raise HttpError(400, f"제외 작품은 최대 {MAX_EXCLUDED_MEDIA}개까지 설정할 수 있습니다")
+    added_ids = set(media_ids) - current_ids
+    if not added_ids:
+        return media_ids
     owned_ids = set(
         TrackingEntry.objects.filter(
             user=user,
             season_number__isnull=True,
-            media_id__in=media_ids,
+            media_id__in=added_ids,
         ).values_list("media_id", flat=True)
     )
-    if owned_ids != set(media_ids):
+    if owned_ids != added_ids:
         raise HttpError(400, "라이브러리에 있는 지원 작품만 제외할 수 있습니다")
     return media_ids
 
@@ -231,9 +236,10 @@ def update_notification_settings(request, payload: NotificationSettingsPatchIn):
     if "lead_minutes" in values:
         _lead_minutes(values["lead_minutes"])
     excluded_ids = values.pop("excluded_media_ids", None)
-    if excluded_ids is not None:
-        excluded_ids = _excluded_media_ids(request.user, excluded_ids)
     notification_settings = user_settings(request.user)
+    if excluded_ids is not None:
+        current_ids = set(notification_settings.excluded_media.values_list("id", flat=True))
+        excluded_ids = _excluded_media_ids(request.user, excluded_ids, current_ids)
     for name, value in values.items():
         setattr(notification_settings, name, value)
     # Only the fields sent, so two saves at once each keep what the other changed.

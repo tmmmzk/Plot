@@ -126,6 +126,22 @@ class ChannelApiTests(NotificationTestCase):
             channel.refresh_from_db()
             self.assertEqual(channel.enabled, enabled)
 
+    def test_exclusions_still_change_after_an_excluded_work_leaves_the_library(self):
+        self.create_discord_channel()
+        other = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Other Movie", primary_provider="tmdb", primary_provider_id="552")
+        TrackingEntry.objects.create(user=self.user, media=other, status=TrackingEntry.Status.PLANNED)
+        self.notification_settings.excluded_media.set([self.media, other])
+        self.entry.delete()
+        self.client.force_login(self.user)
+
+        response = self.patch_settings({"excluded_media_ids": [self.media.id]})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["excluded_media_ids"], [self.media.id])
+        self.assertEqual(self.patch_settings({"excluded_media_ids": []}).status_code, 200)
+        # Once off the list, a work outside the library cannot go back on it.
+        self.assertEqual(self.patch_settings({"excluded_media_ids": [self.media.id]}).status_code, 400)
+
 
 class RuleMergeMigrationTests(TransactionTestCase):
     """0009 folds each user's per-channel rules into one set of settings."""
