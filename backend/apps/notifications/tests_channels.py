@@ -8,7 +8,6 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
-from django.utils import timezone
 
 from apps.media.models import MediaItem, TrackingEntry
 
@@ -106,7 +105,7 @@ class ChannelApiTests(NotificationTestCase):
         self.create_discord_channel()
         self.client.force_login(self.user)
         self.assertEqual(self.patch_settings({"lead_minutes": 10_081}).status_code, 400)
-        self.assertEqual(self.notification_settings.lead_minutes, 60)
+        self.assertEqual(self.notification_settings.lead_minutes, 30)
 
     def test_settings_cannot_exclude_a_work_outside_the_users_library(self):
         self.create_discord_channel()
@@ -114,57 +113,6 @@ class ChannelApiTests(NotificationTestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.patch_settings({"excluded_media_ids": [other_media.id]}).status_code, 400)
         self.assertFalse(self.notification_settings.excluded_media.exists())
-
-    def settled_channel_with_an_exclusion(self):
-        channel = self.create_discord_channel(lead_minutes=60)
-        self.notification_settings.excluded_media.add(self.media)
-        self.settle(channel)
-        self.client.force_login(self.user)
-        return channel, channel.updated_at
-
-    def change_times(self, channel):
-        channel.refresh_from_db()
-        notification_settings = self.notification_settings
-        return channel.updated_at, notification_settings.release_changed_at, notification_settings.digest_changed_at
-
-    @patch("apps.notifications.api.send_test_notification", return_value=(True, ""))
-    def test_a_test_send_or_saving_unchanged_settings_keeps_the_change_time(self, send_test):
-        channel, settled_at = self.settled_channel_with_an_exclusion()
-
-        self.assertEqual(self.client.post(f"/api/notifications/channels/{channel.id}/test").status_code, 200)
-        send_test.assert_called_once()
-        # Saving what is already there is not a change either.
-        self.assertEqual(self.patch_settings({"lead_minutes": 60}).status_code, 200)
-        self.assertEqual(self.patch_settings({"lead_minutes": 60, "excluded_media_ids": [self.media.id]}).status_code, 200)
-        self.assertEqual(self.client.patch(
-            f"/api/notifications/channels/{channel.id}", data={"enabled": True}, content_type="application/json",
-        ).status_code, 200)
-
-        self.assertEqual(self.change_times(channel), (settled_at, settled_at, settled_at))
-
-    def test_unexcluding_a_work_is_a_change_to_both_kinds(self):
-        channel, settled_at = self.settled_channel_with_an_exclusion()
-
-        # It widens what is sent, so it counts as a change even with nothing else sent.
-        self.patch_settings({"excluded_media_ids": []})
-
-        channel_changed, release_changed, digest_changed = self.change_times(channel)
-        self.assertEqual(channel_changed, settled_at)
-        self.assertGreater(release_changed, settled_at)
-        self.assertGreater(digest_changed, settled_at)
-        self.assertFalse(self.notification_settings.excluded_media.exists())
-
-    def test_a_change_to_one_kind_or_a_new_exclusion_holds_nothing_else_back(self):
-        channel, settled_at = self.settled_channel_with_an_exclusion()
-        other = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Other Movie", primary_provider="tmdb", primary_provider_id="552")
-        TrackingEntry.objects.create(user=self.user, media=other, status=TrackingEntry.Status.PLANNED)
-
-        self.patch_settings({"excluded_media_ids": [self.media.id, other.id]})
-        self.assertEqual(self.change_times(channel), (settled_at, settled_at, settled_at))
-        self.patch_settings({"digest_time": "07:00"})
-        _channel, release_changed, digest_changed = self.change_times(channel)
-        self.assertEqual(release_changed, settled_at)
-        self.assertGreater(digest_changed, settled_at)
 
     def test_a_channel_switches_off_and_on(self):
         self.client.force_login(self.user)
@@ -229,7 +177,6 @@ class RuleMergeMigrationTests(TransactionTestCase):
             scheduled_for=datetime(2026, 11, 4, 8, tzinfo=UTC), status="sent",
         )
 
-        migrated_at = timezone.now()
         executor = MigrationExecutor(connection)
         executor.migrate([self.after])
 
@@ -245,8 +192,6 @@ class RuleMergeMigrationTests(TransactionTestCase):
             dict(channels.values_list("name", "enabled")),
             {"alerts": True, "digest": True, "off": False, "rule off": False, "no rule": False},
         )
-        # New as of the migration, so nothing that was already due under the old rules goes out.
-        self.assertGreaterEqual(min(merged.release_changed_at, merged.digest_changed_at), migrated_at)
         self.assertEqual(
             list(current.get_model("notifications", "DigestNotificationDelivery").objects.values_list("channel_id", "status")),
             [(digest.id, "sent")],

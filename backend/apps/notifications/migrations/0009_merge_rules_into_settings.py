@@ -8,9 +8,6 @@ def merge_rules(apps, schema_editor):
     The rules of switched-on channels decide, so a channel left off does not change what the others send. A mode any
     of them used stays on, with the oldest such rule's time; a work excluded by any rule stays excluded. A channel
     without a rule that is on is switched off, so nothing starts arriving there that did not before.
-
-    The settings are new as of the migration, and delivery holds back what was due before the last change, so every
-    channel starts with what comes due from here on rather than a burst of what was due under the old rules.
     """
     NotificationChannel = apps.get_model("notifications", "NotificationChannel")
     NotificationRule = apps.get_model("notifications", "NotificationRule")

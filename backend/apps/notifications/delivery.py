@@ -123,15 +123,15 @@ def _scheduled_for_event(notification_settings: NotificationSettings, event: Rel
 
 
 def _delivery_deadline(event: ReleaseEvent, scheduled_for, grace):
-    """When a notification stops being sent or retried.
+    """When a notification stops being sent or retried: the grace after its time.
 
-    A timed release stops at its air time, but never sooner than the grace after the notification time,
-    so an at-the-time notification still goes out. A date-only release lasts until the end of its day in
-    the server's time zone and no later, since a message sent after it would name a past day.
+    Nothing older goes out, so a worker back from a pause, a channel switched back on or settings widened send
+    no burst of late notifications. A date-only release also stops at the end of its day in the server's time
+    zone, since a message sent after it would name a past day.
     """
     if (day := release_day(event)) is not None:
-        return _aware_local(day + timedelta(days=1), time.min)
-    return max(event.airs_at, scheduled_for + grace)
+        return min(scheduled_for + grace, _aware_local(day + timedelta(days=1), time.min))
+    return scheduled_for + grace
 
 
 def _claim_delivery(model, delivery_id: int, *, now, retry_delay, stale_processing, max_attempts) -> bool:
@@ -195,6 +195,7 @@ def dispatch_due_release_notifications(*, now=None) -> DispatchResult:
                     channel,
                     entries,
                     now=now,
+                    grace=grace,
                     retry_delay=retry_delay,
                     stale_processing=stale_processing,
                     max_attempts=max_attempts,
@@ -214,18 +215,11 @@ def _dispatch_before(
     max_attempts,
 ) -> DispatchResult:
     lead = timedelta(minutes=notification_settings.lead_minutes)
-    # A date-only event can only be due on its own day; a timed one is looked for within a day of now.
+    # A date-only event can only be due on its own day; a timed one only while its time is within the grace.
     events = _event_queryset(entries).filter(
         Q(precision=ReleaseEvent.Precision.DATE, release_date=timezone.localdate(now))
-        | Q(
-            precision=ReleaseEvent.Precision.DATETIME,
-            airs_at__gte=now - timedelta(days=1) - grace,
-            airs_at__lte=now + lead + timedelta(days=1),
-        ),
+        | Q(precision=ReleaseEvent.Precision.DATETIME, airs_at__gt=now + lead - grace, airs_at__lte=now + lead),
     ).order_by("airs_at", "id")
-    # A notification that was already due when the settings or channel last changed is not newly sent, so
-    # widening the settings or switching a channel back on does not send a burst of late notifications at once.
-    changed_at = max(notification_settings.release_changed_at, channel.updated_at)
     discovered_count = 0
     sent_count = 0
     failed_count = 0
@@ -246,14 +240,11 @@ def _dispatch_before(
     # Episodes released together go out as one message. Each keeps its own delivery, so one that joins the batch
     # after the message went out is still sent, and one already sent is not named again.
     for batch in release_batches(due):
-        if not any(
-            _may_send(existing.get(event.id), scheduled[event.id], changed_at=changed_at, max_attempts=max_attempts)
-            for event in batch
-        ):
+        if not any(_may_send(existing.get(event.id), max_attempts=max_attempts) for event in batch):
             continue
         claimed, created = _claim_batch(
             channel, batch, scheduled, entries,
-            now=now, changed_at=changed_at, retry_delay=retry_delay,
+            now=now, retry_delay=retry_delay,
             stale_processing=stale_processing, max_attempts=max_attempts,
         )
         discovered_count += created
@@ -287,10 +278,10 @@ def _dispatch_before(
     return DispatchResult(discovered_count, sent_count, failed_count)
 
 
-def _may_send(delivery: ReleaseNotificationDelivery | None, scheduled_for, *, changed_at, max_attempts) -> bool:
+def _may_send(delivery: ReleaseNotificationDelivery | None, *, max_attempts) -> bool:
     """Whether an event's delivery, or its absence, still leaves the event to be sent to the channel."""
     if delivery is None:
-        return scheduled_for >= changed_at
+        return True
     if delivery.status == ReleaseNotificationDelivery.Status.SENT:
         return False
     return delivery.status == ReleaseNotificationDelivery.Status.PENDING or delivery.attempt_count < max_attempts
@@ -304,7 +295,6 @@ def _claim_batch(
     entries: dict[int, TrackingEntry],
     *,
     now,
-    changed_at,
     retry_delay,
     stale_processing,
     max_attempts,
@@ -325,7 +315,7 @@ def _claim_batch(
     created_count = 0
     for event in batch:
         delivery = current.get(event.id)
-        if not _may_send(delivery, scheduled[event.id], changed_at=changed_at, max_attempts=max_attempts):
+        if not _may_send(delivery, max_attempts=max_attempts):
             continue
         delivery, created = _prepared_delivery(channel, event, scheduled[event.id], delivery, entries)
         created_count += int(created)
@@ -376,6 +366,7 @@ def _dispatch_digest(
     entries: dict[int, TrackingEntry],
     *,
     now,
+    grace,
     retry_delay,
     stale_processing,
     max_attempts,
@@ -383,14 +374,8 @@ def _dispatch_digest(
     local_now = timezone.localtime(now)
     digest_date = local_now.date()
     scheduled_for = _aware_local(digest_date, notification_settings.digest_time)
-    if scheduled_for > now:
-        return DispatchResult()
-    # Like a single notification, a digest whose time had passed when the settings or channel last changed is not
-    # newly sent, so switching it on after its time starts tomorrow instead of sending one at once.
-    changed_at = max(notification_settings.digest_changed_at, channel.updated_at)
-    if scheduled_for < changed_at and not DigestNotificationDelivery.objects.filter(
-        channel=channel, digest_date=digest_date,
-    ).exists():
+    # Like a single notification, a digest goes out or is retried only within the grace after its time.
+    if not scheduled_for <= now < scheduled_for + grace:
         return DispatchResult()
     day_start = _aware_local(digest_date, datetime.min.time())
     day_end = day_start + timedelta(days=1)

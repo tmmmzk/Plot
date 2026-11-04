@@ -1,7 +1,6 @@
 import datetime
 
 import django.db.models.deletion
-import django.utils.timezone
 from django.conf import settings
 from django.db import migrations, models
 
@@ -22,8 +21,6 @@ class Migration(migrations.Migration):
                 ("lead_minutes", models.PositiveIntegerField(default=60)),
                 ("digest_enabled", models.BooleanField(default=False)),
                 ("digest_time", models.TimeField(default=datetime.time(9, 0))),
-                ("release_changed_at", models.DateTimeField(default=django.utils.timezone.now)),
-                ("digest_changed_at", models.DateTimeField(default=django.utils.timezone.now)),
                 ("created_at", models.DateTimeField(auto_now_add=True)),
                 ("updated_at", models.DateTimeField(auto_now=True)),
                 (

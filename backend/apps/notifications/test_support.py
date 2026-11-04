@@ -41,7 +41,7 @@ class NotificationTestCase(TestCase):
             airs_at=self.now + timedelta(minutes=30),
         )
 
-    def create_discord_channel(self, *, lead_minutes=60, digest=False, name="Discord"):
+    def create_discord_channel(self, *, lead_minutes=30, digest=False, name="Discord"):
         config, label = validate_channel_config(
             NotificationChannel.Provider.DISCORD,
             {"webhook_url": "https://discord.com/api/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz_123456"},
@@ -59,15 +59,7 @@ class NotificationTestCase(TestCase):
             user=self.user,
             defaults={"release_enabled": not digest, "digest_enabled": digest, "lead_minutes": lead_minutes},
         )
-        self.settle(channel)
         return channel
-
-    def settle(self, channel, at=None):
-        """Date the channel's settings well before the test's clock, as if configured long ago."""
-        at = at or self.now - timedelta(days=30)
-        NotificationChannel.objects.filter(pk=channel.pk).update(updated_at=at)
-        NotificationSettings.objects.filter(user=channel.user).update(release_changed_at=at, digest_changed_at=at)
-        channel.refresh_from_db()
 
     @property
     def notification_settings(self):
