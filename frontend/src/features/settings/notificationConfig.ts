@@ -130,13 +130,14 @@ export function channelPayload(provider: NotificationProvider, draft: ChannelDra
   return { name, provider, enabled: true, config };
 }
 
-/** Keys naming where and how a channel's secrets are sent (`ADDRESS_CONFIG_KEYS` in notifications/config.py). */
-const addressKeys = ["server_url", "smtp_host", "smtp_port", "security"];
+/** Keys naming where and how a channel's secrets are sent (`ADDRESS_CONFIG_KEYS` in notifications/config.py).
+ * Compared as typed, as the server does, so both always agree on whether the address changed. */
+export const addressConfigKeys = ["server_url", "smtp_host", "smtp_port", "security"];
 
 /** Stored secrets of a channel; they never come back from the server, and left blank they stay as they are,
  * unless cleared. Once the server address is changed none stay, so they are typed again for the new server. */
 export function keptSecretKeys(channel: NotificationChannel, draft: ChannelDraft, cleared: ReadonlySet<string> = new Set()) {
-  const addressChanged = addressKeys.some((key) => key in channel.config && draft[key]?.trim() !== String(channel.config[key]));
+  const addressChanged = addressConfigKeys.some((key) => key in channel.config && draft[key]?.trim() !== String(channel.config[key]));
   return new Set(addressChanged ? [] : channel.stored_secrets.filter((key) => !cleared.has(key)));
 }
 

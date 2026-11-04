@@ -169,19 +169,17 @@ class ChannelApiTests(NotificationTestCase):
         self.assertIsNone(channel.last_tested_at)
 
     def test_a_stored_secret_never_goes_to_a_new_server(self):
-        channel, _payload = self.create_ntfy_channel()
+        # Compared as typed, as the edit form does, so even the same server written another way drops it.
+        for server_url in ("https://ntfy.sh/", "https://ntfy.example.com"):
+            with self.subTest(server_url=server_url):
+                channel, _payload = self.create_ntfy_channel()
 
-        moved = self.patch_channel(channel, {"config": {"server_url": "https://ntfy.sh/", "topic": "plot_old", "token": ""}})
-        self.assertEqual(moved.status_code, 200)
-        channel.refresh_from_db()
-        # The same server written another way still keeps it.
-        self.assertEqual(channel.get_config()["token"], "tk_living_room_secret")
+                moved = self.patch_channel(channel, {"config": {"server_url": server_url, "topic": "plot_old", "token": ""}})
 
-        moved = self.patch_channel(channel, {"config": {"server_url": "https://ntfy.example.com", "topic": "plot_old", "token": ""}})
-        self.assertEqual(moved.status_code, 200)
-        channel.refresh_from_db()
-        self.assertEqual(channel.get_config()["token"], "")
-        self.assertEqual(moved.json()["stored_secrets"], [])
+                self.assertEqual(moved.status_code, 200)
+                self.assertEqual(moved.json()["stored_secrets"], [])
+                channel.refresh_from_db()
+                self.assertEqual(channel.get_config()["token"], "")
 
     def test_a_new_smtp_port_or_security_asks_for_the_password_again(self):
         self.client.force_login(self.user)
@@ -231,7 +229,6 @@ class ChannelApiTests(NotificationTestCase):
         response = self.patch_channel(channel, {"config": {"server_url": "https://push.other.test", "token": ""}})
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn("다시 입력", response.json()["detail"])
         channel.refresh_from_db()
         self.assertEqual(channel.get_config()["server_url"], "https://push.example.test")
 

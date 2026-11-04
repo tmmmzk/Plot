@@ -9,7 +9,7 @@ import { describe, expect, test, vi } from "vitest";
 import { listLibrary } from "../src/api/library";
 import { getNotificationSettings, listNotificationChannels, updateNotificationSettings } from "../src/api/notifications";
 import { ToastProvider } from "../src/components/feedback/Toast";
-import { channelDraftIsComplete, channelDraftTouched, channelEditDraft, channelEditIsComplete, channelEditPayload, channelPayload, droppedSecretKeys, emptyChannelDraft, keptSecretKeys, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
+import { addressConfigKeys, channelDraftIsComplete, channelDraftTouched, channelEditDraft, channelEditIsComplete, channelEditPayload, channelPayload, droppedSecretKeys, emptyChannelDraft, keptSecretKeys, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
 import { useNotificationSettings } from "../src/features/settings/useNotificationSettings";
 import { queryKeys } from "../src/lib/queryKeys";
 import type { NotificationChannel, NotificationSettings } from "../src/types/notifications";
@@ -39,6 +39,11 @@ describe("서버 알림 정의와 일치", () => {
   test("알림 수단 목록 → 서버와 같음", () => {
     expect(clientProviders).toEqual(Object.values(serverProviders).sort());
     expect(Object.keys(serverKeys).sort()).toEqual(clientProviders);
+  });
+
+  test("주소로 보는 칸 → 서버와 같음", () => {
+    const serverAddressKeys = configSource.match(/^ADDRESS_CONFIG_KEYS = \(([^)]*)\)$/m)?.[1] ?? "";
+    expect([...serverAddressKeys.matchAll(/"([^"]+)"/g)].map((key) => key[1])).toEqual(addressConfigKeys);
   });
 
   test.each(clientProviders)("%s 입력칸 → 서버 연결 키와 같음", (provider) => {
