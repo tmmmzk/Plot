@@ -71,6 +71,8 @@ SECRET_CONFIG_KEYS = frozenset({
     "access_token", "app_token", "bot_token", "device_key", "password", "service_url", "token", "user_key",
     "webhook_key", "webhook_url",
 })
+# Keys naming the server a channel's secrets go to. A stored secret is only reused while these stay the same.
+ADDRESS_CONFIG_KEYS = ("server_url", "smtp_host")
 # Sent by Plot itself (see sender) so each message carries the work's poster as a thumbnail or attachment,
 # and Discord never parses mentions from titles. Apprise can only attach its own icon or re-upload a
 # downloaded file. Every other provider is sent through Apprise.
@@ -470,14 +472,20 @@ def validate_channel_config(provider: str, config: dict[str, Any]) -> tuple[dict
 
 
 def edited_channel_config(channel: NotificationChannel, config: dict[str, Any]) -> tuple[dict[str, Any], str]:
-    """Check an edit of a channel's connection; a secret left blank keeps the stored one."""
+    """Check an edit of a channel's connection; a secret left blank keeps the stored one, unless the server
+    changed, so a secret never goes to a server it was not entered for."""
     if not isinstance(config, dict):
         raise NotificationConfigurationError("알림 연결 정보가 올바르지 않습니다")
-    kept = {
-        key: value for key, value in channel.get_config().items()
-        if key in SECRET_CONFIG_KEYS and config.get(key) in (None, "")
-    }
-    return validate_channel_config(channel.provider, {**config, **kept})
+    stored = channel.get_config()
+    kept = {key: value for key, value in stored.items() if key in SECRET_CONFIG_KEYS and config.get(key) in (None, "")}
+    normalized, label = validate_channel_config(channel.provider, {**config, **kept})
+    if not kept or all(normalized.get(key) == stored.get(key) for key in ADDRESS_CONFIG_KEYS):
+        return normalized, label
+    try:
+        return validate_channel_config(channel.provider, config)
+    except NotificationConfigurationError as exc:
+        # It passed with the stored secrets, so only a blank one can fail it.
+        raise NotificationConfigurationError("주소를 바꾸면 토큰이나 비밀번호를 다시 입력해 주세요") from exc
 
 
 def public_channel_config(channel: NotificationChannel) -> tuple[dict[str, Any], list[str]]:

@@ -155,7 +155,7 @@ class ChannelApiTests(NotificationTestCase):
         channel.save()
 
         response = self.patch_channel(channel, {
-            "name": "거실 ntfy", "config": {"server_url": "https://ntfy.example.com", "topic": "plot_new", "token": ""},
+            "name": "거실 ntfy", "config": {"server_url": "https://ntfy.sh", "topic": "plot_new", "token": ""},
         })
 
         self.assertEqual(response.status_code, 200)
@@ -163,10 +163,42 @@ class ChannelApiTests(NotificationTestCase):
         self.assertEqual(response.json()["destination_label"], "ntfy · plot_new")
         channel.refresh_from_db()
         self.assertEqual(channel.get_config(), {
-            "server_url": "https://ntfy.example.com", "topic": "plot_new", "token": "tk_living_room_secret",
+            "server_url": "https://ntfy.sh", "topic": "plot_new", "token": "tk_living_room_secret",
         })
         self.assertIsNone(channel.last_test_success)
         self.assertIsNone(channel.last_tested_at)
+
+    def test_a_stored_secret_never_goes_to_a_new_server(self):
+        channel, _payload = self.create_ntfy_channel()
+
+        moved = self.patch_channel(channel, {"config": {"server_url": "https://ntfy.sh/", "topic": "plot_old", "token": ""}})
+        self.assertEqual(moved.status_code, 200)
+        channel.refresh_from_db()
+        # The same server written another way still keeps it.
+        self.assertEqual(channel.get_config()["token"], "tk_living_room_secret")
+
+        moved = self.patch_channel(channel, {"config": {"server_url": "https://ntfy.example.com", "topic": "plot_old", "token": ""}})
+        self.assertEqual(moved.status_code, 200)
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config()["token"], "")
+        self.assertEqual(moved.json()["stored_secrets"], [])
+
+    def test_a_new_server_asks_for_a_required_secret_again(self):
+        self.client.force_login(self.user)
+        created = self.client.post(
+            "/api/notifications/channels",
+            data={"name": "Gotify", "provider": "gotify", "enabled": True,
+                  "config": {"server_url": "https://push.example.test", "token": "gotify_living_room"}},
+            content_type="application/json",
+        )
+        channel = NotificationChannel.objects.get(pk=created.json()["id"])
+
+        response = self.patch_channel(channel, {"config": {"server_url": "https://push.other.test", "token": ""}})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("다시 입력", response.json()["detail"])
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config()["server_url"], "https://push.example.test")
 
     def test_renaming_a_channel_keeps_its_test_result(self):
         channel, _payload = self.create_ntfy_channel()
