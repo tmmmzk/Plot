@@ -8,11 +8,10 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, FormField, Notice, OverflowText, Reveal, SettingsSection, Switch, TextInput } from "../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText, Reveal, SecretInput, SettingsSection, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import type { MediaCategory } from "../../types/media";
-import { passwordManagerIgnore } from "../../lib/passwordManagers";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
 import { cx } from "../../lib/cx";
@@ -327,10 +326,8 @@ function ProviderSettingsRow({
                   {credentialFields.map((field, index) => (
                     <FormField key={field.key} label={field.label}>
                       {(controlId) => (
-                        <TextInput
-                          autoComplete="off"
+                        <SecretInput
                           disabled={updatesDisabled}
-                          {...passwordManagerIgnore}
                           id={controlId}
                           ref={index === 0 ? firstCredentialRef : undefined}
                           onChange={(event) => {
@@ -339,8 +336,7 @@ function ProviderSettingsRow({
                               [field.key]: event.target.value
                             }));
                           }}
-                          placeholder={provider.credentials_configured ? "••••••••" : ""}
-                          type="password"
+                          stored={provider.credentials_configured}
                           value={credentials[field.key] ?? ""}
                         />
                       )}

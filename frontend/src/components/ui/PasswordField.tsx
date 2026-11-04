@@ -53,7 +53,7 @@ export function PasswordField({
           value={value}
         />
         <IconButton
-          className={styles.toggle}
+          className={styles.endButton}
           disabled={disabled}
           label={visible ? "비밀번호 숨기기" : "비밀번호 보기"}
           onClick={() => setVisible((current) => !current)}
