@@ -132,6 +132,17 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual(DigestNotificationDelivery.objects.count(), 1)
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_a_digest_switched_on_after_its_time_starts_the_next_day(self, send):
+        now = timezone.make_aware(datetime.combine(timezone.localdate(), time(9, 5)))
+        self.event.airs_at = now.replace(hour=13, minute=0)
+        self.event.save(update_fields=["airs_at", "updated_at"])
+        channel = self.create_discord_channel(digest=True)
+        self.settle(channel, at=now - timedelta(minutes=2))
+
+        self.assertEqual(dispatch_due_release_notifications(now=now).sent_count, 0)
+        self.assertFalse(DigestNotificationDelivery.objects.exists())
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_daily_digest_groups_matching_events_and_sends_once(self, send):
         local_now = timezone.make_aware(datetime.combine(timezone.localdate(), time(9, 5)))
         now = local_now

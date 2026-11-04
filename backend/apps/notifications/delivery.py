@@ -385,6 +385,13 @@ def _dispatch_digest(
     scheduled_for = _aware_local(digest_date, notification_settings.digest_time)
     if scheduled_for > now:
         return DispatchResult()
+    # Like a single notification, a digest whose time had passed when the settings or channel last changed is not
+    # newly sent, so switching it on after its time starts tomorrow instead of sending one at once.
+    changed_at = max(notification_settings.updated_at, channel.updated_at)
+    if scheduled_for < changed_at and not DigestNotificationDelivery.objects.filter(
+        channel=channel, digest_date=digest_date,
+    ).exists():
+        return DispatchResult()
     day_start = _aware_local(digest_date, datetime.min.time())
     day_end = day_start + timedelta(days=1)
     events = list(
