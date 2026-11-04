@@ -17,6 +17,7 @@ from .release_dates import date_only_fields
 from .publication import set_publication
 from .release_types import ReleaseScheduleError
 from .releases import ReleaseSyncResult, ScheduleRefreshResult, latest_schedule_entries
+from .serializers import next_release_payload
 
 
 def publication_date_metadata():
@@ -214,6 +215,26 @@ class NextReleaseApiTests(CalendarTestCase):
             self.assertEqual(by_id[planned.id]["item"]["next_release"]["episode_number"], 5)
             self.assertIsNone(by_id[self.entry.id]["item"]["next_release"])
             self.assertIsNone(by_id[paused.id]["item"]["next_release"])
+
+    def test_next_release_names_every_episode_released_together(self):
+        self.media.metadata = {"raw": {"status": "RELEASING"}}
+        self.media.save(update_fields=["metadata"])
+        airs_at = timezone.now() + timedelta(days=2)
+        for episode in (7, 5, 6):
+            ReleaseEvent.objects.create(
+                media=self.media, source="anilist", source_event_id=f"batch-{episode}", episode_number=episode, airs_at=airs_at,
+            )
+        ReleaseEvent.objects.create(
+            media=self.media, source="anilist", source_event_id="batch-8", episode_number=8, airs_at=airs_at + timedelta(days=7),
+        )
+        self.client.force_login(self.user)
+
+        library = {item["id"]: item for item in self.client.get("/api/media/library").json()}
+        expected = {"episode_number": 5, "episode_numbers": [5, 6, 7]}
+        next_release = library[self.entry.id]["item"]["next_release"]
+        self.assertEqual({key: next_release[key] for key in expected}, expected)
+        single = next_release_payload(self.entry, "ongoing")
+        self.assertEqual({key: single[key] for key in expected}, expected)
 
     def test_a_tv_work_gives_its_next_episode_to_one_card(self):
         works = count()
@@ -440,36 +461,25 @@ class ReleaseEventsApiTests(CalendarTestCase):
         self.assertEqual(payload["events"][0]["kind"], "episode")
         self.assertEqual(payload["events"][0]["episode_number"], 11)
 
-    def test_calendar_api_deduplicates_episode_rows(self):
-        old_event = ReleaseEvent.objects.create(
-            media=self.media,
-            source="anilist",
-            source_event_id="old-episode-id",
-            episode_number=1,
-            airs_at=datetime(2026, 7, 22, 12, 30, tzinfo=UTC),
-        )
-        latest_event = ReleaseEvent.objects.create(
-            media=self.media,
-            source="anilist",
-            source_event_id="latest-episode-id",
-            episode_number=1,
-            airs_at=datetime(2026, 7, 22, 13, 30, tzinfo=UTC),
-        )
-        ReleaseScheduleSync.objects.create(
-            media=self.media,
-            source="anilist",
-            refreshed_at=timezone.now(),
+    def test_episodes_released_together_come_as_one_event(self):
+        airs_at = datetime(2026, 7, 22, 12, 30, tzinfo=UTC)
+        first = None
+        for episode in (1, 2, 3):
+            event = ReleaseEvent.objects.create(
+                media=self.media, source="anilist", source_event_id=f"drop-{episode}", episode_number=episode, airs_at=airs_at,
+            )
+            first = first or event
+        later = ReleaseEvent.objects.create(
+            media=self.media, source="anilist", source_event_id="drop-4", episode_number=4, airs_at=airs_at + timedelta(days=7),
         )
         self.client.force_login(self.user)
 
-        response = self.client.get("/api/media/release-events?start=2026-07-01&end=2026-08-01")
+        events = self.client.get("/api/media/release-events?start=2026-07-01&end=2026-08-01").json()["events"]
 
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        events = [item for item in payload["events"] if item["item"]["id"] == self.media.id]
-        self.assertEqual(len(events), 1)
-        self.assertEqual(events[0]["id"], latest_event.id)
-        self.assertNotEqual(events[0]["id"], old_event.id)
+        self.assertEqual(
+            [(event["id"], event["episode_number"], event["episode_numbers"]) for event in events],
+            [(first.id, 1, [1, 2, 3]), (later.id, 4, [4])],
+        )
 
     @patch("apps.media.releases.refresh_release_events_for_user")
     def test_refreshing_syncs_the_users_works_and_returns_a_summary(self, refresh):

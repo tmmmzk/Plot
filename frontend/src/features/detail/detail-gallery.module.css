@@ -1,6 +1,7 @@
 /* Related media and image gallery. */
 
 .trigger {
+  composes: textButton from "../../components/ui/button.module.css";
   padding: 0;
   border: 0;
   color: inherit;
@@ -62,6 +63,7 @@
 }
 
 .arrow {
+  --surface: rgba(0, 0, 0, 0.58);
   position: absolute;
   top: 50%;
   display: grid;
@@ -71,13 +73,9 @@
   border: 0;
   border-radius: var(--radius-circle);
   place-items: center;
-  background: rgba(0, 0, 0, 0.58);
+  background: var(--surface);
   color: var(--text-inverse);
   transform: translateY(-50%);
-}
-
-.arrow:hover {
-  background: rgba(0, 0, 0, 0.78);
 }
 .arrow.isPrevious {
   left: 14px;
@@ -112,11 +110,16 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-circle);
-  background: #17171659;
+  /* A dot is too small for the usual mix, so it steps toward the selected dot. */
+  --surface: #17171659;
+  --surface-hover: color-mix(in srgb, var(--text) 55%, transparent);
+  --surface-press: color-mix(in srgb, var(--text) 75%, transparent);
+  background: var(--surface);
 }
 
 .pagination button[aria-pressed="true"] {
-  background: var(--text);
+  --surface-hover: var(--surface);
+  --surface: var(--text);
 }
 
 @media (max-width: 720px) {

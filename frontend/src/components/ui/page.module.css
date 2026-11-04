@@ -46,6 +46,7 @@
   }
 
   .action {
+    --surface: var(--control);
     display: grid;
     flex: 0 0 42px;
     width: 42px;
@@ -54,7 +55,7 @@
     place-items: center;
     border: 0;
     border-radius: 14px;
-    background: var(--control);
+    background: var(--surface);
     color: var(--text);
   }
 

@@ -7,6 +7,7 @@
 }
 
 .item {
+  --surface: var(--panel);
   display: grid;
   grid-template-columns: 60px minmax(0, 1fr);
   flex: 0 0 240px;
@@ -17,7 +18,7 @@
   padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius);
-  background: var(--panel);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -27,16 +28,16 @@
   transition: background var(--motion-hover) var(--ease-ui);
 }
 
-.item:hover {
-  background: var(--control-focus);
+a.item:hover {
+  background: var(--surface-hover);
+}
+
+a.item:active {
+  background: var(--surface-press);
 }
 
 div.item {
   cursor: default;
-}
-
-div.item:hover {
-  background: var(--panel);
 }
 
 .item:focus-visible {
@@ -191,13 +192,8 @@ div.item:hover {
 
 /* The rail's cards sit on a grey band; on the dialog's panel they take the subtle surface, like the
    detail's voice actors and appearances. */
-.grid .item:hover {
-  background: var(--control-focus);
-}
-
-.grid .item,
-.grid div.item:hover {
-  background: var(--surface-subtle);
+.grid .item {
+  --surface: var(--surface-subtle);
 }
 
 .grid .itemSkeleton {
@@ -347,13 +343,14 @@ div.item:hover {
 }
 
 .detailSpoiler {
+  --surface: var(--control);
   display: block;
   width: 100%;
   margin: var(--space-1) 0 0;
   padding: var(--space-1) 0;
   border: 0;
   border-radius: 8px;
-  background: var(--control);
+  background: var(--surface);
   color: var(--muted);
   font: inherit;
   line-height: inherit;
@@ -363,8 +360,14 @@ div.item:hover {
 }
 
 .detailSpoiler.isRevealed {
-  background: transparent;
+  --surface-hover: var(--surface);
+  --surface-press: var(--surface);
+  --surface: transparent;
   color: var(--text);
+}
+
+.detailSpoiler.isRevealed:active:not(:disabled) {
+  opacity: 0.78;
 }
 
 .detailSpoiler:not(.isRevealed) {
@@ -394,6 +397,7 @@ div.item:hover {
 }
 
 .appearanceList > :is(a, button) {
+  --surface: var(--surface-subtle);
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
@@ -403,7 +407,7 @@ div.item:hover {
   padding: 11px 13px;
   border: 0;
   border-radius: var(--radius-control);
-  background: var(--surface-subtle);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -412,8 +416,12 @@ div.item:hover {
   transition: background var(--motion-hover) var(--ease-ui);
 }
 
-.appearanceList > :is(a, button):hover {
-  background: var(--control-focus);
+.appearanceList > a:hover {
+  background: var(--surface-hover);
+}
+
+.appearanceList > a:active {
+  background: var(--surface-press);
 }
 
 .appearanceList > :is(a, button):focus-visible {

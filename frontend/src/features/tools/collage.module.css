@@ -160,6 +160,7 @@
 
 /* Controls on the board keep their screen size at any scale. */
 .cellRemove {
+  --surface: rgb(20 20 20 / 0.78);
   position: absolute;
   top: calc(4px / var(--board-scale));
   right: calc(4px / var(--board-scale));
@@ -167,15 +168,11 @@
   width: calc(24px / var(--board-scale));
   height: calc(24px / var(--board-scale));
   border-radius: var(--radius-circle);
-  background: rgb(20 20 20 / 0.78);
+  background: var(--surface);
   color: #fff;
   font-size: calc(11px / var(--board-scale));
   opacity: 0;
   transition: opacity var(--motion-hover) var(--ease-ui), background var(--motion-hover) var(--ease-ui);
-}
-
-.cellRemove:hover {
-  background: rgb(20 20 20 / 0.92);
 }
 
 .cell:hover .cellRemove,
@@ -258,6 +255,7 @@
 
 /* The toggle reaches over the whole heading; the action sits above it. */
 .foldToggle {
+  composes: textButton from "../../components/ui/button.module.css";
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -351,13 +349,15 @@
 }
 
 .swatch {
+  composes: textButton from "../../components/ui/button.module.css";
+  --surface: var(--swatch);
   width: 100%;
   max-width: 26px;
   aspect-ratio: 1;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
   border-radius: var(--radius-circle);
-  background: var(--swatch);
+  background: var(--surface);
   cursor: pointer;
 }
 

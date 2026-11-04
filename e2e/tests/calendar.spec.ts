@@ -99,10 +99,10 @@ for (const browser of browsers) {
       const [release] = eventsFor(`${works.released} · 개봉`);
       expect(release).toContain("\r\nDTSTART;VALUE=DATE:20260301\r\n");
       expect(release).toContain("\r\nDTEND;VALUE=DATE:20260302\r\n");
-      const episode11 = eventsFor(`${works.airing} · E11`);
+      const episode11 = eventsFor(`${works.airing} · EP 11`);
       expect(episode11).toHaveLength(browser.marchIcs.episode11 ? 1 : 0);
       if (browser.marchIcs.episode11) expect(episode11[0]).toContain("\r\nDTSTART:20260228T153000Z\r\n");
-      expect(eventsFor(`${works.airing} · E10`)).toHaveLength(0);
+      expect(eventsFor(`${works.airing} · EP 10`)).toHaveLength(0);
     });
 
     test("the next episode has the same day on its card, its detail screen, and the calendar", async ({ page, api }) => {

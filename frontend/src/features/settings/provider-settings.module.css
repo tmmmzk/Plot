@@ -52,6 +52,7 @@
 
 /* The provider's name, which opens its details where it has any. */
 .summary {
+  composes: textButton from "../../components/ui/button.module.css";
   display: flex;
   flex: 1 1 auto;
   align-items: center;

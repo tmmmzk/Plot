@@ -20,7 +20,7 @@ import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, useClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
 import styles from "./calendar.module.css";
@@ -79,16 +79,16 @@ function formatTime(value: string, preferences: UserPreferences) {
   }).format(date);
 }
 
-export function eventDescriptor(event: Pick<ReleaseEvent, "kind" | "label" | "season_number" | "episode_number">, compact = false) {
+export function eventDescriptor(event: Pick<ReleaseEvent, "kind" | "label" | "season_number" | "episode_numbers">, compact = false) {
   if (event.kind === "release") return event.label || "공개";
-  if (event.episode_number === null) return event.label || "에피소드";
+  if (event.episode_numbers.length === 0) return event.label || "에피소드";
   if (compact) {
-    const episode = `E${String(event.episode_number).padStart(2, "0")}`;
-    if (event.season_number === null) return `EP ${event.episode_number}`;
-    return event.season_number === 0 ? `스페셜 ${episode}` : `S${String(event.season_number).padStart(2, "0")}${episode}`;
+    const episodes = episodeNumbersLabel(event.episode_numbers, (number) => `E${String(number).padStart(2, "0")}`);
+    if (event.season_number === null) return `EP ${episodeNumbersLabel(event.episode_numbers)}`;
+    return event.season_number === 0 ? `스페셜 ${episodes}` : `S${String(event.season_number).padStart(2, "0")}${episodes}`;
   }
   const season = event.season_number === null ? "" : `${seasonNumberLabel(event.season_number)} `;
-  return `${season}에피소드 ${event.episode_number}`;
+  return `${season}에피소드 ${episodeNumbersLabel(event.episode_numbers)}`;
 }
 
 function CalendarEventButton({
@@ -275,14 +275,13 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
                 <FontAwesomeIcon icon={faChevronRight} />
               </IconButton>
             </div>
-            <button
+            <ActionButton
               className={styles.todayButton}
               disabled={currentMonthKey === todayMonthKey}
               onClick={() => changeMonth(selectedMonth(todayMonthKey))}
-              type="button"
             >
               <FontAwesomeIcon icon={faCalendarDay} /><span>오늘</span>
-            </button>
+            </ActionButton>
           </div>
           <div className={styles.viewControls}>
             <SegmentedControl

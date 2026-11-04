@@ -15,6 +15,7 @@ export { PasswordField } from "./PasswordField";
 export { Popover, type PopoverPanel, usePopover } from "./Popover";
 export { RangeInput, type RangeInputValue } from "./RangeInput";
 export { Reveal } from "./Reveal";
+export { SecretInput } from "./SecretInput";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow } from "./SettingsSection";
 export { Slider } from "./Slider";

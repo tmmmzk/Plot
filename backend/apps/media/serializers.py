@@ -5,6 +5,7 @@ from typing import Any
 from django.utils import timezone
 
 from apps.media.artwork_service import ARTWORK_UNSET, entry_artwork, resolved_artwork, user_artwork_map
+from apps.media.image_storage import public_structure_payload
 from apps.media.image_sources import media_image_url, public_image_payload, public_image_url, season_image_url
 from apps.media.media_summary import media_summary
 from apps.providers.genres import genre_keys
@@ -17,6 +18,7 @@ from apps.media.models import (
     TrackingEvent,
 )
 from apps.media.release_dates import release_day, upcoming_release_q
+from apps.media.release_events import batch_episode_numbers, release_batches
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking_contract import (
     activity_change, activity_record, classification_payload, series_with_seasons, stored_item_summary,
@@ -81,16 +83,19 @@ def next_release_payload(entry: TrackingEntry, release_status: str) -> dict[str,
     )
     if entry.season_number is not None:
         events = events.filter(season_number=entry.season_number)
-    event = events.order_by("airs_at", "id").first()
-    if event is None:
+    batches = release_batches(events.order_by("airs_at", "episode_number", "id"))
+    if not batches:
         return None
-    return _next_release_event_payload(event)
+    return _next_release_event_payload(batches[0])
 
 
-def _next_release_event_payload(event: ReleaseEvent) -> dict[str, Any]:
+def _next_release_event_payload(batch: list[ReleaseEvent]) -> dict[str, Any]:
+    """The next episodes a work releases together, by the first of them."""
+    event = batch[0]
     return {
         "season_number": event.season_number,
         "episode_number": event.episode_number,
+        "episode_numbers": batch_episode_numbers(batch),
         "precision": event.precision,
         "airs_at": event.airs_at,
         "release_date": release_day(event),
@@ -123,20 +128,20 @@ def next_release_payload_map(
     if not records_by_media:
         return {}
 
-    first_by_media: dict[int, ReleaseEvent] = {}
+    first_by_media: dict[int, list[ReleaseEvent]] = {}
     events = ReleaseEvent.objects.filter(
         upcoming_release_q(timezone.now()),
         media_id__in=records_by_media,
         kind=ReleaseEvent.Kind.EPISODE,
-    ).order_by("airs_at", "id")
-    for event in events:
-        first_by_media.setdefault(event.media_id, event)
+    ).order_by("airs_at", "episode_number", "id")
+    for batch in release_batches(events):
+        first_by_media.setdefault(batch[0].media_id, batch)
 
     payloads = {}
-    for media_id, event in first_by_media.items():
-        record = _next_release_record(records_by_media[media_id], event.season_number)
+    for media_id, batch in first_by_media.items():
+        record = _next_release_record(records_by_media[media_id], batch[0].season_number)
         if record.status in {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PLANNED}:
-            payloads[record.id] = _next_release_event_payload(event)
+            payloads[record.id] = _next_release_event_payload(batch)
     return payloads
 
 
@@ -446,5 +451,4 @@ def episode_watch_payload(watch: EpisodeWatch) -> dict[str, Any]:
 
 
 def structure_payload(media: MediaItem, group: str = "") -> dict[str, Any]:
-    structure = get_or_refresh_structure(media, group)
-    return public_image_payload(structure)
+    return public_structure_payload(get_or_refresh_structure(media, group))

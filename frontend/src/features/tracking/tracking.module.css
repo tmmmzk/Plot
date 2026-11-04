@@ -84,6 +84,7 @@
 }
 
 .unknownDateToggle {
+  --surface: var(--control);
   display: block !important;
   cursor: pointer;
 }
@@ -104,7 +105,7 @@
   height: 48px;
   padding: 0 12px;
   border-radius: 14px;
-  background: var(--control);
+  background: var(--surface);
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
@@ -113,8 +114,25 @@
     color var(--motion-hover) var(--ease-ui);
 }
 
+.unknownDateToggle:hover span {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.unknownDateToggle:active span {
+  background: var(--surface-press);
+}
+
+.unknownDateToggle input:focus-visible + span {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.unknownDateToggle.active {
+  --surface: var(--text);
+}
+
 .unknownDateToggle.active span {
-  background: var(--text);
   color: var(--panel);
 }
 

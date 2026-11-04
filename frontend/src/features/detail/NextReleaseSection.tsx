@@ -1,5 +1,5 @@
 import { DetailSection, Tooltip } from "../../components/ui";
-import { seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { formatNextRelease, isNextReleaseAhead, nextReleaseWhen } from "../../lib/nextRelease";
 import type { NextRelease } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
@@ -7,10 +7,9 @@ import detailStyles from "./detail.module.css";
 
 export function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRelease; preferences: UserPreferences }) {
   if (!isNextReleaseAhead(nextRelease)) return null;
+  const episodes = `에피소드 ${episodeNumbersLabel(nextRelease.episode_numbers)}`;
   const episode =
-    nextRelease.season_number === null
-      ? `에피소드 ${nextRelease.episode_number}`
-      : `${seasonNumberLabel(nextRelease.season_number)} · 에피소드 ${nextRelease.episode_number}`;
+    nextRelease.season_number === null ? episodes : `${seasonNumberLabel(nextRelease.season_number)} · ${episodes}`;
   const schedule = formatNextRelease(nextRelease, preferences);
   const when = nextReleaseWhen(nextRelease);
   return (

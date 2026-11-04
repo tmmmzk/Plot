@@ -123,6 +123,8 @@
   }
 
   .focusSelector {
+    composes: plainButton from "../ui/button.module.css";
+    --surface: var(--black);
     position: relative;
     display: block;
     width: min(620px, 100%);
@@ -131,7 +133,6 @@
     overflow: hidden;
     border: 0;
     border-radius: var(--radius-control);
-    background: var(--black);
     cursor: crosshair;
     touch-action: none;
   }
@@ -272,10 +273,11 @@
   }
 
   .zoomButton {
+    --surface: var(--control);
     width: 36px;
     height: 36px;
     border-radius: 11px;
-    background: var(--control);
+    background: var(--surface);
     color: var(--text);
   }
 

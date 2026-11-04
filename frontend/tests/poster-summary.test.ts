@@ -59,7 +59,7 @@ describe("포스터 요약", () => {
   });
 
   test("다음 일정 → 이미 지난 일정은 뺌", () => {
-    const next_release = { season_number: 2, episode_number: 3, precision: "datetime", airs_at: "2099-03-02T14:00:00Z", release_date: null } as const;
+    const next_release = { season_number: 2, episode_number: 3, episode_numbers: [3] as number[], precision: "datetime", airs_at: "2099-03-02T14:00:00Z", release_date: null } as const;
     const media = { media_type: "tv", next_release } as const;
     expect(getNextRelease(libraryRecord({ item: media }))).toEqual(next_release);
     expect(getNextRelease(libraryRecord({ item: { ...media, next_release: { ...next_release, airs_at: "2000-01-01T00:00:00Z" } } }))).toBeNull();

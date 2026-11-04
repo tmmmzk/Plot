@@ -1,3 +1,4 @@
+// backend/apps/core/korean.py follows the same rules for server messages; change both together.
 const pairs = { 을: ["을", "를"], 이: ["이", "가"], 은: ["은", "는"], 과: ["과", "와"], 으로: ["으로", "로"] } as const;
 
 // Latin letters and digits as Korean reads them aloud: those ending in a consonant, and those ending in ㄹ ("L" as 엘,

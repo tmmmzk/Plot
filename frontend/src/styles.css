@@ -7,4 +7,5 @@
 @layer base, components;
 
 @import "./styles/base.css" layer(base);
+@import "./styles/interaction.css";
 @import "./styles/motion.css";

@@ -87,13 +87,13 @@ function LibrarySeasonScreen({ onOpenCatalog, onOpenSeries, onRemoved, onSeasonC
 function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onOpenSeries, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
   const { baseQuery, detailQuery, groupCreditsQuery, requestedQuery, structure } = useCatalogDetailData(result, season);
   const current = seasonData(structure, requestedQuery, groupCreditsQuery, season);
-  const model = createCatalogSeasonModel({ detail: detailQuery.data, library, preferences, result, seasonData: current });
+  const model = createCatalogSeasonModel({ detail: detailQuery.data, detailFailed: detailQuery.isError, library, preferences, result, seasonData: current });
   if (!structure && requestedQuery.isError && baseQuery.isError) {
     return <SeasonListError message={requestedQuery.error?.message} onRetry={() => { void baseQuery.refetch(); void requestedQuery.refetch(); }} />;
   }
   if (structure && !current.listed) return <SeasonNotFound />;
   return (
-    <CatalogDetailContent addLabel="시리즈 추가" artworkPointColor={detailQuery.data?.images.point_color} creditGroup={season}
+    <CatalogDetailContent addLabel="시리즈 추가" artworkPointColor={model.pointColor} creditGroup={season}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season}
         workTitles={[result.title, model.enrichedResult.original_title]} />}
       error={detailQuery.error?.message} loading={detailQuery.isLoading ? seasonDetailLoading(model.loading) : model.loading}

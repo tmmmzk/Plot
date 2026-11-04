@@ -210,12 +210,12 @@ export function AuthScreen() {
           {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
         </>}
 
-        {twoFactorRequired ? <p className={styles.modePrompt}><button onClick={() => { setTwoFactorRequired(false); twoFactorMutation.reset(); }} type="button">비밀번호 로그인으로 돌아가기</button></p> : activeMode === "register" ? <p className={styles.modePrompt}>
+        {twoFactorRequired ? <p className={styles.modePrompt}><ActionButton onClick={() => { setTwoFactorRequired(false); twoFactorMutation.reset(); }} variant="text">비밀번호 로그인으로 돌아가기</ActionButton></p> : activeMode === "register" ? <p className={styles.modePrompt}>
           이미 계정이 있나요?
-          <button disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode("login")} type="button">로그인</button>
+          <ActionButton disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode("login")} variant="text">로그인</ActionButton>
         </p> : registrationOpen === true ? <p className={styles.modePrompt}>
           처음이신가요?
-          <button disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode("register")} type="button">계정 만들기</button>
+          <ActionButton disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode("register")} variant="text">계정 만들기</ActionButton>
         </p> : null}
       </section>
     </main>

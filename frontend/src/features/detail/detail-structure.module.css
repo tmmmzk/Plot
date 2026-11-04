@@ -152,6 +152,7 @@
 }
 
 .episode {
+  --surface: var(--panel);
   display: grid;
   grid-template:
     ". ." 1fr
@@ -163,7 +164,7 @@
   padding: 12px;
   border: 0;
   border-radius: var(--radius);
-  background: var(--panel);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -176,9 +177,12 @@ a.episode {
   transition: background-color var(--motion-hover) var(--ease-ui);
 }
 
-button.episode:hover:not(:disabled),
 a.episode:hover {
-  background: var(--control-focus);
+  background: var(--surface-hover);
+}
+
+a.episode:active {
+  background: var(--surface-press);
 }
 
 button.episode:disabled {

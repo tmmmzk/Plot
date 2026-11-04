@@ -1,11 +1,8 @@
-/* User notification channels with one simple schedule configuration per channel. */
+/* User notification channels and what they all send. */
 
 .settings,
 .channelForm,
-.emailFields,
-.settingsForm,
-.scheduleFields,
-.exceptionBody {
+.emailFields {
   display: grid;
   gap: var(--space-2);
 }
@@ -14,8 +11,7 @@
   gap: var(--space-2);
 }
 
-.connectionFields,
-.timingFields {
+.connectionFields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-1);
@@ -80,135 +76,38 @@
 }
 
 .channelTitle strong,
-.channelTitle small,
-.timingSummary {
+.channelTitle small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.channelTitle small,
-.timingSummary {
+.channelTitle small {
   color: var(--muted);
   font-size: 12px;
 }
 
-.timingSummary {
-  color: color-mix(in srgb, var(--muted) 76%, transparent);
-  font-size: 11px;
-  font-weight: 500;
+.channelActions,
+.kindControls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.kindControls > select {
+  width: 140px;
+}
+
+.kindControls > input[type="time"] {
+  width: auto;
 }
 
 .dialog {
   --dialog-width: 640px;
 }
 
-.channelForm,
-.settingsForm {
+.channelForm {
   gap: 20px;
-}
-
-.dialogIdentity {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: var(--surface-subtle);
-}
-
-.dialogIdentity > div {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.dialogIdentity strong,
-.dialogIdentity span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dialogIdentity strong {
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.dialogIdentity > div span {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.scheduleFields {
-  gap: var(--space-1);
-}
-
-.timingFields input[type="time"] {
-  width: auto;
-}
-
-.exceptions {
-  --control-background: var(--control-raised);
-
-  overflow: hidden;
-  border-radius: var(--radius-control);
-  background: var(--surface-subtle);
-  transition: opacity var(--motion-hover) var(--ease-ui);
-}
-
-.exceptions:hover {
-  opacity: 0.86;
-}
-
-.exceptions:has(> summary:active) {
-  opacity: 0.78;
-}
-
-.exceptions > summary {
-  display: flex;
-  min-height: var(--button-height);
-  align-items: center;
-  gap: var(--space-half);
-  padding: 0 var(--button-padding-inline);
-  color: var(--text);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 650;
-  list-style: none;
-}
-
-.exceptions > summary::-webkit-details-marker {
-  display: none;
-}
-
-.exceptions > summary::after {
-  margin-left: auto;
-  color: var(--muted);
-  content: "+";
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.exceptions[open] > summary::after {
-  content: "−";
-}
-
-.exceptions > summary span {
-  display: grid;
-  min-width: 20px;
-  height: 20px;
-  place-items: center;
-  border-radius: var(--radius-circle);
-  background: var(--surface-muted);
-  color: var(--muted);
-  font-size: 10px;
-}
-
-.exceptionBody {
-  padding: 0 var(--space-2) var(--space-2);
 }
 
 .dialogActions,
@@ -255,23 +154,24 @@
 
 @media (max-width: 720px) {
   .connectionFields,
-  .connectionFields.threeFields,
-  .timingFields {
+  .connectionFields.threeFields {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .kinds {
+    --settings-rows-gap: 18px;
+  }
+
+  .kindControls {
+    justify-content: space-between;
   }
 }
 
 @media (max-width: 460px) {
   .channelTitle small {
     white-space: normal;
-  }
-
-  .dialogIdentity {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .identitySwitch {
-    justify-self: start;
   }
 }
 
@@ -283,8 +183,15 @@
   width: min(160px, 44%);
 }
 
-.channelSkeletonTiming {
-  width: min(180px, 54%);
+.kindSkeleton {
+  width: 200px;
+  height: var(--button-height);
+  border-radius: var(--radius-control);
+}
+
+.exclusionSkeleton {
+  height: var(--button-height);
+  border-radius: var(--radius-control);
 }
 
 .channelSkeletonAction {

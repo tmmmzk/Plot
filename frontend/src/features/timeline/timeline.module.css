@@ -304,6 +304,7 @@
 }
 
 .action {
+  --surface: var(--background);
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
@@ -313,13 +314,9 @@
   padding: 11px 13px;
   border: 0;
   border-radius: var(--radius);
-  background: var(--background);
+  background: var(--surface);
   color: var(--text);
   text-align: left;
-}
-
-.action:hover:not(:disabled) {
-  background: var(--surface-muted);
 }
 
 .poster {

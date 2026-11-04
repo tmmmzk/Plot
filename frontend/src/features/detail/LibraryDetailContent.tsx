@@ -143,7 +143,7 @@ export function LibraryDetailContent({
             )}
           </>
         }
-        artworkPointColor={item.images.point_color}
+        artworkPointColor={model.pointColor}
         backdrop={{ url: item.images.backdrop.url, focusX: item.images.backdrop.focus.x, focusY: item.images.backdrop.focus.y }}
         description={displayItem.catalog.overview?.description ?? ""}
         genres={displayItem.catalog.overview?.genres ?? []}
@@ -248,9 +248,9 @@ export function LibraryDetailContent({
 function StatusControls({ mediaType, onEdit, record }: { mediaType: StoredMediaType; onEdit: () => void; record: TrackingRecord }) {
   const label = `최근 ${getRecordSectionLabel(mediaType)} 수정`;
   return (
-    <button aria-label={label} className={cx(heroStyles.status, statusStyles[record.status])} onClick={onEdit} type="button">
+    <ActionButton aria-label={label} className={cx(heroStyles.status, statusStyles[record.status])} onClick={onEdit}>
       {getStatusLabel(record.status)}
       <FontAwesomeIcon icon={faPenToSquare} />
-    </button>
+    </ActionButton>
   );
 }

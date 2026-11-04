@@ -50,6 +50,18 @@ class ICalendarTests(TestCase):
         self.assertEqual(self.parsed(self.other)[1], [])
         self.assertIn(b"BEGIN:VCALENDAR", contents)
 
+    def test_episodes_released_together_are_one_event_known_by_the_first(self):
+        uid = str(self.parsed()[1][0]["UID"])
+        ReleaseEvent.objects.create(
+            media=self.media, source="anilist", source_event_id="123:4", kind="episode",
+            season_number=1, episode_number=4, label="다음 회차", **date_only_fields(date(2028, 2, 29)),
+        )
+        events = self.parsed()[1]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(str(events[0]["SUMMARY"]), "긴 작품 🗓️,;\\\n제목 · S01E03–E04")
+        self.assertEqual(str(events[0]["DESCRIPTION"]), "제목,;\\\n줄바꿈\n다음 회차\n제공자: anilist")
+        self.assertEqual(str(events[0]["UID"]), uid)
+
     def test_link_follows_the_category_the_user_chose(self):
         TrackingEntry.objects.filter(user=self.user, media=self.media).update(library_category="tv")
         self.assertIn("/tv/%EB%8B%AC%EB%A0%A5-%EC%9E%91%ED%92%88", str(self.parsed()[1][0]["URL"]))
@@ -64,12 +76,11 @@ class ICalendarTests(TestCase):
         self.assertEqual(self.parsed(zone="America/Los_Angeles")[1][0].decoded("dtstart"), self.event.airs_at)
 
     def test_an_episode_moved_across_the_months_edge_shows_only_on_its_new_day(self):
-        # A newer row for the same episode, as when a provider replaces its ID, moves it to March 1.
-        moved = ReleaseEvent.objects.create(
-            media=self.media, source="anilist", source_event_id="123:3:new", kind="episode",
-            season_number=1, episode_number=3, **date_only_fields(date(2028, 3, 1)),
-        )
-        self.assertGreater(moved.updated_at, self.event.updated_at)
+        # The provider replaces the episode's ID and moves it to March 1; the episode keeps its one row.
+        persist_release_definitions(self.media, "anilist", [{
+            "source_event_id": "123:3:new", "kind": "episode", "season_number": 1, "episode_number": 3,
+            "label": "", **date_only_fields(date(2028, 3, 1)),
+        }], timezone.now())
         self.assertEqual(self.parsed()[1], [])
         march = self.parsed(start=date(2028, 3, 1), end=date(2028, 4, 1))[1]
         self.assertEqual([event.decoded("dtstart") for event in march], [date(2028, 3, 1)])
@@ -200,6 +211,8 @@ class ICalendarTests(TestCase):
         self.assertFalse(ReleaseEvent.objects.filter(pk=old.pk).exists())
         game_events = [item for item in self.parsed()[1] if "게임" in str(item["SUMMARY"])]
         self.assertEqual(len(game_events), 1)
+        self.assertEqual(str(game_events[0]["SUMMARY"]), "게임 · 출시 · PC, Switch")
+        self.assertEqual(str(game_events[0]["DESCRIPTION"]), "제공자: igdb")
         self.assertNotEqual(str(game_events[0]["UID"]), old_uid)
 
     def test_request_origin_is_used(self):

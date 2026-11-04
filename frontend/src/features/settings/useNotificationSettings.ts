@@ -4,34 +4,33 @@ import { useMemo } from "react";
 import {
   createNotificationChannel,
   deleteNotificationChannel,
+  getNotificationSettings,
   listNotificationChannels,
-  listNotificationRules,
-  setNotificationEnabled,
-  testNotificationChannel
+  testNotificationChannel,
+  updateNotificationChannel,
+  updateNotificationSettings
 } from "../../api/notifications";
 import { listLibrary } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { queryKeys } from "../../lib/queryKeys";
-import type { NotificationChannel, NotificationChannelCreate, NotificationRule, NotificationRulePatch } from "../../types/notifications";
-import { latestNotificationMedia } from "./notificationSchedule";
+import type { NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationSettings, NotificationSettingsPatch } from "../../types/notifications";
+import { latestNotificationMedia } from "./notificationOptions";
 
 function replaceChannel(channels: NotificationChannel[] | undefined, updated: NotificationChannel) {
   return channels?.map((channel) => channel.id === updated.id ? updated : channel);
 }
 
-function replaceRule(rules: NotificationRule[] | undefined, updated: NotificationRule) {
-  return rules?.map((rule) => rule.id === updated.id ? updated : rule);
-}
+const enabledMutationKey = ["notification-channel-enabled"] as const;
+const settingsMutationKey = ["notification-settings"] as const;
 
-export function useNotificationSettings({ onCreated, onDeleted, onSaved }: {
+export function useNotificationSettings({ onCreated, onDeleted }: {
   onCreated: () => void;
   onDeleted: () => void;
-  onSaved: () => void;
 }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const channelsQuery = useQuery({ queryKey: queryKeys.notifications.channels, queryFn: listNotificationChannels });
-  const rulesQuery = useQuery({ queryKey: queryKeys.notifications.rules, queryFn: listNotificationRules });
+  const settingsQuery = useQuery({ queryKey: queryKeys.notifications.settings, queryFn: getNotificationSettings });
   const libraryQuery = useQuery({ queryKey: queryKeys.library.all, queryFn: () => listLibrary() });
   const mediaOptions = useMemo(() => latestNotificationMedia(libraryQuery.data), [libraryQuery.data]);
 
@@ -39,27 +38,52 @@ export function useNotificationSettings({ onCreated, onDeleted, onSaved }: {
     mutationFn: (payload: NotificationChannelCreate) => createNotificationChannel(payload),
     onSuccess: (created) => {
       queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => [...(channels ?? []), created]);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.rules });
       onCreated();
-      showToast("알림 채널을 추가했습니다");
+      showToast("알림을 추가했습니다");
     }
   });
-  const saveMutation = useMutation({
-    mutationFn: async ({ channelId, enabled, ruleId, rulePatch }: { channelId: number; enabled: boolean; ruleId: number; rulePatch: NotificationRulePatch }) => {
-      const result = await setNotificationEnabled(channelId, enabled, ruleId, rulePatch);
-      if (!result.rule) throw new Error("저장된 알림 규칙을 불러오지 못했습니다");
-      return { channel: result.channel, rule: result.rule };
+  // Switches show the new value at once; a failed save reads the server's again. Saves go one at a time, so
+  // switching off and straight back on cannot reach the server in the other order, and an answer with another
+  // save still queued behind it leaves the screen on the newer value.
+  const queued = (mutationKey: readonly string[]) => queryClient.isMutating({ mutationKey }) > 1;
+  const enabledMutation = useMutation({
+    mutationKey: enabledMutationKey,
+    scope: { id: "notification-channel-enabled" },
+    mutationFn: ({ channelId, enabled }: { channelId: number; enabled: boolean }) => updateNotificationChannel(channelId, { enabled }),
+    onMutate: ({ channelId, enabled }) => queryClient.setQueryData<NotificationChannel[]>(
+      queryKeys.notifications.channels,
+      (channels) => channels?.map((channel) => channel.id === channelId ? { ...channel, enabled } : channel)
+    ),
+    onSuccess: (updated) => {
+      if (!queued(enabledMutationKey)) queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, updated));
     },
-    onSuccess: ({ channel, rule }) => {
-      queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, channel));
-      queryClient.setQueryData<NotificationRule[]>(queryKeys.notifications.rules, (rules) => replaceRule(rules, rule));
-      onSaved();
-      showToast("알림 설정을 저장했습니다");
+    onError: (error) => {
+      showToast(error.message || "알림을 바꾸지 못했습니다", "error");
+      return queryClient.invalidateQueries({ queryKey: queryKeys.notifications.channels });
+    }
+  });
+  const editMutation = useMutation({
+    mutationFn: ({ channelId, patch }: { channelId: number; patch: NotificationChannelPatch }) => updateNotificationChannel(channelId, patch),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, updated));
+      showToast("알림을 저장했습니다");
+    }
+  });
+  const settingsMutation = useMutation({
+    mutationKey: settingsMutationKey,
+    scope: { id: "notification-settings" },
+    mutationFn: (patch: NotificationSettingsPatch) => updateNotificationSettings(patch),
+    onMutate: (patch) => queryClient.setQueryData<NotificationSettings>(
+      queryKeys.notifications.settings,
+      (current) => current && { ...current, ...patch }
+    ),
+    onSuccess: (updated) => {
+      if (!queued(settingsMutationKey)) queryClient.setQueryData(queryKeys.notifications.settings, updated);
     },
-    onError: () => Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.channels }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.rules })
-    ])
+    onError: (error) => {
+      showToast(error.message || "알림 설정을 저장하지 못했습니다", "error");
+      return queryClient.invalidateQueries({ queryKey: queryKeys.notifications.settings });
+    }
   });
   const testMutation = useMutation({
     mutationFn: testNotificationChannel,
@@ -74,11 +98,10 @@ export function useNotificationSettings({ onCreated, onDeleted, onSaved }: {
     mutationFn: deleteNotificationChannel,
     onSuccess: (_result, channelId) => {
       queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => channels?.filter((channel) => channel.id !== channelId));
-      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.rules });
       onDeleted();
-      showToast("알림 채널을 삭제했습니다");
+      showToast("알림을 삭제했습니다");
     }
   });
 
-  return { channelsQuery, createMutation, deleteMutation, mediaOptions, rulesQuery, saveMutation, testMutation };
+  return { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, mediaOptions, settingsMutation, settingsQuery, testMutation };
 }

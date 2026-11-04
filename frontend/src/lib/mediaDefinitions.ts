@@ -105,6 +105,12 @@ const relationLabels: Record<RelationCode, string> = {
 export function getRelationLabel(relation: RelationCode) { return relationLabels[relation]; }
 // A TV season by its number; TMDB's season 0 holds a series' specials, whatever it is called.
 export function seasonNumberLabel(number: string | number) { return Number(number) === 0 ? "스페셜" : `시즌 ${number}`; }
+// Episodes released together: "1–8" when they run on, otherwise each of them.
+export function episodeNumbersLabel(numbers: number[], format: (number: number) => string = String) {
+  const consecutive = numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);
+  if (numbers.length > 1 && consecutive) return `${format(numbers[0])}–${format(numbers[numbers.length - 1])}`;
+  return numbers.map(format).join(", ");
+}
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
 // A work another screen points at, opened on the catalog screen; the screen fetches its facts.
 export function summaryToSearchResult(work: ItemSummary): SearchResult {

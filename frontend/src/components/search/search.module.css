@@ -27,6 +27,8 @@
   }
 
   .poster {
+    composes: imageButton from "../ui/button.module.css";
+    --surface: var(--media-placeholder);
     position: relative;
     display: block;
     width: 100%;
@@ -35,7 +37,7 @@
     overflow: hidden;
     border: 0;
     border-radius: 17px;
-    background: var(--media-placeholder);
+    background: var(--surface);
   }
 
   .poster img {
@@ -43,14 +45,15 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: opacity var(--motion-hover) var(--ease-ui);
   }
 
-  .poster:hover img {
-    opacity: 0.88;
+  .resultTitle:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .resultTitle {
+    composes: textButton from "../ui/button.module.css";
     min-width: 0;
     width: 100%;
     margin-top: 12px;

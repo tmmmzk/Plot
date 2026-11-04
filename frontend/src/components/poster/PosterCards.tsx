@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faCheck, faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
@@ -17,14 +17,34 @@ import {
   getRowSeasonLabel,
   getTrackingNumber
 } from "../../lib/librarySelectors";
-import { getCategoryLabel, getStatusIcon, getStatusLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, getStatusIcon, getStatusLabel, episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, OverflowText, Tooltip } from "../ui";
+import { IconButton, Notice, OverflowText, Tooltip } from "../ui";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { cx } from "../../lib/cx";
 import posterStyles from "./poster.module.css";
+
+// A picture fades in once it has loaded instead of popping over the placeholder. One the browser already holds,
+// such as on going back, simply appears.
+export function PosterImage({ url }: { url: string }) {
+  // It starts shown and hides before the first paint only when not loaded yet, so a held picture never changes.
+  const [stage, setStage] = useState<"shown" | "waiting" | "fading">("shown");
+  const imageRef = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const image = imageRef.current;
+    if (image && !(image.complete && image.naturalWidth)) setStage("waiting");
+  }, []);
+  return <img
+    alt=""
+    className={stage === "waiting" ? posterStyles.imageWaiting : stage === "fading" ? posterStyles.imageFade : undefined}
+    loading="lazy"
+    onLoad={() => setStage((current) => current === "waiting" ? "fading" : current)}
+    ref={imageRef}
+    src={url}
+  />;
+}
 
 export function PosterShelf({
   className,
@@ -141,7 +161,7 @@ export function PosterButton({
 }) {
   const content = <>
     <span className={posterStyles.artwork}>
-      {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
+      {posterUrl ? <PosterImage key={posterUrl} url={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
       {selected && <span className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
       {children}
     </span>
@@ -205,7 +225,7 @@ function PosterCard({
   const nextReleaseSeason = nextRelease?.season_number ?? null;
   const otherSeason = item.scope.season_number !== null && nextReleaseSeason !== null && nextReleaseSeason !== item.scope.season_number;
   const nextReleaseText = showNextRelease && nextRelease
-    ? `${otherSeason ? `${seasonNumberLabel(nextReleaseSeason)} ` : ""}에피소드 ${nextRelease.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
+    ? `${otherSeason ? `${seasonNumberLabel(nextReleaseSeason)} ` : ""}에피소드 ${episodeNumbersLabel(nextRelease.episode_numbers)}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
     : "";
   const { title } = item.item;
   const season = getRowSeasonLabel(item);
@@ -247,16 +267,16 @@ function PosterCard({
           role={showQuickProgress ? "group" : undefined}
         >
           {showQuickProgress && (
-            <button
-              aria-busy={progressMutation.isPending && progressMutation.variables === -1 || undefined}
-              aria-label={`${controlName} 진행량 1 감소`}
+            <IconButton
               className={posterStyles.quickProgress}
               disabled={progressMutation.isPending || item.progress.value <= 0}
+              label={`${controlName} 진행량 1 감소`}
+              loading={progressMutation.isPending && progressMutation.variables === -1}
+              loadingLabel={`${controlName} 진행량 1 감소`}
               onClick={() => progressMutation.mutate(-1)}
-              type="button"
             >
-              {progressMutation.isPending && progressMutation.variables === -1 ? <LoadingSpinner /> : "−"}
-            </button>
+              −
+            </IconButton>
           )}
           {showQuickProgress ? (
             <span className={posterStyles.summary}><PosterProgressValue item={item} /></span>
@@ -266,16 +286,16 @@ function PosterCard({
             </OverflowText>
           )}
           {showQuickProgress && (
-            <button
-              aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
-              aria-label={`${controlName} 진행량 1 증가`}
+            <IconButton
               className={posterStyles.quickProgress}
               disabled={progressMutation.isPending || (item.progress.total !== null && item.progress.value >= item.progress.total)}
+              label={`${controlName} 진행량 1 증가`}
+              loading={progressMutation.isPending && progressMutation.variables === 1}
+              loadingLabel={`${controlName} 진행량 1 증가`}
               onClick={() => progressMutation.mutate(1)}
-              type="button"
             >
-              {progressMutation.isPending && progressMutation.variables === 1 ? <LoadingSpinner /> : "+"}
-            </button>
+              +
+            </IconButton>
           )}
         </div>
       )}

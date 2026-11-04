@@ -4,12 +4,14 @@
  * --button-height, --button-padding-inline, --button-radius and their -compact/-large forms,
  * --button-content-gap, --button-min-width, --button-font-size(-compact), --button-padding-block,
  * --button-line-height and --button-icon-size (the loading spinner).
+ * A caller that changes a button's background sets --surface instead, which hover and press start from.
  */
 
 @layer base, components;
 
 @layer components {
   .button {
+    --surface: var(--control);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -23,27 +25,77 @@
     font-weight: 600;
     line-height: var(--button-line-height, 1);
     text-align: center;
-    background: var(--control);
+    background: var(--surface);
     color: var(--text);
   }
 
   a.button {
     text-decoration: none;
+    transition: background-color var(--motion-hover) var(--ease-ui);
   }
 
   .button[data-variant="primary"] {
-    background: var(--text);
+    --surface: var(--text);
+    background: var(--surface);
     color: var(--panel);
   }
 
   .button[data-variant="raised"] {
-    background: var(--control-raised);
+    --surface: var(--control-raised);
+    background: var(--surface);
     color: var(--text);
   }
 
   .button[data-variant="danger"] {
-    background: var(--danger-fill);
+    --surface: var(--danger-fill);
+    background: var(--surface);
     color: var(--danger-text);
+  }
+
+  /* Kinds of button that don't change their background; see styles/interaction.css. */
+  .plainButton,
+  .textButton,
+  .imageButton,
+  .button[data-variant="text"] {
+    --surface-hover: var(--surface);
+    --surface-press: var(--surface);
+  }
+
+  .imageButton::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: #000000;
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-hover) var(--ease-ui);
+  }
+
+  @media (hover: hover) {
+    button.imageButton:hover::after {
+      opacity: var(--image-hover-opacity);
+    }
+  }
+
+  button.imageButton:active::after {
+    opacity: var(--image-press-opacity);
+  }
+
+  /* Words with no surface of their own: hover underlines them and press dims them. */
+  .button[data-variant="text"] {
+    --surface: transparent;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    background: var(--surface);
+    line-height: inherit;
+    text-align: inherit;
+  }
+
+  .button[data-variant="text"]:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 0.12em;
   }
 
   .content {
@@ -76,11 +128,7 @@
     font-size: var(--button-font-size-compact, 13px);
   }
 
-  .button:hover:not(:disabled) {
-    opacity: 0.86;
-  }
-
-  /* Icon-only controls: the structure is shared, and each caller owns the size and surface. */
+  /* Icon-only controls: the structure is shared, and each caller owns the size and --surface. */
   .iconButton {
     display: inline-grid;
     padding: 0;
@@ -94,4 +142,18 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+}
+
+/* A link is not a button, so styles/interaction.css does not reach it. Outside the layer for the same reason. */
+a.button:hover {
+  background: var(--surface-hover);
+}
+
+a.button:active {
+  background: var(--surface-press);
+}
+
+/* Press dims words only, so other buttons keep their own opacity. Outside the layer so a screen's opacity can't outrank it. */
+:is(.textButton, .button[data-variant="text"]):active:not(:disabled) {
+  opacity: 0.78;
 }

@@ -22,7 +22,7 @@ from apps.media.api_schemas import (
     SearchResponseOut,
 )
 from apps.media.image_sources import ImageCacheError, public_image_payload
-from apps.media.image_storage import remote_artwork_point_color
+from apps.media.image_storage import public_structure_payload, remote_artwork_point_color
 from apps.media.models import MediaItem
 from apps.media.publication import ingest_publication
 from apps.media.release_providers.detail import next_episode_definition, next_release_from_definition
@@ -232,4 +232,4 @@ def catalog_structure(request, provider_key: str, provider_id: str, media_type: 
         )
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품 구성 정보를 불러오지 못했습니다") from exc
-    return public_image_payload(structure)
+    return public_structure_payload(structure)

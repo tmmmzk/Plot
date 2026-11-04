@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
@@ -11,7 +10,7 @@ from django.utils import timezone
 from apps.providers.http_client import client
 from apps.providers.models import ProviderConfig
 from ..models import MediaItem, ReleaseEvent
-from ..release_store import mark_schedule_refreshed
+from ..release_store import mark_schedule_refreshed, write_release_definitions
 from ..release_types import ANILIST_SOURCE, ReleaseScheduleError, ReleaseSyncResult
 from .values import positive_int
 
@@ -60,7 +59,8 @@ def sync_anilist_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     event_count = 0
     removed_event_count = 0
     with transaction.atomic():
-        for provider_id, item in provider_ids.items():
+        # In id order, so two syncs over overlapping works lock them in the same order.
+        for provider_id, item in sorted(provider_ids.items(), key=lambda pair: pair[1].id):
             media_schedule = schedules.get(provider_id, {"episodes": None, "nodes": []})
             total_episodes = positive_int(media_schedule.get("episodes"))
             schedule_by_episode: dict[int, dict[str, int]] = {}
@@ -85,7 +85,7 @@ def sync_anilist_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                     source=ANILIST_SOURCE,
                     kind=ReleaseEvent.Kind.EPISODE,
                     season_number__isnull=True,
-                ).order_by("-updated_at", "-id")
+                )
             )
             valid_episodes = set(schedule_by_episode)
             stale_ids = [
@@ -97,49 +97,20 @@ def sync_anilist_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                 ReleaseEvent.objects.filter(id__in=stale_ids).delete()
                 removed_event_count += len(stale_ids)
 
-            events_by_episode: dict[int, list[ReleaseEvent]] = defaultdict(list)
-            for existing_event in existing_events:
-                if existing_event.id not in stale_ids:
-                    events_by_episode[existing_event.episode_number].append(existing_event)
-
-            for episode, node in schedule_by_episode.items():
-                source_event_id = str(node["source_event_id"])
-                candidates = events_by_episode.get(episode, [])
-                event = next(
-                    (candidate for candidate in candidates if candidate.source_event_id == source_event_id),
-                    candidates[0] if candidates else None,
-                )
-                if event is None:
-                    event = ReleaseEvent.objects.create(
-                        media=item,
-                        source=ANILIST_SOURCE,
-                        source_event_id=source_event_id,
-                        kind=ReleaseEvent.Kind.EPISODE,
-                        season_number=None,
-                        episode_number=episode,
-                        label="",
-                        precision=ReleaseEvent.Precision.DATETIME,
-                        airs_at=datetime.fromtimestamp(node["airing_at"], tz=UTC),
-                        release_date=None,
-                    )
-                else:
-                    duplicate_ids = [candidate.id for candidate in candidates if candidate.id != event.id]
-                    if duplicate_ids:
-                        ReleaseEvent.objects.filter(id__in=duplicate_ids).delete()
-                        removed_event_count += len(duplicate_ids)
-                    new_airtime = datetime.fromtimestamp(node["airing_at"], tz=UTC)
-                    if (event.source_event_id, event.label, event.precision, event.airs_at, event.release_date) != (
-                        source_event_id, "", ReleaseEvent.Precision.DATETIME, new_airtime, None,
-                    ):
-                        event.source_event_id = source_event_id
-                        event.label = ""
-                        event.precision = ReleaseEvent.Precision.DATETIME
-                        event.airs_at = new_airtime
-                        event.release_date = None
-                        event.save(update_fields=[
-                            "source_event_id", "label", "precision", "airs_at", "release_date", "updated_at",
-                        ])
-                event_count += 1
+            write_release_definitions(item, ANILIST_SOURCE, [
+                {
+                    "source_event_id": str(node["source_event_id"]),
+                    "kind": ReleaseEvent.Kind.EPISODE,
+                    "season_number": None,
+                    "episode_number": episode,
+                    "label": "",
+                    "precision": ReleaseEvent.Precision.DATETIME,
+                    "airs_at": datetime.fromtimestamp(node["airing_at"], tz=UTC),
+                    "release_date": None,
+                }
+                for episode, node in schedule_by_episode.items()
+            ])
+            event_count += len(schedule_by_episode)
             mark_schedule_refreshed(item, ANILIST_SOURCE, refreshed_at)
 
     return ReleaseSyncResult(

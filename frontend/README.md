@@ -26,8 +26,11 @@
 ## 스타일 소유권
 
 - 스타일은 그 모양을 그리는 컴포넌트 옆의 CSS Modules(`*.module.css`)에 두고 그 컴포넌트에서 import한다. 여러 화면이 쓰는 부품은 쓰는 곳이 아니라 그 부품을 그리는 폴더가 주인이다. 기본 규칙과 반응형 규칙은 같은 파일에 둔다.
-- 전역 CSS는 `src/styles/base.css`(리셋, 디자인 토큰, 요소 기본값, `srOnly`·`plotIcon` 같은 정말 공용인 클래스)와 `src/styles/motion.css`(공용 애니메이션, 테마 전환)만 둔다. 둘 다 `src/styles.css`에서 불러오고, `main.tsx`가 어떤 컴포넌트보다 먼저 import한다.
+- 전역 CSS는 `src/styles/base.css`(리셋, 디자인 토큰, 요소 기본값, `srOnly`·`plotIcon` 같은 정말 공용인 클래스)와 `src/styles/interaction.css`(버튼의 호버와 누름), `src/styles/motion.css`(공용 애니메이션, 테마 전환)만 둔다. 둘 다 `src/styles.css`에서 불러오고, `main.tsx`가 어떤 컴포넌트보다 먼저 import한다.
 - 우선순위는 CSS 계층이 정한다. `styles.css`가 `@layer base, components`를 선언하고, `base.css`는 `base`, `components/` 아래 공용 부품의 모듈은 `components`, 기능 화면 모듈은 계층 밖에 둔다. 그래서 기능 화면의 클래스는 불러오는 순서와 상관없이 공용 부품의 기본 모양을 이긴다. `motion.css`는 동작 줄이기 `!important` 규칙이 마지막에 오도록 계층 밖에 둔다.
+- `button`의 호버와 누름은 `src/styles/interaction.css`가 한 번만 적는다. `--surface`에 글자색을 6%, 10% 섞은 `--surface-hover`, `--surface-press`로 배경색을 바꾼다. 터치 기기에는 호버를 두지 않는다. 그래서 화면은 평소 배경과 선택 상태를 `--surface`로만 적고, `button`의 `:hover`, `:active`에는 배경을 쓰지 않는다.
+- 배경이 바뀌지 않는 버튼은 `button.module.css`의 클래스를 `composes`한다. 그냥 끄면 `plainButton`, 글자뿐인 버튼은 `textButton`(`opacity` 0.78), 이미지 버튼은 `imageButton`(이미지 위 검은 막의 `opacity`)이다.
+- `a`, `select`, `summary`는 글자 링크가 있어 공통 규칙 밖이고, 표면이 있는 것만 같은 토큰으로 호버와 누름을 적는다. `box-shadow`, `filter`로 호버를 애니메이션하지 않고, 입력칸은 포커스 표시만 둔다.
 - 공용 부품의 모양은 그 부품의 모듈이 정하고, 다른 모양은 변형 prop이나 context, CSS 변수(`--control-*`, `--shelf-title-color` 등)로 고른다. 여러 곳에서 반복되는 모양만 변형이나 변수로 만들고, 한 화면에서만 필요한 모양은 그 화면의 클래스로 덮는다. 부품에 넘기는 `className`은 주로 배치(위치, 바깥 여백, 너비, 안쪽 항목 배치)에 쓴다.
 - 다른 기능의 클래스를 가져다 쓰거나 전역 클래스 이름에 기대지 않는다. 같이 쓸 모양은 공용 부품으로 올린다. CSS가 없는 표식 클래스도 붙이지 않는다.
 - 모듈의 `:global(...)`은 바깥 라이브러리(Recharts)와 아이콘(`plotIcon`)에만 쓴다.

@@ -168,6 +168,7 @@ export function AuthPosterSelectionPile({ posters, onRemove }: {
                   <button
                     {...trigger}
                     aria-label={`${posterLabel(poster)} 선택 해제`}
+                    className={settingsStyles.authPosterSelectionButton}
                     disabled={leaving}
                     onClick={(event) => {
                       if (document.activeElement === event.currentTarget) pendingFocusSlot.current = slot;

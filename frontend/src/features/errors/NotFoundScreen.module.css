@@ -98,9 +98,11 @@
 }
 
 .posterButton {
+  composes: plainButton from "../../components/ui/button.module.css";
+  --surface: var(--media-placeholder);
   padding: 0;
   border: 0;
-  background: var(--media-placeholder);
+  background: var(--surface);
   pointer-events: auto;
   transition:
     opacity var(--motion-hover) var(--ease-ui),
@@ -132,10 +134,6 @@
     --poster-scale: 1.02;
     opacity: 1;
   }
-}
-
-.posterButton:active:not(:disabled) {
-  opacity: var(--poster-opacity);
 }
 
 .posterButton:active:not(:disabled) img {

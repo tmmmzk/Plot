@@ -380,6 +380,13 @@ class ReleaseEvent(models.Model):
                 fields=["source", "source_event_id"],
                 name="unique_release_source_event",
             ),
+            # One row per episode, so every reader sees an episode's latest schedule without choosing among rows.
+            models.UniqueConstraint(
+                fields=["media", "source", "season_number", "episode_number"],
+                condition=models.Q(kind="episode"),
+                nulls_distinct=False,
+                name="unique_release_episode",
+            ),
             models.CheckConstraint(
                 condition=(
                     models.Q(kind="episode", episode_number__gte=1)

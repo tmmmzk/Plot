@@ -12,7 +12,7 @@ import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { MediaItem } from "../../types/library";
 import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { DetailSection, IconButton, Tooltip, useClipped } from "../../components/ui";
+import { ActionButton, DetailSection, IconButton, Tooltip, useClipped } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
 import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
@@ -71,7 +71,7 @@ export function MediaHero({
   title
 }: {
   actions?: ReactNode;
-  artworkPointColor?: string;
+  artworkPointColor?: string | null;
   backdrop: { url: string; focusX?: number; focusY?: number };
   description: string;
   genres: string[];
@@ -89,7 +89,11 @@ export function MediaHero({
 }) {
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [synopsisRef, synopsisClipped] = useClipped<HTMLParagraphElement>(description, 3);
-  const pointColor = artworkPointColor || "";
+  // A colour still on its way (null or undefined), such as a season's when moving to it, keeps the last one shown, so
+  // the badges move from one colour to the next rather than through grey. "" is a colour known to be missing.
+  const [shownPointColor, setShownPointColor] = useState(artworkPointColor ?? "");
+  if (artworkPointColor != null && artworkPointColor !== shownPointColor) setShownPointColor(artworkPointColor);
+  const pointColor = artworkPointColor ?? shownPointColor;
   const genreStyle: GenreStyle | undefined = /^#[0-9a-f]{6}$/i.test(pointColor)
     ? { "--genre-point-color": pointColor }
     : undefined;
@@ -123,7 +127,7 @@ export function MediaHero({
         <div className={heroStyles.copy}>
           <div className={heroStyles.heading}>
             <div className={heroStyles.headingRow}>
-              <h1>{onOpenTitle ? <button className={heroStyles.titleButton} onClick={onOpenTitle} title="시리즈 보기" type="button">{title}</button> : title}</h1>
+              <h1>{onOpenTitle ? <ActionButton className={heroStyles.titleButton} onClick={onOpenTitle} title="시리즈 보기" variant="text">{title}</ActionButton> : title}</h1>
               {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
             </div>
             {originalTitle ? <p className={heroStyles.originalTitle}>{originalTitle}</p> : loading?.originalTitle && <OriginalTitleSkeleton />}
@@ -148,7 +152,7 @@ export function MediaHero({
           {loading?.synopsis ? <SynopsisSkeleton /> : (
             <div className={heroStyles.synopsis}>
               <p className={cx(heroStyles.synopsisPreview, synopsisClipped && heroStyles.isClipped)} ref={synopsisRef}>{description}</p>
-              {synopsisClipped && <button className={heroStyles.readMoreButton} onClick={onReadMore} type="button">더보기</button>}
+              {synopsisClipped && <ActionButton className={heroStyles.readMoreButton} onClick={onReadMore} variant="text">더보기</ActionButton>}
             </div>
           )}
           {(scoreSummary || actions) && (

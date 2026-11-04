@@ -74,6 +74,7 @@
 }
 
 .poster {
+  --surface: var(--media-placeholder);
   position: relative;
   grid-area: poster;
   width: 100%;
@@ -81,7 +82,7 @@
   height: auto;
   overflow: hidden;
   border-radius: var(--radius);
-  background: var(--media-placeholder);
+  background: var(--surface);
 }
 
 .poster img {
@@ -137,20 +138,13 @@
 
 /* A season page's title is its series' and opens it, as a quiet link. */
 .titleButton {
-  padding: 0;
-  border: 0;
-  background: none;
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
 .titleButton:hover {
-  text-decoration: underline;
   text-decoration-thickness: 2px;
-  text-underline-offset: 0.12em;
 }
 
 .originalTitle {
@@ -176,35 +170,35 @@
   padding: var(--space-half) var(--space-1);
   border: 0;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--genre) 12%, var(--background));
+  --surface: color-mix(in srgb, var(--genre) 12%, var(--background));
+  background: var(--surface);
   color: var(--accent-strong);
   font-size: var(--font-size-label);
   font-weight: 600;
   line-height: 1;
+  transition:
+    background-color var(--motion-progress) var(--ease-ui),
+    color var(--motion-progress) var(--ease-ui);
 }
 
 .genreList .genreOverflow {
+  --surface-hover: var(--surface);
+  --surface-press: var(--surface);
   cursor: default;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .genreList .genreOverflow:active {
-    opacity: 1;
-  }
-}
-
 .genreList.hasPointColor .genreBadge {
-  background: color-mix(in srgb, var(--genre-point-color) 16%, var(--background));
+  --surface: color-mix(in srgb, var(--genre-point-color) 16%, var(--background));
   color: color-mix(in srgb, var(--genre-point-color) 52%, var(--text));
 }
 
 :root[data-theme="dark"] .genreList .genreBadge {
-  background: var(--surface-subtle);
+  --surface: var(--surface-subtle);
   color: var(--muted);
 }
 
 :root[data-theme="dark"] .genreList.hasPointColor .genreBadge {
-  background: color-mix(in srgb, var(--genre-point-color) 30%, var(--surface-subtle));
+  --surface: color-mix(in srgb, var(--genre-point-color) 30%, var(--surface-subtle));
   color: color-mix(in srgb, var(--genre-point-color) 48%, var(--text));
 }
 
@@ -258,15 +252,8 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  display: flex;
-  align-items: center;
   height: var(--synopsis-line);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
   font-size: var(--font-size-label);
-  font-weight: 600;
   line-height: 1;
 }
 
@@ -290,21 +277,21 @@
 
 /* Wide enough for "10.0", so a score changing its digit count leaves the card as it was. */
 .scoreCard {
+  --surface: rgb(var(--panel-rgb) / 0.58);
   display: grid;
   gap: var(--space-half);
   min-width: 108px;
   padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius);
-  background: rgb(var(--panel-rgb) / 0.58);
+  background: var(--surface);
   color: inherit;
   text-align: left;
   white-space: nowrap;
 }
 
-button.scoreCard:hover,
-button.scoreCard[aria-expanded="true"] {
-  background: rgb(var(--panel-rgb) / 0.82);
+.scoreCard[aria-expanded="true"] {
+  background: var(--surface-hover);
 }
 
 button.scoreCard[aria-expanded="true"] {
@@ -428,10 +415,13 @@ button.scoreCard[aria-expanded="true"] {
 }
 
 .scoreConfirm {
+  --surface: var(--text);
   border-radius: var(--radius-circle);
-  background: var(--text);
+  background: var(--surface);
   color: var(--panel);
-  transition: opacity var(--motion-control) var(--ease-ui);
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    opacity var(--motion-control) var(--ease-ui);
 }
 
 .scoreClear {
@@ -441,7 +431,6 @@ button.scoreCard[aria-expanded="true"] {
 }
 
 .scoreClear:hover:not(:disabled) {
-  background: var(--surface-subtle);
   color: var(--text);
 }
 
@@ -485,9 +474,8 @@ button.ratingSiteSummary {
   cursor: pointer;
 }
 
-button.ratingSiteSummary:hover,
-button.ratingSiteSummary[aria-expanded="true"] {
-  background: var(--surface-subtle);
+.ratingSiteSummary[aria-expanded="true"] {
+  background: var(--surface-hover);
 }
 
 .ratingSiteLogo {
@@ -638,16 +626,12 @@ button.ratingSiteSummary[aria-expanded="true"] {
 }
 
 .status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  --button-content-gap: var(--space-1);
   align-self: start;
-  gap: var(--space-1);
   min-width: 138px;
   min-height: 42px;
   margin-top: var(--space-1);
   padding: 0 var(--space-2);
-  border: 0;
   border-radius: var(--radius-pill);
   font-size: var(--font-size-body);
   font-weight: 600;
@@ -694,6 +678,7 @@ button.ratingSiteSummary[aria-expanded="true"] {
 
 .libraryAddToListButton,
 .metadataRefreshButton {
+  --surface: rgb(var(--panel-rgb) / 0.86);
   display: grid;
   flex: 0 0 var(--button-height-large);
   width: var(--button-height-large);
@@ -702,7 +687,7 @@ button.ratingSiteSummary[aria-expanded="true"] {
   place-items: center;
   border: 0;
   border-radius: var(--radius-circle);
-  background: rgb(var(--panel-rgb) / 0.86);
+  background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
@@ -853,10 +838,10 @@ button.ratingSiteSummary[aria-expanded="true"] {
   }
 
   .scoreCard {
+    --surface: var(--panel);
     min-width: 0;
     min-height: 64px;
     padding: 10px 12px;
-    background: var(--panel);
   }
 
   .skeletonScores .scoreCard {
@@ -906,6 +891,7 @@ button.ratingSiteSummary[aria-expanded="true"] {
 }
 
 .artworkEditButton {
+  --surface: rgb(var(--panel-rgb) / 0.86);
   display: grid;
   flex: 0 0 var(--button-height-large);
   width: var(--button-height-large);
@@ -914,7 +900,7 @@ button.ratingSiteSummary[aria-expanded="true"] {
   place-items: center;
   border: 0;
   border-radius: var(--radius-circle);
-  background: rgb(var(--panel-rgb) / 0.86);
+  background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
