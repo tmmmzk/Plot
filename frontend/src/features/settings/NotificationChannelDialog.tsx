@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, OverflowText } from "../../components/ui";
-import type { NotificationChannel } from "../../types/notifications";
+import { ActionButton, FormError, FormField, Select, TextInput } from "../../components/ui";
+import type { NotificationChannel, NotificationChannelPatch } from "../../types/notifications";
+import { ConnectionFields } from "./NotificationConnectionDialog";
+import { channelEditDraft, channelEditIsComplete, channelEditPayload, keptSecretKeys, type ChannelDraft } from "./notificationConfig";
 import notificationStyles from "./notifications.module.css";
 
 export function channelDestinationIdentifier(channel: NotificationChannel) {
@@ -10,35 +12,53 @@ export function channelDestinationIdentifier(channel: NotificationChannel) {
   return segments[segments.length - 1] ?? channel.destination_label;
 }
 
-export function NotificationChannelDialog({ channel, deleteError, deletePending, onClose, onDelete, onTest, testPending }: {
+export function NotificationChannelDialog({ channel, deleteError, deletePending, onClose, onDelete, onSave, onTest, saveError, savePending, testPending }: {
   channel: NotificationChannel;
   deleteError: Error | null;
   deletePending: boolean;
   onClose: () => void;
   onDelete: () => void;
+  onSave: (patch: NotificationChannelPatch) => void;
   onTest: () => void;
+  saveError: string;
+  savePending: boolean;
   testPending: boolean;
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Starts from the channel as opened; a save closes the dialog, so a refetch never resets what is being typed.
+  const initialDraft = useMemo(() => channelEditDraft(channel), [channel]);
+  const [name, setName] = useState(channel.name);
+  const [draft, setDraft] = useState<ChannelDraft>(initialDraft);
   useEffect(() => setConfirmingDelete(false), [channel.id]);
-  const pending = deletePending || testPending;
-  return <DialogFrame className={notificationStyles.dialog} closeDisabled={pending} onClose={onClose} question={confirmingDelete ? {
+  const dirty = name !== channel.name || Object.keys(initialDraft).some((key) => draft[key] !== initialDraft[key]);
+  const complete = Boolean(name.trim()) && channelEditIsComplete(channel, draft);
+  const pending = deletePending || testPending || savePending;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (dirty && complete) onSave(channelEditPayload(channel, name, draft));
+  };
+  return <DialogFrame className={notificationStyles.dialog} closeDisabled={pending} dirty={dirty} onClose={onClose} question={confirmingDelete ? {
     confirmLabel: "삭제", subject: channel.name,
     description: "삭제하면 되돌릴 수 없습니다.",
     error: deleteError?.message, loading: deletePending, loadingLabel: "삭제 중",
     onCancel: () => setConfirmingDelete(false), onConfirm: onDelete, title: "알림 삭제"
   } : null} title="알림 관리">
-    <div aria-busy={pending} className={notificationStyles.settingsForm}>
-      <div className={notificationStyles.dialogIdentity}><div>
-        <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>
-        <OverflowText tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
-      </div></div>
+    <form aria-busy={pending} className={notificationStyles.channelForm} onSubmit={submit}>
+      {/* Fixed after creation; shown so the fields below read as that service's. */}
+      <FormField label="전송 수단">{(controlId) => <Select disabled id={controlId} value={channel.provider}>
+        <option value={channel.provider}>{channel.provider_label}</option>
+      </Select>}</FormField>
+      <FormField label="이름">{(controlId) => <TextInput id={controlId} maxLength={80} onChange={(event) => setName(event.target.value)} value={name} />}</FormField>
+      <ConnectionFields draft={draft} keptSecrets={keptSecretKeys(channel)} provider={channel.provider} setDraft={setDraft} />
+      <FormError message={saveError} />
       <div className={notificationStyles.dialogActions}>
         <ActionButton variant="danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">삭제</ActionButton>
         <div>
-          <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">테스트</ActionButton>
+          {/* A test goes to the stored connection, so it waits until an edit is saved. */}
+          <ActionButton disabled={pending || dirty} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">테스트</ActionButton>
+          <ActionButton variant="primary" disabled={!dirty || !complete || deletePending || testPending} loading={savePending} loadingLabel="저장 중" type="submit">저장</ActionButton>
         </div>
       </div>
-    </div>
+    </form>
   </DialogFrame>;
 }

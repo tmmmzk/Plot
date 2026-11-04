@@ -23,7 +23,7 @@ export default function NotificationSettings() {
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
   const [provider, setProvider] = useState<NotificationProvider>("discord");
   const [channelForm, setChannelForm] = useState<ChannelDraft>(() => emptyChannelDraft());
-  const { channelsQuery, createMutation, deleteMutation, enabledMutation, mediaOptions, settingsMutation, settingsQuery, testMutation } = useNotificationSettings({
+  const { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, mediaOptions, settingsMutation, settingsQuery, testMutation } = useNotificationSettings({
     onCreated: () => {
       setChannelForm(emptyChannelDraft(provider));
       setCreating(false);
@@ -46,6 +46,10 @@ export default function NotificationSettings() {
     setCreating(true);
   };
   const selectedChannel = channelsQuery.data?.find((channel) => channel.id === selectedChannelId) ?? null;
+  const manage = (channelId: number) => {
+    editMutation.reset();
+    setSelectedChannelId(channelId);
+  };
 
   return <div className={cx(settingsStyles.tabPanel, notificationStyles.settings)}>
     <SettingsSection
@@ -59,7 +63,7 @@ export default function NotificationSettings() {
         {channelsQuery.data.map((channel) => <NotificationChannelListItem
           channel={channel}
           onEnabledChange={(enabled) => enabledMutation.mutate({ channelId: channel.id, enabled })}
-          onManage={() => setSelectedChannelId(channel.id)}
+          onManage={() => manage(channel.id)}
           key={channel.id}
         />)}
       </ul>}
@@ -86,7 +90,10 @@ export default function NotificationSettings() {
       testPending={testMutation.isPending && testMutation.variables === selectedChannel.id}
       onClose={() => setSelectedChannelId(null)}
       onDelete={() => deleteMutation.mutate(selectedChannel.id)}
+      onSave={(patch) => editMutation.mutate({ channelId: selectedChannel.id, patch }, { onSuccess: () => setSelectedChannelId(null) })}
       onTest={() => testMutation.mutate(selectedChannel.id)}
+      saveError={editMutation.error?.message ?? ""}
+      savePending={editMutation.isPending}
     />}</DialogPresence>
   </div>;
 }

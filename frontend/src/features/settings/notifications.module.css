@@ -2,8 +2,7 @@
 
 .settings,
 .channelForm,
-.emailFields,
-.settingsForm {
+.emailFields {
   display: grid;
   gap: var(--space-2);
 }
@@ -107,43 +106,8 @@
   --dialog-width: 640px;
 }
 
-.channelForm,
-.settingsForm {
+.channelForm {
   gap: 20px;
-}
-
-.dialogIdentity {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: var(--surface-subtle);
-}
-
-.dialogIdentity > div {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.dialogIdentity strong,
-.dialogIdentity span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dialogIdentity strong {
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.dialogIdentity > div span {
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .dialogActions,
@@ -208,10 +172,6 @@
 @media (max-width: 460px) {
   .channelTitle small {
     white-space: normal;
-  }
-
-  .dialogIdentity {
-    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 

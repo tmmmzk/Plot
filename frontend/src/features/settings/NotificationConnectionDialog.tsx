@@ -17,8 +17,10 @@ import { passwordManagerIgnore } from "../../lib/passwordManagers";
 import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 
-function ConnectionFields({ draft, provider, setDraft }: {
+export function ConnectionFields({ draft, keptSecrets, provider, setDraft }: {
   draft: ChannelDraft;
+  /** Secrets already stored, which stay as they are while their field is blank. */
+  keptSecrets?: Set<string>;
   provider: NotificationProvider;
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
@@ -41,7 +43,7 @@ function ConnectionFields({ draft, provider, setDraft }: {
           max={field.max}
           min={field.min}
           onChange={change(field.key)}
-          placeholder={field.placeholder}
+          placeholder={keptSecrets?.has(field.key) ? "••••••••" : field.placeholder}
           type={field.type ?? "text"}
           value={draft[field.key]}
         />}</FormField>)}
