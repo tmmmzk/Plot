@@ -25,6 +25,26 @@ def release_descriptor(event: ReleaseEvent, *, compact: bool = False) -> str:
     return f"{season}에피소드 {event.episode_number}"
 
 
+def release_batch_key(event: ReleaseEvent) -> tuple:
+    """What an event shares with the others released with it: episodes of one season of a work out at the same
+    moment, or on the same day for date-only ones, are one batch. Any other event stands alone."""
+    if event.kind != ReleaseEvent.Kind.EPISODE:
+        return ("event", event.id)
+    return ("episodes", event.media_id, event.source, event.season_number, event.precision, release_day(event) or event.airs_at)
+
+
+def release_batches(events) -> list[list[ReleaseEvent]]:
+    """Events gathered by batch, each batch where its first event stood and in the order its events came."""
+    batches: dict[tuple, list[ReleaseEvent]] = {}
+    for event in events:
+        batches.setdefault(release_batch_key(event), []).append(event)
+    return list(batches.values())
+
+
+def batch_episode_numbers(batch: list[ReleaseEvent]) -> list[int]:
+    return sorted(event.episode_number for event in batch if event.episode_number is not None)
+
+
 def events_for_range(entries, start: date, end: date, zone: ZoneInfo) -> list[ReleaseEvent]:
     if not entries:
         return []

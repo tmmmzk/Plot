@@ -6,10 +6,10 @@ import type { NextRelease } from "../src/types/releaseSchedules";
 const HOUR = 60 * 60 * 1000;
 const now = new Date(2027, 0, 3, 22, 0).getTime();
 const timed: NextRelease = {
-  season_number: null, episode_number: 4, precision: "datetime", airs_at: new Date(now + HOUR).toISOString(), release_date: null
+  season_number: null, episode_number: 4, episode_numbers: [4], precision: "datetime", airs_at: new Date(now + HOUR).toISOString(), release_date: null
 };
 const dateOnly: NextRelease = {
-  season_number: 2, episode_number: 5, precision: "date", airs_at: "2027-01-03T00:00:00Z", release_date: "2027-01-03"
+  season_number: 2, episode_number: 5, episode_numbers: [5], precision: "date", airs_at: "2027-01-03T00:00:00Z", release_date: "2027-01-03"
 };
 
 test("시각 있는 회차 → 방영 시각까지만 다음 회차", () => {

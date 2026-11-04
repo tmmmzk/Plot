@@ -16,7 +16,7 @@ vi.mock("../src/api/catalog", async (original) => ({
 
 const anime = searchResult({ media_type: "anime", source: { provider: "anilist", id: "880", url: "" } });
 const airing = catalogDetail({
-  next_release: { season_number: null, episode_number: 4, precision: "datetime", airs_at: "2099-03-02T14:00:00Z", release_date: null }
+  next_release: { season_number: null, episode_number: 4, episode_numbers: [4], precision: "datetime", airs_at: "2099-03-02T14:00:00Z", release_date: null }
 });
 
 beforeEach(() => {

@@ -106,7 +106,9 @@ class PersonDetailOut(Schema):
 
 class NextReleaseOut(Schema):
     season_number: int | None
+    # The first of the episodes released together, and all of them in order (one for a single episode).
     episode_number: int
+    episode_numbers: list[int]
     precision: ReleasePrecision
     airs_at: datetime
     # The day of a date-only release; null for a timed one, whose day depends on the viewer's time zone.
@@ -489,7 +491,9 @@ class ReleaseEventOut(Schema):
     provider: str
     kind: ReleaseKind
     season_number: int | None
+    # Episodes released together come as one event: its first episode, and all of them in order.
     episode_number: int | None
+    episode_numbers: list[int]
     label: str
     precision: ReleasePrecision
     airs_at: datetime

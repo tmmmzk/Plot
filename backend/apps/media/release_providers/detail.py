@@ -78,6 +78,7 @@ def next_release_from_definition(definition: ReleaseDefinition) -> dict[str, Any
     return {
         "season_number": definition["season_number"],
         "episode_number": definition["episode_number"],
+        "episode_numbers": [definition["episode_number"]],
         "precision": definition["precision"],
         "airs_at": definition["airs_at"],
         "release_date": definition["release_date"],
