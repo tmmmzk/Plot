@@ -227,10 +227,10 @@ def get_notification_settings(request):
 
 @router.patch("/settings", response=NotificationSettingsOut, auth=django_auth)
 def update_notification_settings(request, payload: NotificationSettingsPatchIn):
-    """Store only what actually changed.
+    """Store only what actually changed, moving the change time of each kind it widens.
 
-    `updated_at` moves only on a real change: delivery holds back notifications that were already due
-    before it, so saving the same settings again must not hold any back.
+    Delivery holds back what was already due before a kind's change time, so saving the same settings again
+    holds nothing back, and a change to one kind holds nothing of the other back.
     """
     require_csrf(request)
     values = payload.dict(exclude_unset=True)
@@ -247,10 +247,19 @@ def update_notification_settings(request, payload: NotificationSettingsPatchIn):
         changed = [name for name, value in values.items() if getattr(notification_settings, name) != value]
         for name in changed:
             setattr(notification_settings, name, values[name])
-        # Changing only the excluded works is still a change that can widen what is sent.
-        if excluded_ids is not None and set(excluded_ids) == set(notification_settings.excluded_media.values_list("id", flat=True)):
+        current_excluded = set(notification_settings.excluded_media.values_list("id", flat=True))
+        if excluded_ids is not None and set(excluded_ids) == current_excluded:
             excluded_ids = None
-        if changed or excluded_ids is not None:
+        # Excluding more only narrows what is sent; letting a work back in widens both kinds.
+        unexcluded = excluded_ids is not None and bool(current_excluded - set(excluded_ids))
+        now = timezone.now()
+        if unexcluded or {"release_enabled", "lead_minutes"} & set(changed):
+            notification_settings.release_changed_at = now
+            changed.append("release_changed_at")
+        if unexcluded or {"digest_enabled", "digest_time"} & set(changed):
+            notification_settings.digest_changed_at = now
+            changed.append("digest_changed_at")
+        if changed:
             notification_settings.save(update_fields=[*changed, "updated_at"])
         if excluded_ids is not None:
             notification_settings.excluded_media.set(excluded_ids)

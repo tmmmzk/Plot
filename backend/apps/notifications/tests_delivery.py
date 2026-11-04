@@ -403,7 +403,8 @@ class DeliveryTests(NotificationTestCase):
         for changed in (NotificationChannel.objects.filter(pk=channel.pk), NotificationSettings.objects.filter(user=self.user)):
             with self.subTest(changed=changed.model.__name__):
                 self.settle(channel)
-                changed.update(updated_at=self.now - timedelta(minutes=10))
+                field = "updated_at" if changed.model is NotificationChannel else "release_changed_at"
+                changed.update(**{field: self.now - timedelta(minutes=10)})
                 result = dispatch_due_release_notifications(now=self.now)
                 self.assertEqual((result.sent_count, ReleaseNotificationDelivery.objects.count()), (0, 0))
         self.settle(channel)

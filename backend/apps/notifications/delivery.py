@@ -225,7 +225,7 @@ def _dispatch_before(
     ).order_by("airs_at", "id")
     # A notification that was already due when the settings or channel last changed is not newly sent, so
     # widening the settings or switching a channel back on does not send a burst of late notifications at once.
-    changed_at = max(notification_settings.updated_at, channel.updated_at)
+    changed_at = max(notification_settings.release_changed_at, channel.updated_at)
     discovered_count = 0
     sent_count = 0
     failed_count = 0
@@ -387,7 +387,7 @@ def _dispatch_digest(
         return DispatchResult()
     # Like a single notification, a digest whose time had passed when the settings or channel last changed is not
     # newly sent, so switching it on after its time starts tomorrow instead of sending one at once.
-    changed_at = max(notification_settings.updated_at, channel.updated_at)
+    changed_at = max(notification_settings.digest_changed_at, channel.updated_at)
     if scheduled_for < changed_at and not DigestNotificationDelivery.objects.filter(
         channel=channel, digest_date=digest_date,
     ).exists():

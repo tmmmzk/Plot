@@ -2,6 +2,7 @@ from datetime import time
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.providers.crypto import decrypt_json, encrypt_json
 
@@ -89,6 +90,10 @@ class NotificationSettings(models.Model):
         related_name="excluded_notification_settings",
         blank=True,
     )
+    # When what each kind sends last widened. Delivery holds back what was already due before it, so a change
+    # sends no burst of late notifications, and a change to one kind holds nothing of the other back.
+    release_changed_at = models.DateTimeField(default=timezone.now)
+    digest_changed_at = models.DateTimeField(default=timezone.now)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

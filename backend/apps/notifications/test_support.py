@@ -66,7 +66,7 @@ class NotificationTestCase(TestCase):
         """Date the channel's settings well before the test's clock, as if configured long ago."""
         at = at or self.now - timedelta(days=30)
         NotificationChannel.objects.filter(pk=channel.pk).update(updated_at=at)
-        NotificationSettings.objects.filter(user=channel.user).update(updated_at=at)
+        NotificationSettings.objects.filter(user=channel.user).update(release_changed_at=at, digest_changed_at=at)
         channel.refresh_from_db()
 
     @property
