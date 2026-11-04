@@ -49,7 +49,7 @@ def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
 
 def release_notification_message(delivery: ReleaseNotificationDelivery, *, now=None) -> tuple[str, str]:
     event = delivery.release_event
-    descriptor = release_descriptor(event)
+    descriptor = release_descriptor([event])
     schedule = _event_schedule_phrase(event, today=timezone.localdate(now))
     if event.kind == ReleaseEvent.Kind.EPISODE:
         title = f"🔔 방영 예정 알림 - {event.media.title}"
@@ -71,7 +71,7 @@ def digest_notification_message(
         prefix = ""
         if event.precision == ReleaseEvent.Precision.DATETIME:
             prefix = f"{timezone.localtime(event.airs_at):%H:%M} · "
-        lines.append(f"• {prefix}{event.media.title} · {release_descriptor(event)}")
+        lines.append(f"• {prefix}{event.media.title} · {release_descriptor([event])}")
     remaining = len(events) - len(lines)
     if remaining > 0:
         lines.append(f"• 그 외 {remaining}개 일정")
