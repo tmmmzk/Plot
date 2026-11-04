@@ -234,31 +234,22 @@ def update_notification_settings(request, payload: NotificationSettingsPatchIn):
     """
     require_csrf(request)
     values = payload.dict(exclude_unset=True)
+    if any(value is None for value in values.values()):
+        raise HttpError(400, "알림 설정 값이 올바르지 않습니다")
+    if "lead_minutes" in values:
+        _lead_minutes(values["lead_minutes"])
+    excluded_ids = values.pop("excluded_media_ids", None)
+    if excluded_ids is not None:
+        excluded_ids = _excluded_media_ids(request.user, excluded_ids)
     with transaction.atomic():
         user_settings(request.user)
         notification_settings = NotificationSettings.objects.select_for_update().get(user=request.user)
-        changed = []
-        for name in ("release_enabled", "digest_enabled"):
-            if name in values:
-                if not isinstance(values[name], bool):
-                    raise HttpError(400, "알림 켜기 값이 올바르지 않습니다")
-                changed.append(name)
-        if "lead_minutes" in values:
-            values["lead_minutes"] = _lead_minutes(values["lead_minutes"])
-            changed.append("lead_minutes")
-        if "digest_time" in values:
-            if not isinstance(values["digest_time"], time):
-                raise HttpError(400, "요약 시각이 올바르지 않습니다")
-            changed.append("digest_time")
-        changed = [name for name in changed if getattr(notification_settings, name) != values[name]]
+        changed = [name for name, value in values.items() if getattr(notification_settings, name) != value]
         for name in changed:
             setattr(notification_settings, name, values[name])
         # Changing only the excluded works is still a change that can widen what is sent.
-        excluded_ids = None
-        if "excluded_media_ids" in values:
-            excluded_ids = _excluded_media_ids(request.user, values["excluded_media_ids"])
-            if set(excluded_ids) == set(notification_settings.excluded_media.values_list("id", flat=True)):
-                excluded_ids = None
+        if excluded_ids is not None and set(excluded_ids) == set(notification_settings.excluded_media.values_list("id", flat=True)):
+            excluded_ids = None
         if changed or excluded_ids is not None:
             notification_settings.save(update_fields=[*changed, "updated_at"])
         if excluded_ids is not None:

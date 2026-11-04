@@ -14,7 +14,7 @@ import { listLibrary } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { queryKeys } from "../../lib/queryKeys";
 import type { NotificationChannel, NotificationChannelCreate, NotificationSettings, NotificationSettingsPatch } from "../../types/notifications";
-import { latestNotificationMedia } from "./notificationSchedule";
+import { latestNotificationMedia } from "./notificationOptions";
 
 function replaceChannel(channels: NotificationChannel[] | undefined, updated: NotificationChannel) {
   return channels?.map((channel) => channel.id === updated.id ? updated : channel);

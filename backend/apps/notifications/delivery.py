@@ -34,6 +34,13 @@ class DispatchResult:
     sent_count: int = 0
     failed_count: int = 0
 
+    def __add__(self, other: DispatchResult) -> DispatchResult:
+        return DispatchResult(
+            self.discovered_count + other.discovered_count,
+            self.sent_count + other.sent_count,
+            self.failed_count + other.failed_count,
+        )
+
 
 def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
     local_airtime = timezone.localtime(event.airs_at)
@@ -151,9 +158,7 @@ def dispatch_due_release_notifications(*, now=None) -> DispatchResult:
     retry_delay = timedelta(seconds=max(int(settings.PLOT_NOTIFICATION_RETRY_SECONDS), 30))
     stale_processing = timedelta(seconds=max(int(settings.PLOT_NOTIFICATION_PROCESSING_TIMEOUT_SECONDS), 60))
     max_attempts = max(int(settings.PLOT_NOTIFICATION_MAX_ATTEMPTS), 1)
-    discovered_count = 0
-    sent_count = 0
-    failed_count = 0
+    total = DispatchResult()
 
     user_settings = NotificationSettings.objects.filter(
         Q(release_enabled=True) | Q(digest_enabled=True),
@@ -173,9 +178,8 @@ def dispatch_due_release_notifications(*, now=None) -> DispatchResult:
         if not entries:
             continue
         for channel in notification_settings.user.enabled_channels:
-            results = []
             if notification_settings.release_enabled:
-                results.append(_dispatch_before(
+                total += _dispatch_before(
                     notification_settings,
                     channel,
                     entries,
@@ -184,9 +188,9 @@ def dispatch_due_release_notifications(*, now=None) -> DispatchResult:
                     retry_delay=retry_delay,
                     stale_processing=stale_processing,
                     max_attempts=max_attempts,
-                ))
+                )
             if notification_settings.digest_enabled:
-                results.append(_dispatch_digest(
+                total += _dispatch_digest(
                     notification_settings,
                     channel,
                     entries,
@@ -194,17 +198,8 @@ def dispatch_due_release_notifications(*, now=None) -> DispatchResult:
                     retry_delay=retry_delay,
                     stale_processing=stale_processing,
                     max_attempts=max_attempts,
-                ))
-            for result in results:
-                discovered_count += result.discovered_count
-                sent_count += result.sent_count
-                failed_count += result.failed_count
-
-    return DispatchResult(
-        discovered_count=discovered_count,
-        sent_count=sent_count,
-        failed_count=failed_count,
-    )
+                )
+    return total
 
 
 def _dispatch_before(
@@ -390,13 +385,12 @@ def _dispatch_digest(
     scheduled_for = _aware_local(digest_date, notification_settings.digest_time)
     if scheduled_for > now:
         return DispatchResult()
-    target_date = digest_date
-    target_start = _aware_local(target_date, datetime.min.time())
-    target_end = target_start + timedelta(days=1)
+    day_start = _aware_local(digest_date, datetime.min.time())
+    day_end = day_start + timedelta(days=1)
     events = list(
         _event_queryset(entries).filter(
-            Q(precision=ReleaseEvent.Precision.DATE, release_date=target_date)
-            | Q(precision=ReleaseEvent.Precision.DATETIME, airs_at__gte=target_start, airs_at__lt=target_end),
+            Q(precision=ReleaseEvent.Precision.DATE, release_date=digest_date)
+            | Q(precision=ReleaseEvent.Precision.DATETIME, airs_at__gte=day_start, airs_at__lt=day_end),
         ).order_by("airs_at", "media__title", "id")
     )
     if not events:
@@ -406,14 +400,14 @@ def _dispatch_digest(
         channel=channel,
         digest_date=digest_date,
         defaults={
-            "target_date": target_date,
+            "target_date": digest_date,
             "scheduled_for": scheduled_for,
         },
     )
     if delivery.status != DigestNotificationDelivery.Status.SENT:
         updates = {}
-        if delivery.target_date != target_date:
-            updates["target_date"] = target_date
+        if delivery.target_date != digest_date:
+            updates["target_date"] = digest_date
         if delivery.scheduled_for != scheduled_for:
             updates["scheduled_for"] = scheduled_for
         if updates:
