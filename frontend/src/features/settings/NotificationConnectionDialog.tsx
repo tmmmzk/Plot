@@ -17,8 +17,10 @@ import { passwordManagerIgnore } from "../../lib/passwordManagers";
 import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 
-export function ConnectionFields({ draft, keptSecrets, provider, setDraft }: {
+export function ConnectionFields({ draft, droppedSecrets, keptSecrets, provider, setDraft }: {
   draft: ChannelDraft;
+  /** Stored secrets an edit no longer uses, said in the placeholder so saying it never moves the form. */
+  droppedSecrets?: Set<string>;
   /** Secrets already stored, which stay as they are while their field is blank. */
   keptSecrets?: Set<string>;
   provider: NotificationProvider;
@@ -43,7 +45,7 @@ export function ConnectionFields({ draft, keptSecrets, provider, setDraft }: {
           max={field.max}
           min={field.min}
           onChange={change(field.key)}
-          placeholder={keptSecrets?.has(field.key) ? "••••••••" : field.placeholder}
+          placeholder={droppedSecrets?.has(field.key) ? "주소가 변경되어 기존 값이 삭제됩니다" : keptSecrets?.has(field.key) ? "••••••••" : field.placeholder}
           type={field.type ?? "text"}
           value={draft[field.key]}
         />}</FormField>)}

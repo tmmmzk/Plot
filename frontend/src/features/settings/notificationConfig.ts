@@ -130,9 +130,14 @@ export function channelPayload(provider: NotificationProvider, draft: ChannelDra
   return { name, provider, enabled: true, config };
 }
 
-/** Stored secrets of a channel; they never come back from the server, and left blank they stay as they are. */
-export function keptSecretKeys(channel: NotificationChannel) {
-  return new Set(channel.stored_secrets);
+/** Keys naming the server a channel's secrets go to (`ADDRESS_CONFIG_KEYS` in notifications/config.py). */
+const addressKeys = ["server_url", "smtp_host"];
+
+/** Stored secrets of a channel; they never come back from the server, and left blank they stay as they are.
+ * Once the server address is changed none stay, so they are typed again for the new server. */
+export function keptSecretKeys(channel: NotificationChannel, draft: ChannelDraft) {
+  const addressChanged = addressKeys.some((key) => key in channel.config && draft[key]?.trim() !== String(channel.config[key]));
+  return new Set(addressChanged ? [] : channel.stored_secrets);
 }
 
 /** The edit form starts from the stored connection, with the secrets blank. */
@@ -142,8 +147,14 @@ export function channelEditDraft(channel: NotificationChannel): ChannelDraft {
 
 /** Like `channelDraftIsComplete`, but a stored secret counts as filled. Fields required together are left to the server. */
 export function channelEditIsComplete(channel: NotificationChannel, draft: ChannelDraft) {
-  const kept = keptSecretKeys(channel);
+  const kept = keptSecretKeys(channel, draft);
   return connectionFields(channel.provider).every((field) => field.optional || kept.has(field.key) || Boolean(draft[field.key].trim()));
+}
+
+/** Stored secrets the edit no longer uses because the server address changed; left blank, they are cleared. */
+export function droppedSecretKeys(channel: NotificationChannel, draft: ChannelDraft) {
+  const kept = keptSecretKeys(channel, draft);
+  return new Set(channel.stored_secrets.filter((key) => !kept.has(key)));
 }
 
 export function channelEditPayload(channel: NotificationChannel, name: string, draft: ChannelDraft): NotificationChannelPatch {

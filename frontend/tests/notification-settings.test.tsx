@@ -9,7 +9,7 @@ import { describe, expect, test, vi } from "vitest";
 import { listLibrary } from "../src/api/library";
 import { getNotificationSettings, listNotificationChannels, updateNotificationSettings } from "../src/api/notifications";
 import { ToastProvider } from "../src/components/feedback/Toast";
-import { channelDraftIsComplete, channelDraftTouched, channelEditDraft, channelEditIsComplete, channelEditPayload, channelPayload, emptyChannelDraft, keptSecretKeys, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
+import { channelDraftIsComplete, channelDraftTouched, channelEditDraft, channelEditIsComplete, channelEditPayload, channelPayload, droppedSecretKeys, emptyChannelDraft, keptSecretKeys, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
 import { useNotificationSettings } from "../src/features/settings/useNotificationSettings";
 import { queryKeys } from "../src/lib/queryKeys";
 import type { NotificationChannel, NotificationSettings } from "../src/types/notifications";
@@ -89,14 +89,30 @@ describe("알림 연결 수정", () => {
   test("저장된 연결 → 입력칸에 채움, 비밀 값은 비움", () => {
     expect(channelEditDraft(ntfy)).toEqual({ server_url: "https://ntfy.sh", topic: "plot_old", token: "" });
     expect(channelEditDraft(email).smtp_port).toBe("587");
-    expect([...keptSecretKeys(ntfy)]).toEqual(["token"]);
+    expect([...keptSecretKeys(ntfy, channelEditDraft(ntfy))]).toEqual(["token"]);
   });
 
   test("비밀 값 비움 → 저장된 값을 쓰니 입력 완료", () => {
     expect(channelEditIsComplete(channel, { webhook_url: "" })).toBe(true);
-    expect([...keptSecretKeys({ ...ntfy, stored_secrets: [] })]).toEqual([]);
+    expect([...keptSecretKeys({ ...ntfy, stored_secrets: [] }, channelEditDraft(ntfy))]).toEqual([]);
     expect(channelEditIsComplete(email, channelEditDraft(email))).toBe(true);
     expect(channelEditIsComplete(ntfy, { ...channelEditDraft(ntfy), topic: " " })).toBe(false);
+  });
+
+  test("서버 주소 바꿈 → 저장된 비밀 값은 새 서버로 안 보내니 다시 입력", () => {
+    const gotify: NotificationChannel = { ...channel, provider: "gotify", config: { server_url: "https://push.example.test" }, stored_secrets: ["token"] };
+    const moved = { ...channelEditDraft(gotify), server_url: "https://push.other.test" };
+    expect([...keptSecretKeys(gotify, moved)]).toEqual([]);
+    expect(channelEditIsComplete(gotify, moved)).toBe(false);
+    expect(channelEditIsComplete(gotify, { ...moved, token: "gotify_new_token" })).toBe(true);
+    expect([...keptSecretKeys(email, { ...channelEditDraft(email), smtp_host: "smtp.other.test" })]).toEqual([]);
+  });
+
+  test("서버 주소 바꿈 → 안 쓰게 된 비밀 값을 칸에서 안내", () => {
+    expect([...droppedSecretKeys(ntfy, channelEditDraft(ntfy))]).toEqual([]);
+    expect([...droppedSecretKeys(ntfy, { ...channelEditDraft(ntfy), server_url: "https://ntfy.other.test" })]).toEqual(["token"]);
+    const signedIn: NotificationChannel = { ...email, config: { ...email.config, username: "viewer" }, stored_secrets: ["password"] };
+    expect([...droppedSecretKeys(signedIn, { ...channelEditDraft(signedIn), smtp_host: "smtp.other.test" })]).toEqual(["password"]);
   });
 
   test("수정 → 이름과 연결 키, 값은 앞뒤 공백 정리", () => {

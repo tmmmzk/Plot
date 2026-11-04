@@ -4,7 +4,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormError, FormField, Select, TextInput } from "../../components/ui";
 import type { NotificationChannel, NotificationChannelPatch } from "../../types/notifications";
 import { ConnectionFields } from "./NotificationConnectionDialog";
-import { channelEditDraft, channelEditIsComplete, channelEditPayload, keptSecretKeys, type ChannelDraft } from "./notificationConfig";
+import { channelEditDraft, channelEditIsComplete, channelEditPayload, droppedSecretKeys, keptSecretKeys, type ChannelDraft } from "./notificationConfig";
 import notificationStyles from "./notifications.module.css";
 
 export function channelDestinationIdentifier(channel: NotificationChannel) {
@@ -49,7 +49,7 @@ export function NotificationChannelDialog({ channel, deleteError, deletePending,
         <option value={channel.provider}>{channel.provider_label}</option>
       </Select>}</FormField>
       <FormField label="이름">{(controlId) => <TextInput id={controlId} maxLength={80} onChange={(event) => setName(event.target.value)} value={name} />}</FormField>
-      <ConnectionFields draft={draft} keptSecrets={keptSecretKeys(channel)} provider={channel.provider} setDraft={setDraft} />
+      <ConnectionFields draft={draft} droppedSecrets={droppedSecretKeys(channel, draft)} keptSecrets={keptSecretKeys(channel, draft)} provider={channel.provider} setDraft={setDraft} />
       <FormError message={saveError} />
       <div className={notificationStyles.dialogActions}>
         <ActionButton variant="danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">삭제</ActionButton>
