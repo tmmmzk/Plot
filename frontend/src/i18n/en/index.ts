@@ -1,3 +1,6 @@
+import { calendar } from "./calendar";
+import { timeline } from "./timeline";
+import { stats } from "./stats";
 import { lists } from "./lists";
 import { detail } from "./detail";
 import { common } from "./common";
@@ -8,4 +11,4 @@ import { auth } from "./auth";
 import { settings } from "./settings";
 import { setup } from "./setup";
 
-export const en: Messages = { app, auth, setup, settings, common, media, detail, lists };
+export const en: Messages = { app, auth, setup, settings, common, media, detail, lists, stats, timeline, calendar };

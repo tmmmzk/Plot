@@ -1,3 +1,4 @@
+import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
@@ -62,7 +63,7 @@ describe("통계 화면", () => {
 
   test("최고 평점 → 라이브러리에 없는 기록은 빼고, 점수는 서버 것", async () => {
     await show();
-    const ranking = screen.getByRole("heading", { name: "최고 평점 작품" }).closest("section")!;
+    const ranking = screen.getByRole("heading", { name: ko.stats.ranking.title }).closest("section")!;
     const rows = within(ranking).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([expect.stringMatching(/다시 본 애니.*9/), expect.stringMatching(/한 번 본 영화.*6/)]);
   });
@@ -75,7 +76,7 @@ describe("최고 평점", () => {
   }));
   async function animeOnly() {
     render(<ScoreRankingPanel entries={entries} />);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "분야" }), "anime");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: ko.stats.ranking.category }), "anime");
   }
 
   test("분야 고름 → 그 분야만 10개", async () => {
@@ -86,11 +87,11 @@ describe("최고 평점", () => {
 
   test("같은 점수 → 같은 순위", async () => {
     await animeOnly();
-    expect(screen.getAllByLabelText(/^\d+위$/).slice(0, 3).map((rank) => rank.getAttribute("aria-label"))).toEqual(["1위", "1위", "2위"]);
+    expect(screen.getAllByLabelText(new RegExp(`^${ko.detail.rating.rank.replace("{rank}", "\\d+")}$`)).slice(0, 3).map((rank) => rank.getAttribute("aria-label"))).toEqual([t("detail.rating.rank", { rank: 1 }), t("detail.rating.rank", { rank: 1 }), t("detail.rating.rank", { rank: 2 })]);
   });
 
   test("10개 넘음 → 전부 보기 버튼에 전체 수", async () => {
     await animeOnly();
-    expect(screen.getByRole("button", { name: "최고 평점 작품 11개 보기" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("stats.ranking.showAll", { count: 11 }) })).toBeInTheDocument();
   });
 });

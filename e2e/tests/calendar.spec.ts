@@ -43,14 +43,14 @@ test.beforeEach(async ({ api }) => {
 const browsers = [
   {
     timezoneId: "Asia/Seoul",
-    firstOfMarch: [`${works.released} · 개봉`, `${works.airing} · 에피소드 11 · 00:30`],
-    lastOfFebruary: [`${works.airing} · 에피소드 10 · 23:30`],
+    firstOfMarch: [`${works.released} · 개봉`, `${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "11")} · 00:30`],
+    lastOfFebruary: [`${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "10")} · 23:30`],
     marchIcs: { release: true, episode11: true }
   },
   {
     timezoneId: "America/Los_Angeles",
     firstOfMarch: [`${works.released} · 개봉`],
-    lastOfFebruary: [`${works.airing} · 에피소드 10 · 06:30`, `${works.airing} · 에피소드 11 · 07:30`],
+    lastOfFebruary: [`${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "10")} · 06:30`, `${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "11")} · 07:30`],
     marchIcs: { release: true, episode11: false }
   }
 ];
@@ -65,7 +65,7 @@ for (const browser of browsers) {
       for (const name of browser.firstOfMarch) await expect(firstOfMarch.getByRole("button", { name })).toBeVisible();
       await expect(firstOfMarch.getByRole("button")).toHaveCount(browser.firstOfMarch.length);
 
-      await page.getByRole("button", { name: "이전 달" }).click();
+      await page.getByRole("button", { name: ko.calendar.screen.previousMonth }).click();
       await expect(page).toHaveURL(/month=2026-02/);
       const lastOfFebruary = gridDay(page, "2026-02-28");
       for (const name of browser.lastOfFebruary) await expect(lastOfFebruary.getByRole("button", { name })).toBeVisible();
@@ -84,9 +84,9 @@ for (const browser of browsers) {
     test("the downloaded .ics has the same days as the month on screen", async ({ page }) => {
       await page.goto("/calendar?month=2026-03");
       await expect(gridDay(page, "2026-03-01").getByRole("button")).toHaveCount(browser.firstOfMarch.length);
-      await page.getByRole("button", { name: "외부 캘린더 연결" }).click();
+      await page.getByRole("button", { name: ko.calendar.subscription.title }).click();
       const downloading = page.waitForEvent("download");
-      await page.getByRole("dialog", { name: "외부 캘린더 연결" }).getByRole("button", { name: "2026-03 .ics 다운로드" }).click();
+      await page.getByRole("dialog", { name: ko.calendar.subscription.title }).getByRole("button", { name: ko.calendar.subscription.downloadLabel.replace("{month}", "2026-03") }).click();
       const download = await downloading;
       expect(download.suggestedFilename()).toBe("plot-2026-03.ics");
 
@@ -128,7 +128,7 @@ for (const browser of browsers) {
       await expect(page.getByRole("tooltip")).toHaveText(day);
 
       await page.goto(`/calendar?month=${day.slice(0, 7)}`);
-      await expect(gridDay(page, day).getByRole("button", { name: `${works.airing} · 에피소드 12` })).toBeVisible();
+      await expect(gridDay(page, day).getByRole("button", { name: `${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "12")}` })).toBeVisible();
     });
   });
 }
@@ -136,7 +136,7 @@ for (const browser of browsers) {
 test("dropping a work from its record takes its episodes off the calendar already loaded", async ({ page, api }) => {
   const day = await nextEpisodeDay(api);
   await page.goto(`/calendar?month=${day.slice(0, 7)}&view=list`);
-  const episode = page.getByRole("button", { name: new RegExp(`^${works.airing} 에피소드 12`) });
+  const episode = page.getByRole("button", { name: new RegExp(`^${works.airing} ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "12")}`) });
   await expect(episode).toBeVisible();
   // A reload would refill every cache and hide a calendar that was never refreshed, so mark the document.
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
@@ -153,7 +153,7 @@ test("dropping a work from its record takes its episodes off the calendar alread
   await expect(dialog).toBeHidden();
 
   await page.goBack();
-  await expect(page.getByText("이 달에 등록된 일정이 없습니다.")).toBeVisible();
+  await expect(page.getByText(ko.calendar.screen.emptyMonth)).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(`^${works.airing}`) })).toHaveCount(0);
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });

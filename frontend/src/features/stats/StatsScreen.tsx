@@ -55,23 +55,23 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
 
   return (
     <PageScreen className={statsStyles.page} utility>
-      <PageHeading title="통계" />
+      <PageHeading title={t("stats.screen.title")} />
       {/* Replay's way in: a long box over Plot's dithered colors turning into the panel color on the right, named as the
       Replay screen's title. */}
       <button className={statsStyles.replayBanner} onClick={onOpenReplay} onFocus={prefetchReplay} onPointerEnter={prefetchReplay} type="button">
         <DitherBackdrop colors={plotColors} fade="right" />
         <strong>{replayYear} Replay</strong>
         <span>
-          <span className={statsStyles.replayHint}>한 해의 기록 돌아보기</span>
+          <span className={statsStyles.replayHint}>{t("stats.screen.replayHint")}</span>
           <FontAwesomeIcon icon={faChevronRight} />
         </span>
       </button>
-      {summaryQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label="통계 불러오는 중" /></div>}
+      {summaryQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.screen.loading")} /></div>}
       {summaryQuery.error && <Notice state="error">{summaryQuery.error.message}</Notice>}
       {summary && charts && (
         <>
           <StatsSummaryCards locale={preferences.locale} summary={summary} />
-          <Suspense fallback={<div className={statsStyles.chartsLoading}><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
+          <Suspense fallback={<div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.screen.chartsLoading")} /></div>}>
             <StatsCharts {...charts} mediaSeries={mediaSeries(t)} statusSeries={statusSeries(t)} />
           </Suspense>
           <ScoreRankingPanel entries={ranking} />

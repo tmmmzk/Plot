@@ -80,7 +80,7 @@ test("the stars save only the chosen score, once, and leaving them saves nothing
 test("a score from the stars reaches the stats and timeline already loaded, and deleting its activity takes it off the timeline", async ({ page, api }) => {
   const entry = await api.resetEntry(await api.entry(works.editable), { status: "completed", score: null });
   const menu = page.getByRole("navigation", { name: ko.app.nav.utility });
-  const ranked = page.getByRole("region", { name: "최고 평점 작품" }).getByRole("listitem").filter({ hasText: works.editable });
+  const ranked = page.getByRole("region", { name: ko.stats.ranking.title }).getByRole("listitem").filter({ hasText: works.editable });
   const added = page.getByRole("button", { name: `${works.editable}, 별점 4.5점을 추가했어요, 상세 보기` });
   const openDetail = async () => {
     await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: new RegExp(`^${ko.media.categories.movie} \\d+$`) }).click();
@@ -90,7 +90,7 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
 
   // Both screens are loaded first and stay fresh (30 seconds), so only the save's invalidation can update them.
   await page.goto("/stats");
-  await expect(page.getByRole("heading", { name: "최고 평점 작품" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: ko.stats.ranking.title })).toBeVisible();
   await expect(ranked).toHaveCount(0);
   await menu.getByRole("button", { name: ko.app.nav.timeline }).click();
   // The reset above removed a score or found none, so the timeline already has today's activity.

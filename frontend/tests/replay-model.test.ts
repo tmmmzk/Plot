@@ -1,3 +1,4 @@
+import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { describe, expect, test } from "vitest";
 
@@ -21,7 +22,7 @@ describe("Replay 배경 색", () => {
 });
 
 describe("Replay 기록 카드", () => {
-  const records = () => replayRecords(replay({
+  const records = () => replayRecords(t, replay({
     highlights: {
       quickest: { media_id: 1, days: 1, amount: 12, unit: "episode" }, longest: null, longest_wait: { media_id: 2, days: 365 },
       change_of_heart: { media_id: 3, before: 9, after: 6 }, longest_game: { media_id: 4, hours: 40.25 },
@@ -36,12 +37,12 @@ describe("Replay 기록 카드", () => {
   });
 
   test.each<[string, Partial<ReturnType<typeof card>>]>([
-    ["quickest", { value: "1", unit: "일", detail: "12화" }],
-    ["heart", { value: ["9.0", "6.0"], sentence: "다시 생각해 본 작품" }],
+    ["quickest", { value: "1", unit: ko.lists.rules.dayUnit, detail: `12${ko.lists.rules.episodeUnit}` }],
+    ["heart", { value: ["9.0", "6.0"], sentence: ko.stats.records.reconsidered }],
     ["game", { value: "40.3" }],
     // A length reads in hours from an hour up, with the episodes beside it.
-    ["mostTime", { value: "60", unit: "시간", detail: "60화" }],
-    ["reunion", { value: "3", unit: "년 만", detail: "2022년에 처음" }]
+    ["mostTime", { value: "60", unit: ko.media.progressUnits.hour, detail: `60${ko.lists.rules.episodeUnit}` }],
+    ["reunion", { value: "3", unit: ko.stats.units.yearsApart, detail: t("stats.records.firstYear", { firstYear: 2022 }) }]
   ])("%s → %o", (key, shown) => {
     expect(card(key)).toMatchObject(shown);
   });
@@ -60,16 +61,16 @@ describe("Replay 공개 연도", () => {
 });
 
 describe("Replay 분야", () => {
-  const label = (key: string) => ({ anime: "애니메이션", movie: "영화", book: "도서" })[key] ?? key;
-  const view = (rows: Array<[string, number, number | null]>, kind: string | null, key: string | null = null, previousKey: string | null = null) => categoryView({
+  const label = (key: string) => ({ anime: ko.media.categories.anime, movie: ko.media.categories.movie, book: ko.media.categories.book })[key] ?? key;
+  const view = (rows: Array<[string, number, number | null]>, kind: string | null, key: string | null = null, previousKey: string | null = null) => categoryView(t, {
     categories: rows.map(([category, count, previous_count]) => ({ key: category, count, previous_count })),
     category_trend: kind ? { kind, key, previous_key: previousKey } : null
-  } as unknown as Parameters<typeof categoryView>[0], label);
+  } as unknown as Parameters<typeof categoryView>[1], label);
   const beside: Array<[string, number, number | null]> = [["anime", 6, 1], ["movie", 4, 4], ["book", 0, 2]];
   const alone: Array<[string, number, number | null]> = [["anime", 3, null], ["movie", 2, null], ["tv", 2, null], ["book", 1, null], ["manga", 1, null], ["game", 1, null]];
 
   test("1위가 바뀜 → 문장과 늘어난 분야 표시", () => {
-    expect(view(beside, "first_changed", "anime", "movie")).toMatchObject({ lead: "올해는 영화보다 애니메이션을 더 많이 봤어요", grown: "anime" });
+    expect(view(beside, "first_changed", "anime", "movie")).toMatchObject({ lead: t("stats.category.firstChanged", { previous: ko.media.categories.movie, name: ko.media.categories.anime }), grown: "anime" });
   });
 
   test("작년과 함께 → 작년에만 있던 분야도 작년 비율과 함께", () => {
@@ -78,14 +79,14 @@ describe("Replay 분야", () => {
   });
 
   test.each<[string, string | null, string, Array<[string, number, number | null]>]>([
-    ["started", "movie", "작년엔 없던 영화를 새로 즐겼어요", beside],
-    ["grew", "movie", "작년보다 영화를 더 자주 찾았어요", beside],
-    ["still_mostly", "anime", "올해도 애니메이션이 대부분이었어요", beside],
-    ["still_first", "anime", "작년에 이어 올해도 애니메이션이 1위예요", beside],
-    ["similar", null, "작년과 크게 다르지 않았어요", beside],
-    ["mostly", "movie", "올해는 영화가 대부분이었어요", alone],
-    ["first", "anime", "올해는 애니메이션을 가장 많이 봤어요", alone],
-    ["spread", null, "여러 분야를 고루 즐겼어요", alone]
+    ["started", "movie", t("stats.category.started", { name: ko.media.categories.movie }), beside],
+    ["grew", "movie", t("stats.category.grew", { name: ko.media.categories.movie }), beside],
+    ["still_mostly", "anime", t("stats.category.stillMostly", { name: ko.media.categories.anime }), beside],
+    ["still_first", "anime", t("stats.category.stillFirst", { name: ko.media.categories.anime }), beside],
+    ["similar", null, ko.stats.category.similar, beside],
+    ["mostly", "movie", t("stats.category.mostly", { name: ko.media.categories.movie }), alone],
+    ["first", "anime", t("stats.category.first", { name: ko.media.categories.anime }), alone],
+    ["spread", null, ko.stats.category.spread, alone]
   ])("%s(%s) → %s", (kind, key, lead, rows) => {
     expect(view(rows, kind, key)?.lead).toBe(lead);
   });
@@ -109,25 +110,25 @@ describe("Replay 분야", () => {
 });
 
 describe("Replay 문구", () => {
-  test.each([[0, "밤 12시"], [3, "새벽 3시"], [9, "오전 9시"], [12, "낮 12시"], [15, "오후 3시"], [21, "밤 9시"]])("%i시 → %s", (hour, name) => {
-    expect(hourName(hour)).toBe(name);
+  test.each([[0, ko.stats.hour.midnight], [3, t("stats.hour.dawn", { hour: 3 })], [9, t("stats.hour.morning", { hour: 9 })], [12, ko.stats.hour.noon], [15, t("stats.hour.afternoon", { hour: 3 })], [21, t("stats.hour.night", { hour: 9 })]])("%i시 → %s", (hour, name) => {
+    expect(hourName(t, hour)).toBe(name);
   });
 
-  test.each([[39, 16, "작년보다 +23"], [5, 0, null]])("%i, 작년 %i → %o", (now, before, text) => {
-    expect(difference(now, before)).toBe(text);
+  test.each([[39, 16, t("stats.difference.changed", { sign: "+", change: "23" })], [5, 0, null]])("%i, 작년 %i → %o", (now, before, text) => {
+    expect(difference(t, now, before, "ko-KR")).toBe(text);
   });
 
   const year = (completed: number, minutes: number, activeDays = 0) => replay({ completed_count: completed, recorded_minutes: minutes, activity: { active_days: activeDays } });
   test.each<[string, StatsReplay, boolean, string]>([
-    ["끝낸 작품과 시간", year(39, 12_300), true, "39편을 끝내고, 205시간을 보냈어요"],
-    ["한 시간 미만", year(2, 45), false, "2편을 끝내고, 45분을 보냈어요"],
+    ["끝낸 작품과 시간", year(39, 12_300), true, t("stats.hero.completedWithTime", { count: 39, text: "205", unit: ko.media.progressUnits.hour })],
+    ["한 시간 미만", year(2, 45), false, t("stats.hero.completedWithTime", { count: 2, text: "45", unit: ko.lists.rules.minuteUnit })],
     // Only books and games finished: no time to tell.
-    ["시간 없음", year(3, 0.2), true, "3편을 끝냈어요"],
-    ["끝낸 작품 없이 기록만", year(0, 0, 4), false, "4일 동안 기록했어요"],
-    ["올해 기록 없음", year(0, 0), true, "아직 남긴 기록이 없어요"],
-    ["지난해 기록 없음", year(0, 0), false, "남긴 기록이 없어요"]
+    ["시간 없음", year(3, 0.2), true, t("stats.hero.completedSentence", { count: 3 })],
+    ["끝낸 작품 없이 기록만", year(0, 0, 4), false, t("stats.hero.activeSentence", { days: 4 })],
+    ["올해 기록 없음", year(0, 0), true, ko.stats.hero.emptyThisYear],
+    ["지난해 기록 없음", year(0, 0), false, ko.stats.hero.empty]
   ])("첫 문장: %s → %s", (_, shown, thisYear, sentence) => {
-    expect(replaySentence(shown, thisYear, "ko-KR")).toBe(sentence);
+    expect(replaySentence(t, shown, thisYear, "ko-KR")).toBe(sentence);
   });
 });
 

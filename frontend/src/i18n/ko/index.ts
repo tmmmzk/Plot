@@ -1,3 +1,6 @@
+import { calendar } from "./calendar";
+import { timeline } from "./timeline";
+import { stats } from "./stats";
 import { lists } from "./lists";
 import { detail } from "./detail";
 import { common } from "./common";
@@ -8,7 +11,7 @@ import { settings } from "./settings";
 import { setup } from "./setup";
 
 /** The source messages; every other language fills the same keys. */
-export const ko = { app, auth, setup, settings, common, media, detail, lists } as const;
+export const ko = { app, auth, setup, settings, common, media, detail, lists, stats, timeline, calendar } as const;
 
 type Widen<T> = { [Key in keyof T]: T[Key] extends string ? string : Widen<T[Key]> };
 /** The shape every language follows: every Korean key, with that language's text. A text not translated yet is the
