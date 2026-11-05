@@ -74,6 +74,8 @@ describe("로그인 화면", () => {
     await userEvent.type(screen.getByLabelText("비밀번호"), "test-password");
     await userEvent.click(screen.getByRole("button", { name: "계정 만들기" }));
     await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
+    // The new account starts in the language the sign-up screen showed.
+    expect(register).toHaveBeenCalledExactlyOnceWith("새 사용자", "new@example.test", "test-password", "ko");
   });
 });
 

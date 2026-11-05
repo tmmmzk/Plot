@@ -4,6 +4,7 @@ import { emptyPreview, storedMediaType, unloadedCatalogFacts } from "../lib/medi
 import type { MediaCategory, SearchResult } from "../types/media";
 import type { LibraryRecord } from "../types/library";
 import { settingsTabFromPath, type SettingsTab } from "./settingsTabs";
+import { t } from "../i18n";
 
 export type CalendarView = "grid" | "list";
 type NavigationOptions = { preserveScroll?: boolean };
@@ -202,7 +203,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
       // The address carries a preview of the work until the screen fetches its details.
       const preview = {
         context_category: categoryFrom(url.searchParams.get("category") ?? undefined) || undefined,
-        title: url.searchParams.get("title") || pathTitle?.replace(/-/g, " ") || "상세 정보",
+        title: url.searchParams.get("title") || pathTitle?.replace(/-/g, " ") || t("app.titles.untitledWork"),
         original_title: null,
         media_type: storedMediaType(type),
         release_year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,

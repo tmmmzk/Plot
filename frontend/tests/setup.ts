@@ -3,7 +3,14 @@ import { cleanup } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, vi } from "vitest";
 
-afterEach(cleanup);
+import { setLanguage } from "../src/i18n";
+
+// jsdom reports an English browser; the tests read the Korean screen, which a new visitor in Korea sees.
+setLanguage("ko");
+afterEach(() => {
+  cleanup();
+  setLanguage("ko");
+});
 
 // jsdom has no pointer capture; capturing only keeps a drag's moves coming to the same element.
 Element.prototype.setPointerCapture ??= () => {};

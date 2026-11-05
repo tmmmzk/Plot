@@ -1,9 +1,10 @@
+import type { Translate } from "../i18n";
 import type { UserPreferences } from "../types/preferences";
 
-export const themeOptions: ReadonlyArray<readonly [UserPreferences["theme"], string]> = [
-  ["system", "시스템 설정"],
-  ["light", "라이트"],
-  ["dark", "다크"]
+export const themeOptions = (t: Translate): ReadonlyArray<readonly [UserPreferences["theme"], string]> => [
+  ["system", t("settings.options.theme.system")],
+  ["light", t("settings.options.theme.light")],
+  ["dark", t("settings.options.theme.dark")]
 ];
 
 export const dateFormatOptions: ReadonlyArray<readonly [UserPreferences["date_format"], string]> = [
@@ -13,7 +14,7 @@ export const dateFormatOptions: ReadonlyArray<readonly [UserPreferences["date_fo
   ["mm/dd/yyyy", "MM/DD/YYYY"]
 ];
 
-export const timeFormatOptions: ReadonlyArray<readonly [UserPreferences["time_format"], string]> = [
-  ["24h", "24시간"],
-  ["12h", "12시간"]
+export const timeFormatOptions = (t: Translate): ReadonlyArray<readonly [UserPreferences["time_format"], string]> => [
+  ["24h", t("settings.options.timeFormat.24h")],
+  ["12h", t("settings.options.timeFormat.12h")]
 ];

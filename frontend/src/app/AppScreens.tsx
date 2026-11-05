@@ -9,6 +9,7 @@ import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";
 import type { UserPreferences } from "../types/preferences";
 import { DocumentTitle, LoadingState } from "../components/ui";
+import { useT } from "../i18n";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
 const DiscoverScreen = lazy(() => import("../features/discover/DiscoverScreen").then((module) => ({ default: module.DiscoverScreen })));
@@ -50,10 +51,12 @@ export function AppScreens({
   screen,
   user
 }: AppScreensProps) {
+  // Also renews the tab title, which reads the current language, when the language changes.
+  const t = useT();
   const seasonEntry = detailEntry ?? catalogEntry;
   return <>
     <DocumentTitle title={screenTitle(screen, seasonEntry?.item)} />
-    <Suspense fallback={<LoadingState label="화면을 불러오는 중입니다" screen />}>
+    <Suspense fallback={<LoadingState label={t("app.loading.screen")} screen />}>
       {screen.kind === "not-found" && (
         <NotFoundScreen
           posterItems={model.library}

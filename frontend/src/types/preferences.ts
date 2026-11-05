@@ -1,3 +1,4 @@
+import type { Language } from "../i18n";
 import type { MediaCategory } from "./media";
 
 export type HomeSectionKey = "in_progress" | "planned" | "recent" | "completed" | "highly_rated" | "movie" | "tv" | "anime" | "manga" | "game" | "book";
@@ -13,6 +14,7 @@ export type UserPreferences = {
   time_format: "24h" | "12h";
   week_starts_on: "monday" | "sunday" | "saturday";
   locale: "ko-KR" | "en-US" | "ja-JP";
+  language: Language;
   set_finished_on_complete: boolean;
   set_started_on_progress: boolean;
   complete_all_tv_seasons: boolean;

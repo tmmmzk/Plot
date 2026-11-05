@@ -17,6 +17,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { useMutation } from "@tanstack/react-query";
 
 import { logout } from "../../api/auth";
+import { type PlainMessageKey, useT } from "../../i18n";
 import { getCategoryLabel, mediaCategories } from "../../lib/mediaDefinitions";
 import { completeAuthTransition } from "../../lib/authSession";
 import type { Navigate, Screen } from "../../app/routing";
@@ -26,18 +27,18 @@ import { cx } from "../../lib/cx";
 import styles from "./app-chrome.module.css";
 
 // The screens the desktop sidebar and the mobile menu both link to, in the order they show them.
-type NavigationItem = { label: string; icon: IconDefinition; target: Screen };
+type NavigationItem = { label: PlainMessageKey; icon: IconDefinition; target: Screen };
 export const primaryNavigation: NavigationItem[] = [
-  { label: "홈", icon: faHouse, target: { kind: "home" } },
-  { label: "둘러보기", icon: faCompass, target: { kind: "discover", category: "movie" } }
+  { label: "app.nav.home", icon: faHouse, target: { kind: "home" } },
+  { label: "app.nav.discover", icon: faCompass, target: { kind: "discover", category: "movie" } }
 ];
 export const utilityNavigation: NavigationItem[] = [
-  { label: "리스트", icon: faListUl, target: { kind: "lists" } },
-  { label: "캘린더", icon: faCalendarDays, target: { kind: "calendar" } },
-  { label: "타임라인", icon: faClockRotateLeft, target: { kind: "timeline" } },
-  { label: "통계", icon: faChartSimple, target: { kind: "stats" } },
-  { label: "도구", icon: faToolbox, target: { kind: "tools" } },
-  { label: "설정", icon: faGear, target: { kind: "settings", tab: "account" } }
+  { label: "app.nav.lists", icon: faListUl, target: { kind: "lists" } },
+  { label: "app.nav.calendar", icon: faCalendarDays, target: { kind: "calendar" } },
+  { label: "app.nav.timeline", icon: faClockRotateLeft, target: { kind: "timeline" } },
+  { label: "app.nav.stats", icon: faChartSimple, target: { kind: "stats" } },
+  { label: "app.nav.tools", icon: faToolbox, target: { kind: "tools" } },
+  { label: "app.nav.settings", icon: faGear, target: { kind: "settings", tab: "account" } }
 ];
 
 // Whether a menu item stands for the screen shown; a work stays under the category it is shown in, which its address
@@ -54,6 +55,7 @@ export function isNavigationActive(target: Screen, screen: Screen, workCategory:
 
 // `topBar` is the mobile top bar's menu: the picture alone, opening downward.
 export function SidebarProfile({ avatar, topBar = false, username }: { avatar: string; topBar?: boolean; username: string }) {
+  const t = useT();
   const [menuMounted, setMenuMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -87,7 +89,7 @@ export function SidebarProfile({ avatar, topBar = false, username }: { avatar: s
 
   return (
     <div className={cx(styles.profile, topBar && styles.topBar)} ref={rootRef}>
-      <button aria-expanded={open} aria-label={`${username} 계정 메뉴`} className={styles.trigger} onClick={toggleMenu} type="button">
+      <button aria-expanded={open} aria-label={t("app.account.menu", { username })} className={styles.trigger} onClick={toggleMenu} type="button">
         <UserAvatar avatar={avatar} username={username} />
         <OverflowText className={styles.triggerName} focusParent tooltip={username}>{username}</OverflowText>
         <FontAwesomeIcon className={cx(styles.chevron, open && styles.open)} icon={faChevronRight} />
@@ -104,7 +106,7 @@ export function SidebarProfile({ avatar, topBar = false, username }: { avatar: s
         >
           <button aria-busy={logoutMutation.isPending || undefined} className={styles.logout} disabled={logoutMutation.isPending} onClick={() => logoutMutation.mutate()} tabIndex={open ? undefined : -1} type="button">
             {logoutMutation.isPending ? <LoadingSpinner /> : <FontAwesomeIcon icon={faArrowRightFromBracket} />}
-            {logoutMutation.isPending ? "로그아웃 중" : "로그아웃"}
+            {logoutMutation.isPending ? t("app.account.loggingOut") : t("app.account.logout")}
           </button>
           {logoutMutation.error && <span className={styles.menuError}>{logoutMutation.error.message}</span>}
         </div>
@@ -128,17 +130,18 @@ export function DesktopSidebar({
   username: string;
   workCategory: MediaCategory | "";
 }) {
+  const t = useT();
   return (
-    <aside className={styles.sidebar} aria-label="Plot 탐색">
+    <aside className={styles.sidebar} aria-label={t("app.nav.sidebar")}>
       <button className={styles.brand} onClick={() => onNavigate({ kind: "home" })} type="button">
         Plot
       </button>
 
-      <nav className={styles.nav} aria-label="라이브러리">
+      <nav className={styles.nav} aria-label={t("app.nav.library")}>
         <div className={styles.primaryNav}>
           {primaryNavigation.map((item) => (
             <SidebarItem item={item} key={item.label} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
-              <span className={styles.label}><FontAwesomeIcon icon={item.icon} />{item.label}</span>
+              <span className={styles.label}><FontAwesomeIcon icon={item.icon} />{t(item.label)}</span>
             </SidebarItem>
           ))}
         </div>
@@ -151,10 +154,10 @@ export function DesktopSidebar({
           ))}
         </div>
       </nav>
-      <nav className={styles.utilityNav} aria-label="계정 및 설정">
+      <nav className={styles.utilityNav} aria-label={t("app.nav.utility")}>
         {utilityNavigation.map((item) => (
-          <SidebarItem item={item} key={item.label} label={item.label} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
-            <span className={styles.label}><FontAwesomeIcon icon={item.icon} /><span>{item.label}</span></span>
+          <SidebarItem item={item} key={item.label} label={t(item.label)} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
+            <span className={styles.label}><FontAwesomeIcon icon={item.icon} /><span>{t(item.label)}</span></span>
           </SidebarItem>
         ))}
         <SidebarProfile avatar={avatar} username={username} />
@@ -199,6 +202,7 @@ export function TopSearchBar({
   initialQuery: string;
   onSearch: (query: string, category: MediaCategory | "") => void;
 }) {
+  const t = useT();
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState<MediaCategory | "">(activeCategory);
 
@@ -218,25 +222,25 @@ export function TopSearchBar({
     }
   };
 
-  const scopeLabel = category ? getCategoryLabel(category) : "전체";
+  const scopeLabel = category ? getCategoryLabel(category) : t("app.search.all");
 
   return (
     <div className={inline ? styles.searchInline : styles.searchOverlay}>
       <form className={styles.searchBar} role="search" onSubmit={submit}>
         <FontAwesomeIcon icon={faMagnifyingGlass} />
         <input
-          aria-label="작품 검색"
-          placeholder={`${scopeLabel} 검색`}
+          aria-label={t("app.search.label")}
+          placeholder={t("app.search.placeholder", { scope: scopeLabel })}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         <select
-          aria-label="미디어 종류"
+          aria-label={t("app.search.scope")}
           className={styles.searchScope}
           value={category}
           onChange={(event) => setCategory(event.target.value as MediaCategory | "")}
         >
-          <option value="">전체</option>
+          <option value="">{t("app.search.all")}</option>
           {mediaCategories.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
         </select>
       </form>

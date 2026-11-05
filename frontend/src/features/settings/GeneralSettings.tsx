@@ -7,9 +7,13 @@ import { queryKeys } from "../../lib/queryKeys";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow, Switch } from "../../components/ui";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
+import { type Language, languageNames, useT } from "../../i18n";
 import settingsStyles from "./settings.module.css";
 
+const languageOptions = Object.entries(languageNames) as Array<[Language, string]>;
+
 export function GeneralSettings({ preferences }: { preferences: UserPreferences }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const preferencesMutation = useMutation({
@@ -25,10 +29,17 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
       <SettingsSection className={settingsStyles.selectSettingsSection} title="화면">
         <SettingsRows>
           <SettingsSelectRow
+            description={t("settings.general.languageDescription")}
+            label={t("settings.general.language")}
+            value={preferences.language}
+            onChange={(value) => patchPreferences({ language: value as Language })}
+            options={languageOptions}
+          />
+          <SettingsSelectRow
             label="테마"
             value={preferences.theme ?? "system"}
             onChange={(value) => patchPreferences({ theme: value as UserPreferences["theme"] })}
-            options={themeOptions}
+            options={themeOptions(t)}
           />
         </SettingsRows>
       </SettingsSection>
@@ -44,7 +55,7 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
             label="시간 형식"
             value={preferences.time_format}
             onChange={(value) => patchPreferences({ time_format: value as UserPreferences["time_format"] })}
-            options={timeFormatOptions}
+            options={timeFormatOptions(t)}
           />
           <SettingsSelectRow
             label="한 주 시작"

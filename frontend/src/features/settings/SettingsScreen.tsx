@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 
 import { settingsTabs, type SettingsTab } from "../../app/settingsTabs";
 import { LoadingState, PageHeading, PageScreen } from "../../components/ui";
+import { useT } from "../../i18n";
 import type { User } from "../../types/auth";
 import type { UserPreferences } from "../../types/preferences";
 import { AccountSettings } from "./AccountSettings";
@@ -27,6 +28,7 @@ export function SettingsScreen({
   preferences: UserPreferences;
   user: User;
 }) {
+  const t = useT();
   const visibleTabs = settingsTabs.filter((tab) => tab.group !== "server" || user.is_staff);
   const tabGroups = visibleTabs.reduce<Array<typeof visibleTabs>>((groups, tab) => {
     const lastGroup = groups[groups.length - 1];
@@ -49,7 +51,7 @@ export function SettingsScreen({
                   onClick={() => onTabChange(tab.key)}
                   type="button"
                 >
-                  {tab.label}
+                  {t(`settings.tabs.${tab.key}`)}
                 </button>
               ))}
             </div>

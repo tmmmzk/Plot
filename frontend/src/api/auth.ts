@@ -1,3 +1,4 @@
+import type { Language } from "../i18n";
 import type { DataImportResult, LoginResult, User } from "../types/auth";
 import type { UserPreferences, UserPreferencesPatch } from "../types/preferences";
 import { authenticateWithPasskey, signalUnknownPasskey } from "../lib/passkeys";
@@ -20,8 +21,8 @@ export async function loginWithPasskey(signal?: AbortSignal): Promise<User> {
     throw error;
   }
 }
-export function register(username: string, email: string, password: string): Promise<User> {
-  return apiFetch("/api/auth/register", { method: "POST", body: JSON.stringify({ username, email, password }) });
+export function register(username: string, email: string, password: string, language: Language): Promise<User> {
+  return apiFetch("/api/auth/register", { method: "POST", body: JSON.stringify({ username, email, password, language }) });
 }
 export function logout(): Promise<{ ok: boolean }> { return apiFetch("/api/auth/logout", { method: "POST" }); }
 export function updateProfile(username: string, email: string): Promise<User> {
