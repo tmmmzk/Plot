@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,7 +19,7 @@ function Pile() {
   const [posters, setPosters] = useState([1, 2, 3].map(poster));
   return <AuthPosterSelectionPile onRemove={(removed) => setPosters((items) => items.filter((item) => item !== removed))} posters={posters} />;
 }
-const removeButton = (id: number) => screen.getByRole("button", { name: `영화 ${id} (영화) 선택 해제` });
+const removeButton = (id: number) => screen.getByRole("button", { name: t("settings.authPosters.deselectLabel", { poster: `${poster(id).title} (${ko.media.categories.movie})` }) });
 
 test("포스터 빼기 → 다음, 없으면 앞, 다 빼면 목록에 포커스", async () => {
   render(<Pile />);
@@ -34,19 +36,19 @@ test("포스터 선택 → 검색창 아래 인기 순위, 검색하면 결과, 
   vi.mocked(listRankedAuthPosters).mockResolvedValue([poster(1), poster(2)]);
   vi.mocked(searchAuthPosters).mockResolvedValue([poster(9)]);
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><AuthPosterSettings /></ToastProvider></QueryClientProvider>);
-  await userEvent.click(await screen.findByRole("button", { name: "관리" }));
-  await userEvent.click(screen.getByRole("button", { name: "포스터 선택" }));
+  await userEvent.click(await screen.findByRole("button", { name: ko.settings.authPosters.manage }));
+  await userEvent.click(screen.getByRole("button", { name: ko.settings.authPosters.selectPosters }));
 
-  expect(await screen.findByText("인기 순위")).toBeInTheDocument();
+  expect(await screen.findByText(ko.settings.authPosters.popularRank)).toBeInTheDocument();
   expect(screen.queryByRole("group", { name: "포스터 선택 방식" })).toBeNull();
-  expect(screen.getByRole("button", { name: "전체 선택" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: ko.settings.authPosters.selectAll })).toBeInTheDocument();
 
-  await userEvent.type(screen.getByLabelText("작품 제목"), "영화{Enter}");
-  expect(await screen.findByText("검색 결과")).toBeInTheDocument();
-  expect(screen.queryByText("인기 순위")).toBeNull();
-  expect(screen.queryByRole("button", { name: "전체 선택" })).toBeNull();
+  await userEvent.type(screen.getByLabelText(ko.settings.authPosters.workTitle), "영화{Enter}");
+  expect(await screen.findByText(ko.settings.authPosters.results)).toBeInTheDocument();
+  expect(screen.queryByText(ko.settings.authPosters.popularRank)).toBeNull();
+  expect(screen.queryByRole("button", { name: ko.settings.authPosters.selectAll })).toBeNull();
 
-  await userEvent.clear(screen.getByLabelText("작품 제목"));
-  expect(await screen.findByText("인기 순위")).toBeInTheDocument();
+  await userEvent.clear(screen.getByLabelText(ko.settings.authPosters.workTitle));
+  expect(await screen.findByText(ko.settings.authPosters.popularRank)).toBeInTheDocument();
   expect(vi.mocked(listRankedAuthPosters).mock.calls.length).toBe(1);
 });

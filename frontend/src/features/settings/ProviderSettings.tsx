@@ -1,4 +1,4 @@
-import { useT } from "../../i18n";
+import { type Translate, useT } from "../../i18n";
 import { ProvidersSkeleton } from "./SettingsSkeleton";
 import { faArrowUpRightFromSquare, faChevronDown, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,17 +28,17 @@ type ProviderConfiguration = {
   helpLink?: { href: string; label: string };
 };
 
-const providerConfigurations: Record<string, ProviderConfiguration> = {
+const providerConfigurations = (t: Translate): Record<string, ProviderConfiguration> => ({
   tmdb: {
-    credentialDescription: "API 키와 읽기 액세스 토큰 중 하나만을 요구합니다.",
+    credentialDescription: t("settings.providers.tmdbDescription"),
     credentialFields: [
-      { key: "api_key", label: "API 키" },
-      { key: "access_token", label: "읽기 액세스 토큰" }
+      { key: "api_key", label: t("settings.providers.apiKey") },
+      { key: "access_token", label: t("settings.providers.readAccessToken") }
     ],
     credentialRequirement: "any",
     helpLink: {
       href: "https://www.themoviedb.org/settings/api",
-      label: "API 키 발급 및 관리"
+      label: t("settings.providers.apiKeyHelp")
     }
   },
   igdb: {
@@ -48,45 +48,46 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
     ],
     helpLink: {
       href: "https://dev.twitch.tv/console/apps",
-      label: "API 클라이언트 발급 및 관리"
+      label: t("settings.providers.clientHelp")
     }
   },
   "kakao-books": {
-    credentialFields: [{ key: "rest_api_key", label: "REST API 키" }],
+    credentialFields: [{ key: "rest_api_key", label: t("settings.providers.restApiKey") }],
     helpLink: {
       href: "https://developers.kakao.com/console/app",
-      label: "REST API 키 발급 및 관리"
+      label: t("settings.providers.restApiKeyHelp")
     }
   },
   yes24: {
-    credentialFields: [{ key: "api_key", label: "API 키" }],
+    credentialFields: [{ key: "api_key", label: t("settings.providers.apiKey") }],
     helpLink: {
       href: "https://developers.yes24.com/",
-      label: "API 키 발급 및 관리"
+      label: t("settings.providers.apiKeyHelp")
     }
   },
   "national-library-korea": {
-    credentialFields: [{ key: "cert_key", label: "인증키" }],
+    credentialFields: [{ key: "cert_key", label: t("settings.providers.certificationKey") }],
     helpLink: {
       href: "https://www.nl.go.kr/NL/contents/N31101020000.do",
-      label: "인증키 신청 및 관리"
+      label: t("settings.providers.certificationHelp")
     }
   },
   myanimelist: {
-    credentialDescription: "애니메이션과 만화 평점을 가져오는 데 사용합니다. Client ID만 입력하면 됩니다.",
+    credentialDescription: t("settings.providers.myAnimeListDescription"),
     credentialFields: [{ key: "client_id", label: "Client ID" }],
     helpLink: {
       href: "https://myanimelist.net/apiconfig",
-      label: "API 클라이언트 발급 및 관리"
+      label: t("settings.providers.clientHelp")
     }
   }
-};
+});
 
 export function ProviderSettings({ embedded = false, onNavigationBlockedChange }: {
   /** Inside the setup steps, which supply their own heading and panel. */
   embedded?: boolean;
   onNavigationBlockedChange?: (blocked: boolean) => void;
 } = {}) {
+  const t = useT();
   const [dirtyProviders, setDirtyProviders] = useState<Record<string, boolean>>({});
   const reportDirty = useCallback((key: string, dirty: boolean) => {
     setDirtyProviders((current) => current[key] === dirty ? current : { ...current, [key]: dirty });
@@ -125,7 +126,7 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
     },
     onError: (error, _variables, context) => {
       if (context?.previousProviders) queryClient.setQueryData(queryKeys.providers.all, context.previousProviders);
-      showToast(error.message || "제공자 설정을 저장하지 못했습니다", "error");
+      showToast(error.message || t("settings.providers.saveFailed"), "error");
     },
     onSuccess: async (updated) => {
       queryClient.setQueryData<Provider[]>(queryKeys.providers.all, (providers) =>
@@ -152,9 +153,9 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
   const providerSection = (
     <SettingsSection
       className={providerStyles.settings}
-      description={embedded ? undefined : "검색과 작품 정보를 가져올 외부 서비스를 관리합니다."}
+      description={embedded ? undefined : t("settings.providers.description")}
       plain={embedded}
-      title={embedded ? undefined : "제공자"}
+      title={embedded ? undefined : t("settings.tabs.providers")}
     >
       {(providersQuery.isLoading || searchSourcesQuery.isLoading) && <ProvidersSkeleton />}
       {providersQuery.error && <Notice state="error">{providersQuery.error.message}</Notice>}
@@ -208,7 +209,7 @@ function ProviderSettingsRow({
   onUpdate: (patch: ProviderPatch) => Promise<Provider>;
 }) {
   const t = useT();
-  const configuration = providerConfigurations[provider.provider_key];
+  const configuration = providerConfigurations(t)[provider.provider_key];
   const credentialFields = configuration?.credentialFields ?? [];
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState(false);
@@ -274,7 +275,7 @@ function ProviderSettingsRow({
       setCredentials({});
       setDisconnectConfirmOpen(false);
       setFocusCredentials(true);
-      showToast(`${provider.display_name} 연결을 해제했습니다`);
+      showToast(t("settings.providers.disconnected", { provider: provider.display_name }));
     } catch {
       // The shared mutation shows the error, and the dialog stays open to try again.
     }
@@ -312,7 +313,7 @@ function ProviderSettingsRow({
             <Switch
               checked={provider.enabled}
               disabled={updatesDisabled}
-              label={`${provider.display_name} 활성화`}
+              label={t("settings.providers.enabledLabel", { provider: provider.display_name })}
               onChange={(event) => toggleEnabled(event.target.checked)}
             />
           </div>
@@ -362,22 +363,22 @@ function ProviderSettingsRow({
                     variant="danger"
                   >
                     <FontAwesomeIcon icon={faTrashCan} />
-                    연결 해제
+                    {t("settings.providers.disconnect")}
                   </ActionButton>
                 )}
                 <div>
                   <ActionButton disabled={updatesDisabled || !changed} onClick={resetDraft} size="compact" type="button">
-                    취소
+                    {t("common.dialogConfirm.cancel")}
                   </ActionButton>
                   <ActionButton
                     disabled={updatesDisabled || !changed || hasIncompleteCredentialDraft}
                     loading={savePending}
-                    loadingLabel="저장 중"
+                    loadingLabel={t("common.artworkCropStage.saving")}
                     size="compact"
                     type="submit"
                     variant="primary"
                   >
-                    저장
+                    {t("common.artworkFocusStage.save")}
                   </ActionButton>
                 </div>
               </div>
@@ -386,12 +387,12 @@ function ProviderSettingsRow({
         )}
       </article>
       <DialogPresence>{disconnectConfirmOpen && (
-        <DialogFrame size="compact" onClose={() => setDisconnectConfirmOpen(false)} title="연결 해제">
+        <DialogFrame size="compact" onClose={() => setDisconnectConfirmOpen(false)} title={t("settings.providers.disconnectTitle")}>
           <DestructiveActionConfirm
-            confirmLabel="연결 해제"
-            description={<>저장된 인증 정보를 지웁니다. 다시 쓰려면 인증 정보를 새로 입력해야 합니다.</>}
+            confirmLabel={t("settings.providers.disconnect")}
+            description={<>{t("settings.providers.disconnectDescription")}</>}
             loading={disconnectPending}
-            loadingLabel="연결 해제 중"
+            loadingLabel={t("settings.providers.disconnecting")}
             onCancel={() => setDisconnectConfirmOpen(false)}
             onConfirm={() => void disconnect()}
             subject={provider.display_name}

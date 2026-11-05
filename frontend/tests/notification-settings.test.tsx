@@ -1,3 +1,4 @@
+import { t } from "../src/i18n";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -55,11 +56,11 @@ describe("알림 수단 입력", () => {
   test("입력 → 서버 연결 키 그대로, 이름은 수단 이름, 값은 앞뒤 공백 정리", () => {
     const draft = { ...emptyChannelDraft("telegram"), bot_token: "test-token", chat_id: " -100123 " };
     expect(channelDraftIsComplete("telegram", draft)).toBe(true);
-    expect(channelPayload("telegram", draft)).toEqual({ name: "Telegram", provider: "telegram", enabled: true, config: { bot_token: "test-token", chat_id: "-100123" } });
+    expect(channelPayload(t, "telegram", draft)).toEqual({ name: "Telegram", provider: "telegram", enabled: true, config: { bot_token: "test-token", chat_id: "-100123" } });
   });
 
   test("ntfy 서버 주소 비움 → 기본 서버", () => {
-    expect(channelPayload("ntfy", { ...emptyChannelDraft("ntfy"), topic: "plot_updates" }).config).toEqual({ server_url: "https://ntfy.sh", topic: "plot_updates", token: "" });
+    expect(channelPayload(t, "ntfy", { ...emptyChannelDraft("ntfy"), topic: "plot_updates" }).config).toEqual({ server_url: "https://ntfy.sh", topic: "plot_updates", token: "" });
   });
 
   const email = { ...emptyChannelDraft("email"), smtp_host: "smtp.example.test", from_email: "sender@example.test", to_email: "viewer@example.test" };

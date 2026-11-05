@@ -8,7 +8,7 @@ test("typing an address opens that screen, including ones only the app knows", {
   const screens: Array<[string, string]> = [
     [detailPath(entry), entry.item.title],
     ["/lists", "리스트"],
-    ["/settings/account", "설정"],
+    ["/settings/account", ko.settings.screen.title],
     ["/movie", "영화"]
   ];
   for (const [path, heading] of screens) {

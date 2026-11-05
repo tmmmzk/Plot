@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faMinus, faPlus, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useId, useRef, useState } from "react";
 import Cropper, { type Area, type Point } from "react-easy-crop";
@@ -31,6 +32,7 @@ export function AvatarCropDialog({
   onSave: (file: File) => Promise<void>;
   saving: boolean;
 }) {
+  const t = useT();
   const imageUrl = useObjectUrl(file);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [crop, setCrop] = useState<Point>(INITIAL_CROP);
@@ -70,7 +72,7 @@ export function AvatarCropDialog({
       try {
         cropped = await cropImageFile({
           area: croppedArea,
-          errorMessage: "사진을 처리할 수 없습니다",
+          errorMessage: t("settings.avatarCrop.cannotProcess"),
           file,
           height: CROP_OUTPUT_SIZE,
           image,
@@ -78,13 +80,13 @@ export function AvatarCropDialog({
           width: CROP_OUTPUT_SIZE
         });
       } catch (cropFailure) {
-        setCropError(cropFailure instanceof Error ? cropFailure.message : "사진을 처리하지 못했습니다");
+        setCropError(cropFailure instanceof Error ? cropFailure.message : t("settings.avatarCrop.processFailed"));
         return;
       }
       try {
         await onSave(cropped);
       } catch (saveFailure) {
-        setSaveError(saveFailure instanceof Error ? saveFailure.message : "사진을 저장하지 못했습니다");
+        setSaveError(saveFailure instanceof Error ? saveFailure.message : t("settings.avatarCrop.saveFailed"));
       }
     } finally {
       setProcessing(false);
@@ -99,12 +101,12 @@ export function AvatarCropDialog({
       className={settingsStyles.avatarCropDialog}
       closeDisabled={busy}
       dirty={cropChanged}
-      discardDescription="조정한 프로필 사진은 저장되지 않습니다."
+      discardDescription={t("settings.avatarCrop.discard")}
       onClose={onClose}
-      title="프로필 사진 조정"
+      title={t("settings.avatarCrop.title")}
     >
       <div className={cx(settingsStyles.avatarCropViewport, interacting ? settingsStyles.isDragging : "", busy ? settingsStyles.isBusy : "")}>
-        {!imageLoaded && !cropError && <LoadingSpinner className={settingsStyles.avatarCropSpinner} inverse label="사진을 불러오는 중입니다" />}
+        {!imageLoaded && !cropError && <LoadingSpinner className={settingsStyles.avatarCropSpinner} inverse label={t("settings.avatarCrop.loading")} />}
         {imageUrl && (
           <Cropper
             aspect={1}
@@ -117,7 +119,7 @@ export function AvatarCropDialog({
             cropShape="round"
             cropperProps={{
               "aria-disabled": busy || undefined,
-              "aria-label": "프로필 사진 선택 영역. 방향키로 위치를 조정할 수 있습니다.",
+              "aria-label": t("settings.avatarCrop.cropArea"),
               autoFocus: true,
               tabIndex: busy ? -1 : 0
             }}
@@ -127,7 +129,7 @@ export function AvatarCropDialog({
             maxZoom={MAX_ZOOM}
             mediaProps={{
               alt: "",
-              onError: () => setCropError("사진을 읽지 못했습니다")
+              onError: () => setCropError(t("settings.avatarCrop.readFailed"))
             }}
             minZoom={MIN_ZOOM}
             onCropChange={(nextCrop) => {
@@ -155,11 +157,11 @@ export function AvatarCropDialog({
       </div>
 
       <div className={settingsStyles.avatarCropZoom}>
-        <span id={zoomLabelId}>확대</span>
+        <span id={zoomLabelId}>{t("common.artworkCropStage.zoomLabel")}</span>
         <IconButton
           className={settingsStyles.avatarCropZoomButton}
           disabled={!imageLoaded || busy || zoom <= MIN_ZOOM}
-          label="축소"
+          label={t("common.artworkCropStage.zoomOut")}
           onClick={() => setZoom((current) => clamp(current - ZOOM_STEP, MIN_ZOOM, MAX_ZOOM))}
         >
           <FontAwesomeIcon icon={faMinus} />
@@ -179,7 +181,7 @@ export function AvatarCropDialog({
         <IconButton
           className={settingsStyles.avatarCropZoomButton}
           disabled={!imageLoaded || busy || zoom >= MAX_ZOOM}
-          label="확대"
+          label={t("common.artworkCropStage.zoomIn")}
           onClick={() => setZoom((current) => clamp(current + ZOOM_STEP, MIN_ZOOM, MAX_ZOOM))}
         >
           <FontAwesomeIcon icon={faPlus} />
@@ -196,16 +198,16 @@ export function AvatarCropDialog({
           size="compact"
         >
           <FontAwesomeIcon icon={faRotateLeft} />
-          초기화
+          {t("settings.avatarCrop.reset")}
         </ActionButton>
         <ActionButton
           disabled={!imageLoaded || !croppedArea || !!cropError}
           loading={busy}
-          loadingLabel="처리 중"
+          loadingLabel={t("settings.avatarCrop.processing")}
           onClick={() => void saveCrop()}
           variant="primary"
         >
-          변경 적용
+          {t("settings.avatarCrop.apply")}
         </ActionButton>
       </div>
     </DialogFrame>

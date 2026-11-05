@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -24,6 +25,7 @@ export function NotificationChannelDialog({ channel, deleteError, deletePending,
   savePending: boolean;
   testPending: boolean;
 }) {
+  const t = useT();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // Starts from the channel as opened; a save closes the dialog, so a refetch never resets what is being typed.
   const initialDraft = useMemo(() => channelEditDraft(channel), [channel]);
@@ -39,17 +41,17 @@ export function NotificationChannelDialog({ channel, deleteError, deletePending,
     if (dirty && complete) onSave(channelEditPayload(channel, name, draft, cleared));
   };
   return <DialogFrame className={notificationStyles.dialog} closeDisabled={pending} dirty={dirty} onClose={onClose} question={confirmingDelete ? {
-    confirmLabel: "삭제", subject: channel.name,
-    description: "삭제하면 되돌릴 수 없습니다.",
-    error: deleteError?.message, loading: deletePending, loadingLabel: "삭제 중",
-    onCancel: () => setConfirmingDelete(false), onConfirm: onDelete, title: "알림 삭제"
-  } : null} title="알림 관리">
+    confirmLabel: t("settings.notificationChannel.delete"), subject: channel.name,
+    description: t("settings.notificationChannel.deleteDescription"),
+    error: deleteError?.message, loading: deletePending, loadingLabel: t("settings.notificationChannel.deleting"),
+    onCancel: () => setConfirmingDelete(false), onConfirm: onDelete, title: t("settings.notificationChannel.deleteTitle")
+  } : null} title={t("settings.notificationChannel.title")}>
     <form aria-busy={pending} className={notificationStyles.channelForm} onSubmit={submit}>
       {/* Fixed after creation; shown so the fields below read as that service's. */}
-      <FormField label="전송 수단">{(controlId) => <Select disabled id={controlId} value={channel.provider}>
+      <FormField label={t("settings.notificationChannel.provider")}>{(controlId) => <Select disabled id={controlId} value={channel.provider}>
         <option value={channel.provider}>{channel.provider_label}</option>
       </Select>}</FormField>
-      <FormField label="이름">{(controlId) => <TextInput id={controlId} maxLength={80} onChange={(event) => setName(event.target.value)} value={name} />}</FormField>
+      <FormField label={t("settings.notificationChannel.name")}>{(controlId) => <TextInput id={controlId} maxLength={80} onChange={(event) => setName(event.target.value)} value={name} />}</FormField>
       <ConnectionFields draft={draft} provider={channel.provider} secrets={{
         stored: channel.stored_secrets,
         kept: keptSecretKeys(channel, draft, cleared),
@@ -63,11 +65,11 @@ export function NotificationChannelDialog({ channel, deleteError, deletePending,
       }} setDraft={setDraft} />
       <FormError message={saveError} />
       <div className={notificationStyles.dialogActions}>
-        <ActionButton variant="danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">삭제</ActionButton>
+        <ActionButton variant="danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">{t("settings.notificationChannel.delete")}</ActionButton>
         <div>
           {/* A test goes to the stored connection, so it waits until an edit is saved. */}
-          <ActionButton disabled={pending || dirty} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">테스트</ActionButton>
-          <ActionButton variant="primary" disabled={!dirty || !complete || deletePending || testPending} loading={savePending} loadingLabel="저장 중" type="submit">저장</ActionButton>
+          <ActionButton disabled={pending || dirty} loading={testPending} loadingLabel={t("settings.notificationChannel.sending")} onClick={onTest} type="button">{t("settings.notificationChannel.test")}</ActionButton>
+          <ActionButton variant="primary" disabled={!dirty || !complete || deletePending || testPending} loading={savePending} loadingLabel={t("common.artworkCropStage.saving")} type="submit">{t("common.artworkFocusStage.save")}</ActionButton>
         </div>
       </div>
     </form>

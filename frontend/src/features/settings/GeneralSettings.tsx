@@ -26,7 +26,7 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
 
   return (
     <div className={settingsStyles.tabPanel}>
-      <SettingsSection className={settingsStyles.selectSettingsSection} title="화면">
+      <SettingsSection className={settingsStyles.selectSettingsSection} title={t("settings.general.display")}>
         <SettingsRows>
           <SettingsSelectRow
             description={t("settings.general.languageDescription")}
@@ -36,85 +36,85 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
             options={languageOptions}
           />
           <SettingsSelectRow
-            label="테마"
+            label={t("settings.general.theme")}
             value={preferences.theme ?? "system"}
             onChange={(value) => patchPreferences({ theme: value as UserPreferences["theme"] })}
             options={themeOptions(t)}
           />
         </SettingsRows>
       </SettingsSection>
-      <SettingsSection className={settingsStyles.selectSettingsSection} title="날짜와 지역">
+      <SettingsSection className={settingsStyles.selectSettingsSection} title={t("settings.general.dateAndRegion")}>
         <SettingsRows>
           <SettingsSelectRow
-            label="날짜 형식"
+            label={t("settings.general.dateFormat")}
             value={preferences.date_format}
             onChange={(value) => patchPreferences({ date_format: value as UserPreferences["date_format"] })}
             options={dateFormatOptions}
           />
           <SettingsSelectRow
-            label="시간 형식"
+            label={t("settings.general.timeFormat")}
             value={preferences.time_format}
             onChange={(value) => patchPreferences({ time_format: value as UserPreferences["time_format"] })}
             options={timeFormatOptions(t)}
           />
           <SettingsSelectRow
-            label="한 주 시작"
+            label={t("settings.general.weekStart")}
             value={preferences.week_starts_on}
             onChange={(value) => patchPreferences({ week_starts_on: value as UserPreferences["week_starts_on"] })}
             options={[
-              ["monday", "월요일"],
-              ["sunday", "일요일"],
-              ["saturday", "토요일"]
+              ["monday", t("settings.general.monday")],
+              ["sunday", t("settings.general.sunday")],
+              ["saturday", t("settings.general.saturday")]
             ]}
           />
           <SettingsSelectRow
-            description="캘린더의 요일·월 이름, 통계의 숫자, 제목 정렬 순서에 씁니다."
-            label="지역"
+            description={t("settings.general.localeDescription")}
+            label={t("settings.general.locale")}
             value={preferences.locale}
             onChange={(value) => patchPreferences({ locale: value as UserPreferences["locale"] })}
             options={[
-              ["ko-KR", "대한민국"],
-              ["en-US", "미국"],
-              ["ja-JP", "일본"]
+              ["ko-KR", t("settings.general.korea")],
+              ["en-US", t("settings.general.unitedStates")],
+              ["ja-JP", t("settings.general.japan")]
             ]}
           />
         </SettingsRows>
       </SettingsSection>
-      <SettingsSection className={settingsStyles.selectSettingsSection} title="작품 상세">
+      <SettingsSection className={settingsStyles.selectSettingsSection} title={t("settings.general.workDetails")}>
         <SettingsRows>
           <SettingsSelectRow
-            label="추천·연관 작품 열기"
+            label={t("settings.general.relatedLinks")}
             value={preferences.related_link_behavior}
             onChange={(value) =>
               patchPreferences({ related_link_behavior: value as UserPreferences["related_link_behavior"] })
             }
             options={[
-              ["internal", "Plot에서 열기"],
-              ["external", "원본 사이트에서 열기"]
+              ["internal", t("settings.general.internal")],
+              ["external", t("settings.general.external")]
             ]}
           />
           <SettingsToggleRow
             checked={!preferences.show_voice_actor_info}
-            label="성우 정보 숨기기"
+            label={t("settings.general.hideVoiceActors")}
             onChange={(checked) => patchPreferences({ show_voice_actor_info: !checked })}
           />
         </SettingsRows>
       </SettingsSection>
-      <SettingsSection title="기록">
+      <SettingsSection title={t("settings.general.records")}>
         <SettingsRows>
           <SettingsToggleRow
             checked={preferences.set_finished_on_complete}
-            label="완료할 때 종료 날짜 입력"
+            label={t("settings.general.setFinished")}
             onChange={(checked) => patchPreferences({ set_finished_on_complete: checked })}
           />
           <SettingsToggleRow
             checked={preferences.set_started_on_progress}
-            label="진행을 시작할 때 시작 날짜 입력"
+            label={t("settings.general.setStarted")}
             onChange={(checked) => patchPreferences({ set_started_on_progress: checked })}
           />
           <SettingsToggleRow
             checked={preferences.complete_all_tv_seasons}
-            label="TV 본편 완료 시 공개된 모든 시즌도 완료"
+            label={t("settings.general.completeTvSeasons")}
             onChange={(checked) => patchPreferences({ complete_all_tv_seasons: checked })}
           />
         </SettingsRows>
