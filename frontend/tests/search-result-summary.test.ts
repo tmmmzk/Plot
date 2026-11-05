@@ -53,9 +53,9 @@ describe("검색 결과 요약", () => {
   });
 
   test.each([
-    ["가상 만화", "15", "15권 · 가상 작가 · 2026"],
+    ["가상 만화", "15", `${t("common.format.volumeQuantity", { value: 15 })} · 가상 작가 · 2026`],
     ["가상 만화 15", "15", "가상 작가 · 2026"],
-    ["가상 만화 15", "1", "1권 · 가상 작가 · 2026"],
+    ["가상 만화 15", "1", `${t("common.format.volumeQuantity", { value: 1 })} · 가상 작가 · 2026`],
     ["가상 만화 08", "8권", "가상 작가 · 2026"]
   ])("제목 %s + 권 %s → %s", (title, volumeNumber, summary) => {
     expect(getSearchResultSummary(t, volume({ title, preview: { volume: volumeNumber } }), "manga")).toBe(summary);

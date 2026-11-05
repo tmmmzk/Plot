@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faStar, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
@@ -83,16 +84,17 @@ export function CollageBoard({ cells, layout, onRemove, records, settings }: {
 function CollageCell({ index, layout, onRemove, record, titles, work }: {
   index: number; layout: CollageLayout; onRemove: () => void; record?: CellRecord; titles: CollageTitles; work: BoardWork | null;
 }) {
+  const t = useT();
   const { attributes, isDragging, listeners, setNodeRef: setDragRef } = useDraggable({ id: cellDragId(index), data: { index, work }, disabled: !work });
   const { isOver, setNodeRef: setDropRef } = useDroppable({ id: cellDropId(index), data: { index } });
   const posterStyle = { height: layout.cellHeight };
   return (
     <div className={cx(styles.cell, isOver && styles.cellOver, isDragging && styles.cellDragging)} ref={setDropRef}>
       {work ? <>
-        <div {...attributes} {...listeners} aria-label={`${work.title} 옮기기`} className={styles.cellPoster} ref={setDragRef} style={{ ...posterStyle, fontSize: layout.titleSize }} title={work.title}>
+        <div {...attributes} {...listeners} aria-label={t("tools.board.move", { title: work.title })} className={styles.cellPoster} ref={setDragRef} style={{ ...posterStyle, fontSize: layout.titleSize }} title={work.title}>
           <CellPoster key={work.key} showTitle={titles === "none"} work={work} />
         </div>
-        <IconButton className={styles.cellRemove} label={`${work.title} 빼기`} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
+        <IconButton className={styles.cellRemove} label={t("lists.items.remove", { title: work.title })} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
       </> : (
         <span className={styles.cellEmpty} style={posterStyle} />
       )}

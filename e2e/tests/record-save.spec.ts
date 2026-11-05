@@ -17,12 +17,12 @@ test("a saved record shows on the detail and library screens that were already l
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
 
   await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.watchRecords) }).click();
-  const dialog = page.getByRole("dialog", { name: "기록 편집" });
-  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: ko.media.statuses.completed });
-  await dialog.getByRole("spinbutton", { name: "점수" }).fill("9");
+  const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+  await dialog.getByRole("combobox", { name: ko.tracking.form.status }).selectOption({ label: ko.media.statuses.completed });
+  await dialog.getByRole("spinbutton", { name: ko.tracking.form.score }).fill("9");
   const saved = page.waitForResponse((response) =>
     response.request().method() === "PATCH" && response.url().endsWith(`/api/media/trackings/${entry.id}`));
-  await dialog.getByRole("button", { name: "저장" }).click();
+  await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
   // The server took it, so the screens below are not showing an optimistic guess.
   expect((await saved).status()).toBe(200);
   await expect(dialog).toBeHidden();

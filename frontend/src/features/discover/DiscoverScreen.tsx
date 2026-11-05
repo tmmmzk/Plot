@@ -47,10 +47,10 @@ export function DiscoverScreen({
 
   return (
     <PageScreen>
-      <PageHeading title="둘러보기" />
+      <PageHeading title={t("app.nav.discover")} />
       <div className={discoverStyles.typeScroller}>
         <SegmentedControl
-          ariaLabel="둘러볼 미디어 종류"
+          ariaLabel={t("discover.screen.mediaType")}
           className={discoverStyles.typeControl}
           options={typeOptions(t)}
           value={category}
@@ -58,7 +58,7 @@ export function DiscoverScreen({
         />
       </div>
       <Select
-        aria-label="둘러볼 미디어 종류"
+        aria-label={t("discover.screen.mediaType")}
         className={discoverStyles.typeSelect}
         value={category}
         onChange={(event) => onCategoryChange(event.target.value as MediaCategory)}
@@ -70,17 +70,17 @@ export function DiscoverScreen({
       {discoverQuery.error && (
         <Notice state="error">
           {discoverQuery.error.message}
-          <ActionButton disabled={discoverQuery.isFetching} onClick={() => void discoverQuery.refetch()}>다시 시도</ActionButton>
+          <ActionButton disabled={discoverQuery.isFetching} onClick={() => void discoverQuery.refetch()}>{t("app.retry")}</ActionButton>
         </Notice>
       )}
       {!!problems.length && (
         <Notice state="warning">
           {problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}
-          <ActionButton disabled={discoverQuery.isFetching} size="compact" onClick={() => void discoverQuery.refetch()}>다시 시도</ActionButton>
+          <ActionButton disabled={discoverQuery.isFetching} size="compact" onClick={() => void discoverQuery.refetch()}>{t("app.retry")}</ActionButton>
         </Notice>
       )}
       {!discoverQuery.isLoading && !discoverQuery.error && !sections.length && (
-        <Notice>{problems.length ? "표시할 둘러보기 항목이 없습니다." : `${getCategoryLabel(t, category)} 둘러보기 항목이 아직 없습니다.`}</Notice>
+        <Notice>{problems.length ? t("discover.screen.empty") : t("discover.screen.emptyCategory", { category: getCategoryLabel(t, category) })}</Notice>
       )}
 
       {!!sections.length && (
@@ -148,10 +148,11 @@ function uniqueItems(items: SearchResult[]) {
 }
 
 function DiscoverSkeleton({ category }: { category: MediaCategory }) {
+  const t = useT();
   // A rail is as tall as its longest title, and film and TV titles rarely take a second line.
   const titleLines = category === "movie" || category === "tv" ? 1 : 2;
   return (
-    <SkeletonRegion announce="둘러보기 작품을 불러오는 중입니다" className={discoverStyles.sections}>
+    <SkeletonRegion announce={t("discover.screen.loading")} className={discoverStyles.sections}>
       {Array.from({ length: 3 }, (_, sectionIndex) => (
         <PosterShelfFrame key={sectionIndex}>
           <DragScrollRailSkeleton

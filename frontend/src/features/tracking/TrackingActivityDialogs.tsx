@@ -1,4 +1,4 @@
-import { useT } from "../../i18n";
+import { type Translate, useT } from "../../i18n";
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";
 import { sortEpisodeWatches } from "../../lib/librarySelectors";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -39,6 +39,7 @@ export function EpisodeWatchDialog({
   seasonNumber: number;
   watches: EpisodeWatch[];
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [watchedAt, setWatchedAt] = useState(() => dateTimeLocalValue(new Date()));
   const [deletingWatch, setDeletingWatch] = useState<EpisodeWatch | null>(null);
@@ -69,52 +70,52 @@ export function EpisodeWatchDialog({
   return (
     <DialogFrame
       question={deletingWatch ? {
-        confirmLabel: "시청 기록 삭제",
+        confirmLabel: t("tracking.watch.delete"),
         subject: episode.title,
-        description: <>{formatEpisodeWatchTime(deletingWatch, preferences)} 시청 기록을 삭제합니다. 시즌 진행도가 다시 계산됩니다.</>,
+        description: t("tracking.watch.deleteDescription", { time: formatEpisodeWatchTime(t, deletingWatch, preferences) }),
         error: deleteMutation.error?.message,
         loading: deleteMutation.isPending,
-        loadingLabel: "시청 기록 삭제 중",
+        loadingLabel: t("tracking.watch.deleting"),
         onCancel: cancelDelete,
         onConfirm: () => deleteMutation.mutate(deletingWatch.id),
-        title: "시청 기록 삭제"
+        title: t("tracking.watch.delete")
       } : null}
-      title="에피소드 추적"
+      title={t("tracking.watch.title")}
       onClose={onClose}
     >
       <div className={activityStyles.mediaSummary}>
         {episode.image_url ? <img alt="" src={episode.image_url} /> : <span className={activityStyles.imagePlaceholder}>E{episode.number}</span>}
         <div>
           <OverflowText as="strong" tooltip={episode.title}>{episode.title}</OverflowText>
-          <span>시즌 {seasonNumber} · 에피소드 {episode.number}</span>
-          <em>시청 {watches.length}회</em>
+          <span>{t("tracking.watch.episode", { season: seasonNumber, episode: episode.number ?? "" })}</span>
+          <em>{t("tracking.watch.count", { count: watches.length })}</em>
         </div>
         {/* The episode card opens this dialog, so the provider's page is reached from here. */}
         {episode.external_url && (
-          <a aria-label={`${episode.title} 원본 열기`} className={activityStyles.externalLink} href={episode.external_url} rel="noreferrer" target="_blank" title="원본 열기">
+          <a aria-label={t("detail.structure.openOriginal", { title: episode.title })} className={activityStyles.externalLink} href={episode.external_url} rel="noreferrer" target="_blank" title={t("detail.structure.original")}>
             <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
           </a>
         )}
       </div>
 
-      {loading && <Notice state="loading">시청 기록을 불러오는 중입니다</Notice>}
+      {loading && <Notice state="loading">{t("tracking.watch.loading")}</Notice>}
       {error && <Notice state="error">{error}</Notice>}
-      {!loading && !error && !sortedWatches.length && <p className={activityStyles.empty}>시청 시각을 선택해 첫 기록을 추가해 보세요.</p>}
+      {!loading && !error && !sortedWatches.length && <p className={activityStyles.empty}>{t("tracking.watch.empty")}</p>}
       {!!sortedWatches.length && (
         <section className={cx(activityStyles.section, activityStyles.historySection)}>
         <div className={activityStyles.sectionHeading}>
-          <h3>시청 기록</h3>
-          <span>{sortedWatches.length}회</span>
+          <h3>{t("common.librarySelectors.watchRecords")}</h3>
+          <span>{t("tracking.watch.historyCount", { count: sortedWatches.length })}</span>
         </div>
         <ol className={activityStyles.historyList}>
           {sortedWatches.map((watch) => (
               <li key={watch.id}>
                 <div className={activityStyles.historyInfo}>
-                  <strong>{formatEpisodeWatchTime(watch, preferences)}</strong>
-                  <span>{watch.playthrough > 1 ? `${watch.playthrough}회차 기록` : "첫 회차 기록"}</span>
+                  <strong>{formatEpisodeWatchTime(t, watch, preferences)}</strong>
+                  <span>{watch.playthrough > 1 ? t("tracking.watch.playthrough", { playthrough: watch.playthrough }) : t("tracking.watch.firstPlaythrough")}</span>
                 </div>
                 <div className={activityStyles.historyActions}>
-                  <IconButton disabled={!!deletingWatch || createMutation.isPending} label="시청 기록 삭제" onClick={() => { deleteMutation.reset(); setDeletingWatch(watch); }} title="시청 기록 삭제"><FontAwesomeIcon icon={faTrashCan} /></IconButton>
+                  <IconButton disabled={!!deletingWatch || createMutation.isPending} label={t("tracking.watch.delete")} onClick={() => { deleteMutation.reset(); setDeletingWatch(watch); }} title={t("tracking.watch.delete")}><FontAwesomeIcon icon={faTrashCan} /></IconButton>
                 </div>
               </li>
           ))}
@@ -129,10 +130,10 @@ export function EpisodeWatchDialog({
           if (!deletingWatch && !createMutation.isPending) createMutation.mutate(watchedAt);
         }}
       >
-        <div className={activityStyles.sectionHeading}><h3>새 시청 기록</h3></div>
+        <div className={activityStyles.sectionHeading}><h3>{t("tracking.watch.newWatch")}</h3></div>
         <div className={activityStyles.addControls}>
           <EpisodeWatchDateTimeFields preferences={preferences} value={watchedAt} onChange={setWatchedAt} />
-          <ActionButton variant="primary" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel="추가 중" type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>
+          <ActionButton variant="primary" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel={t("lists.add.adding")} type="submit"><FontAwesomeIcon icon={faPlus} />{t("detail.records.add")}</ActionButton>
         </div>
       </form>
       {mutationError && <Notice state="error">{mutationError}</Notice>}
@@ -149,6 +150,7 @@ function EpisodeWatchDateTimeFields({
   preferences: UserPreferences;
   value: string;
 }) {
+  const t = useT();
   const [date = "", time = "00:00"] = value.split("T");
   const [hourText = "00", minute = "00"] = time.split(":");
   const hour24 = Number(hourText) || 0;
@@ -177,19 +179,19 @@ function EpisodeWatchDateTimeFields({
 
   return (
     <div className={activityStyles.dateTimeFields}>
-      <label className={activityStyles.dateField}><span>날짜</span><input max={dateTimeLocalValue(new Date()).slice(0, 10)} required type="date" value={date} onChange={(event) => setParts(event.target.value, hour24, minute)} /></label>
+      <label className={activityStyles.dateField}><span>{t("tracking.watch.date")}</span><input max={dateTimeLocalValue(new Date()).slice(0, 10)} required type="date" value={date} onChange={(event) => setParts(event.target.value, hour24, minute)} /></label>
       <label className={activityStyles.timeField}>
-        <span>시각</span>
+        <span>{t("tracking.watch.time")}</span>
         <div>
-          {isTwelveHour && <select aria-label="오전 또는 오후" value={period} onChange={(event) => setPeriod(event.target.value)}><option value="am">{periodLabels.am}</option><option value="pm">{periodLabels.pm}</option></select>}
-          <select aria-label="시" value={displayHour} onChange={(event) => setDisplayHour(event.target.value)}>
+          {isTwelveHour && <select aria-label={t("tracking.watch.period")} value={period} onChange={(event) => setPeriod(event.target.value)}><option value="am">{periodLabels.am}</option><option value="pm">{periodLabels.pm}</option></select>}
+          <select aria-label={t("tracking.watch.hour")} value={displayHour} onChange={(event) => setDisplayHour(event.target.value)}>
             {Array.from({ length: isTwelveHour ? 12 : 24 }, (_, index) => {
               const hour = String(isTwelveHour ? index + 1 : index).padStart(2, "0");
               return <option key={hour} value={hour}>{hour}</option>;
             })}
           </select>
           <span>:</span>
-          <select aria-label="분" value={minute} onChange={(event) => setParts(date, hour24, event.target.value)}>
+          <select aria-label={t("tracking.watch.minute")} value={minute} onChange={(event) => setParts(date, hour24, event.target.value)}>
             {Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0")).map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
         </div>
@@ -208,8 +210,8 @@ function dateTimeLocalValue(date: Date) {
   return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16);
 }
 
-function formatEpisodeWatchTime(watch: EpisodeWatch, preferences: UserPreferences) {
-  return watch.watched_at_unknown || !watch.watched_at ? "날짜 미상" : formatActivityTime(watch.watched_at, preferences);
+function formatEpisodeWatchTime(t: Translate, watch: EpisodeWatch, preferences: UserPreferences) {
+  return watch.watched_at_unknown || !watch.watched_at ? t("tracking.watch.unknownDate") : formatActivityTime(watch.watched_at, preferences);
 }
 
 
@@ -248,34 +250,34 @@ export function ActivityHistoryDialog({
   return (
     <DialogFrame
       question={deletingEvent ? {
-        confirmLabel: "활동 기록 삭제",
+        confirmLabel: t("tracking.activity.delete"),
         subject: activityEventText(t, deletingEvent, item),
-        description: "이 활동을 히스토리에서 삭제합니다. 현재 상태와 진행도는 유지됩니다.",
+        description: t("tracking.activity.deleteDescription"),
         error: deleteMutation.error?.message,
         loading: deleteMutation.isPending,
-        loadingLabel: "활동 기록 삭제 중",
+        loadingLabel: t("tracking.activity.deleting"),
         onCancel: cancelDelete,
         onConfirm: () => deleteMutation.mutate(deletingEvent.id),
-        title: "활동 기록 삭제"
+        title: t("tracking.activity.delete")
       } : null}
-      title="활동 히스토리"
+      title={t("tracking.activity.title")}
       onClose={onClose}
     >
-      {loading && <Notice state="loading">활동을 불러오는 중입니다</Notice>}
+      {loading && <Notice state="loading">{t("tracking.activity.loading")}</Notice>}
       {error && <Notice state="error">{error}</Notice>}
-      {!loading && !error && !events.length && <Notice>아직 기록된 활동이 없습니다</Notice>}
+      {!loading && !error && !events.length && <Notice>{t("tracking.activity.empty")}</Notice>}
       {!!events.length && (
         <ol className={activityStyles.activityHistoryList}>
           {events.map((event) => (
             <li key={event.id}>
               <div>
                 <strong>{activityEventText(t, event, item)}</strong>
-                <span>{item.media_type !== "game" && event.record.playthrough > 1 ? `${event.record.playthrough}회차 · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
+                <span>{item.media_type !== "game" && event.record.playthrough > 1 ? t("tracking.activity.playthrough", { playthrough: event.record.playthrough }) : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
               </div>
               <IconButton
 
                 disabled={!!deletingEvent}
-                label={`${activityEventText(t, event, item)} 삭제`}
+                label={t("tracking.activity.deleteLabel", { activity: activityEventText(t, event, item) })}
                 onClick={() => { deleteMutation.reset(); setDeletingEvent(event); }}
               >
                 <FontAwesomeIcon icon={faTrashCan} />

@@ -57,7 +57,7 @@ describe("타임라인", () => {
   test("같은 시즌 연속 시청 → 한 줄로 묶음", async () => {
     const rows = await show(evening);
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
-      t("timeline.action.openDetail", { title: harbor.title, action: "노트를 수정했어요" }), t("timeline.action.openDetail", { title: harbor.title, action: t("timeline.action.episodeRange", { season: `${t("media.seasons.number", { number: 1 })} `, first: 1, last: 2 }) })
+      t("timeline.action.openDetail", { title: harbor.title, action: ko.tracking.event.notes }), t("timeline.action.openDetail", { title: harbor.title, action: t("timeline.action.episodeRange", { season: `${t("media.seasons.number", { number: 1 })} `, first: 1, last: 2 }) })
     ]);
   });
 

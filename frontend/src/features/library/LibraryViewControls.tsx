@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faSliders } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -26,25 +27,26 @@ export function LibraryViewControls({
   onSortChange: (value: LibrarySort) => void;
   sortBy: LibrarySort;
 }) {
+  const t = useT();
   const [mobileOpen, setMobileOpen] = useState(false);
   return (
     <>
       <div className={cx(libraryStyles.controls, libraryStyles.desktopControls)}>
-        <label><span className="srOnly">목록 구성</span><Select className={libraryStyles.controlSelect} aria-label="목록 구성" value={grouping} onChange={(event) => onGroupingChange(event.target.value as UserPreferences["library_grouping"])}><option value="status">상태별 보기</option><option value="none">한 번에 보기</option></Select></label>
-        <label><span className="srOnly">회차 표시</span><Select className={libraryStyles.controlSelect} aria-label="회차 표시" value={duplicateDisplay} onChange={(event) => onDuplicateDisplayChange(event.target.value as UserPreferences["duplicate_display"])}><option value="latest">최근 기록만</option><option value="all">모든 회차</option></Select></label>
-        <label><span className="srOnly">정렬</span><Select className={libraryStyles.controlSelect} aria-label="정렬" value={sortBy} onChange={(event) => onSortChange(event.target.value as LibrarySort)}><option value="recent">최근 수정순</option><option value="title">제목순</option><option value="release">출시일순</option><option value="progress">진행률순</option></Select></label>
+        <label><span className="srOnly">{t("library.view.grouping")}</span><Select className={libraryStyles.controlSelect} aria-label={t("library.view.grouping")} value={grouping} onChange={(event) => onGroupingChange(event.target.value as UserPreferences["library_grouping"])}><option value="status">{t("library.view.byStatus")}</option><option value="none">{t("library.view.together")}</option></Select></label>
+        <label><span className="srOnly">{t("library.view.playthroughs")}</span><Select className={libraryStyles.controlSelect} aria-label={t("library.view.playthroughs")} value={duplicateDisplay} onChange={(event) => onDuplicateDisplayChange(event.target.value as UserPreferences["duplicate_display"])}><option value="latest">{t("library.view.latest")}</option><option value="all">{t("library.view.all")}</option></Select></label>
+        <label><span className="srOnly">{t("lists.view.sort")}</span><Select className={libraryStyles.controlSelect} aria-label={t("lists.view.sort")} value={sortBy} onChange={(event) => onSortChange(event.target.value as LibrarySort)}><option value="recent">{t("lists.rules.recentlyUpdated")}</option><option value="title">{t("lists.rules.sortTitle")}</option><option value="release">{t("library.view.release")}</option><option value="progress">{t("library.view.progress")}</option></Select></label>
       </div>
       <ActionButton className={libraryStyles.mobileViewButton} onClick={() => setMobileOpen(true)} size="compact" type="button">
-        <FontAwesomeIcon className={libraryStyles.mobileViewIcon} icon={faSliders} /><span className={libraryStyles.mobileViewLabel}>보기 옵션</span>
+        <FontAwesomeIcon className={libraryStyles.mobileViewIcon} icon={faSliders} /><span className={libraryStyles.mobileViewLabel}>{t("library.view.options")}</span>
       </ActionButton>
       <DialogPresence>{mobileOpen && (
-        <DialogFrame className={libraryStyles.filterDialog} title="라이브러리 보기" onClose={() => setMobileOpen(false)}>
+        <DialogFrame className={libraryStyles.filterDialog} title={t("library.view.title")} onClose={() => setMobileOpen(false)}>
           <div className={libraryStyles.filterFields}>
-            <FormField label="목록 구성">{(id) => <Select id={id} value={grouping} onChange={(event) => onGroupingChange(event.target.value as UserPreferences["library_grouping"])}><option value="status">상태별 보기</option><option value="none">한 번에 보기</option></Select>}</FormField>
-            <FormField label="회차 표시">{(id) => <Select id={id} value={duplicateDisplay} onChange={(event) => onDuplicateDisplayChange(event.target.value as UserPreferences["duplicate_display"])}><option value="latest">최근 기록만</option><option value="all">모든 회차</option></Select>}</FormField>
-            <FormField label="정렬">{(id) => <Select id={id} value={sortBy} onChange={(event) => onSortChange(event.target.value as LibrarySort)}><option value="recent">최근 수정순</option><option value="title">제목순</option><option value="release">출시일순</option><option value="progress">진행률순</option></Select>}</FormField>
+            <FormField label={t("library.view.grouping")}>{(id) => <Select id={id} value={grouping} onChange={(event) => onGroupingChange(event.target.value as UserPreferences["library_grouping"])}><option value="status">{t("library.view.byStatus")}</option><option value="none">{t("library.view.together")}</option></Select>}</FormField>
+            <FormField label={t("library.view.playthroughs")}>{(id) => <Select id={id} value={duplicateDisplay} onChange={(event) => onDuplicateDisplayChange(event.target.value as UserPreferences["duplicate_display"])}><option value="latest">{t("library.view.latest")}</option><option value="all">{t("library.view.all")}</option></Select>}</FormField>
+            <FormField label={t("lists.view.sort")}>{(id) => <Select id={id} value={sortBy} onChange={(event) => onSortChange(event.target.value as LibrarySort)}><option value="recent">{t("lists.rules.recentlyUpdated")}</option><option value="title">{t("lists.rules.sortTitle")}</option><option value="release">{t("library.view.release")}</option><option value="progress">{t("library.view.progress")}</option></Select>}</FormField>
           </div>
-          <ActionButton variant="primary" className={libraryStyles.filterDone} onClick={() => setMobileOpen(false)} size="large" type="button">완료</ActionButton>
+          <ActionButton variant="primary" className={libraryStyles.filterDone} onClick={() => setMobileOpen(false)} size="large" type="button">{t("lists.share.done")}</ActionButton>
         </DialogFrame>
       )}</DialogPresence>
     </>

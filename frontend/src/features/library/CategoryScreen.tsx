@@ -58,14 +58,14 @@ export function CategoryScreen({
     <PageScreen className={libraryStyles.emptyStateScreen}>
       <PageHeading
         actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={(value) => preferenceMutation.mutate({ library_sort: value })} />}
-        subtitle={duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 항목 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
+        subtitle={duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? t("library.category.recordCount", { count: uniqueOfType.length, records: allOfType.length }) : t("lists.add.itemCount", { count: uniqueOfType.length })}
         title={getCategoryLabel(t, category)}
       />
       {!allOfType.length && (
         <LibraryEmptyState
-          description={`${getCategoryLabel(t, category)} 둘러보기에서 작품을 찾아 라이브러리에 추가해 보세요.`}
+          description={t("library.category.emptyDescription", { category: getCategoryLabel(t, category) })}
           onOpenDiscover={onOpenDiscover}
-          title={`${getCategoryLabel(t, category)} 라이브러리가 비어 있어요`}
+          title={t("library.category.emptyTitle", { category: getCategoryLabel(t, category) })}
         />
       )}
       {!!visible.length && grouping === "status" && grouped.map((group) => (

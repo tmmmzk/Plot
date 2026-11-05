@@ -9,7 +9,7 @@ export function getSearchResultSummary(t: Translate, result: SearchResult, searc
   const gameType = preview.game_type;
   const edition = preview.edition?.trim() || ""; let volume = preview.volume?.trim() || "";
   const volumeNumber = volume.match(/^(\d+)\s*권?$/);
-  if (volumeNumber) { const number = Number(volumeNumber[1]); volume = new RegExp(`(^|\\D)0*${number}(\\D|$)`).test(result.title) ? "" : `${number}권`; }
+  if (volumeNumber) { const number = Number(volumeNumber[1]); volume = new RegExp(`(^|\\D)0*${number}(\\D|$)`).test(result.title) ? "" : t("common.format.volumeQuantity", { value: number }); }
   const details = [
     /개정|증보|합본|세트|큰\s*글[자씨]|축약|완역|특별판|한정판|large\s*print|revised|omnibus/i.test(edition) ? edition : "",
     volume, preview.version_title ?? "",

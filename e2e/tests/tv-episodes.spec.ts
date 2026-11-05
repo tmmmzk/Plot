@@ -19,10 +19,10 @@ test("watching an episode updates the work and home screens that were already lo
     response.request().method() === "POST" && response.url().includes("/episode-watches"));
   await page.getByRole("button", { name: ko.detail.structure.trackEpisode.replace("{title}", String("에피소드 4")) }).click();
   // The tracking dialog adds a watch at the current time unless another is picked.
-  const tracking = page.getByRole("dialog", { name: "에피소드 추적" });
+  const tracking = page.getByRole("dialog", { name: ko.tracking.watch.title });
   await tracking.getByRole("button", { name: ko.detail.records.add }).click();
   expect((await watched).status()).toBe(200);
-  await expect(tracking.getByText("시청 1회")).toBeVisible();
+  await expect(tracking.getByText(ko.tracking.watch.count.replace("{count}", "1"))).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(tracking).toBeHidden();
 

@@ -1,4 +1,4 @@
-import { useT } from "../../i18n";
+import { type Translate, useT } from "../../i18n";
 import { applyItemChange, applyTrackingChange } from "../../lib/trackingCache";
 import { faCalendarXmark, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -178,10 +178,10 @@ export function TrackingEditDialog({
     if (!createNew && record) return updateTracking(record.id, input);
     if (item.media_type === "tv") {
       const season = isTopTVCreation ? seasonNumber : addingSeason;
-      if (season === null || parentEntryId === undefined) throw new Error("기록을 추가할 시즌을 선택해 주세요");
+      if (season === null || parentEntryId === undefined) throw new Error(t("tracking.edit.chooseSeason"));
       return createSeasonTracking(parentEntryId, season, input);
     }
-    if (!record) throw new Error("기록을 추가할 작품 기록을 찾지 못했습니다");
+    if (!record) throw new Error(t("tracking.edit.missingRecord"));
     return createPlaythrough(record.id, input);
   };
   const mutation = useMutation({
@@ -195,14 +195,14 @@ export function TrackingEditDialog({
           void applyItemChange(queryClient, await updateItemCategory(item.id, form.draft.libraryCategory || null));
         } catch (error) {
           if (!change) throw error;
-          showToast("기록은 저장했지만 분류를 저장하지 못했습니다", "error");
+          showToast(t("tracking.edit.categorySaveFailed"), "error");
         }
       }
       return change;
     },
     onSuccess: (change) => {
       if (change && change.synced_season_count > 0) {
-        showToast(`공개된 시즌 ${change.synced_season_count}개를 일괄 완료했습니다`);
+        showToast(t("tracking.edit.completedSeasons", { count: change.synced_season_count }));
       }
       onClose();
     }
@@ -226,19 +226,19 @@ export function TrackingEditDialog({
       className={styles.dialog}
       closeDisabled={mutation.isPending}
       dirty={form.changed || seasonNumber !== initialSeasonNumber}
-      discardDescription={createNew ? "입력한 기록은 저장되지 않습니다." : "기록 변경은 저장되지 않습니다."}
+      discardDescription={createNew ? t("tracking.edit.unsavedNew") : t("tracking.edit.unsaved")}
       question={confirmingDelete ? {
-        confirmLabel: "기록 삭제",
+        confirmLabel: t("tracking.edit.delete"),
         subject: item.title,
-        description: <>이 기록을 삭제하면 되돌릴 수 없습니다.{item.media_type === "tv" && (editingSeries ? " 모든 시즌과 시청 기록도 함께 삭제됩니다." : " 이 회차의 시청 기록도 함께 삭제됩니다.")}</>,
+        description: <>{t("tracking.edit.deleteDescription")}{item.media_type === "tv" && (editingSeries ? t("tracking.edit.deleteSeasons") : t("tracking.edit.deleteWatches"))}</>,
         error: deleteMutation.error?.message,
         loading: deleteMutation.isPending,
-        loadingLabel: "기록 삭제 중",
+        loadingLabel: t("tracking.edit.deleting"),
         onCancel: cancelDelete,
         onConfirm: () => deleteMutation.mutate(),
-        title: "기록 삭제"
+        title: t("tracking.edit.delete")
       } : null}
-      title={createNew ? "기록 추가" : "기록 편집"}
+      title={createNew ? t("detail.records.add") : t("tracking.edit.title")}
       onClose={onClose}
     >
       <TrackingForm
@@ -249,7 +249,7 @@ export function TrackingEditDialog({
         pending={mutation.isPending}
         preferences={preferences}
         seasonField={isTopTVCreation ? seasonOptions.length ? (
-          <FormField className={styles.seasonField} label="시즌">{(controlId) =>
+          <FormField className={styles.seasonField} label={t("tracking.form.season")}>{(controlId) =>
             <Select id={controlId} value={seasonNumber ?? ""} onChange={(event) => selectSeason(Number(event.target.value))}>
               {seasonOptions.map((season) => (
                 <option key={season.number} value={season.number}>{season.title}</option>
@@ -257,8 +257,8 @@ export function TrackingEditDialog({
             </Select>
           }
           </FormField>
-        ) : <Notice className={styles.seasonNotice} state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : trackedSeason !== null ? (
-          <FormField label="시즌">{(controlId) => <TextInput id={controlId} readOnly value={seasonNumberLabel(t, trackedSeason)} />}</FormField>
+        ) : <Notice className={styles.seasonNotice} state="error">{t("tracking.edit.noSeasons")}</Notice> : trackedSeason !== null ? (
+          <FormField label={t("tracking.form.season")}>{(controlId) => <TextInput id={controlId} readOnly value={seasonNumberLabel(t, trackedSeason)} />}</FormField>
         ) : undefined}
         progressReadOnly={!createNew && !!record?.scope.counts_seasons}
         showDelete={!createNew && !!record}
@@ -282,6 +282,7 @@ export function AddTrackingDialog({
   preferences: UserPreferences;
   result: SearchResult;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const form = useTrackingDraft(initialDraft({ result }), preferences);
   const byline = getMediaByline(result);
@@ -303,8 +304,8 @@ export function AddTrackingDialog({
       className={styles.dialog}
       closeDisabled={mutation.isPending}
       dirty={form.changed}
-      discardDescription="입력한 기록은 저장되지 않습니다."
-      title="라이브러리에 추가"
+      discardDescription={t("tracking.edit.unsavedNew")}
+      title={t("tracking.edit.addToLibrary")}
       onClose={onClose}
     >
       <div className={styles.mediaSummary}>
@@ -367,22 +368,22 @@ function TrackingForm({
   return (
     <DialogForm onSubmit={submit}>
         {seasonField}
-        <FormField label="카테고리">{(controlId) =>
+        <FormField label={t("detail.metadata.category")}>{(controlId) =>
           <Select id={controlId} value={draft.libraryCategory} onChange={(event) => update("libraryCategory", event.target.value as TrackingDraft["libraryCategory"])}>
-            <option value="">자동 ({getCategoryLabel(t, draft.automaticCategory)})</option>
+            <option value="">{t("tracking.form.automaticCategory", { category: getCategoryLabel(t, draft.automaticCategory) })}</option>
             {mediaCategories(t).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </Select>
         }</FormField>
-        <FormField label="상태">{(controlId) =>
+        <FormField label={t("tracking.form.status")}>{(controlId) =>
           <Select id={controlId} value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
             {statusOrder.map((status) => <option key={status} value={status}>{statusLabels(t)[status]}</option>)}
           </Select>
         }
         </FormField>
-        <FormFieldGroup label={progressUnit === "page" ? "읽은 페이지" : progressUnit === "chapter" ? "진행 챕터" : progressLabel(mediaType)}>
+        <FormFieldGroup label={progressUnit === "page" ? t("tracking.form.pages") : progressUnit === "chapter" ? t("tracking.form.chapters") : progressLabel(t, mediaType)}>
           <span className={cx(styles.progressInputs, isGame && styles.single)}>
             <TextInput
-              aria-label={mediaType === "game" ? "플레이 시간" : "현재 진행량"}
+              aria-label={mediaType === "game" ? t("tracking.form.playTime") : t("tracking.form.currentProgress")}
               inputMode={mediaType === "game" ? "decimal" : "numeric"}
               max={maxProgress}
               min={0}
@@ -392,23 +393,23 @@ function TrackingForm({
               value={draft.progress}
               onChange={(event) => update("progress", event.target.value)}
             />
-            {!isGame && <><span aria-hidden="true">/</span><TextInput aria-label="전체 진행량" min={0} placeholder="전체" readOnly={progressReadOnly} type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
+            {!isGame && <><span aria-hidden="true">/</span><TextInput aria-label={t("tracking.form.totalProgress")} min={0} placeholder={t("tracking.form.total")} readOnly={progressReadOnly} type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
           </span>
         </FormFieldGroup>
         <div className={cx(styles.scoreRepeatRow, !hasPlaythrough && styles.scoreOnly)}>
-          <FormField label="점수">{(controlId) =>
+          <FormField label={t("tracking.form.score")}>{(controlId) =>
             <TextInput id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
           }
           </FormField>
           {hasPlaythrough && (
-            <FormField label="회차">{(controlId) =>
+            <FormField label={t("tracking.form.playthrough")}>{(controlId) =>
               <TextInput aria-readonly="true" id={controlId} min={1} readOnly type="number" value={draft.playthrough} />
             }
             </FormField>
           )}
         </div>
         <DateField
-          label="시작 날짜"
+          label={t("tracking.form.startedOn")}
           locale={preferences.locale}
           unknown={draft.startedOnUnknown}
           value={draft.startedOn}
@@ -416,14 +417,14 @@ function TrackingForm({
           onUnknown={(checked) => { update("startedOnUnknown", checked); if (checked) update("startedOn", ""); }}
         />
         <DateField
-          label="종료 날짜"
+          label={t("tracking.form.finishedOn")}
           locale={preferences.locale}
           unknown={draft.finishedOnUnknown}
           value={draft.finishedOn}
           onChange={(value) => { update("finishedOn", value); update("finishedOnUnknown", false); }}
           onUnknown={(checked) => { update("finishedOnUnknown", checked); if (checked) update("finishedOn", ""); }}
         />
-        <FormField className={styles.notesField} label="노트">{(controlId) =>
+        <FormField className={styles.notesField} label={t("tracking.form.notes")}>{(controlId) =>
           <TextArea id={controlId} rows={5} value={draft.notes} onChange={(event) => update("notes", event.target.value)} />
         }
         </FormField>
@@ -431,10 +432,10 @@ function TrackingForm({
       <DialogFormActions>
         {showDelete && (
           <ActionButton variant="danger" className={styles.deleteButton} disabled={pending} onClick={onDelete} type="button">
-            <FontAwesomeIcon icon={faTrashCan} />기록 삭제
+            <FontAwesomeIcon icon={faTrashCan} />{t("tracking.edit.delete")}
           </ActionButton>
         )}
-        <ActionButton variant="primary" disabled={submitDisabled} loading={pending} loadingLabel="저장 중" type="submit">저장</ActionButton>
+        <ActionButton variant="primary" disabled={submitDisabled} loading={pending} loadingLabel={t("common.artworkCropStage.saving")} type="submit">{t("common.artworkFocusStage.save")}</ActionButton>
       </DialogFormActions>
     </DialogForm>
   );
@@ -448,6 +449,7 @@ function DateField({ label, locale, onChange, onUnknown, unknown, value }: {
   unknown: boolean;
   value: string;
 }) {
+  const t = useT();
   const controlId = useId();
   return (
     <div className={styles.dateField}>
@@ -455,24 +457,24 @@ function DateField({ label, locale, onChange, onUnknown, unknown, value }: {
       <div className={styles.dateControl}>
         {/* What was done has already happened; the server holds the same line. */}
         <TextInput disabled={unknown} id={controlId} lang={locale} max={localDateValue(new Date())} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
-        <label className={cx(styles.unknownDateToggle, unknown && styles.active)} title={`${label} 미상`}>
+        <label className={cx(styles.unknownDateToggle, unknown && styles.active)} title={t("tracking.form.unknownLabel", { label: label })}>
           <input checked={unknown} onChange={(event) => onUnknown(event.target.checked)} type="checkbox" />
-          <span><FontAwesomeIcon icon={faCalendarXmark} />미상</span>
+          <span><FontAwesomeIcon icon={faCalendarXmark} />{t("tracking.form.unknown")}</span>
         </label>
       </div>
     </div>
   );
 }
 
-function progressLabel(mediaType: StoredMediaType) {
+function progressLabel(t: Translate, mediaType: StoredMediaType) {
   const labels: Record<string, string> = {
-    anime: "진행 에피소드",
-    tv: "진행 에피소드",
-    manga: "진행 챕터",
-    book: "읽은 페이지",
-    game: "플레이 시간"
+    anime: t("tracking.form.episodes"),
+    tv: t("tracking.form.episodes"),
+    manga: t("tracking.form.chapters"),
+    book: t("tracking.form.pages"),
+    game: t("tracking.form.playTime")
   };
-  return labels[mediaType] ?? "진행 상황";
+  return labels[mediaType] ?? t("tracking.form.progress");
 }
 
 function clamp(value: number, min: number, max?: number) {

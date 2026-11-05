@@ -1,4 +1,4 @@
-import { type Translate } from "../../i18n";
+import { type PlainMessageKey, type Translate } from "../../i18n";
 import { getPosterSummaryText } from "../../lib/librarySelectors";
 import { getStatusLabel, workKey } from "../../lib/mediaDefinitions";
 import type { LibraryRecord } from "../../types/library";
@@ -32,15 +32,15 @@ export const collageRanges = {
 } satisfies Record<string, Range>;
 export const collagePosterWidth = 100;
 /** The backgrounds a board may take. */
-export const collageBackgrounds = [
-  { label: "검정", value: "#111111" },
-  { label: "먹색", value: "#2b2b2b" },
-  { label: "남색", value: "#1c2a44" },
-  { label: "버건디", value: "#4a1c24" },
-  { label: "숲", value: "#1f3326" },
-  { label: "모래", value: "#e9e1d3" },
-  { label: "아이보리", value: "#f6f2e9" },
-  { label: "흰색", value: "#ffffff" }
+export const collageBackgrounds: Array<{ label: PlainMessageKey; value: string }> = [
+  { label: "tools.background.black", value: "#111111" },
+  { label: "tools.background.charcoal", value: "#2b2b2b" },
+  { label: "tools.background.navy", value: "#1c2a44" },
+  { label: "tools.background.burgundy", value: "#4a1c24" },
+  { label: "tools.background.forest", value: "#1f3326" },
+  { label: "tools.background.sand", value: "#e9e1d3" },
+  { label: "tools.background.ivory", value: "#f6f2e9" },
+  { label: "tools.background.white", value: "#ffffff" }
 ];
 const maxCollageCells = collageRanges.grid.max ** 2;
 export const defaultCollageSettings: CollageSettings = {

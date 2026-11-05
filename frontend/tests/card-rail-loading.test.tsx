@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -25,7 +26,7 @@ test("둘러보기 응답 전 → 안내와 함께 불러오는 중 영역 표�
   vi.mocked(getDiscover).mockReturnValue(new Promise(() => {}));
   renderWithQueries(<DiscoverScreen category="anime" onCategoryChange={vi.fn()} onOpenCatalog={vi.fn()} />);
   const announcement = screen.getByRole("status");
-  expect(announcement).toHaveTextContent("둘러보기 작품을 불러오는 중입니다");
+  expect(announcement).toHaveTextContent(ko.discover.screen.loading);
   // Beside the busy region, not inside it, where a screen reader would hold it back.
   expect(announcement.closest("[aria-busy='true']")).toBeNull();
   expect(announcement.nextElementSibling).toHaveAttribute("aria-busy", "true");

@@ -53,7 +53,7 @@ function loadImage(url: string) {
 }
 
 /** Draws the visible cells as they look on the board, each work's record from `records`. */
-export async function renderCollage(settings: CollageSettings, cells: Array<BoardWork | null>, records: Map<string, CellRecord>) {
+export async function renderCollage(settings: CollageSettings, cells: Array<BoardWork | null>, records: Map<string, CellRecord>, messages: { failed: string }) {
   const layout = collageLayout(settings);
   const scale = exportScale(layout);
   const fontFamily = getComputedStyle(document.body).fontFamily;
@@ -70,7 +70,7 @@ export async function renderCollage(settings: CollageSettings, cells: Array<Boar
   canvas.width = Math.round(layout.width * scale);
   canvas.height = Math.round(layout.height * scale);
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("이미지를 만들 수 없습니다");
+  if (!context) throw new Error(messages.failed);
   context.scale(scale, scale);
   const textColor = textColorOn(settings.background);
   const measure = (value: string) => context.measureText(value).width;
@@ -141,7 +141,7 @@ export async function renderCollage(settings: CollageSettings, cells: Array<Boar
   // shrinks its canvas when done, leaving the next one room.
   canvas.width = 1;
   canvas.height = 1;
-  if (!blob) throw new Error("이미지를 만들 수 없습니다");
+  if (!blob) throw new Error(messages.failed);
   return blob;
 }
 

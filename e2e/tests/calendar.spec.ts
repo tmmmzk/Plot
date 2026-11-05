@@ -144,11 +144,11 @@ test("dropping a work from its record takes its episodes off the calendar alread
   await episode.click();
   await expect(page.getByRole("heading", { name: works.airing, level: 1 })).toBeVisible();
   await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.watchRecords) }).click();
-  const dialog = page.getByRole("dialog", { name: "기록 편집" });
-  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: ko.media.statuses.dropped });
+  const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+  await dialog.getByRole("combobox", { name: ko.tracking.form.status }).selectOption({ label: ko.media.statuses.dropped });
   const saved = page.waitForResponse((response) =>
     response.request().method() === "PATCH" && /\/api\/media\/trackings\/\d+$/.test(response.url()));
-  await dialog.getByRole("button", { name: "저장" }).click();
+  await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
   expect((await saved).status()).toBe(200);
   await expect(dialog).toBeHidden();
 

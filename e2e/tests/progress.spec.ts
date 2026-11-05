@@ -96,10 +96,10 @@ test("completing a book fills its last page and finish date", async ({ page, api
   await page.goto(detailPath(entry));
 
   await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.readingRecords) }).click();
-  const dialog = page.getByRole("dialog", { name: "기록 편집" });
-  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: ko.media.statuses.completed });
+  const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+  await dialog.getByRole("combobox", { name: ko.tracking.form.status }).selectOption({ label: ko.media.statuses.completed });
   const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(`/api/media/trackings/${entry.id}`));
-  await dialog.getByRole("button", { name: "저장" }).click();
+  await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
   expect((await saved).status()).toBe(200);
   await expect(dialog).toBeHidden();
 

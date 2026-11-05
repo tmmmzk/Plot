@@ -45,49 +45,50 @@ export function WorkShelf({ className, library, onFill, onToggle, placedKeys }: 
     </PosterGridFrame>
   );
 
-  const fillButton = (works: BoardWork[]) => <ActionButton onClick={() => onFill(works)} size="compact">채우기</ActionButton>;
+  const fillButton = (works: BoardWork[]) => <ActionButton onClick={() => onFill(works)} size="compact">{t("tools.shelf.fill")}</ActionButton>;
 
   return (
-    <section aria-label="작품 목록" className={cx(styles.shelf, className)}>
-      <TextInput aria-label="작품 검색" placeholder="제목 검색" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+    <section aria-label={t("common.posterCards.workList")} className={cx(styles.shelf, className)}>
+      <TextInput aria-label={t("tools.shelf.search")} placeholder={t("lists.items.searchTitle")} type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
       <div className={styles.shelfFilters}>
-        <Select aria-label="묶기" value={view} onChange={(event) => setView(event.target.value as ShelfView)}>
-          <option value="status">상태별</option>
-          <option value="type">종류별</option>
+        <Select aria-label={t("tools.shelf.group")} value={view} onChange={(event) => setView(event.target.value as ShelfView)}>
+          <option value="status">{t("tools.shelf.byStatus")}</option>
+          <option value="type">{t("tools.shelf.byType")}</option>
           {!!listsQuery.data?.length && (
-            <optgroup label="리스트">
+            <optgroup label={t("lists.view.title")}>
               {listsQuery.data.map((list) => <option key={list.id} value={`list:${list.id}`}>{list.title}</option>)}
             </optgroup>
           )}
         </Select>
         {listId === null && (
-          <Select aria-label="순서" value={sort} onChange={(event) => setSort(event.target.value as ShelfSort)}>
-            <option value="score">평점 높은 순</option>
-            <option value="recent">최근 기록 순</option>
+          <Select aria-label={t("tools.shelf.sort")} value={sort} onChange={(event) => setSort(event.target.value as ShelfSort)}>
+            <option value="score">{t("tools.shelf.highestScore")}</option>
+            <option value="recent">{t("tools.shelf.recent")}</option>
           </Select>
         )}
       </div>
       <div className={styles.shelfScroll}>
-        {listId !== null && (listQuery.isPending ? <LoadingState label="리스트를 불러오는 중입니다" />
+        {listId !== null && (listQuery.isPending ? <LoadingState label={t("app.loading.list")} />
           : listQuery.error && <Notice state="error">{listQuery.error.message}</Notice>)}
         {groups.map((group) => (
           <FoldSection action={group.works.length > 0 && fillButton(group.works)} count={group.works.length} key={group.key} title={group.label}>
-            {group.works.length ? grid(group.works) : <Notice>{term ? "일치하는 작품이 없습니다" : "리스트에 작품이 없습니다"}</Notice>}
+            {group.works.length ? grid(group.works) : <Notice>{term ? t("tools.shelf.noMatches") : t("tools.shelf.emptyList")}</Notice>}
           </FoldSection>
         ))}
-        {listId === null && !groups.length && !term && <Notice>라이브러리에 작품이 없습니다.</Notice>}
-        {listId === null && !groups.length && term && <Notice>일치하는 작품이 없습니다</Notice>}
+        {listId === null && !groups.length && !term && <Notice>{t("tools.shelf.emptyLibrary")}</Notice>}
+        {listId === null && !groups.length && term && <Notice>{t("tools.shelf.noMatches")}</Notice>}
       </div>
     </section>
   );
 }
 
 function ShelfItem({ onToggle, placed, work }: { onToggle: (work: BoardWork) => void; placed: boolean; work: BoardWork }) {
+  const t = useT();
   const id = useId();
   const { isDragging, listeners, setNodeRef } = useDraggable({ id: `shelf:${id}`, data: { work }, disabled: placed });
   return (
     <PosterCardSlot {...listeners} className={cx(styles.shelfItem, isDragging && styles.shelfItemDragging)} ref={setNodeRef}>
-      <PosterButton label={placed ? `${work.title} 빼기` : `${work.title} 담기`} onOpen={() => onToggle(work)} placeholder="작품" posterUrl={work.posterUrl} selected={placed} title={work.title} />
+      <PosterButton label={placed ? t("lists.items.remove", { title: work.title }) : t("tools.shelf.add", { title: work.title })} onOpen={() => onToggle(work)} placeholder={t("lists.items.work")} posterUrl={work.posterUrl} selected={placed} title={work.title} />
     </PosterCardSlot>
   );
 }

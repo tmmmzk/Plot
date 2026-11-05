@@ -81,7 +81,7 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
   const entry = await api.resetEntry(await api.entry(works.editable), { status: "completed", score: null });
   const menu = page.getByRole("navigation", { name: ko.app.nav.utility });
   const ranked = page.getByRole("region", { name: ko.stats.ranking.title }).getByRole("listitem").filter({ hasText: works.editable });
-  const added = page.getByRole("button", { name: `${works.editable}, 별점 4.5점을 추가했어요, 상세 보기` });
+  const added = page.getByRole("button", { name: ko.timeline.action.openDetail.replace("{title}", works.editable).replace("{action}", ko.tracking.event.scoreAdded.replace("{to}", "4.5")) });
   const openDetail = async () => {
     await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: new RegExp(`^${ko.media.categories.movie} \\d+$`) }).click();
     await page.getByRole("main").getByRole("button", { name: works.editable }).click();
@@ -114,10 +114,10 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
 
   await openDetail();
   await page.getByRole("button", { name: ko.detail.records.activity }).click();
-  const history = page.getByRole("dialog", { name: "활동 히스토리" });
-  await history.getByRole("button", { name: "별점 4.5점을 추가했어요 삭제" }).first().click();
+  const history = page.getByRole("dialog", { name: ko.tracking.activity.title });
+  await history.getByRole("button", { name: ko.tracking.activity.deleteLabel.replace("{activity}", ko.tracking.event.scoreAdded.replace("{to}", "4.5")) }).first().click();
   const deleted = page.waitForResponse((response) => response.request().method() === "DELETE");
-  await page.getByRole("alertdialog", { name: "활동 기록 삭제" }).getByRole("button", { name: "활동 기록 삭제" }).click();
+  await page.getByRole("alertdialog", { name: ko.tracking.activity.delete }).getByRole("button", { name: ko.tracking.activity.delete }).click();
   expect((await deleted).status()).toBe(200);
   await history.getByRole("button", { name: ko.common.dialogFrame.close }).click();
   await expect(history).toBeHidden();

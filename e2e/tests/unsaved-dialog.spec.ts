@@ -9,8 +9,8 @@ test("closing a changed record asks first, keeps the edit on cancel, and returns
 
   const opener = page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.watchRecords) });
   await opener.click();
-  const dialog = page.getByRole("dialog", { name: "기록 편집" });
-  const score = dialog.getByRole("spinbutton", { name: "점수" });
+  const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+  const score = dialog.getByRole("spinbutton", { name: ko.tracking.form.score });
   await score.fill("8");
 
   const confirm = page.getByRole("alertdialog", { name: ko.common.dialogFrame.discardTitle });
@@ -33,7 +33,7 @@ test("closing an unchanged record does not ask", async ({ page, api }) => {
 
   const opener = page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.watchRecords) });
   await opener.click();
-  const dialog = page.getByRole("dialog", { name: "기록 편집" });
+  const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
   await dialog.getByRole("button", { name: ko.common.dialogFrame.close }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
