@@ -1,6 +1,6 @@
-import type { Translation } from "../ko";
+import type { Messages } from "../ko";
 
-export const settings: Translation["settings"] = {
+export const settings: Messages["settings"] = {
   tabs: {
     account: "Account",
     general: "General",

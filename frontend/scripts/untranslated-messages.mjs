@@ -1,22 +1,21 @@
 import { createServer } from "vite";
 
-// Lists the Korean messages a language has no text for yet, one "key<TAB>Korean" line each, to hand to a translator.
+// Lists the messages a language still has in Korean, the copy every key starts with, one "key<TAB>text" line each.
 const language = process.argv[2] ?? "en";
+const hangul = /[가-힣]/;
 const server = await createServer({ configFile: false, logLevel: "silent", server: { middlewareMode: true } });
 try {
-  const { ko } = await server.ssrLoadModule("/src/i18n/ko/index.ts");
   const { [language]: translation } = await server.ssrLoadModule(`/src/i18n/${language}/index.ts`);
-  const missing = [];
-  const walk = (source, target, prefix) => {
-    for (const [key, value] of Object.entries(source)) {
-      if (typeof value === "string") {
-        if (typeof target?.[key] !== "string") missing.push(`${prefix}${key}\t${value}`);
-      } else walk(value, target?.[key], `${prefix}${key}.`);
+  const untranslated = [];
+  const walk = (messages, prefix) => {
+    for (const [key, value] of Object.entries(messages)) {
+      if (typeof value !== "string") walk(value, `${prefix}${key}.`);
+      else if (hangul.test(value)) untranslated.push(`${prefix}${key}\t${value}`);
     }
   };
-  walk(ko, translation, "");
-  console.log(missing.join("\n"));
-  console.error(`${missing.length} untranslated`);
+  walk(translation, "");
+  console.log(untranslated.join("\n"));
+  console.error(`${untranslated.length} untranslated`);
 } finally {
   await server.close();
 }

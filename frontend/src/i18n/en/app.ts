@@ -1,6 +1,6 @@
-import type { Translation } from "../ko";
+import type { Messages } from "../ko";
 
-export const app: Translation["app"] = {
+export const app: Messages["app"] = {
   loading: {
     plot: "Loading Plot",
     setup: "Loading setup",

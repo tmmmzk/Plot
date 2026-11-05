@@ -1,6 +1,6 @@
-import type { Translation } from "../ko";
+import type { Messages } from "../ko";
 
-export const auth: Translation["auth"] = {
+export const auth: Messages["auth"] = {
   login: "Log in",
   register: "Create account",
   twoFactorTitle: "Verification code",

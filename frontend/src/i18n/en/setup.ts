@@ -1,6 +1,6 @@
-import type { Translation } from "../ko";
+import type { Messages } from "../ko";
 
-export const setup: Translation["setup"] = {
+export const setup: Messages["setup"] = {
   titles: {
     welcome: "Welcome to Plot.",
     import: "Import existing records?",

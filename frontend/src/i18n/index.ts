@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 
 import { en } from "./en";
-import { ko, type Translation } from "./ko";
+import { ko, type Messages } from "./ko";
 
 export type Language = "ko" | "en";
 /** Each language in its own name, so it can be found whatever language the screen is in. */
@@ -22,7 +22,7 @@ export type MessageArgs<Key extends MessageKey> = [Params<Key>] extends [never] 
 /** The keys of messages without `{name}` places, for code that picks one of several and shows it as is. */
 export type PlainMessageKey = { [Key in MessageKey]: [Params<Key>] extends [never] ? Key : never }[MessageKey];
 
-const dictionaries: Record<Language, Translation> = { ko, en };
+const dictionaries: Record<Language, Messages> = { ko, en };
 const storageKey = "plot-language";
 
 function isLanguage(value: unknown): value is Language {
@@ -63,15 +63,10 @@ export function setLanguage(language: Language) {
   for (const listener of listeners) listener();
 }
 
-function lookup(messages: Translation, key: string) {
-  let value: unknown = messages;
-  for (const part of key.split(".")) value = (value as Record<string, unknown> | undefined)?.[part];
-  return typeof value === "string" ? value : undefined;
-}
-
 function translate(language: Language, key: string, params?: Record<string, string | number>) {
-  // A key not translated yet shows the Korean, the source every key has.
-  const text = lookup(dictionaries[language], key) ?? lookup(ko, key) ?? key;
+  let value: unknown = dictionaries[language];
+  for (const part of key.split(".")) value = (value as Record<string, unknown> | undefined)?.[part];
+  const text = typeof value === "string" ? value : key;
   return params ? text.replace(/\{(\w+)\}/g, (place, name: string) => name in params ? String(params[name]) : place) : text;
 }
 
