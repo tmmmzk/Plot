@@ -118,12 +118,12 @@ for (const browser of browsers) {
 
       await card.click();
       await expect(page.getByRole("heading", { name: works.airing, level: 1 })).toBeVisible();
-      const nextRelease = page.getByRole("region", { name: "다음 방영" });
-      await expect(nextRelease).toContainText("에피소드 12");
+      const nextRelease = page.getByRole("region", { name: ko.detail.nextRelease.heading });
+      await expect(nextRelease).toContainText(ko.detail.structure.episode.replace("{number}", "12"));
       const when = nextRelease.getByText("3일 후");
       await expect(when).toBeVisible();
       // The page draws from the library row first and shifts once a work without a backdrop arrives.
-      await expect(page.getByRole("button", { name: "리스트에 추가" })).toBeEnabled();
+      await expect(page.getByRole("button", { name: ko.detail.catalog.addToList })).toBeEnabled();
       await when.hover();
       await expect(page.getByRole("tooltip")).toHaveText(day);
 
@@ -143,7 +143,7 @@ test("dropping a work from its record takes its episodes off the calendar alread
 
   await episode.click();
   await expect(page.getByRole("heading", { name: works.airing, level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
+  await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.watchRecords) }).click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
   await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: ko.media.statuses.dropped });
   const saved = page.waitForResponse((response) =>

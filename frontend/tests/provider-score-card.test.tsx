@@ -43,7 +43,7 @@ beforeEach(() => {
 
 /** Opens the card and waits until the popover has opened, a frame after it mounts. */
 async function openCard() {
-  const card = screen.getByRole("button", { name: new RegExp(`${ko.media.providers.anilist} 평점`) });
+  const card = screen.getByRole("button", { name: new RegExp(t("detail.rating.provider", { source: ko.media.providers.anilist })) });
   await userEvent.click(card);
   await findOpenPopover();
   return card;
@@ -59,7 +59,7 @@ function renderCard(item = anime, score: number | null = 8.4) {
 
 /** Opens a site's line in the open popover. */
 async function openSite(name: RegExp) {
-  const line = await within(screen.getByRole("list", { name: "평점 사이트" })).findByRole("button", { name });
+  const line = await within(screen.getByRole("list", { name: ko.detail.rating.sites })).findByRole("button", { name });
   await userEvent.click(line);
   expect(line).toHaveAttribute("aria-expanded", "true");
   return line;
@@ -68,18 +68,18 @@ async function openSite(name: RegExp) {
 describe("제공처 평점 카드", () => {
   test("카드만 보임 → 평점 상세 요청 안 함", () => {
     renderCard();
-    expect(screen.getByRole("button", { name: new RegExp(`${ko.media.providers.anilist} 평점`) })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: new RegExp(t("detail.rating.provider", { source: ko.media.providers.anilist })) })).toHaveAttribute("aria-expanded", "false");
     expect(getRating).not.toHaveBeenCalled();
   });
 
   test("누름 → 한 번 요청하고 사이트 줄에 점수/수만 접힌 채로 표시", async () => {
     renderCard();
     await openCard();
-    const sites = screen.getByRole("list", { name: "평점 사이트" });
+    const sites = screen.getByRole("list", { name: ko.detail.rating.sites });
     const line = await within(sites).findByRole("button", { name: /AniList/ });
-    expect(line).toHaveTextContent("AniList8.4/ 10100명");
+    expect(line).toHaveTextContent(`AniList8.4/ 10${t("detail.credits.count", { count: 100 })}`);
     expect(line).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("list", { name: "점수 분포" })).toBeNull();
+    expect(screen.queryByRole("list", { name: ko.detail.rating.distribution })).toBeNull();
     expect(getRating).toHaveBeenCalledOnce();
   });
 
@@ -87,27 +87,27 @@ describe("제공처 평점 카드", () => {
     renderCard();
     await openCard();
     await openSite(/AniList/);
-    const panel = screen.getByRole("dialog", { name: "AniList 평점 상세" });
-    expect(within(panel).getByText("100명이 점수를 매겼어요")).toBeInTheDocument();
-    expect(within(panel).getByText("단순 평균 8.2")).toBeInTheDocument();
-    expect(within(panel).getByRole("list", { name: "점수 분포" }).children).toHaveLength(3);
-    expect(within(panel).getByText("9점 50명")).toBeInTheDocument();
+    const panel = screen.getByRole("dialog", { name: t("detail.rating.providerDetails", { source: "AniList" }) });
+    expect(within(panel).getByText(t("detail.rating.scored", { count: "100" }))).toBeInTheDocument();
+    expect(within(panel).getByText(t("detail.rating.mean", { score: "8.2" }))).toBeInTheDocument();
+    expect(within(panel).getByRole("list", { name: ko.detail.rating.distribution }).children).toHaveLength(3);
+    expect(within(panel).getByText(t("detail.rating.scoreCount", { score: "9", count: "50" }))).toBeInTheDocument();
     // Rated rankings come before popular ones.
-    expect(within(within(panel).getByRole("list", { name: "순위" })).getAllByRole("listitem").map((item) => item.textContent))
-      .toEqual([`2024년 ${ko.media.seasons.spring} ${ko.media.formats.tv} 평점 3위`, `역대 ${ko.media.formats.tv} 인기 12위`]);
+    expect(within(within(panel).getByRole("list", { name: ko.detail.rating.ranks })).getAllByRole("listitem").map((item) => item.textContent))
+      .toEqual([`${t("detail.rating.yearSeason", { year: 2024, season: ko.media.seasons.spring })} ${ko.media.formats.tv} ${ko.detail.rating.rated} ${t("detail.rating.rank", { rank: 3 })}`, `${ko.detail.rating.allTime} ${ko.media.formats.tv} ${ko.detail.rating.popular} ${t("detail.rating.rank", { rank: 12 })}`]);
     // Only a top ten stands out.
-    expect(within(panel).getByText(`2024년 ${ko.media.seasons.spring} ${ko.media.formats.tv} 평점 3위`)).toHaveClass("ratingTop");
-    expect(within(panel).getByText(`역대 ${ko.media.formats.tv} 인기 12위`)).not.toHaveClass("ratingTop");
-    expect(within(panel).getByText("1.5만명")).toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: /AniList에서 보기/ })).toHaveAttribute("href", "https://anilist.co/anime/7");
+    expect(within(panel).getByText(`${t("detail.rating.yearSeason", { year: 2024, season: ko.media.seasons.spring })} ${ko.media.formats.tv} ${ko.detail.rating.rated} ${t("detail.rating.rank", { rank: 3 })}`)).toHaveClass("ratingTop");
+    expect(within(panel).getByText(`${ko.detail.rating.allTime} ${ko.media.formats.tv} ${ko.detail.rating.popular} ${t("detail.rating.rank", { rank: 12 })}`)).not.toHaveClass("ratingTop");
+    expect(within(panel).getByText(t("detail.credits.count", { count: "1.5만" }))).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: new RegExp(t("detail.rating.openSource", { name: "AniList" })) })).toHaveAttribute("href", "https://anilist.co/anime/7");
   });
 
   test("사이트 줄 펼침 → 기록 상태별 수와 비율 표시", async () => {
     renderCard();
     await openCard();
     await openSite(/AniList/);
-    expect(within(screen.getByRole("list", { name: "기록 상태" })).getAllByRole("listitem").map((item) => item.textContent))
-      .toEqual(["진행 중 120명 12%", "계획됨 300명 30%", "완료 480명 48%", "중단 50명 5%", "그만둠 50명 5%"]);
+    expect(within(screen.getByRole("list", { name: ko.detail.rating.statuses })).getAllByRole("listitem").map((item) => item.textContent))
+      .toEqual([`${ko.media.statuses.inProgress} ${t("detail.credits.count", { count: 120 })} 12%`, `${ko.media.statuses.planned} ${t("detail.credits.count", { count: 300 })} 30%`, `${ko.media.statuses.completed} ${t("detail.credits.count", { count: 480 })} 48%`, `${ko.media.statuses.paused} ${t("detail.credits.count", { count: 50 })} 5%`, `${ko.media.statuses.dropped} ${t("detail.credits.count", { count: 50 })} 5%`]);
   });
 
   test("기록 상태를 주지 않는 사이트 → 상태 목록 없음", async () => {
@@ -115,13 +115,13 @@ describe("제공처 평점 카드", () => {
     renderCard();
     await openCard();
     await openSite(/AniList/);
-    expect(screen.queryByRole("list", { name: "기록 상태" })).toBeNull();
+    expect(screen.queryByRole("list", { name: ko.detail.rating.statuses })).toBeNull();
   });
 
   test("Esc → 닫고 카드로 포커스", async () => {
     renderCard();
     const card = await openCard();
-    await screen.findByText("100명");
+    await screen.findByText(t("detail.credits.count", { count: "100" }));
     await userEvent.keyboard("{Escape}");
     expect(card).toHaveAttribute("aria-expanded", "false");
     expect(card).toHaveFocus();
@@ -131,7 +131,7 @@ describe("제공처 평점 카드", () => {
     vi.mocked(getRating).mockRejectedValue(new Error("평점을 불러오지 못했습니다"));
     renderCard();
     await openCard();
-    expect(await within(screen.getByRole("list", { name: "평점 사이트" })).findByText("불러오지 못했어요")).toBeInTheDocument();
+    expect(await within(screen.getByRole("list", { name: ko.detail.rating.sites })).findByText(ko.detail.rating.loadFailed)).toBeInTheDocument();
   });
 
   test("점수 매긴 사람 없음 → 펼치면 분포 없이 안내", async () => {
@@ -139,22 +139,22 @@ describe("제공처 평점 카드", () => {
     renderCard();
     await openCard();
     await openSite(/AniList/);
-    expect(screen.getByText("아직 점수를 매긴 사람이 없어요")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "점수 분포" })).toBeNull();
+    expect(screen.getByText(ko.detail.rating.noRatings)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: ko.detail.rating.distribution })).toBeNull();
   });
 
   test("평균 없음 → 카드와 줄은 \"-\"로, 펼쳐서 분포와 순위 보기", async () => {
     vi.mocked(getRating).mockResolvedValue(rated({ score: null, mean: null }));
     renderCard(anime, null);
-    expect(screen.getByRole("button", { name: new RegExp(`${ko.media.providers.anilist} 평점`) })).toHaveTextContent("AniList 평점- / 10");
+    expect(screen.getByRole("button", { name: new RegExp(t("detail.rating.provider", { source: ko.media.providers.anilist })) })).toHaveTextContent(`${t("detail.rating.provider", { source: "AniList" })}- / 10`);
     await openCard();
-    expect(await openSite(/AniList/)).toHaveTextContent("AniList-/ 10100명");
-    expect(screen.getByText(`역대 ${ko.media.formats.tv} 인기 12위`)).toBeInTheDocument();
+    expect(await openSite(/AniList/)).toHaveTextContent(`AniList-/ 10${t("detail.credits.count", { count: 100 })}`);
+    expect(screen.getByText(`${ko.detail.rating.allTime} ${ko.media.formats.tv} ${ko.detail.rating.popular} ${t("detail.rating.rank", { rank: 12 })}`)).toBeInTheDocument();
   });
 
   test("상세를 주지 않는 제공처 → 누를 수 없는 카드", () => {
     renderCard(mediaItem({ media_type: "movie" }));
-    expect(screen.getByText("TMDB 평점")).toBeInTheDocument();
+    expect(screen.getByText(t("detail.rating.provider", { source: "TMDB" }))).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
@@ -172,10 +172,10 @@ describe("여러 평점 출처", () => {
     renderCard(both);
     await openCard();
     const line = await openSite(/MyAnimeList/);
-    expect(line).toHaveTextContent("MyAnimeList8.1/ 102.4천명");
-    expect(screen.getByRole("link", { name: /MyAnimeList에서 보기/ })).toHaveAttribute("href", "https://myanimelist.net/anime/9");
-    expect(screen.getByText("2,400명이 점수를 매겼어요")).toBeInTheDocument();
-    expect(screen.getByText("역대 평점 41위")).toBeInTheDocument();
+    expect(line).toHaveTextContent(`MyAnimeList8.1/ 10${t("detail.credits.count", { count: "2.4천" })}`);
+    expect(screen.getByRole("link", { name: new RegExp(t("detail.rating.openSource", { name: "MyAnimeList" })) })).toHaveAttribute("href", "https://myanimelist.net/anime/9");
+    expect(screen.getByText(t("detail.rating.scored", { count: "2,400" }))).toBeInTheDocument();
+    expect(screen.getByText(`${ko.detail.rating.allTime} ${ko.detail.rating.rated} ${t("detail.rating.rank", { rank: 41 })}`)).toBeInTheDocument();
     expect(vi.mocked(getRating).mock.calls.map(([source]) => source)).toEqual(["anilist", "myanimelist"]);
   });
 
@@ -192,18 +192,18 @@ describe("여러 평점 출처", () => {
     vi.mocked(getRating).mockImplementation(async (source) => { if (source === "myanimelist") throw notFound; return rated(); });
     renderCard(both);
     await openCard();
-    const sites = screen.getByRole("list", { name: "평점 사이트" });
+    const sites = screen.getByRole("list", { name: ko.detail.rating.sites });
     await within(sites).findByRole("button", { name: /AniList/ });
     await waitFor(() => expect(within(sites).getAllByRole("listitem")).toHaveLength(1));
-    expect(screen.queryByText("불러오지 못했어요")).toBeNull();
+    expect(screen.queryByText(ko.detail.rating.loadFailed)).toBeNull();
   });
 
   test("모든 출처에 작품 없음 → 평점이 없다는 안내", async () => {
     vi.mocked(getRating).mockRejectedValue(notFound);
     renderCard(both);
     await openCard();
-    expect(await screen.findByText("평점 사이트에 이 작품의 평점이 없어요")).toBeInTheDocument();
-    expect(screen.queryByText("불러오지 못했어요")).toBeNull();
+    expect(await screen.findByText(ko.detail.rating.notFound)).toBeInTheDocument();
+    expect(screen.queryByText(ko.detail.rating.loadFailed)).toBeNull();
   });
 });
 
@@ -218,15 +218,15 @@ describe("점수 줄", () => {
         <HeroScoreSummary item={mediaItem({ media_type: "anime", source: { ...anime.source, rating_sources: [...sources] } })} />
       </QueryClientProvider>
     );
-    expect(screen.queryAllByText(`${ko.media.providers.anilist} 평점`)).toHaveLength(cards);
+    expect(screen.queryAllByText(t("detail.rating.provider", { source: ko.media.providers.anilist }))).toHaveLength(cards);
   });
 });
 
 describe("순위 문구", () => {
   test.each([
-    [{ rank: 1, kind: "rated", format: "MANGA", year: null, season: null }, `역대 ${ko.media.formats.manga} 평점 1위`],
-    [{ rank: 2, kind: "popular", format: "TV", year: 2023, season: null }, `2023년 ${ko.media.formats.tv} 인기 2위`],
-    [{ rank: 5, kind: "rated", format: null, year: 2023, season: "FALL" }, `2023년 ${ko.media.seasons.fall} 평점 5위`]
+    [{ rank: 1, kind: "rated", format: "MANGA", year: null, season: null }, `${ko.detail.rating.allTime} ${ko.media.formats.manga} ${ko.detail.rating.rated} ${t("detail.rating.rank", { rank: 1 })}`],
+    [{ rank: 2, kind: "popular", format: "TV", year: 2023, season: null }, `${t("detail.rating.year", { year: 2023 })} ${ko.media.formats.tv} ${ko.detail.rating.popular} ${t("detail.rating.rank", { rank: 2 })}`],
+    [{ rank: 5, kind: "rated", format: null, year: 2023, season: "FALL" }, `${t("detail.rating.yearSeason", { year: 2023, season: ko.media.seasons.fall })} ${ko.detail.rating.rated} ${t("detail.rating.rank", { rank: 5 })}`]
   ] as const)("%o → %s", (ranking, label) => {
     expect(rankingLabel(t, ranking)).toBe(label);
   });
@@ -235,7 +235,7 @@ describe("순위 문구", () => {
 test("열린 뒤 다시 누름 → 닫힘, 다시 열어도 요청은 한 번", async () => {
   renderCard();
   const card = await openCard();
-  await screen.findByText("100명");
+  await screen.findByText(t("detail.credits.count", { count: "100" }));
   await userEvent.click(card);
   await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "false"));
   await userEvent.click(card);

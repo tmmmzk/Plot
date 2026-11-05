@@ -24,7 +24,7 @@ export function DetailScreen({ onOpenCatalog, onRemoved, onOpenSeason, preferenc
   const { baseQuery, eventsQuery, groupQuery, itemQuery, structure, trackingsQuery } = data;
   const item = itemQuery.data;
   if (itemQuery.error || !item) {
-    return <PageScreen><Notice state="error">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice></PageScreen>;
+    return <PageScreen><Notice state="error">{itemQuery.error?.message ?? t("detail.loading.failed")}</Notice></PageScreen>;
   }
   const model = createLibraryDetailModel(t, { item, records: trackingsQuery.data ?? [], events: eventsQuery.data ?? [], structure });
   return (

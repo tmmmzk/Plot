@@ -47,15 +47,15 @@ export function SeasonNavigation({ groups, onChange, season, workTitles }: {
   };
 
   return (
-    <nav aria-label="시즌 이동" className={styles.navigation} data-season-navigation-open={popover.mounted || undefined}>
+    <nav aria-label={t("detail.season.navigation")} className={styles.navigation} data-season-navigation-open={popover.mounted || undefined}>
       <div className={styles.anchor} {...popover.root}>
-        <ActionButton {...popover.button} aria-label={`시즌 선택: ${label}`} className={styles.trigger} disabled={!canSwitch} variant="text">
+        <ActionButton {...popover.button} aria-label={t("detail.season.selection", { label })} className={styles.trigger} disabled={!canSwitch} variant="text">
           <span>{label}</span>
           {/* Always there, so the picker keeps its width when the seasons arrive and the heading stays put. */}
           <FontAwesomeIcon className={cx(styles.chevron, !canSwitch && styles.chevronHidden)} icon={faChevronDown} />
         </ActionButton>
         {popover.mounted && (
-          <Popover className={styles.menu} label="시즌 선택" panel={popover.panel} panelRef={panelRef}>
+          <Popover className={styles.menu} label={t("detail.season.select")} panel={popover.panel} panelRef={panelRef}>
             <ul className={styles.options} onKeyDown={moveFocus}>
               {options.map((group) => (
                 <li key={group.id}>

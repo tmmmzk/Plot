@@ -7,7 +7,7 @@ test("closing a changed record asks first, keeps the edit on cancel, and returns
   const entry = await api.resetEntry(await api.entry(works.editable), { status: "planned", score: null });
   await page.goto(detailPath(entry));
 
-  const opener = page.getByRole("button", { name: "최근 시청 기록 수정" });
+  const opener = page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.watchRecords) });
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
   const score = dialog.getByRole("spinbutton", { name: "점수" });
@@ -31,7 +31,7 @@ test("closing an unchanged record does not ask", async ({ page, api }) => {
   const entry = await api.resetEntry(await api.entry(works.editable), { status: "planned", score: null });
   await page.goto(detailPath(entry));
 
-  const opener = page.getByRole("button", { name: "최근 시청 기록 수정" });
+  const opener = page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.watchRecords) });
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
   await dialog.getByRole("button", { name: ko.common.dialogFrame.close }).click();

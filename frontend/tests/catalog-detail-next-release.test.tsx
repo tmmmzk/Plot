@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -36,14 +38,14 @@ function renderDetail(detail: CatalogDetail, result: SearchResult = anime, initi
 
 test("미추가 방영 중 작품 → 다음 방영 회차 표시", async () => {
   renderDetail(airing);
-  const section = await screen.findByLabelText("다음 방영");
-  expect(within(section).getByText("에피소드 4")).toBeInTheDocument();
+  const section = await screen.findByLabelText(ko.detail.nextRelease.heading);
+  expect(within(section).getByText(t("detail.structure.episode", { number: "4" }))).toBeInTheDocument();
 });
 
 test("다음 회차 없음 → 다음 방영 칸 없음", async () => {
   renderDetail(catalogDetail());
   await screen.findByRole("heading", { level: 1 });
-  expect(screen.queryByLabelText("다음 방영")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(ko.detail.nextRelease.heading)).not.toBeInTheDocument();
 });
 
 test("TV 시즌 상세 → 시리즈의 다음 방영은 표시 안 함", async () => {
@@ -53,5 +55,5 @@ test("TV 시즌 상세 → 시리즈의 다음 방영은 표시 안 함", async 
   });
   renderDetail(airing, searchResult({ media_type: "tv" }), "1");
   await screen.findByRole("heading", { level: 1 });
-  expect(screen.queryByLabelText("다음 방영")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(ko.detail.nextRelease.heading)).not.toBeInTheDocument();
 });

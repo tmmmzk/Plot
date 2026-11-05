@@ -21,15 +21,15 @@ const screen = (fields: Partial<NonNullable<Catalog["screen"]>>) => ({
 
 describe("카테고리 행", () => {
   test("분류 없음 → 작품 종류", () => {
-    expect(rows(t, { media_type: "book" })["카테고리"]).toBe(ko.media.categories.book);
+    expect(rows(t, { media_type: "book" })[ko.detail.metadata.category]).toBe(ko.media.categories.book);
   });
 
   test("사용자 지정 분류 → 지정한 카테고리", () => {
-    expect(rows(t, { media_type: "book", classification: { effective: "manga" } })["카테고리"]).toBe(ko.media.categories.manga);
+    expect(rows(t, { media_type: "book", classification: { effective: "manga" } })[ko.detail.metadata.category]).toBe(ko.media.categories.manga);
   });
 
   test("기록 카테고리만 있음 → 그 카테고리", () => {
-    expect(rows(t, { media_type: "book", classification: { effective: "manga" } })["카테고리"]).toBe(ko.media.categories.manga);
+    expect(rows(t, { media_type: "book", classification: { effective: "manga" } })[ko.detail.metadata.category]).toBe(ko.media.categories.manga);
   });
 });
 
@@ -39,7 +39,7 @@ describe("제작진/회사 행", () => {
       [person("가상 감독", ["director", "screenplay"], { source: "credits.crew" }), person("가상 소설가", ["original_creator"], { source: "credits.crew" })],
       [company("가상 영화사", ["production"])]
     ) } });
-    expect(shown).toMatchObject({ 감독: "가상 감독", 각본: "가상 감독", 원작: "가상 소설가", 제작사: "가상 영화사" });
+    expect(shown).toMatchObject({ [ko.detail.metadata.director]: "가상 감독", [ko.detail.metadata.screenplay]: "가상 감독", [ko.detail.metadata.original]: "가상 소설가", [ko.detail.metadata.productionCompanies]: "가상 영화사" });
   });
 
   test("TV → 기획/제작사/방송사", () => {
@@ -47,11 +47,11 @@ describe("제작진/회사 행", () => {
       [person("가상 기획자", ["creator"], { source: "created_by" })],
       [company("가상 제작사", ["production"]), company("가상 방송사", ["network"], "networks")]
     ) } });
-    expect(shown).toMatchObject({ 기획: "가상 기획자", 제작사: "가상 제작사", 방송사: "가상 방송사" });
+    expect(shown).toMatchObject({ [ko.detail.metadata.creator]: "가상 기획자", [ko.detail.metadata.productionCompanies]: "가상 제작사", [ko.detail.metadata.networks]: "가상 방송사" });
   });
 
   test("애니 → 스튜디오", () => {
-    expect(rows(t, { media_type: "anime", provider: "anilist", catalog: { contributors: contributors([], [company("가상 스튜디오", ["animation_studio"], "studios")]) } })["스튜디오"]).toBe("가상 스튜디오");
+    expect(rows(t, { media_type: "anime", provider: "anilist", catalog: { contributors: contributors([], [company("가상 스튜디오", ["animation_studio"], "studios")]) } })[ko.detail.metadata.studios]).toBe("가상 스튜디오");
   });
 
   test("게임 → 개발사/배급사/기타 참여사", () => {
@@ -60,7 +60,7 @@ describe("제작진/회사 행", () => {
       company("가상 배급사", ["publisher"], "involved_companies"),
       company("가상 이식사", ["other"], "involved_companies")
     ]) } });
-    expect(shown).toMatchObject({ 개발사: "직접 배급하는 개발사", 배급사: "직접 배급하는 개발사, 가상 배급사", "기타 참여사": "가상 이식사" });
+    expect(shown).toMatchObject({ [ko.detail.metadata.developer]: "직접 배급하는 개발사", [ko.detail.metadata.distributor]: "직접 배급하는 개발사, 가상 배급사", [ko.detail.metadata.otherCompanies]: "가상 이식사" });
   });
 
   test("책 → 저자는 역할을 괄호로, 감수/번역은 따로", () => {
@@ -68,35 +68,35 @@ describe("제작진/회사 행", () => {
       person("원작자 A", ["original_creator"]), person("그림 작가 B", ["artist"]), person("감수자 C", ["supervisor"]),
       person("번역가 D", ["translator"]), person("번역가 E", ["translator"])
     ]) } });
-    expect(shown).toMatchObject({ 저자: "원작자 A (원작), 그림 작가 B (그림)", 감수: "감수자 C", 번역: "번역가 D, 번역가 E" });
+    expect(shown).toMatchObject({ [ko.detail.metadata.author]: `원작자 A (${ko.detail.metadata.original}), 그림 작가 B (${ko.detail.metadata.artist})`, [ko.detail.metadata.supervisor]: "감수자 C", [ko.detail.metadata.translator]: "번역가 D, 번역가 E" });
   });
 
   test("역할이 여럿인 저자 → 한 번만, 역할은 함께", () => {
     const shown = rows(t, { media_type: "book", provider: "yes24", catalog: { contributors: contributors([
-      person("만화가 A", ["writer", "artist", "other"], { source_roles: ["글", "그림", "채색"] }),
+      person("만화가 A", ["writer", "artist", "other"], { source_roles: [ko.detail.metadata.writer, "그림", "채색"] }),
       person("기획자 B", ["other"], { source_roles: ["기획"] })
     ]) } });
-    expect(shown).toMatchObject({ 저자: "만화가 A (글·그림)", "기타 참여": "기획자 B (기획)" });
+    expect(shown).toMatchObject({ [ko.detail.metadata.author]: `만화가 A (${ko.detail.metadata.writer}·${ko.detail.metadata.artist})`, [ko.detail.metadata.otherContributors]: "기획자 B (기획)" });
   });
 });
 
 describe("영상 행", () => {
   test("영화 러닝타임 → N분", () => {
-    expect(rows(t, { catalog: { screen: screen({ runtime: { minutes: 141, scope: "work", basis: "reported" } }) } })["러닝타임"]).toBe("141분");
+    expect(rows(t, { catalog: { screen: screen({ runtime: { minutes: 141, scope: "work", basis: "reported" } }) } })[ko.detail.metadata.runtime]).toBe(t("detail.metadata.runtimeValue", { minutes: 141 }));
   });
 
   test("회당 러닝타임 → 회당 N분", () => {
-    expect(rows(t, { media_type: "tv", catalog: { screen: screen({ runtime: { minutes: 24, scope: "episode", basis: "reported" } }) } })["러닝타임"]).toBe("회당 24분");
+    expect(rows(t, { media_type: "tv", catalog: { screen: screen({ runtime: { minutes: 24, scope: "episode", basis: "reported" } }) } })[ko.detail.metadata.runtime]).toBe(t("detail.metadata.episodeRuntime", { minutes: 24 }));
   });
 
   test("에피소드 하나에서 본 러닝타임 → 행 없음", () => {
     // One episode's runtime may not be the others', so the series shows none.
-    expect(rows(t, { media_type: "tv", catalog: { screen: screen({ runtime: { minutes: 56, scope: "episode", basis: "sample" } }) } })).not.toHaveProperty("러닝타임");
+    expect(rows(t, { media_type: "tv", catalog: { screen: screen({ runtime: { minutes: 56, scope: "episode", basis: "sample" } }) } })).not.toHaveProperty(ko.detail.metadata.runtime);
   });
 
   test("원어 → 언어 행, 없으면 행 없음", () => {
-    expect(rows(t, { catalog: { screen: screen({ original_language: "ko" }) } })["언어"]).toBe("한국어");
-    expect(rows(t, { catalog: { screen: screen({}) } })).not.toHaveProperty("언어");
+    expect(rows(t, { catalog: { screen: screen({ original_language: "ko" }) } })[ko.detail.metadata.language]).toBe("한국어");
+    expect(rows(t, { catalog: { screen: screen({}) } })).not.toHaveProperty(ko.detail.metadata.language);
   });
 
   test.each([
@@ -109,7 +109,7 @@ describe("영상 행", () => {
   });
 
   test("상태 없음 → 행 없음", () => {
-    expect(rows(t, { media_type: "tv", catalog: { screen: screen({}) } })).not.toHaveProperty("방영 상태");
+    expect(rows(t, { media_type: "tv", catalog: { screen: screen({}) } })).not.toHaveProperty(ko.detail.metadata.broadcastStatus);
   });
 
   describe("AniList 방영 정보", () => {
@@ -122,8 +122,8 @@ describe("영상 행", () => {
     } });
 
     test.each([
-      ["방영 시작일", "2024-04"], ["방영 종료일", "2024-06-28"], ["시즌", `2024 ${ko.media.seasons.spring}`], ["형식", ko.media.formats.tv],
-      ["원작", ko.media.sources.lightNovel], ["에피소드", "12"], ["평균 점수", "8.2 / 10"]
+      [ko.detail.metadata.broadcastStart, "2024-04"], [ko.detail.metadata.broadcastEnd, "2024-06-28"], [ko.media.formats.season, `2024 ${ko.media.seasons.spring}`], [ko.detail.metadata.format, ko.media.formats.tv],
+      [ko.detail.metadata.original, ko.media.sources.lightNovel], [ko.media.formats.episode, "12"], [ko.detail.metadata.averageScore, "8.2 / 10"]
     ])("%s → %s", (label, value) => {
       expect(shown()[label]).toBe(value);
     });
@@ -131,22 +131,22 @@ describe("영상 행", () => {
 
   test("TMDB → 형식 행 없음, 방영 시작은 연도", () => {
     const shown = rows(t, { media_type: "tv", release_year: 2020, catalog: { screen: screen({}) } });
-    expect(shown).not.toHaveProperty("형식");
-    expect(shown["방영 시작일"]).toBe("2020");
+    expect(shown).not.toHaveProperty(ko.detail.metadata.format);
+    expect(shown[ko.detail.metadata.broadcastStart]).toBe("2020");
   });
 });
 
 describe("게임 행", () => {
   test("플랫폼/에디션", () => {
     expect(rows(t, { media_type: "game", provider: "igdb", catalog: { game: game({ platforms: ["PC", "Switch"], version_title: "디럭스 에디션" }) } }))
-      .toMatchObject({ 플랫폼: "PC, Switch", 에디션: "디럭스 에디션" });
+      .toMatchObject({ [ko.detail.metadata.platforms]: "PC, Switch", [ko.detail.metadata.edition]: "디럭스 에디션" });
   });
 
   test.each([
     [{ code: "ongoing", source_text: "Early Access" }, "앞서 해보기"],
     [{ code: null, source_text: "Delisted" }, "Delisted"]
   ] as const)("출시 상태 %o → %s", (status, value) => {
-    expect(rows(t, { media_type: "game", provider: "igdb", catalog: { game: game({ status }) } })["출시 상태"]).toBe(value);
+    expect(rows(t, { media_type: "game", provider: "igdb", catalog: { game: game({ status }) } })[ko.detail.metadata.releaseStatus]).toBe(value);
   });
 
   const times = (fields: Partial<NonNullable<ReturnType<typeof game>["time_to_beat"]>>) =>
@@ -168,15 +168,15 @@ describe("만화/책 행", () => {
       first_published_at: { value: "2026-01-01", precision: "day", basis: "reported" },
       status: { code: "ongoing", source_text: "RELEASING" }, work_format: "NOVEL"
     } } });
-    expect(shown).toMatchObject({ "연재 상태": ko.media.releaseStatuses.serial.ongoing, 형식: ko.media.formats.novel });
-    expect(shown).toHaveProperty("출간 시작");
+    expect(shown).toMatchObject({ [ko.detail.metadata.serialStatus]: ko.media.releaseStatuses.serial.ongoing, [ko.detail.metadata.format]: ko.media.formats.novel });
+    expect(shown).toHaveProperty(ko.detail.metadata.publicationStart);
     expect(Object.keys(shown).some((label) => label.includes("방영"))).toBe(false);
   });
 
   test("책 판본 → 제본/판매 상태, 형식 행 없음", () => {
     const shown = rows(t, { media_type: "book", provider: "yes24", catalog: { publication: { edition: { format: "종이책", binding: "양장본", availability: "품절" } } } });
-    expect(shown).toMatchObject({ 제본: "양장본", "판매 상태": "품절" });
-    expect(shown).not.toHaveProperty("형식");
+    expect(shown).toMatchObject({ [ko.detail.metadata.binding]: "양장본", [ko.detail.metadata.availability]: "품절" });
+    expect(shown).not.toHaveProperty(ko.detail.metadata.format);
   });
 });
 

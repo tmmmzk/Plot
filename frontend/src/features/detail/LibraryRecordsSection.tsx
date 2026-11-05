@@ -20,7 +20,7 @@ function RecordCardHeading({ record }: { record: TrackingRecord }) {
     <header>
       <strong>
         {getStatusLabel(t, record.status)}
-        {record.scope.playthrough > 1 ? ` · ${record.scope.playthrough}회차` : ""}
+        {record.scope.playthrough > 1 ? t("detail.records.playthrough", { playthrough: record.scope.playthrough }) : ""}
       </strong>
     </header>
   );
@@ -58,10 +58,9 @@ export function LibraryRecordsSection({
         actions={
           <div className={detailStyles.headingActions}>
             <ActionButton className={cx(detailStyles.headingButton, detailStyles.activityHistoryButton)} onClick={onOpenActivity}>
-              활동 히스토리
-            </ActionButton>
+              {t("detail.records.activity")}</ActionButton>
             {!isGame && (
-              <IconButton className={detailStyles.headingButton} disabled={createDisabled || loading} label="기록 추가" onClick={onCreate}>
+              <IconButton className={detailStyles.headingButton} disabled={createDisabled || loading} label={t("detail.records.add")} onClick={onCreate}>
                 <FontAwesomeIcon icon={faPlus} />
               </IconButton>
             )}
@@ -79,7 +78,7 @@ export function LibraryRecordsSection({
           isGame ? (
             <article className={cx(detailStyles.recordCard, detailStyles.gameRecordCard)} key={entry.id}>
               <button
-                aria-label={`${label} 수정`}
+                aria-label={t("detail.records.edit", { label })}
                 className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"
@@ -90,7 +89,7 @@ export function LibraryRecordsSection({
               <div className={detailStyles.gameRecordMetric}>
                 <p className={detailStyles.gamePlaytimeValue}>
                   <strong>{formatHourValue(entry.progress.value)}</strong>
-                  <small>시간</small>
+                  <small>{t("media.progressUnits.hour")}</small>
                 </p>
               </div>
               <div className={detailStyles.gameRecordFoot}>
@@ -103,7 +102,7 @@ export function LibraryRecordsSection({
           ) : (
             <article className={detailStyles.recordCard} key={entry.id}>
               <button
-                aria-label={`${label} 수정`}
+                aria-label={t("detail.records.edit", { label })}
                 className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"
@@ -116,7 +115,7 @@ export function LibraryRecordsSection({
               {entry.status === "completed" ? (
                 <span>
                   <FontAwesomeIcon icon={faStar} />
-                  {entry.score !== null ? entry.score : "점수 없음"}
+                  {entry.score !== null ? entry.score : t("detail.rating.noScore")}
                 </span>
               ) : (
                 <span>
@@ -131,7 +130,7 @@ export function LibraryRecordsSection({
       {error && <Notice state="error">{error}</Notice>}
       {!loading && !records.length && (
         <div className={detailStyles.emptyRecordsNotice}>
-          <Notice>아직 기록이 없습니다</Notice>
+          <Notice>{t("detail.records.empty")}</Notice>
         </div>
       )}
     </DetailSection>

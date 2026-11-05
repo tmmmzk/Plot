@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { PosterCardSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SkeletonBlock, SkeletonLine, SkeletonRegion } from "../../components/ui/Skeleton";
@@ -146,15 +147,16 @@ export function GroupEpisodesSkeleton({ group, groups }: { group?: string; group
 }
 
 function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; rows: number }) {
+  const t = useT();
   if (kind === "episodes") return (
     <div className={structureStyles.block}>
-      <div className={structureStyles.heading}><h2>에피소드</h2></div>
+      <div className={structureStyles.heading}><h2>{t("media.formats.episode")}</h2></div>
       <EpisodeRowsSkeleton rows={rows} />
     </div>
   );
   return (
     <div className={structureStyles.block}>
-      <div className={structureStyles.heading}><h2>판본</h2></div>
+      <div className={structureStyles.heading}><h2>{t("detail.structure.editions")}</h2></div>
       <SkeletonRegion className={structureStyles.itemList}>
         {Array.from({ length: rows }, (_, index) => (
           <article className={structureStyles.item} key={index}>
@@ -182,24 +184,25 @@ export function StructureSkeleton({
   mediaType: StoredMediaType;
   seasonDetail?: boolean;
 }) {
+  const t = useT();
   return (
-    <SkeletonRegion announce="작품 구성을 불러오는 중입니다" as="section" className={cx(structureStyles.section, mediaType === "book" && structureStyles.editions)} sweep={false}>
+    <SkeletonRegion announce={t("detail.loading.structure")} as="section" className={cx(structureStyles.section, mediaType === "book" && structureStyles.editions)} sweep={false}>
       {mediaType === "tv" ? (
         seasonDetail ? (
           <>
             <StructureListSkeleton kind="episodes" rows={episodeRowsFor()} />
-            <CompactPosterRailSkeleton title="추천 및 연관 작품" />
+            <CompactPosterRailSkeleton title={t("detail.structure.related")} />
           </>
         ) : (
           <>
-            <CompactPosterRailSkeleton controls="responsive" count={5} title="시즌" />
-            <CompactPosterRailSkeleton title="추천 및 연관 작품" />
+            <CompactPosterRailSkeleton controls="responsive" count={5} title={t("media.formats.season")} />
+            <CompactPosterRailSkeleton title={t("detail.structure.related")} />
           </>
         )
       ) : mediaType === "book" ? (
         <StructureListSkeleton kind="editions" rows={4} />
       ) : (
-        <CompactPosterRailSkeleton title="추천 및 연관 작품" />
+        <CompactPosterRailSkeleton title={t("detail.structure.related")} />
       )}
     </SkeletonRegion>
   );

@@ -70,6 +70,7 @@ export function LibraryDetailContent({
   preferences: UserPreferences;
   recordCreation: Pick<ComponentProps<typeof TrackingEditDialog>, "parentEntryId" | "initialTotal" | "seasonNumber" | "seasonOptions">;
 }) {
+  const t = useT();
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<TrackingRecord | null>(null);
@@ -95,7 +96,7 @@ export function LibraryDetailContent({
   return (
     <section className={detailStyles.screen}>
       {/* One word for the page: its parts wait as busy regions of their own, without each speaking up. */}
-      {isDetailLoading(loading) && <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>}
+      {isDetailLoading(loading) && <LoadingAnnouncement>{t("detail.loading.detail")}</LoadingAnnouncement>}
       <MediaHero
         actions={
           <>
@@ -105,16 +106,15 @@ export function LibraryDetailContent({
               createWhenEmpty && (
                 <ActionButton onClick={() => setCreatingRecord(true)} type="button">
                   <FontAwesomeIcon icon={faPlus} />
-                  기록 추가
-                </ActionButton>
+                  {t("detail.records.add")}</ActionButton>
               )
             )}
             <IconButton
               className={heroStyles.libraryAddToListButton}
               disabled={loading?.actions}
-              label="리스트에 추가"
+              label={t("detail.catalog.addToList")}
               onClick={() => setAddingToList(true)}
-              title="리스트에 추가"
+              title={t("detail.catalog.addToList")}
             >
               <FontAwesomeIcon icon={faListUl} />
             </IconButton>
@@ -122,9 +122,9 @@ export function LibraryDetailContent({
               <IconButton
                 className={heroStyles.artworkEditButton}
                 disabled={loading?.actions}
-                label="포스터와 배경 이미지 변경"
+                label={t("detail.artwork.changeLabel")}
                 onClick={() => setArtworkOpen(true)}
-                title="이미지 변경"
+                title={t("detail.artwork.change")}
               >
                 <FontAwesomeIcon icon={faImages} />
               </IconButton>
@@ -133,11 +133,11 @@ export function LibraryDetailContent({
               <IconButton
                 className={heroStyles.metadataRefreshButton}
                 disabled={loading?.actions}
-                label="작품 정보 새로 고침"
+                label={t("detail.records.refresh")}
                 loading={refreshMutation.isPending}
-                loadingLabel="작품 정보 새로 고침 중"
+                loadingLabel={t("detail.records.refreshing")}
                 onClick={() => refreshMutation.mutate()}
-                title="작품 정보 새로 고침"
+                title={t("detail.records.refresh")}
               >
                 <FontAwesomeIcon icon={faRotate} />
               </IconButton>
@@ -248,7 +248,7 @@ export function LibraryDetailContent({
 
 function StatusControls({ mediaType, onEdit, record }: { mediaType: StoredMediaType; onEdit: () => void; record: TrackingRecord }) {
   const t = useT();
-  const label = `최근 ${getRecordSectionLabel(mediaType)} 수정`;
+  const label = t("detail.records.editRecent", { label: getRecordSectionLabel(mediaType) });
   return (
     <ActionButton aria-label={label} className={cx(heroStyles.status, statusStyles[record.status])} onClick={onEdit}>
       {getStatusLabel(t, record.status)}

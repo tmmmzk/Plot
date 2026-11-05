@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faCheck, faStar, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -41,9 +42,10 @@ export function PersonalScoreCard({ record }: { record: TrackingRecord | null })
 }
 
 function ScoreValue({ score }: { score: number | null }) {
+  const t = useT();
   return (
     <>
-      <em>내 평점</em>
+      <em>{t("detail.rating.personal")}</em>
       <span className={heroStyles.scoreValue}>
         <FontAwesomeIcon icon={faStar} />
         <strong>
@@ -62,7 +64,7 @@ function ScoreValue({ score }: { score: number | null }) {
             transformTiming={numberFlowTransformTiming}
             value={score ?? Number.NaN}
           />
-          <span className="srOnly">{score === null ? "점수 없음" : `${score.toFixed(1)} / 10`}</span>
+          <span className="srOnly">{score === null ? t("detail.rating.noScore") : `${score.toFixed(1)} / 10`}</span>
         </strong>
       </span>
     </>
@@ -79,6 +81,7 @@ function ScorePopover({ onPreview, panel, record }: {
   panel: PopoverPanel;
   record: TrackingRecord;
 }) {
+  const t = useT();
   const { onClose, open } = panel;
   const queryClient = useQueryClient();
   const starsRef = useRef<HTMLDivElement>(null);
@@ -141,16 +144,16 @@ function ScorePopover({ onPreview, panel, record }: {
   };
 
   return (
-    <Popover busy={mutation.isPending} className={heroStyles.scorePopover} closeDisabled={mutation.isPending} label="내 평점 매기기" panel={panel}>
+    <Popover busy={mutation.isPending} className={heroStyles.scorePopover} closeDisabled={mutation.isPending} label={t("detail.rating.choose")} panel={panel}>
       <div className={heroStyles.scorePopoverRow}>
         <div
           aria-disabled={mutation.isPending || undefined}
-          aria-label="내 평점"
+          aria-label={t("detail.rating.personal")}
           aria-valuemax={STAR_COUNT}
           // The stars choose from half a point, but a score of 0 saved elsewhere still reads within range.
           aria-valuemin={0}
           aria-valuenow={shown ?? undefined}
-          aria-valuetext={shown === null ? "점수 없음" : `10점 중 ${shown.toFixed(1)}점`}
+          aria-valuetext={shown === null ? t("detail.rating.noScore") : t("detail.rating.value", { score: shown.toFixed(1) })}
           className={heroStyles.scoreStars}
           ref={starsRef}
           role="slider"
@@ -186,8 +189,8 @@ function ScorePopover({ onPreview, panel, record }: {
             <IconButton
               className={heroStyles.scoreConfirm}
               disabled={choice === null || mutation.isPending}
-              label="점수 저장"
-              title="점수 저장"
+              label={t("detail.rating.save")}
+              title={t("detail.rating.save")}
               onClick={() => choice !== null && save(choice)}
             >
               <FontAwesomeIcon icon={faCheck} />
@@ -196,8 +199,8 @@ function ScorePopover({ onPreview, panel, record }: {
             <IconButton
               className={heroStyles.scoreClear}
               disabled={mutation.isPending}
-              label="점수 지우기"
-              title="점수 지우기"
+              label={t("detail.rating.clear")}
+              title={t("detail.rating.clear")}
               onClick={() => save(null)}
             >
               <FontAwesomeIcon icon={faTrashCan} />

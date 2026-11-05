@@ -75,7 +75,7 @@ export function LibraryStructureSection({
     );
   }
 
-  const itemLabel = structure.kind === "episodes" ? "에피소드" : structure.kind === "editions" ? "판본" : "작품 구성";
+  const itemLabel = structure.kind === "episodes" ? t("media.formats.episode") : structure.kind === "editions" ? t("detail.structure.editions") : t("detail.structure.heading");
   const visibleItems = structure.items.slice(0, visibleCount);
   return (
     <>
@@ -85,7 +85,7 @@ export function LibraryStructureSection({
             <div className={structureStyles.heading}>
               <h2>
                 {itemLabel}
-                {fetching && <LoadingSpinner className={structureStyles.loadingIcon} label="작품 구성 갱신 중" />}
+                {fetching && <LoadingSpinner className={structureStyles.loadingIcon} label={t("detail.structure.refreshing")} />}
               </h2>
             </div>
             {!!visibleItems.length && (
@@ -96,11 +96,10 @@ export function LibraryStructureSection({
                 })}
               </div>
             )}
-            {!visibleItems.length && <p className={structureStyles.empty}>아직 공개된 항목이 없습니다</p>}
+            {!visibleItems.length && <p className={structureStyles.empty}>{t("detail.structure.empty")}</p>}
             {visibleCount < structure.items.length && (
               <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)}>
-                더 보기
-              </ActionButton>
+                {t("detail.structure.more")}</ActionButton>
             )}
           </div>
         )}

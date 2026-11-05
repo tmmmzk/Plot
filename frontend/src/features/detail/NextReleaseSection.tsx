@@ -9,13 +9,13 @@ import detailStyles from "./detail.module.css";
 export function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRelease; preferences: UserPreferences }) {
   const t = useT();
   if (!isNextReleaseAhead(nextRelease)) return null;
-  const episodes = `에피소드 ${episodeNumbersLabel(nextRelease.episode_numbers)}`;
+  const episodes = t("detail.structure.episode", { number: episodeNumbersLabel(nextRelease.episode_numbers) });
   const episode =
     nextRelease.season_number === null ? episodes : `${seasonNumberLabel(t, nextRelease.season_number)} · ${episodes}`;
   const schedule = formatNextRelease(nextRelease, preferences);
   const when = nextReleaseWhen(nextRelease);
   return (
-    <DetailSection aria-label="다음 방영" className={detailStyles.factsSection}>
+    <DetailSection aria-label={t("detail.nextRelease.heading")} className={detailStyles.factsSection}>
       <div className={detailStyles.nextReleaseContent}>
         <strong>{episode}</strong>
         <Tooltip content={schedule?.exact ?? when}>

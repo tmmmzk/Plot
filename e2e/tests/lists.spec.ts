@@ -34,7 +34,7 @@ test("a work added from its detail shows in the list already loaded, and taking 
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
 
   await openMovie(page, works.editable);
-  await page.getByRole("button", { name: "리스트에 추가" }).click();
+  await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
   const dialog = page.getByRole("dialog", { name: "리스트에 추가" });
   const option = dialog.getByRole("listitem").filter({ hasText: title });
   // The header's close button and the one under the lists have the same name; this is the one below.
@@ -73,7 +73,7 @@ test("a work added from its detail shows in the list already loaded, and taking 
   await expect(page.getByText("아직 추가한 작품이 없습니다.")).toBeVisible();
 
   await openMovie(page, works.editable);
-  await page.getByRole("button", { name: "리스트에 추가" }).click();
+  await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
   await expect(option.getByRole("button", { name: "추가" })).toBeEnabled();
   await close.click();
   await expect(dialog).toBeHidden();

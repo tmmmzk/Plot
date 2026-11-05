@@ -1,3 +1,4 @@
+import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
@@ -48,8 +49,8 @@ describe("출연진 상세 창", () => {
     expect(await within(dialog).findByRole("link", { name: /성우 A/ })).toHaveAttribute("href", "https://anilist.co/staff/20");
     expect(dialog).toHaveTextContent("声優A");
     expect(dialog).toHaveTextContent("성우 B");
-    expect(dialog).toHaveTextContent("생일05-03");
-    expect(dialog).toHaveTextContent("17세");
+    expect(dialog).toHaveTextContent(`${ko.detail.credits.birthday}05-03`);
+    expect(dialog).toHaveTextContent(t("detail.credits.years", { age: 17 }));
   });
 
   test("배우 → 이 작품의 배역을 정보 행에 함께, 나이는 생년월일로", async () => {
@@ -62,10 +63,10 @@ describe("출연진 상세 창", () => {
     show(credits({ performers: [performer(actor, ["첫 배역", "둘째 배역"], { episode_count: 8 })] }), { voices: false });
     await userEvent.click(cards()[0]);
     const dialog = await screen.findByRole("dialog", { name: "배우" });
-    await within(dialog).findByText("남성");
-    expect(dialog).toHaveTextContent("배역첫 배역 (8화)둘째 배역 (8화)분야");
-    expect(dialog).toHaveTextContent("생년월일1980-04-02");
-    expect(dialog).toHaveTextContent(/나이\d+세/);
+    await within(dialog).findByText(ko.detail.credits.male);
+    expect(dialog).toHaveTextContent(`${ko.detail.credits.characterRole}첫 배역 (${t("detail.credits.episodes", { count: 8 })})둘째 배역 (${t("detail.credits.episodes", { count: 8 })})${ko.detail.credits.occupations}`);
+    expect(dialog).toHaveTextContent(`${ko.detail.credits.birthDate}1980-04-02`);
+    expect(dialog).toHaveTextContent(new RegExp(`${ko.detail.credits.age}${t("detail.credits.years", { age: "\\d+" })}`));
     expect(dialog).not.toHaveTextContent("성우");
   });
 });
@@ -88,28 +89,28 @@ describe("전체 보기", () => {
     show(credits({ performers: [actor("1", "첫 배역")], performerTotal: 60 }));
     expect(cards()).toHaveLength(1);
 
-    await userEvent.click(screen.getAllByRole("button", { name: /전체 보기/ })[0]);
-    const dialog = await screen.findByRole("dialog", { name: "출연진" });
+    await userEvent.click(screen.getAllByRole("button", { name: new RegExp(ko.detail.credits.viewAll) })[0]);
+    const dialog = await screen.findByRole("dialog", { name: ko.detail.credits.cast });
     await within(dialog).findByText("셋째 배역");
     expect(cards(dialog)).toHaveLength(3);
 
     await userEvent.click(cards(dialog)[2]);
     expect(await screen.findByRole("dialog", { name: "배우 3" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: ko.common.dialogFrame.back }));
-    expect(await screen.findByRole("dialog", { name: "출연진" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: ko.detail.credits.cast })).toBeInTheDocument();
     expect(cards(screen.getByRole("dialog"))).toHaveLength(3);
   });
 
   test("AniList → 창 대신 AniList 캐릭터 탭 링크", () => {
     show(credits({ performers: [actor("1", "첫 배역")], performerTotal: 60 }), { source: anilistWork("https://anilist.co/anime/1") });
-    expect(screen.queryByRole("button", { name: /전체 보기/ })).not.toBeInTheDocument();
-    for (const link of screen.getAllByRole("link", { name: /전체 보기/ })) expect(link).toHaveAttribute("href", "https://anilist.co/anime/1/characters");
+    expect(screen.queryByRole("button", { name: new RegExp(ko.detail.credits.viewAll) })).not.toBeInTheDocument();
+    for (const link of screen.getAllByRole("link", { name: new RegExp(ko.detail.credits.viewAll) })) expect(link).toHaveAttribute("href", "https://anilist.co/anime/1/characters");
   });
 
   test("AniList 주소 없음 → 인원 수만", () => {
     show(credits({ performers: [actor("1", "첫 배역")], performerTotal: 60 }), { source: anilistWork("") });
-    expect(screen.queryByRole("button", { name: /전체 보기/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /전체 보기/ })).not.toBeInTheDocument();
-    expect(screen.getByTestId("credit-count-person")).toHaveTextContent("60명");
+    expect(screen.queryByRole("button", { name: new RegExp(ko.detail.credits.viewAll) })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: new RegExp(ko.detail.credits.viewAll) })).not.toBeInTheDocument();
+    expect(screen.getByTestId("credit-count-person")).toHaveTextContent(t("detail.credits.count", { count: 60 }));
   });
 });

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -35,9 +36,10 @@ export function CreditDialog({ onClose, onOpenRelated, opening, preferences, sou
   preferences: UserPreferences;
   source: CreditListSource;
 }) {
+  const t = useT();
   const [card, setCard] = useState<CreditCard | null>(opening.list ? null : opening.card);
   const detailQuery = useCreditDetail(card);
-  const labels = characterSectionLabels(opening.kind);
+  const labels = characterSectionLabels(t, opening.kind);
   const title = card ? detailQuery.data?.name || card.entity.name : labels.heading;
   const detail = card && <CreditDetailBody card={card} detailQuery={detailQuery} onOpenRelated={onOpenRelated} preferences={preferences} />;
   if (!opening.list) {
@@ -71,6 +73,7 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
   preferences: UserPreferences;
   source: CreditListSource;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -141,19 +144,19 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
     opener.current = null;
   }, [hidden]);
 
-  const labels = characterSectionLabels(kind);
+  const labels = characterSectionLabels(t, kind);
   const firstLoad = list.isPending || listChanged;
   return <div className={characterStyles.listBody} hidden={hidden}>
     <TextInput
-      aria-label={`${labels.itemLabel} 이름 검색`}
+      aria-label={t("detail.credits.searchLabel", { label: labels.itemLabel })}
       onChange={(event) => setInput(event.target.value)}
-      placeholder="이름 검색"
+      placeholder={t("detail.credits.searchPlaceholder")}
       type="search"
       value={input}
     />
     <FadeScroll className={characterStyles.listScroll} contentKey={cards.length} frameClassName={characterStyles.listFrame} scrollRef={scrollRef}>
       {list.error && !listChanged && !pages.length
-        ? <div className={characterStyles.listError}><Notice state="error">{list.error.message}</Notice><ActionButton size="compact" onClick={() => void refetch()}>다시 시도</ActionButton></div>
+        ? <div className={characterStyles.listError}><Notice state="error">{list.error.message}</Notice><ActionButton size="compact" onClick={() => void refetch()}>{t("detail.retry")}</ActionButton></div>
         : <div aria-busy={firstLoad || searching || isFetchingNextPage || undefined} aria-label={labels.itemLabel} className={characterStyles.grid} role="list">
           {firstLoad
             ? Array.from({ length: 8 }, (_, index) => <CreditCardSkeleton key={index} />)
@@ -166,8 +169,8 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
             </div>)}
           {!firstLoad && isFetchingNextPage && Array.from({ length: 3 }, (_, index) => <CreditCardSkeleton key={`more-${index}`} />)}
         </div>}
-      {!firstLoad && !searching && !list.error && !cards.length && !hasNextPage && <Notice>{query ? "찾는 이름이 없습니다." : `${labels.itemLabel} 정보가 없습니다.`}</Notice>}
-      {isFetchNextPageError && !listChanged && <div className={characterStyles.listError}><Notice state="error">{list.error?.message || "목록을 더 불러오지 못했습니다"}</Notice><ActionButton size="compact" onClick={() => void fetchNextPage()}>다시 불러오기</ActionButton></div>}
+      {!firstLoad && !searching && !list.error && !cards.length && !hasNextPage && <Notice>{query ? t("detail.credits.noSearchResults") : t("detail.credits.noInformation", { label: labels.itemLabel })}</Notice>}
+      {isFetchNextPageError && !listChanged && <div className={characterStyles.listError}><Notice state="error">{list.error?.message || t("detail.credits.loadMoreFailed")}</Notice><ActionButton size="compact" onClick={() => void fetchNextPage()}>{t("detail.credits.reload")}</ActionButton></div>}
       <div aria-hidden="true" className={characterStyles.listEnd} ref={sentinelRef} />
     </FadeScroll>
   </div>;

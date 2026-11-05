@@ -67,7 +67,7 @@ test("a TV work's quick + records the next episode of its active season", async 
 
   // The card, opened inside the app, leads to the season the + moved.
   await page.getByRole("region", { name: ko.media.statuses.inProgress }).getByRole("button", { name: new RegExp(`^${works.series}: 시즌 1`) }).click();
-  await expect(page.getByRole("button", { name: /^시즌 선택:/ })).toHaveText(ko.media.seasons.number.replace("{number}", String("1")));
+  await expect(page.getByRole("button", { name: new RegExp("^" + ko.detail.season.selection.replace("{label}", "").trimEnd()) })).toHaveText(ko.media.seasons.number.replace("{number}", String("1")));
 });
 
 test("watching a finished TV season again, the quick + moves that season", async ({ page, api }) => {
@@ -95,7 +95,7 @@ test("completing a book fills its last page and finish date", async ({ page, api
   expect(entry.dates.finished).toBeNull();
   await page.goto(detailPath(entry));
 
-  await page.getByRole("button", { name: "최근 독서 기록 수정" }).click();
+  await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.readingRecords) }).click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
   await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: ko.media.statuses.completed });
   const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(`/api/media/trackings/${entry.id}`));
@@ -107,5 +107,5 @@ test("completing a book fills its last page and finish date", async ({ page, api
   expect({ status: completed.status, progress: completed.progress.value }).toEqual({ status: "completed", progress: 544 });
   // The date itself depends on the server's clock, so only that it was filled is checked.
   expect(completed.dates.finished).not.toBeNull();
-  await expect(page.getByRole("button", { name: "최근 독서 기록 수정" })).toHaveText(ko.media.statuses.completed);
+  await expect(page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.readingRecords) })).toHaveText(ko.media.statuses.completed);
 });

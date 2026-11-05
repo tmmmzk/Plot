@@ -60,7 +60,7 @@ const press = (name: string) => userEvent.click(screen.getByRole("button", { nam
 async function closingQuestion() {
   await press("닫기");
   const question = screen.queryByText(ko.common.dialogFrame.discardTitle)?.closest("[role=alertdialog], [role=dialog]");
-  return question ? within(question as HTMLElement).queryByText(/변경은 저장되지 않습니다/)?.textContent ?? "" : null;
+  return question ? within(question as HTMLElement).queryByText(new RegExp(ko.detail.artwork.unsaved.replace("{labels}", "").trim().replace(/\.$/, "")))?.textContent ?? "" : null;
 }
 
 describe("작품 이미지 단계", () => {
@@ -107,7 +107,7 @@ describe("닫기 전 확인", () => {
   test("자르는 중인 포스터 → 포스터 변경 확인", async () => {
     open(true);
     await choose(ko.common.artwork.poster, image("poster.png"));
-    expect(await closingQuestion()).toBe("포스터 변경은 저장되지 않습니다.");
+    expect(await closingQuestion()).toBe(t("detail.artwork.unsaved", { labels: ko.common.artwork.poster }));
   });
 
   test("자르기 취소 → 묻지 않음", async () => {
@@ -129,7 +129,7 @@ describe("닫기 전 확인", () => {
     open(true);
     await press(ko.common.artworkOption.adjustPosition);
     await press("왼쪽으로");
-    expect(await closingQuestion()).toBe("배경 변경은 저장되지 않습니다.");
+    expect(await closingQuestion()).toBe(t("detail.artwork.unsaved", { labels: ko.common.artwork.backdrop }));
   });
 
   test("위치 조정 취소 → 묻지 않음", async () => {
@@ -147,7 +147,7 @@ describe("닫기 전 확인", () => {
     await press("자르기 완료");
     await userEvent.click(within(option(ko.common.artwork.poster)).getByRole("button", { name: ko.common.artworkOption.reset }));
     await userEvent.click(within(option(ko.common.artwork.backdrop)).getByRole("button", { name: ko.common.artworkOption.reset }));
-    expect(await closingQuestion()).toBe("포스터·배경 변경은 저장되지 않습니다.");
+    expect(await closingQuestion()).toBe(t("detail.artwork.unsaved", { labels: `${ko.common.artwork.poster}·${ko.common.artwork.backdrop}` }));
     expect(onClose).not.toHaveBeenCalled();
   });
 });

@@ -13,18 +13,18 @@ async function choose(stars: Locator, score: number) {
   const box = await stars.boundingBox();
   if (!box) throw new Error("The stars are not on screen");
   await stars.click({ position: { x: box.width * score / 10 - 1, y: box.height / 2 } });
-  await expect(stars).toHaveAttribute("aria-valuetext", `10점 중 ${score.toFixed(1)}점`);
+  await expect(stars).toHaveAttribute("aria-valuetext", ko.detail.rating.value.replace("{score}", String(score.toFixed(1))));
 }
 
 function scoreCard(page: Page) {
-  const card = page.getByRole("button", { name: /^내 평점/ });
+  const card = page.getByRole("button", { name: new RegExp("^" + ko.detail.rating.personal) });
   return {
     card,
     // The animated number reads digit by digit, as "6 . 0 / 10".
-    shows: (score: string) => expect(card).toHaveAccessibleName(new RegExp(`^내 평점 ${[...score].map((char) => char === "." ? "\\." : char).join("\\s*")}\\s*/ 10$`)),
+    shows: (score: string) => expect(card).toHaveAccessibleName(new RegExp(`^${ko.detail.rating.personal} ${[...score].map((char) => char === "." ? "\\." : char).join("\\s*")}\\s*/ 10$`)),
     open: async () => {
       await card.click();
-      const stars = page.getByRole("dialog", { name: "내 평점 매기기" }).getByRole("slider", { name: "내 평점" });
+      const stars = page.getByRole("dialog", { name: ko.detail.rating.choose }).getByRole("slider", { name: ko.detail.rating.personal });
       await expect(stars).toBeFocused();
       return stars;
     }
@@ -44,7 +44,7 @@ test("the stars save only the chosen score, once, and leaving them saves nothing
 
   let stars = await open();
   // On a phone the stars take the width of the score row; either way none of them is off screen.
-  const box = await page.getByRole("dialog", { name: "내 평점 매기기" }).boundingBox();
+  const box = await page.getByRole("dialog", { name: ko.detail.rating.choose }).boundingBox();
   const width = page.viewportSize()?.width ?? 0;
   expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
   await choose(stars, 3);
@@ -66,7 +66,7 @@ test("the stars save only the chosen score, once, and leaving them saves nothing
   await choose(stars, 8.5);
   const saved = page.waitForResponse((response) =>
     response.request().method() === "PATCH" && new URL(response.url()).pathname === `/api/media/trackings/${entry.id}`);
-  await page.getByRole("button", { name: "점수 저장" }).click();
+  await page.getByRole("button", { name: ko.detail.rating.save }).click();
   expect((await saved).status()).toBe(200);
   await expect(card).toHaveAttribute("aria-expanded", "false");
   await shows("8.5");
@@ -104,7 +104,7 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
   await choose(stars, 4.5);
   const saved = page.waitForResponse((response) =>
     response.request().method() === "PATCH" && new URL(response.url()).pathname === `/api/media/trackings/${entry.id}`);
-  await page.getByRole("button", { name: "점수 저장" }).click();
+  await page.getByRole("button", { name: ko.detail.rating.save }).click();
   expect((await saved).status()).toBe(200);
 
   await menu.getByRole("button", { name: ko.app.nav.stats }).click();
@@ -113,7 +113,7 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
   await expect(added).toHaveCount(earlier + 1);
 
   await openDetail();
-  await page.getByRole("button", { name: "활동 히스토리" }).click();
+  await page.getByRole("button", { name: ko.detail.records.activity }).click();
   const history = page.getByRole("dialog", { name: "활동 히스토리" });
   await history.getByRole("button", { name: "별점 4.5점을 추가했어요 삭제" }).first().click();
   const deleted = page.waitForResponse((response) => response.request().method() === "DELETE");
