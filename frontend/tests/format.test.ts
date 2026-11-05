@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { currentLanguage, setLanguage } from "../src/i18n";
 import { formatLanguage, formatPartialDate } from "../src/lib/format";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import type { PartialDate } from "../src/types/media";
@@ -33,4 +34,20 @@ describe("부분 날짜", () => {
 
 test.each([["en", "영어"], ["ja", "일본어"], ["yue", "광둥어"], ["qqq", "qqq"], ["", ""]])("언어 코드 %o → %o", (code, name) => {
   expect(formatLanguage(code)).toBe(name);
+});
+
+test("언어 이름은 현재 UI 언어를 따르고 한국어로 돌아오면 원래 이름을 표시", () => {
+  const language = currentLanguage();
+  try {
+    setLanguage("en");
+    expect(formatLanguage("en")).toBe("English");
+    expect(formatLanguage("JA")).toBe("Japanese");
+    expect(formatLanguage("qqq")).toBe("qqq");
+    expect(formatLanguage("invalid-code")).toBe("invalid-code");
+    setLanguage("ko");
+    expect(formatLanguage("en")).toBe("영어");
+    expect(formatLanguage("ja")).toBe("일본어");
+  } finally {
+    setLanguage(language);
+  }
 });

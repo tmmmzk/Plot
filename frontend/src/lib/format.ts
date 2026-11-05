@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { currentLanguage, t, type Language } from "../i18n";
 import type { UserPreferences } from "../types/preferences";
 import type { PartialDate, PublicationQuantity } from "../types/media";
 
@@ -51,7 +51,17 @@ export function formatPublicationQuantity(value?: PublicationQuantity | null) {
   } as const;
   return t(keys[value.unit][value.basis === "estimate" ? "estimate" : "exact"], { value: value.value });
 }
-const languageNames = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames("ko", { type: "language", fallback: "none" }) : undefined;
-/** Korean name for a stored language code (two letters where one exists, see language_code in the backend). */
-export function formatLanguage(language: string) { const code = language.trim().toLowerCase(); if (!/^[a-z]{2,3}$/.test(code)) return language; try { return languageNames?.of(code) ?? language; } catch { return language; } }
+const languageNames = new Map<Language, Intl.DisplayNames>();
+function currentLanguageNames() {
+  if (typeof Intl.DisplayNames !== "function") return undefined;
+  const language = currentLanguage();
+  let names = languageNames.get(language);
+  if (!names) {
+    names = new Intl.DisplayNames(language, { type: "language", fallback: "none" });
+    languageNames.set(language, names);
+  }
+  return names;
+}
+/** Localized name for a stored language code (two letters where one exists, see language_code in the backend). */
+export function formatLanguage(language: string) { const code = language.trim().toLowerCase(); if (!/^[a-z]{2,3}$/.test(code)) return language; try { return currentLanguageNames()?.of(code) ?? language; } catch { return language; } }
 export function dateTime(value: string | null) { if (!value) return 0; const date = new Date(value); return Number.isNaN(date.getTime()) ? 0 : date.getTime(); }
