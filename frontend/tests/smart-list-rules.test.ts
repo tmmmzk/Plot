@@ -110,24 +110,24 @@ describe("날짜 기간", () => {
 
 describe("조건 요약", () => {
   test.each<[SmartListCondition, string]>([
-    [{ field: "status", values: ["completed", "in_progress"] }, `상태: ${ko.media.statuses.completed}, ${ko.media.statuses.inProgress}`],
-    [{ field: "score", min: 8, max: null }, "내 점수: 8점 이상"],
-    [{ field: "release_year", min: 2000, max: 2009 }, "출시 연도: 2000년 ~ 2009년"],
-    [{ field: "finished_on", min: "2026-01-01", max: null }, "종료 날짜: 2026.01.01부터"],
-    [{ field: "added_on", min: null, max: "2026-03-01" }, "추가한 날짜: 2026.03.01까지"],
-    [{ field: "format", values: ["TV", "Main Game", "Unknown"] }, `포맷: ${ko.media.formats.tv}, ${ko.media.formats.mainGame}, Unknown`],
-    [{ field: "format", values: ["MOVIE", "Mod"] }, `포맷: 영화·극장판, ${ko.media.formats.mod}`],
-    [{ field: "genre", values: ["sci_fi", "slice_of_life", "Avant Garde"] }, `장르: ${ko.media.genres.sciFi}, ${ko.media.genres.sliceOfLife}, Avant Garde`],
-    [{ field: "duration", min: null, max: 30 }, "편당 러닝타임: 30분 이하"],
-    [{ field: "finished_on", period: "this_year" }, "종료 날짜: 올해"],
-    [{ field: "added_on", period: "last_days", days: 30 }, "추가한 날짜: 최근 30일"],
-    [{ field: "added_on", period: "before_days", days: 365 }, "추가한 날짜: 365일보다 전"]
+    [{ field: "status", values: ["completed", "in_progress"] }, t("lists.rules.conditionSummary", { label: ko.detail.metadata.status, value: `${ko.media.statuses.completed}, ${ko.media.statuses.inProgress}` })],
+    [{ field: "score", min: 8, max: null }, t("lists.rules.numberMin", { label: ko.lists.rules.score, value: `8${ko.lists.rules.scoreUnit}` })],
+    [{ field: "release_year", min: 2000, max: 2009 }, t("lists.rules.rangeSummary", { label: ko.lists.rules.releaseYear, min: `2000${ko.lists.rules.yearUnit}`, max: `2009${ko.lists.rules.yearUnit}` })],
+    [{ field: "finished_on", min: "2026-01-01", max: null }, t("lists.rules.dateMin", { label: ko.lists.rules.finishedOn, value: "2026.01.01" })],
+    [{ field: "added_on", min: null, max: "2026-03-01" }, t("lists.rules.dateMax", { label: ko.lists.rules.addedOn, value: "2026.03.01" })],
+    [{ field: "format", values: ["TV", "Main Game", "Unknown"] }, t("lists.rules.conditionSummary", { label: ko.lists.rules.format, value: `${ko.media.formats.tv}, ${ko.media.formats.mainGame}, Unknown` })],
+    [{ field: "format", values: ["MOVIE", "Mod"] }, t("lists.rules.conditionSummary", { label: ko.lists.rules.format, value: `${ko.lists.rules.movieFormat}, ${ko.media.formats.mod}` })],
+    [{ field: "genre", values: ["sci_fi", "slice_of_life", "Avant Garde"] }, t("lists.rules.conditionSummary", { label: ko.lists.rules.genre, value: `${ko.media.genres.sciFi}, ${ko.media.genres.sliceOfLife}, Avant Garde` })],
+    [{ field: "duration", min: null, max: 30 }, t("lists.rules.numberMax", { label: ko.lists.rules.duration, value: `30${ko.lists.rules.minuteUnit}` })],
+    [{ field: "finished_on", period: "this_year" }, t("lists.rules.conditionSummary", { label: ko.lists.rules.finishedOn, value: ko.lists.rules.thisYear })],
+    [{ field: "added_on", period: "last_days", days: 30 }, t("lists.rules.conditionSummary", { label: ko.lists.rules.addedOn, value: t("lists.rules.lastDaysSummary", { days: 30 }) })],
+    [{ field: "added_on", period: "before_days", days: 365 }, t("lists.rules.conditionSummary", { label: ko.lists.rules.addedOn, value: t("lists.rules.beforeDaysSummary", { days: 365 }) })]
   ])("%o → %s", (condition, summary) => {
     expect(describeSmartListCondition(t, condition)).toBe(summary);
   });
 
   test("개수 제한 → 정렬 기준과 개수", () => {
-    expect(describeSmartListLimit({ count: 10, by: "score" })).toBe("개수 제한: 내 점수 높은 순 10개");
+    expect(describeSmartListLimit(t, { count: 10, by: "score" })).toBe(t("lists.rules.limitSummary", { order: ko.lists.rules.scoreDescending, count: 10 }));
   });
 });
 
@@ -143,7 +143,7 @@ describe("서버 규칙(smart_list_contract.json)과 일치", () => {
 
   test("조건 목록 → 서버와 같음, 추가 메뉴에 한 번씩", () => {
     expect(Object.keys(definitions).sort()).toEqual(serverFields);
-    expect(smartListFieldGroups.flatMap((group) => group.fields).sort()).toEqual(serverFields);
+    expect(smartListFieldGroups(t).flatMap((group) => group.fields).sort()).toEqual(serverFields);
   });
 
   test.each(Object.entries(contract.fields))("%s → 종류/값/범위가 서버 규칙 안", (field, server) => {
@@ -160,8 +160,8 @@ describe("서버 규칙(smart_list_contract.json)과 일치", () => {
 
   test("상한/정렬/기간 → 서버와 같음", () => {
     expect([MAX_SMART_LIST_VALUES, MAX_SMART_LIST_LIMIT, MAX_SMART_LIST_PERIOD_DAYS]).toEqual([contract.max_values, contract.max_items, contract.max_period_days]);
-    expect(smartListSortOptions.map((option) => option.value).sort()).toEqual(contract.sorts);
-    expect(smartListLimitOrderOptions.map((option) => option.value)).toEqual(contract.limit_orders);
-    expect(smartListDatePeriodOptions.map((option) => option.value).filter(Boolean)).toEqual(contract.date_periods);
+    expect(smartListSortOptions(t).map((option) => option.value).sort()).toEqual(contract.sorts);
+    expect(smartListLimitOrderOptions(t).map((option) => option.value)).toEqual(contract.limit_orders);
+    expect(smartListDatePeriodOptions(t).map((option) => option.value).filter(Boolean)).toEqual(contract.date_periods);
   });
 });

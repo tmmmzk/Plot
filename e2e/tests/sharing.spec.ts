@@ -19,10 +19,10 @@ test("someone signed out sees a shared list through its link until the share sto
   const listId = await api.createList(title, [await api.entry(works.editable)]);
 
   await page.goto(`/lists/${listId}`);
-  await page.getByRole("button", { name: "공유", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "리스트 공유" });
-  await dialog.getByRole("button", { name: "공유 링크 만들기" }).click();
-  const link = await dialog.getByRole("textbox", { name: "공유 링크" }).inputValue();
+  await page.getByRole("button", { name: ko.lists.view.share, exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: ko.lists.share.title });
+  await dialog.getByRole("button", { name: ko.lists.share.create }).click();
+  const link = await dialog.getByRole("textbox", { name: ko.lists.share.link }).inputValue();
   expect(new URL(link).pathname).not.toBe(`/lists/${listId}`);
 
   const visitor = await signedOutPage(browser, new URL(baseURL ?? "").origin);
@@ -32,17 +32,17 @@ test("someone signed out sees a shared list through its link until the share sto
     await expect(visitor.page.getByRole("listitem").filter({ hasText: works.editable })).toBeVisible();
     await expect(visitor.page.getByRole("heading", { name: ko.auth.login })).toHaveCount(0);
 
-    await dialog.getByRole("button", { name: "공유 중단" }).click();
-    const stop = page.getByRole("alertdialog", { name: "공유 중단" });
+    await dialog.getByRole("button", { name: ko.lists.share.stop }).click();
+    const stop = page.getByRole("alertdialog", { name: ko.lists.share.stop });
     const stopped = page.waitForResponse((response) =>
       response.request().method() === "DELETE" && new URL(response.url()).pathname === `/api/media/lists/${listId}/share`);
-    await stop.getByRole("button", { name: "공유 중단" }).click();
+    await stop.getByRole("button", { name: ko.lists.share.stop }).click();
     expect((await stopped).status()).toBe(200);
-    await expect(dialog.getByRole("button", { name: "공유 링크 만들기" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: ko.lists.share.create })).toBeVisible();
 
     // Opening the old link again finds nothing, and shows none of what it showed before.
     await visitor.page.goto(link);
-    await expect(visitor.page.getByText("공유가 중단되었거나 리스트를 불러올 수 없습니다.")).toBeVisible();
+    await expect(visitor.page.getByText(ko.lists.shared.failed)).toBeVisible();
     await expect(visitor.page.getByText(title)).toHaveCount(0);
     await expect(visitor.page.getByText(works.editable)).toHaveCount(0);
   } finally {

@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -58,19 +60,19 @@ describe("리스트 수정 중 표지 실패", () => {
   });
 
   async function editWithCover(title: string) {
-    const dialog = screen.getByRole("dialog", { name: "리스트 수정" });
-    const field = within(dialog).getByLabelText("제목");
+    const dialog = screen.getByRole("dialog", { name: ko.lists.metadata.edit });
+    const field = within(dialog).getByLabelText(ko.lists.metadata.title);
     await userEvent.clear(field);
     await userEvent.type(field, title);
     await userEvent.upload(dialog.querySelector<HTMLInputElement>("input[type=file]")!, new File(["x"], "cover.png", { type: "image/png" }));
     await press("위치 적용");
-    await press("변경 저장");
-    await screen.findByText(/표지 변경만 다시 저장해 주세요/);
+    await press(ko.detail.artwork.save);
+    await screen.findByText(t("lists.screen.partialSave", { error: "표지 실패" }));
   }
 
   test("첫 저장 → 정보 저장, 표지 실패 안내", async () => {
     show(1, [list()]);
-    await press("수정");
+    await press(ko.lists.view.edit);
     await editWithCover(" 제목 ");
     expect(updateMediaList).toHaveBeenCalledExactlyOnceWith(1, { title: " 제목 ", description: "" });
     // The screen behind the open dialog shows the trimmed title the server saved.
@@ -79,21 +81,21 @@ describe("리스트 수정 중 표지 실패", () => {
 
   test("같은 입력으로 다시 저장 → 표지만 다시 보냄", async () => {
     show(1, [list()]);
-    await press("수정");
+    await press(ko.lists.view.edit);
     await editWithCover(" 제목 ");
-    await press("변경 저장");
+    await press(ko.detail.artwork.save);
     await waitFor(() => expect(uploadMediaListCover).toHaveBeenCalledTimes(2));
     expect(updateMediaList).toHaveBeenCalledOnce();
   });
 
   test("입력을 고쳐 다시 저장 → 정보도 다시 보냄", async () => {
     show(1, [list()]);
-    await press("수정");
+    await press(ko.lists.view.edit);
     await editWithCover(" 제목 ");
-    const field = screen.getByLabelText("제목");
+    const field = screen.getByLabelText(ko.lists.metadata.title);
     await userEvent.clear(field);
     await userEvent.type(field, "바꾼 제목");
-    await press("변경 저장");
+    await press(ko.detail.artwork.save);
     await waitFor(() => expect(updateMediaList).toHaveBeenCalledTimes(2));
     expect(uploadMediaListCover).toHaveBeenCalledTimes(2);
   });
@@ -102,9 +104,9 @@ describe("리스트 수정 중 표지 실패", () => {
 test("리스트 만들기 → 창을 닫고 새 리스트로 이동", async () => {
   vi.mocked(createMediaList).mockResolvedValue(list({ id: 7, title: "새 리스트" }));
   show(undefined);
-  await press("새 리스트");
-  await userEvent.type(screen.getByLabelText("제목"), "새 리스트");
-  await press("변경 저장");
+  await press(ko.lists.metadata.create);
+  await userEvent.type(screen.getByLabelText(ko.lists.metadata.title), "새 리스트");
+  await press(ko.detail.artwork.save);
   await waitFor(() => expect(onNavigate).toHaveBeenCalledExactlyOnceWith(7, { editRules: false }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
@@ -112,8 +114,8 @@ test("리스트 만들기 → 창을 닫고 새 리스트로 이동", async () =
 test("리스트 삭제 → 창을 닫고 모든 리스트로 이동", async () => {
   vi.mocked(deleteMediaList).mockResolvedValue({ ok: true });
   show(1, [list({ title: "지울 리스트" })]);
-  await press("삭제");
-  await userEvent.click(within(screen.getByRole("dialog", { name: "리스트 삭제" })).getByRole("button", { name: "삭제" }));
+  await press(ko.lists.view.delete);
+  await userEvent.click(within(screen.getByRole("dialog", { name: ko.lists.screen.deleteTitle })).getByRole("button", { name: ko.lists.view.delete }));
   await waitFor(() => expect(onNavigate).toHaveBeenCalledExactlyOnceWith());
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

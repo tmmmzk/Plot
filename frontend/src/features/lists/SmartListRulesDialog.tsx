@@ -100,28 +100,28 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
     return <div className={styles.smartRuleDate}>
       <span className={styles.smartRulePair}>
         <Select
-          aria-label={`${definition.label} 기간`}
+          aria-label={t("lists.rules.periodLabel", { label: definition.label })}
           disabled={disabled}
           value={period}
           onChange={(event) => onChange({ ...condition, period: (event.target.value || undefined) as SmartListDatePeriod | undefined })}
         >
-          {smartListDatePeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {smartListDatePeriodOptions(t).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </Select>
         {dayPeriod && <>
           <TextInput
             aria-invalid={!isSmartListRangeValid(t, condition) || undefined}
-            aria-label={`${definition.label} 일수`}
+            aria-label={t("lists.rules.daysLabel", { label: definition.label })}
             disabled={disabled}
             inputMode="numeric"
             max={MAX_SMART_LIST_PERIOD_DAYS}
             min={1}
-            placeholder="일수"
+            placeholder={t("lists.rules.days")}
             step={1}
             type="number"
             value={condition.days ?? ""}
             onChange={(event) => onChange({ ...condition, days: event.target.value })}
           />
-          <span aria-hidden="true">일</span>
+          <span aria-hidden="true">{t("lists.rules.dayUnit")}</span>
         </>}
       </span>
       {!period && range}
@@ -134,26 +134,26 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
   if (definition.kind !== "options") return null;
   if (!options && optionsFailed) {
     return <div className={styles.smartRuleOptionsError}>
-      <Notice className={styles.smartRuleOptionsNotice} state="error">선택지를 불러오지 못했습니다.</Notice>
-      <ActionButton disabled={disabled} onClick={onRetryOptions} size="compact">다시 시도</ActionButton>
+      <Notice className={styles.smartRuleOptionsNotice} state="error">{t("lists.rules.optionsFailed")}</Notice>
+      <ActionButton disabled={disabled} onClick={onRetryOptions} size="compact">{t("detail.retry")}</ActionButton>
     </div>;
   }
-  if (!options) return <Description>선택지를 불러오는 중입니다</Description>;
+  if (!options) return <Description>{t("lists.rules.optionsLoading")}</Description>;
   const available = options[condition.field as keyof SmartListOptions];
   const known = new Set(available.map((option) => option.value));
   // Chosen values stay visible even after they leave the library.
   const values = [...available, ...condition.values.filter((value) => !known.has(value)).map((value) => ({ value, count: 0 }))];
-  if (!values.length) return <Description>라이브러리에 {definition.label} 정보가 있는 작품이 없습니다</Description>;
+  if (!values.length) return <Description>{t("lists.rules.noOptions", { label: definition.label })}</Description>;
   const label = (value: string) => smartListValueLabel(t, condition.field, value);
   return definition.control === "chips"
     ? <ToggleChipGroup ariaLabel={definition.label} disabled={disabled} options={values.map(({ value }) => ({ label: label(value), value }))} values={condition.values} onChange={setValues} />
     : <TokenSelect
-        ariaLabel={`${definition.label} 추가`}
+        ariaLabel={t("lists.rules.addValue", { label: definition.label })}
         disabled={disabled}
-        emptyLabel="더 추가할 항목이 없습니다"
+        emptyLabel={t("lists.rules.noMoreOptions")}
         maxValues={MAX_SMART_LIST_VALUES}
-        options={values.map(({ count, value }) => ({ label: label(value), value, detail: count ? `${count}개` : undefined }))}
-        placeholder={`${definition.label} 추가…`}
+        options={values.map(({ count, value }) => ({ label: label(value), value, detail: count ? t("lists.rules.count", { count }) : undefined }))}
+        placeholder={t("lists.rules.addValuePlaceholder", { label: definition.label })}
         values={condition.values}
         onChange={setValues}
       />;
@@ -163,25 +163,37 @@ function PreviewNumber({ value }: { value: number }) {
   return <NumberFlow format={{ useGrouping: false }} opacityTiming={numberFlowOpacityTiming} spinTiming={numberFlowTransformTiming} transformTiming={numberFlowTransformTiming} value={value} />;
 }
 
+function PreviewMatches({ count, total }: { count: number; total?: number }) {
+  const t = useT();
+  const message = total === undefined
+    ? t("lists.rules.matches", { count: "{count}" })
+    : t("lists.rules.limitedMatches", { total: "{total}", count: "{count}" });
+  return <>{message.split(/(\{count\}|\{total\})/).map((part, index) => (
+    part === "{count}" ? <PreviewNumber key={index} value={count} />
+      : part === "{total}" ? <PreviewNumber key={index} value={total ?? 0} /> : part
+  ))}</>;
+}
+
 function LimitControl({ disabled, limit, onChange }: { disabled: boolean; limit: SmartListLimitDraft; onChange: (limit: SmartListLimitDraft) => void }) {
+  const t = useT();
   return <span className={styles.smartRulePair}>
-    <Select aria-label="개수 제한 기준" disabled={disabled} value={limit.by} onChange={(event) => onChange({ ...limit, by: event.target.value as SmartListLimitDraft["by"] })}>
-      {smartListLimitOrderOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    <Select aria-label={t("lists.rules.limitOrder")} disabled={disabled} value={limit.by} onChange={(event) => onChange({ ...limit, by: event.target.value as SmartListLimitDraft["by"] })}>
+      {smartListLimitOrderOptions(t).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </Select>
     <TextInput
       aria-invalid={!isSmartListLimitValid(limit) || undefined}
-      aria-label="개수 제한 개수"
+      aria-label={t("lists.rules.limitCount")}
       disabled={disabled}
       inputMode="numeric"
       max={MAX_SMART_LIST_LIMIT}
       min={1}
-      placeholder="개수"
+      placeholder={t("lists.rules.countPlaceholder")}
       step={1}
       type="number"
       value={limit.count}
       onChange={(event) => onChange({ ...limit, count: event.target.value })}
     />
-    <span aria-hidden="true">개</span>
+    <span aria-hidden="true">{t("lists.rules.countUnit")}</span>
   </span>;
 }
 
@@ -286,7 +298,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
   // Normalizing turns an invalid bound into null, so an invalid value counts as input to keep.
   const dirty = changed || !valid;
   const usedFields = new Set(rules.conditions.map((condition) => condition.field));
-  const availableGroups = smartListFieldGroups
+  const availableGroups = smartListFieldGroups(t)
     .map((group) => ({ ...group, fields: group.fields.filter((field) => !usedFields.has(field)) }))
     .filter((group) => group.fields.length > 0);
   const updateConditions = (update: (conditions: SmartListConditionDraft[]) => SmartListConditionDraft[]) => (
@@ -303,18 +315,18 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
       className={styles.smartRulesDialog}
       closeDisabled={pending}
       dirty={dirty}
-      discardDescription="조건 변경은 저장되지 않습니다."
+      discardDescription={t("lists.rules.unsaved")}
       onClose={onClose}
-      title="조건 편집"
+      title={t("lists.rules.edit")}
     >
       <form className={styles.smartRuleForm} onSubmit={submit}>
         <FadeScroll className={styles.smartRuleScroll} contentKey={rules.conditions.length} frameClassName={styles.smartRuleScrollFrame} scrollRef={scrollRef}>
-          {rows.length === 0 && <Description>조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</Description>}
+          {rows.length === 0 && <Description>{t("lists.rules.empty")}</Description>}
           <div className={styles.smartRuleRows} ref={rowListRef}>
             {rows.map(({ added, item: condition, leaving }) => {
               const isLimit = "limit" in condition;
               const definition = isLimit ? undefined : smartListFieldDefinitions(t)[condition.field];
-              const label = definition?.label ?? "개수 제한";
+              const label = definition?.label ?? t("lists.rules.limit");
               const hint = definition?.kind === "range" ? definition.hint : undefined;
               const disabled = pending || leaving;
               return (
@@ -334,7 +346,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
                     <IconButton
                       className={styles.smartRuleRemove}
                       disabled={disabled}
-                      label={isLimit ? "개수 제한 삭제" : `${label} 조건 삭제`}
+                      label={isLimit ? t("lists.rules.removeLimit") : t("lists.rules.remove", { label })}
                       onClick={() => isLimit ? setLimit(null) : updateConditions((conditions) => conditions.filter((item) => item.field !== condition.field))}
                     >
                       <FontAwesomeIcon icon={faXmark} />
@@ -355,7 +367,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
         </FadeScroll>
 
         {(availableGroups.length > 0 || !rules.limit) && <Select
-          aria-label="조건 추가"
+          aria-label={t("lists.rules.add")}
           disabled={pending}
           value=""
           onChange={(event) => {
@@ -368,22 +380,22 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
             updateConditions((conditions) => [...conditions, emptySmartListCondition(t, field)]);
           }}
         >
-          <option value="">조건 추가…</option>
+          <option value="">{t("lists.rules.addPlaceholder")}</option>
           {availableGroups.map((group) => <optgroup key={group.label} label={group.label}>
             {group.fields.map((field) => <option key={field} value={field}>{smartListFieldDefinitions(t)[field].label}</option>)}
           </optgroup>)}
-          {!rules.limit && <optgroup label="결과"><option value="limit">개수 제한</option></optgroup>}
+          {!rules.limit && <optgroup label={t("lists.rules.result")}><option value="limit">{t("lists.rules.limit")}</option></optgroup>}
         </Select>}
 
-        {preview.error && <Notice state="error">결과 개수를 불러오지 못했습니다. {preview.error.message}</Notice>}
+        {preview.error && <Notice state="error">{t("lists.rules.previewFailed", { error: preview.error.message })}</Notice>}
         {error && <Notice state="error">{error}</Notice>}
         <div className={styles.smartRulesDialogActions}>
           <span aria-live="polite" className={styles.smartListMatchCount} data-stale={preview.stale || undefined}>
             {normalized.limit
-              ? <><PreviewNumber value={preview.total} />개 중&nbsp;<PreviewNumber value={preview.count} />개</>
-              : <><PreviewNumber value={preview.count} />개 일치</>}
+              ? <PreviewMatches count={preview.count} total={preview.total} />
+              : <PreviewMatches count={preview.count} />}
           </span>
-          <ActionButton className={styles.smartRulesSave} disabled={!changed || !valid} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">저장</ActionButton>
+          <ActionButton className={styles.smartRulesSave} disabled={!changed || !valid} loading={pending} loadingLabel={t("common.artworkFocusStage.saving")} type="submit" variant="primary">{t("common.artworkFocusStage.save")}</ActionButton>
         </div>
       </form>
     </DialogFrame>

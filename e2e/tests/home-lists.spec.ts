@@ -56,9 +56,9 @@ test.describe("as an account with records", () => {
 
     await page.getByRole("navigation", { name: ko.app.nav.utility }).getByRole("button", { name: ko.app.nav.lists }).click();
     await page.getByRole("button", { name: new RegExp(`^${doomed}`) }).click();
-    await page.getByRole("button", { name: "삭제" }).click();
-    await page.getByRole("dialog", { name: "리스트 삭제" }).getByRole("button", { name: "삭제" }).click();
-    await expect(page.getByRole("dialog", { name: "리스트 삭제" })).toHaveCount(0);
+    await page.getByRole("button", { name: ko.lists.view.delete }).click();
+    await page.getByRole("dialog", { name: ko.lists.screen.deleteTitle }).getByRole("button", { name: ko.lists.view.delete }).click();
+    await expect(page.getByRole("dialog", { name: ko.lists.screen.deleteTitle })).toHaveCount(0);
 
     await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: ko.app.nav.home }).click();
     await expect(page.getByRole("heading", { name: ko.media.statuses.inProgress, level: 2 })).toBeVisible();

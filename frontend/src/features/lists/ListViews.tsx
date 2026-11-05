@@ -19,10 +19,11 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
   onCreate: () => void;
   onNavigate: (listId: number) => void;
 }) {
+  const t = useT();
   return <>
-    <PageHeading actions={<ActionButton variant="primary" onClick={onCreate}><FontAwesomeIcon icon={faPlus} /> 새 리스트</ActionButton>} title="리스트" />
+    <PageHeading actions={<ActionButton variant="primary" onClick={onCreate}><FontAwesomeIcon icon={faPlus} /> {t("lists.metadata.create")}</ActionButton>} title={t("lists.view.title")} />
     {error && <Notice state="error">{error.message}</Notice>}
-    {!error && lists.length === 0 && <Notice>만든 리스트가 없습니다. 새 리스트를 만들어 주세요.</Notice>}
+    {!error && lists.length === 0 && <Notice>{t("lists.view.empty")}</Notice>}
     {lists.length > 0 && <div className={styles.coverGrid}>
       {lists.map((item) => <button className={cx(styles.coverCard, item.cover_url && styles.hasCover)} key={item.id} onClick={() => onNavigate(item.id)} type="button">
         {item.cover_url && <img alt="" loading="lazy" src={item.cover_url} style={{ objectPosition: `${item.cover_focus_x * 100}% ${item.cover_focus_y * 100}%` }} />}
@@ -31,8 +32,8 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
           {item.description && <OverflowText lines={2} tooltip={item.description}>{item.description}</OverflowText>}
         </span>
         <span className={styles.coverCount}>
-          {item.kind === "smart" && <><FontAwesomeIcon icon={faWandMagicSparkles} /> 스마트 · </>}
-          {item.item_count}개 항목
+          {item.kind === "smart" && <><FontAwesomeIcon icon={faWandMagicSparkles} /> {t("lists.view.smartPrefix")}</>}
+          {t("lists.add.itemCount", { count: item.item_count })}
         </span>
       </button>)}
     </div>}
@@ -69,13 +70,14 @@ function ListPosterGrid({ items, onOpenItem }: {
  * select keeps the 16px mobile font that stops iOS from zooming in on focus.
  */
 function SmartListSortSelect({ onChange, value }: { onChange: (sort: SmartListSort) => void; value: SmartListSort }) {
+  const t = useT();
   return <label className={styles.smartListSort}>
     {/* Every label shares one grid cell, so the control stays as wide as the longest one. */}
     <span aria-hidden="true" className={styles.smartListSortLabels}>
-      {smartListSortOptions.map((option) => <span data-current={option.value === value || undefined} key={option.value}>{option.label}</span>)}
+      {smartListSortOptions(t).map((option) => <span data-current={option.value === value || undefined} key={option.value}>{option.label}</span>)}
     </span>
-    <select aria-label="정렬" value={value} onChange={(event) => onChange(event.target.value as SmartListSort)}>
-      {smartListSortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    <select aria-label={t("lists.view.sort")} value={value} onChange={(event) => onChange(event.target.value as SmartListSort)}>
+      {smartListSortOptions(t).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
   </label>;
 }
@@ -117,25 +119,26 @@ export function ListDetailView({
   /** The smart list's order as last picked, which may still be saving. */
   sort?: SmartListSort;
 }) {
+  const t = useT();
   const smartRules = list.kind === "smart" ? list.rules : null;
   return <>
-    <ButtonRow><ActionButton onClick={onNavigateBack}><FontAwesomeIcon icon={faArrowLeft} /> 모든 리스트</ActionButton></ButtonRow>
+    <ButtonRow><ActionButton onClick={onNavigateBack}><FontAwesomeIcon icon={faArrowLeft} /> {t("lists.view.all")}</ActionButton></ButtonRow>
     <PageHeading title={list.title} subtitle={list.description || undefined} />
     <ButtonRow>
-      {!smartRules && <ActionButton onClick={onShare}><FontAwesomeIcon icon={faShareNodes} /> 공유</ActionButton>}
-      <ActionButton onClick={onEdit}><FontAwesomeIcon icon={faPen} /> 수정</ActionButton>
-      <ActionButton variant="danger" onClick={onDelete}><FontAwesomeIcon icon={faTrashCan} /> 삭제</ActionButton>
+      {!smartRules && <ActionButton onClick={onShare}><FontAwesomeIcon icon={faShareNodes} /> {t("lists.view.share")}</ActionButton>}
+      <ActionButton onClick={onEdit}><FontAwesomeIcon icon={faPen} /> {t("lists.view.edit")}</ActionButton>
+      <ActionButton variant="danger" onClick={onDelete}><FontAwesomeIcon icon={faTrashCan} /> {t("lists.view.delete")}</ActionButton>
     </ButtonRow>
     <DetailSection>
       {smartRules ? <>
-        <div className={styles.sectionHeading}><h2>작품</h2><ButtonRow>
+        <div className={styles.sectionHeading}><h2>{t("lists.view.works")}</h2><ButtonRow>
           <SmartListSortSelect value={sort ?? smartRules.sort} onChange={onSortChange} />
-          <ActionButton variant="primary" onClick={onEditRules}><FontAwesomeIcon icon={faFilter} /> 조건 편집</ActionButton>
+          <ActionButton variant="primary" onClick={onEditRules}><FontAwesomeIcon icon={faFilter} /> {t("lists.rules.edit")}</ActionButton>
         </ButtonRow></div>
         <SmartListRuleSummary rules={smartRules} />
         {list.items.length > 0
           ? <ListPosterGrid items={list.items} onOpenItem={onOpenItem} />
-          : <Notice>조건에 맞는 작품이 없습니다. 기록이 바뀌면 자동으로 채워집니다.</Notice>}
+          : <Notice>{t("lists.view.noMatches")}</Notice>}
       </> : managing ? <ManageListItemsEditor
         error={manageError}
         initial={list.items}
@@ -143,13 +146,13 @@ export function ListDetailView({
         onCancel={onCancelManage}
         onSave={onSaveItems}
       /> : <>
-        <div className={styles.sectionHeading}><h2>작품</h2><ButtonRow>
-          <ActionButton variant="primary" onClick={onAdd}><FontAwesomeIcon icon={faPlus} /> 작품 추가</ActionButton>
-          {!!list.items.length && <ActionButton onClick={onManage}><FontAwesomeIcon icon={faListCheck} /> 관리</ActionButton>}
+        <div className={styles.sectionHeading}><h2>{t("lists.view.works")}</h2><ButtonRow>
+          <ActionButton variant="primary" onClick={onAdd}><FontAwesomeIcon icon={faPlus} /> {t("lists.items.add")}</ActionButton>
+          {!!list.items.length && <ActionButton onClick={onManage}><FontAwesomeIcon icon={faListCheck} /> {t("lists.view.manage")}</ActionButton>}
         </ButtonRow></div>
         {list.items.length > 0
           ? <ListPosterGrid items={list.items} onOpenItem={onOpenItem} />
-          : <Notice>아직 추가한 작품이 없습니다.</Notice>}
+          : <Notice>{t("lists.view.noItems")}</Notice>}
       </>}
     </DetailSection>
   </>;

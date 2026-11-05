@@ -53,65 +53,65 @@ type RangeDefinition = {
 
 const seasonValues = ["WINTER", "SPRING", "SUMMER", "FALL"];
 /** Matches PRESENCE_VALUES in backend/apps/media/smart_lists.py. */
-const presenceOptions = [{ label: "있음", value: "yes" }, { label: "없음", value: "no" }];
+const presenceOptions = (t: Translate) => [{ label: t("lists.rules.presenceYes"), value: "yes" }, { label: t("lists.rules.presenceNo"), value: "no" }];
 
 export const smartListFieldDefinitions = (t: Translate): Record<SmartListStaticChoiceField, ChoiceDefinition>
   & Record<SmartListOptionField, OptionsDefinition>
   & Record<SmartListNumberRangeField, RangeDefinition & { input: "number" }>
   & Record<SmartListDateRangeField, RangeDefinition & { input: "date" }> => ({
-  status: { kind: "choice", label: "상태", options: statusOrder.map((value) => ({ label: statusLabels(t)[value], value })) },
-  score: { kind: "range", label: "내 점수", input: "number", min: 0, max: 10, step: 0.1, unit: "점", hint: "0–10점" },
-  has_score: { kind: "choice", label: "점수 기록", options: presenceOptions },
-  finished_on: { kind: "range", label: "종료 날짜", input: "date" },
-  started_on: { kind: "range", label: "시작 날짜", input: "date" },
-  added_on: { kind: "range", label: "추가한 날짜", input: "date" },
-  repeats: { kind: "range", label: "회차", input: "number", min: 1, max: 10000, step: 1, unit: "회" },
-  progress: { kind: "range", label: "진행률", input: "number", min: 0, max: 100, step: 1, unit: "%", hint: "0–100%" },
-  has_notes: { kind: "choice", label: "메모", options: presenceOptions },
-  category: { kind: "choice", label: "카테고리", options: mediaCategories(t).map(({ label, value }) => ({ label, value })) },
-  genre: { kind: "options", label: "장르", control: "tokens", optionLabel: (value) => getGenreLabel(t, value) },
-  upcoming_release: { kind: "choice", label: "다가오는 공개 일정", options: presenceOptions },
+  status: { kind: "choice", label: t("detail.metadata.status"), options: statusOrder.map((value) => ({ label: statusLabels(t)[value], value })) },
+  score: { kind: "range", label: t("lists.rules.score"), input: "number", min: 0, max: 10, step: 0.1, unit: t("lists.rules.scoreUnit"), hint: t("lists.rules.scoreHint") },
+  has_score: { kind: "choice", label: t("lists.rules.hasScore"), options: presenceOptions(t) },
+  finished_on: { kind: "range", label: t("lists.rules.finishedOn"), input: "date" },
+  started_on: { kind: "range", label: t("lists.rules.startedOn"), input: "date" },
+  added_on: { kind: "range", label: t("lists.rules.addedOn"), input: "date" },
+  repeats: { kind: "range", label: t("lists.rules.repeats"), input: "number", min: 1, max: 10000, step: 1, unit: t("media.progressUnits.item") },
+  progress: { kind: "range", label: t("lists.rules.progress"), input: "number", min: 0, max: 100, step: 1, unit: "%", hint: "0–100%" },
+  has_notes: { kind: "choice", label: t("lists.rules.notes"), options: presenceOptions(t) },
+  category: { kind: "choice", label: t("detail.metadata.category"), options: mediaCategories(t).map(({ label, value }) => ({ label, value })) },
+  genre: { kind: "options", label: t("lists.rules.genre"), control: "tokens", optionLabel: (value) => getGenreLabel(t, value) },
+  upcoming_release: { kind: "choice", label: t("lists.rules.upcomingRelease"), options: presenceOptions(t) },
   release_status: {
     kind: "choice",
-    label: "방영·연재 상태",
+    label: t("lists.rules.releaseStatus"),
     options: [
-      { label: "방영·연재 중", value: "ongoing" },
-      { label: "완결·공개", value: "finished" },
-      { label: "공개 예정", value: "upcoming" },
-      { label: "휴재", value: "hiatus" },
-      { label: "취소", value: "cancelled" }
+      { label: t("lists.rules.ongoing"), value: "ongoing" },
+      { label: t("lists.rules.finished"), value: "finished" },
+      { label: t("lists.rules.upcoming"), value: "upcoming" },
+      { label: t("media.releaseStatuses.broadcast.hiatus"), value: "hiatus" },
+      { label: t("lists.rules.cancelled"), value: "cancelled" }
     ]
   },
   // AniList films and TMDB movies share MOVIE, so the anime-only "극장판" would hide live-action films.
-  format: { kind: "options", label: "포맷", control: "chips", optionLabel: (value) => value === "MOVIE" ? "영화·극장판" : mediaFormatLabels(t)[value] ?? value },
-  source: { kind: "options", label: "원작", control: "chips", optionLabel: (value) => sourceLabels(t)[value] ?? value },
-  language: { kind: "options", label: "언어", control: "chips", optionLabel: formatLanguage },
-  release_year: { kind: "range", label: "출시 연도", input: "number", min: 1, max: 9999, step: 1, unit: "년" },
-  season: { kind: "choice", label: "방영 분기", options: seasonValues.map((value) => ({ label: getSeasonLabel(t, value), value })) },
-  duration: { kind: "range", label: "편당 러닝타임", input: "number", min: 1, max: 10000, step: 1, unit: "분", hint: "분" },
-  episode_count: { kind: "range", label: "화수", input: "number", min: 1, max: 100000, step: 1, unit: "화", hint: "화" },
-  page_count: { kind: "range", label: "페이지 수", input: "number", min: 1, max: 100000, step: 1, unit: "쪽", hint: "쪽" },
-  average_score: { kind: "range", label: "평균 평점", input: "number", min: 0, max: 10, step: 0.1, unit: "점", hint: "0–10점" },
-  studio: { kind: "options", label: "제작사", control: "tokens" },
-  creator: { kind: "options", label: "제작자·저자", control: "tokens" },
-  publisher: { kind: "options", label: "출판사/배급사", control: "tokens" },
-  platform: { kind: "options", label: "플랫폼", control: "tokens" }
+  format: { kind: "options", label: t("lists.rules.format"), control: "chips", optionLabel: (value) => value === "MOVIE" ? t("lists.rules.movieFormat") : mediaFormatLabels(t)[value] ?? value },
+  source: { kind: "options", label: t("detail.metadata.original"), control: "chips", optionLabel: (value) => sourceLabels(t)[value] ?? value },
+  language: { kind: "options", label: t("detail.metadata.language"), control: "chips", optionLabel: formatLanguage },
+  release_year: { kind: "range", label: t("lists.rules.releaseYear"), input: "number", min: 1, max: 9999, step: 1, unit: t("lists.rules.yearUnit") },
+  season: { kind: "choice", label: t("lists.rules.season"), options: seasonValues.map((value) => ({ label: getSeasonLabel(t, value), value })) },
+  duration: { kind: "range", label: t("lists.rules.duration"), input: "number", min: 1, max: 10000, step: 1, unit: t("lists.rules.minuteUnit"), hint: t("lists.rules.minuteUnit") },
+  episode_count: { kind: "range", label: t("lists.rules.episodeCount"), input: "number", min: 1, max: 100000, step: 1, unit: t("lists.rules.episodeUnit"), hint: t("lists.rules.episodeUnit") },
+  page_count: { kind: "range", label: t("lists.rules.pageCount"), input: "number", min: 1, max: 100000, step: 1, unit: t("lists.rules.pageUnit"), hint: t("lists.rules.pageUnit") },
+  average_score: { kind: "range", label: t("lists.rules.averageScore"), input: "number", min: 0, max: 10, step: 0.1, unit: t("lists.rules.scoreUnit"), hint: t("lists.rules.scoreHint") },
+  studio: { kind: "options", label: t("detail.metadata.productionCompanies"), control: "tokens" },
+  creator: { kind: "options", label: t("lists.rules.creator"), control: "tokens" },
+  publisher: { kind: "options", label: t("lists.rules.publisher"), control: "tokens" },
+  platform: { kind: "options", label: t("detail.metadata.platforms"), control: "tokens" }
 });
 
-export const smartListFieldGroups: Array<{ label: string; fields: SmartListField[] }> = [
-  { label: "내 기록", fields: ["status", "score", "has_score", "finished_on", "started_on", "added_on", "repeats", "progress", "has_notes"] },
-  { label: "작품 정보", fields: ["category", "genre", "release_status", "upcoming_release", "format", "source", "language", "release_year", "season", "duration", "episode_count", "page_count", "average_score", "studio", "creator", "publisher", "platform"] }
+export const smartListFieldGroups = (t: Translate): Array<{ label: string; fields: SmartListField[] }> => [
+  { label: t("lists.rules.myRecords"), fields: ["status", "score", "has_score", "finished_on", "started_on", "added_on", "repeats", "progress", "has_notes"] },
+  { label: t("detail.metadata.heading"), fields: ["category", "genre", "release_status", "upcoming_release", "format", "source", "language", "release_year", "season", "duration", "episode_count", "page_count", "average_score", "studio", "creator", "publisher", "platform"] }
 ];
 
 /** Periods a date condition can use instead of fixed dates; "" keeps the fixed dates. */
-export const smartListDatePeriodOptions: Array<{ label: string; value: SmartListDatePeriod | "" }> = [
-  { label: "직접 입력", value: "" },
-  { label: "올해", value: "this_year" },
-  { label: "지난해", value: "last_year" },
-  { label: "이번 달", value: "this_month" },
-  { label: "지난달", value: "last_month" },
-  { label: "최근 며칠", value: "last_days" },
-  { label: "며칠보다 전", value: "before_days" }
+export const smartListDatePeriodOptions = (t: Translate): Array<{ label: string; value: SmartListDatePeriod | "" }> => [
+  { label: t("lists.rules.customPeriod"), value: "" },
+  { label: t("lists.rules.thisYear"), value: "this_year" },
+  { label: t("lists.rules.lastYear"), value: "last_year" },
+  { label: t("lists.rules.thisMonth"), value: "this_month" },
+  { label: t("lists.rules.lastMonth"), value: "last_month" },
+  { label: t("lists.rules.lastDays"), value: "last_days" },
+  { label: t("lists.rules.beforeDays"), value: "before_days" }
 ];
 /** Matches MAX_PERIOD_DAYS in backend/apps/media/smart_lists.py. */
 export const MAX_SMART_LIST_PERIOD_DAYS = 36500;
@@ -124,12 +124,12 @@ export function isSmartListDayPeriod(period: SmartListDatePeriod | undefined) {
 export const MAX_SMART_LIST_LIMIT = 500;
 
 /** How a result limit picks its works, most wanted first. Title order is left out on purpose. */
-export const smartListLimitOrderOptions: Array<{ label: string; value: SmartListLimitOrder }> = [
-  { label: "내 점수 높은 순", value: "score" },
-  { label: "최근 종료순", value: "finished" },
-  { label: "최근 추가순", value: "added" },
-  { label: "출시일 최신순", value: "release" },
-  { label: "최근 수정순", value: "recent" }
+export const smartListLimitOrderOptions = (t: Translate): Array<{ label: string; value: SmartListLimitOrder }> => [
+  { label: t("lists.rules.scoreDescending"), value: "score" },
+  { label: t("lists.rules.recentlyFinished"), value: "finished" },
+  { label: t("lists.rules.recentlyAdded"), value: "added" },
+  { label: t("lists.rules.recentlyReleased"), value: "release" },
+  { label: t("lists.rules.recentlyUpdated"), value: "recent" }
 ];
 
 export function emptySmartListLimit(): SmartListLimitDraft {
@@ -137,13 +137,13 @@ export function emptySmartListLimit(): SmartListLimitDraft {
 }
 
 /** Result order, picked on the list screen. Labels follow the library's sort names and the field labels above. */
-export const smartListSortOptions: Array<{ label: string; value: SmartListSort }> = [
-  { label: "최근 수정순", value: "recent" },
-  { label: "제목순", value: "title" },
-  { label: "출시일순", value: "release" },
-  { label: "종료일순", value: "finished" },
-  { label: "내 점수순", value: "score" },
-  { label: "추가일순", value: "added" }
+export const smartListSortOptions = (t: Translate): Array<{ label: string; value: SmartListSort }> => [
+  { label: t("lists.rules.recentlyUpdated"), value: "recent" },
+  { label: t("lists.rules.sortTitle"), value: "title" },
+  { label: t("lists.rules.sortRelease"), value: "release" },
+  { label: t("lists.rules.sortFinished"), value: "finished" },
+  { label: t("lists.rules.sortScore"), value: "score" },
+  { label: t("lists.rules.sortAdded"), value: "added" }
 ];
 
 export function smartListValueLabel(t: Translate, field: SmartListChoiceField, value: string) {
@@ -249,30 +249,30 @@ function formatBound(t: Translate, field: SmartListRangeField, value: number | s
   return `${value}${definition.unit ?? ""}`;
 }
 
-function describePeriod({ days, period }: SmartListPeriodCondition) {
-  if (period === "last_days") return `최근 ${days}일`;
-  if (period === "before_days") return `${days}일보다 전`;
-  return smartListDatePeriodOptions.find((option) => option.value === period)?.label ?? period;
+function describePeriod(t: Translate, { days, period }: SmartListPeriodCondition) {
+  if (period === "last_days") return t("lists.rules.lastDaysSummary", { days: String(days) });
+  if (period === "before_days") return t("lists.rules.beforeDaysSummary", { days: String(days) });
+  return smartListDatePeriodOptions(t).find((option) => option.value === period)?.label ?? period;
 }
 
 export function describeSmartListCondition(t: Translate, condition: SmartListCondition) {
   const definition = smartListFieldDefinitions(t)[condition.field];
   if ("values" in condition) {
-    return `${definition.label}: ${condition.values.map((value) => smartListValueLabel(t, condition.field, value)).join(", ")}`;
+    return t("lists.rules.conditionSummary", { label: definition.label, value: condition.values.map((value) => smartListValueLabel(t, condition.field, value)).join(", ") });
   }
-  if ("period" in condition) return `${definition.label}: ${describePeriod(condition)}`;
+  if ("period" in condition) return t("lists.rules.conditionSummary", { label: definition.label, value: describePeriod(t, condition) });
   const { field, max, min } = condition;
   const isDate = smartListFieldDefinitions(t)[field].input === "date";
   if (min !== null && max !== null) {
     return min === max
-      ? `${definition.label}: ${formatBound(t, field, min)}`
-      : `${definition.label}: ${formatBound(t, field, min)} ~ ${formatBound(t, field, max)}`;
+      ? t("lists.rules.conditionSummary", { label: definition.label, value: formatBound(t, field, min) })
+      : t("lists.rules.rangeSummary", { label: definition.label, min: formatBound(t, field, min), max: formatBound(t, field, max) });
   }
-  if (min !== null) return `${definition.label}: ${formatBound(t, field, min)}${isDate ? "부터" : " 이상"}`;
-  return `${definition.label}: ${formatBound(t, field, max ?? "")}${isDate ? "까지" : " 이하"}`;
+  if (min !== null) return t(isDate ? "lists.rules.dateMin" : "lists.rules.numberMin", { label: definition.label, value: formatBound(t, field, min) });
+  return t(isDate ? "lists.rules.dateMax" : "lists.rules.numberMax", { label: definition.label, value: formatBound(t, field, max ?? "") });
 }
 
-export function describeSmartListLimit({ by, count }: SmartListLimit) {
-  const order = smartListLimitOrderOptions.find((option) => option.value === by)?.label ?? by;
-  return `개수 제한: ${order} ${count}개`;
+export function describeSmartListLimit(t: Translate, { by, count }: SmartListLimit) {
+  const order = smartListLimitOrderOptions(t).find((option) => option.value === by)?.label ?? by;
+  return t("lists.rules.limitSummary", { order, count });
 }
