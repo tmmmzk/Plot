@@ -11,7 +11,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
     "catalog:types": "node scripts/generate-catalog-types.mjs",
-    "catalog:check": "node scripts/generate-catalog-types.mjs --check"
+    "catalog:check": "node scripts/generate-catalog-types.mjs --check",
+    "i18n:untranslated": "node scripts/untranslated-messages.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
