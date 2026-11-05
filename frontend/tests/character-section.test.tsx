@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -94,7 +95,7 @@ describe("전체 보기", () => {
 
     await userEvent.click(cards(dialog)[2]);
     expect(await screen.findByRole("dialog", { name: "배우 3" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "뒤로가기" }));
+    await userEvent.click(screen.getByRole("button", { name: ko.common.dialogFrame.back }));
     expect(await screen.findByRole("dialog", { name: "출연진" })).toBeInTheDocument();
     expect(cards(screen.getByRole("dialog"))).toHaveLength(3);
   });

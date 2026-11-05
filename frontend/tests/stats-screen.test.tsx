@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -49,8 +50,8 @@ describe("통계 화면", () => {
 
   test("분야별 상태 막대 → 상태마다 수", async () => {
     await show();
-    expect((charts.props.mediaStatus as Array<{ name: string }>).find((bar) => bar.name === "애니메이션"))
-      .toEqual({ name: "애니메이션", in_progress: 0, planned: 1, completed: 1, paused: 0, dropped: 0 });
+    expect((charts.props.mediaStatus as Array<{ name: string }>).find((bar) => bar.name === ko.media.categories.anime))
+      .toEqual({ name: ko.media.categories.anime, in_progress: 0, planned: 1, completed: 1, paused: 0, dropped: 0 });
   });
 
   test("점수 분포 → 점수 칸마다 분야별 수", async () => {

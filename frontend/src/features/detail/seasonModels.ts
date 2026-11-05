@@ -1,3 +1,4 @@
+import { type Translate } from "../../i18n";
 import { sortRecords } from "../../lib/librarySelectors";
 import type { MediaItem, TrackingEvent, TrackingRecord } from "../../types/library";
 import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
@@ -46,12 +47,12 @@ export function createLibrarySeasonModel({ item, records, events, seasonData, se
   };
 }
 
-export function createCatalogSeasonModel({ detailFailed, seasonData, ...input }: Parameters<typeof createCatalogDetailModel>[0] & {
+export function createCatalogSeasonModel(t: Translate, { detailFailed, seasonData, ...input }: Parameters<typeof createCatalogDetailModel>[1] & {
   // The work's details failed, so the series' colour is known to be missing rather than on its way.
   detailFailed: boolean;
   seasonData: SeasonData;
 }) {
-  const base = createCatalogDetailModel(input);
+  const base = createCatalogDetailModel(t, input);
   const seriesPointColor = input.detail?.images.point_color ?? (detailFailed ? "" : null);
   const overview = seasonOverview(input.result.title, input.result.images.poster.url, seriesPointColor, base.enrichedResult.catalog, seasonData);
   return {
@@ -62,6 +63,6 @@ export function createCatalogSeasonModel({ detailFailed, seasonData, ...input }:
     loading: overview.loading,
     pointColor: overview.pointColor,
     posterUrl: overview.posterUrl,
-    rows: getCatalogDetailRows({ ...base.enrichedResult, catalog: overview.catalog, release_year: overview.year, total: overview.total }, input.preferences)
+    rows: getCatalogDetailRows(t, { ...base.enrichedResult, catalog: overview.catalog, release_year: overview.year, total: overview.total }, input.preferences)
   };
 }

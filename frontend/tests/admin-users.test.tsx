@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -41,7 +42,7 @@ const press = (name: string) => userEvent.click(screen.getByRole("button", { nam
 // Asks to close: the warning says what would be lost, and keeping on editing leaves the dialog as it was.
 async function closingQuestion() {
   await press("닫기");
-  const question = screen.queryByText("저장하지 않고 닫을까요?");
+  const question = screen.queryByText(ko.common.dialogFrame.discardTitle);
   if (!question) return null;
   const text = within(question.closest("[role=alertdialog], [role=dialog]") as HTMLElement).getByText(/변경은 저장되지 않습니다/).textContent;
   await press("계속 편집");

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { CharacterSection, CharacterSectionSkeleton } from "./CharacterSection";
 import { expectedCreditKind, hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -62,6 +63,7 @@ export function CatalogDetailContent({
   preferences: UserPreferences;
   result: SearchResult;
 }) {
+  const t = useT();
   const [adding, setAdding] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
@@ -146,7 +148,7 @@ export function CatalogDetailContent({
                 {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 <div>
                   <dt>공급자</dt>
-                  <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(result.source.provider)}</dd>
+                  <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(t, result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(t, result.source.provider)}</dd>
                 </div>
               </dl>
             )}

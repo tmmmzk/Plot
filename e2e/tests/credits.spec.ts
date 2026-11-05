@@ -1,3 +1,4 @@
+import { ko } from "../../frontend/src/i18n/ko";
 import { expect, test } from "./fixtures";
 import { detailPath } from "./api";
 
@@ -50,8 +51,8 @@ test("the whole cast is read page by page, searched, and opens a detail in the s
 
   await noah.click();
   const detail = page.getByRole("dialog", { name: "Noah Kim" });
-  await expect(detail.getByRole("button", { name: "뒤로가기" })).toBeVisible();
-  await detail.getByRole("button", { name: "뒤로가기" }).click();
+  await expect(detail.getByRole("button", { name: ko.common.dialogFrame.back })).toBeVisible();
+  await detail.getByRole("button", { name: ko.common.dialogFrame.back }).click();
   // Back on the list, the search and its result are as they were, and focus is on the opened card.
   await expect(dialog.getByRole("searchbox", { name: "출연진 이름 검색" })).toHaveValue("noah");
   await expect(noah).toBeFocused();

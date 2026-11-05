@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -84,7 +85,7 @@ describe("닫기 요청", () => {
   test("변경 있음 + 저장하지 않고 닫기 → 닫음", () => {
     open({ dirty: true });
     pressClose();
-    fireEvent.click(within(question()!).getByRole("button", { name: "닫기" }));
+    fireEvent.click(within(question()!).getByRole("button", { name: ko.common.dialogFrame.close }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 

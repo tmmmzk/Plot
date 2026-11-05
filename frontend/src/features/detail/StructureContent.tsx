@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { ReactNode } from "react";
 import { faArrowUpRightFromSquare, faRotateRight, faStar } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -26,12 +27,13 @@ export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary, wo
   summary?: (group: SeasonGroup) => string | undefined;
   workTitles: (string | null)[];
 }) {
+  const t = useT();
   return (
     <div className={structureStyles.block}>
       <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>시즌</h2>} headingClassName={structureStyles.heading} itemCount={groups.length} label="시즌">
         {groups.map((group) => {
           const name = seasonName(group, workTitles);
-          const label = name ? `${seasonNumberLabel(group.number ?? group.id)} · ${name}` : seasonNumberLabel(group.number ?? group.id);
+          const label = name ? `${seasonNumberLabel(t, group.number ?? group.id)} · ${name}` : seasonNumberLabel(t, group.number ?? group.id);
           const groupSummary = summary?.(group) ?? (group.item_count !== null ? `${group.item_count}개 에피소드` : group.released_at ? formatPartialDate(group.released_at, preferences) : "기록 없음");
           return (
             <PosterCardSlot inRail key={group.id}>
@@ -88,6 +90,7 @@ function upcomingDay(item: StructureItem) {
 // The still carries the episode's state the way a poster card carries a work's: a status icon for a watched
 // episode, with how many times when more than once, and the days until an episode yet to air.
 function EpisodeState({ item, preferences, watchCount }: { item: StructureItem; preferences: UserPreferences; watchCount?: number }) {
+  const t = useT();
   const upcoming = upcomingDay(item);
   if (upcoming) {
     return (
@@ -99,7 +102,7 @@ function EpisodeState({ item, preferences, watchCount }: { item: StructureItem; 
   if (!watchCount) return null;
   return (
     <span className={cx(posterStyles.statusMetadata, structureStyles.episodeState)}>
-      <span className={cx(posterStyles.statusIcon, posterStyles["status-completed"], structureStyles.episodeStatusIcon)} title={getStatusLabel("completed")}>
+      <span className={cx(posterStyles.statusIcon, posterStyles["status-completed"], structureStyles.episodeStatusIcon)} title={getStatusLabel(t, "completed")}>
         <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon("completed")} />
       </span>
       {/* A repeat viewing reads as a rewatched work's card does: the replay icon and which viewing it is. */}

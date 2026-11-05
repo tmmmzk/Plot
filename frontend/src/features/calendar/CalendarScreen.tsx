@@ -1,3 +1,4 @@
+import { useT, type Translate } from "../../i18n";
 import {
   faCalendarDay,
   faChevronLeft,
@@ -79,7 +80,7 @@ function formatTime(value: string, preferences: UserPreferences) {
   }).format(date);
 }
 
-export function eventDescriptor(event: Pick<ReleaseEvent, "kind" | "label" | "season_number" | "episode_numbers">, compact = false) {
+export function eventDescriptor(t: Translate, event: Pick<ReleaseEvent, "kind" | "label" | "season_number" | "episode_numbers">, compact = false) {
   if (event.kind === "release") return event.label || "공개";
   if (event.episode_numbers.length === 0) return event.label || "에피소드";
   if (compact) {
@@ -87,7 +88,7 @@ export function eventDescriptor(event: Pick<ReleaseEvent, "kind" | "label" | "se
     if (event.season_number === null) return `EP ${episodeNumbersLabel(event.episode_numbers)}`;
     return event.season_number === 0 ? `스페셜 ${episodes}` : `S${String(event.season_number).padStart(2, "0")}${episodes}`;
   }
-  const season = event.season_number === null ? "" : `${seasonNumberLabel(event.season_number)} `;
+  const season = event.season_number === null ? "" : `${seasonNumberLabel(t, event.season_number)} `;
   return `${season}에피소드 ${episodeNumbersLabel(event.episode_numbers)}`;
 }
 
@@ -102,8 +103,9 @@ function CalendarEventButton({
   variant: CalendarView;
   onOpenWork: (item: ReleaseEvent["item"]) => void;
 }) {
+  const t = useT();
   const time = event.precision === "date" ? null : formatTime(event.airs_at, preferences);
-  const descriptor = eventDescriptor(event);
+  const descriptor = eventDescriptor(t, event);
   const details = [
     descriptor,
     event.label && event.kind === "episode" ? event.label : null,
@@ -146,7 +148,8 @@ function CalendarGridEvent({
   onOpenWork: (item: ReleaseEvent["item"]) => void;
   time: string | null;
 }) {
-  const descriptor = eventDescriptor(event, true);
+  const t = useT();
+  const descriptor = eventDescriptor(t, event, true);
   const [titleRef, titleClipped] = useClipped(event.item.title);
   const [metaRef, metaClipped] = useClipped(`${descriptor} ${time ?? ""}`);
   return (

@@ -1,3 +1,4 @@
+import { type Translate } from "../../i18n";
 import { findCatalogEntry, sortRecords } from "../../lib/librarySelectors";
 import { emptyCatalog, getPublicationTotal, seasonNumberLabel, unloadedCatalogFacts } from "../../lib/mediaDefinitions";
 import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
@@ -72,7 +73,7 @@ export function libraryItemPreview(work: LibraryItem): MediaItem {
   };
 }
 
-export function createLibraryDetailModel({
+export function createLibraryDetailModel(t: Translate, {
   events,
   item,
   records,
@@ -90,7 +91,7 @@ export function createLibraryDetailModel({
     .sort((left, right) => left.number - right.number)
     .map((group) => ({
       number: group.number,
-      title: group.title || seasonNumberLabel(group.number),
+      title: group.title || seasonNumberLabel(t, group.number),
       total: group.item_count,
       nextPlaythrough: Math.max(0, ...records.filter((record) => record.scope.season_number === group.number).map((record) => record.scope.playthrough)) + 1
     }));
@@ -119,7 +120,7 @@ export function createLibraryDetailModel({
   };
 }
 
-export function createCatalogDetailModel({ detail, library, preferences, result }: {
+export function createCatalogDetailModel(t: Translate, { detail, library, preferences, result }: {
   detail?: CatalogDetail;
   library: LibraryRecord[];
   preferences: UserPreferences;
@@ -150,6 +151,6 @@ export function createCatalogDetailModel({ detail, library, preferences, result 
     posterUrl: result.images.poster.url,
     enrichedResult,
     existing,
-    rows: getCatalogDetailRows(enrichedResult, preferences)
+    rows: getCatalogDetailRows(t, enrichedResult, preferences)
   };
 }

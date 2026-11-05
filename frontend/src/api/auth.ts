@@ -1,4 +1,5 @@
-import type { Language } from "../i18n";
+import { t, type Language } from "../i18n";
+
 import type { DataImportResult, LoginResult, User } from "../types/auth";
 import type { UserPreferences, UserPreferencesPatch } from "../types/preferences";
 import { authenticateWithPasskey, signalUnknownPasskey } from "../lib/passkeys";
@@ -48,8 +49,8 @@ export function updatePreferences(patch: UserPreferencesPatch): Promise<UserPref
 export async function exportUserData(): Promise<{ blob: Blob; filename: string }> {
   let response: Response;
   try { response = await fetch("/api/auth/data/export", { credentials: "include" }); }
-  catch { throw new ApiError("서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요", 0); }
-  if (!response.ok) throw new ApiError("데이터를 내보내지 못했습니다", response.status);
+  catch { throw new ApiError(t("common.client.connectionFailed"), 0); }
+  if (!response.ok) throw new ApiError(t("common.auth.exportFailed"), response.status);
   const disposition = response.headers.get("Content-Disposition") ?? "";
   const filename = disposition.match(/filename="([^"]+)"/)?.[1] ?? "plot-backup.json";
   return { blob: await response.blob(), filename };

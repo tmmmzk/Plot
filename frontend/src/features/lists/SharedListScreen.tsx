@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
 import { PosterPresentation, PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
@@ -17,6 +18,7 @@ type SharedList = {
 };
 
 export default function SharedListScreen({ token }: { token: string }) {
+  const t = useT();
   const query = useQuery({
     queryKey: queryKeys.sharedLists.detail(token),
     queryFn: ({ signal }) => apiFetch<SharedList>(`/api/shared-lists/${encodeURIComponent(token)}`, { signal, cache: "no-store" }),
@@ -44,8 +46,8 @@ export default function SharedListScreen({ token }: { token: string }) {
       {!query.data.items.length && <Notice>아직 추가한 작품이 없습니다.</Notice>}
       {!!query.data.items.length && <PosterGridFrame role="list">
         {query.data.items.map((item, index) => <PosterCardSlot key={index} role="listitem">
-          <PosterPresentation placeholder={getCategoryLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
-          <PosterMetaRow><PosterSummary textOnly tooltip={[getCategoryLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getCategoryLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
+          <PosterPresentation placeholder={getCategoryLabel(t, item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
+          <PosterMetaRow><PosterSummary textOnly tooltip={[getCategoryLabel(t, item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getCategoryLabel(t, item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
         </PosterCardSlot>)}
       </PosterGridFrame>}
     </>}

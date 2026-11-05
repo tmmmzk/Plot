@@ -1,3 +1,4 @@
+import { useT, type Translate } from "../../i18n";
 import { faArrowUpRightFromSquare, faChevronDown, faStar } from "@fortawesome/free-solid-svg-icons";
 import { useQueries } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
@@ -34,7 +35,8 @@ const siteLogos: Record<Rating["source"], string> = {
 
 /** The provider's score card in the hero; for a work with rating sources, it opens what they tell of it. */
 export function ProviderScoreCard({ item, score }: { item: ProviderScoreWork; score: number | null }) {
-  const source = getProviderName(item.source.provider);
+  const t = useT();
+  const source = getProviderName(t, item.source.provider);
   const popover = usePopover();
   const value = <>
     <em>{source} 평점</em>
@@ -96,21 +98,23 @@ function notFound(error: Error) {
 
 /** A site's logo and name, as each row starts. */
 function SiteName({ site }: { site: Rating["source"] }) {
+  const t = useT();
   return <>
     <img alt="" className={heroStyles.ratingSiteLogo} src={siteLogos[site]} />
-    <span className={heroStyles.ratingSiteName}>{getProviderName(site)}</span>
+    <span className={heroStyles.ratingSiteName}>{getProviderName(t, site)}</span>
   </>;
 }
 
 /** A source still answering, or one that could not. */
 function PendingSiteRow({ failed, source }: { failed: boolean; source: Rating["source"] }) {
+  const t = useT();
   return (
     <li className={heroStyles.ratingSite}>
       <div className={heroStyles.ratingSiteSummary}>
         <SiteName site={source} />
         {failed
           ? <span className={heroStyles.ratingNote}>불러오지 못했어요</span>
-          : <LoadingSpinner label={`${getProviderName(source)} 평점을 불러오는 중입니다`} />}
+          : <LoadingSpinner label={`${getProviderName(t, source)} 평점을 불러오는 중입니다`} />}
       </div>
     </li>
   );
@@ -138,7 +142,8 @@ function RatingSiteRow({ onToggle, open, rating }: { onToggle: () => void; open:
 }
 
 function RatingDetails({ rating }: { rating: Rating }) {
-  const name = getProviderName(rating.source);
+  const t = useT();
+  const name = getProviderName(t, rating.source);
   const score = rating.score ? normalizeCommunityScore(rating.score.value, rating.score.scale) : null;
   const mean = rating.mean ? normalizeCommunityScore(rating.mean.value, rating.mean.scale) : null;
   const spread = rating.distribution.reduce((sum, item) => sum + item.count, 0);
@@ -167,7 +172,7 @@ function RatingDetails({ rating }: { rating: Rating }) {
       {rating.statuses && <StatusSpread statuses={rating.statuses} />}
       {rankings.length > 0 && <ul aria-label="순위" className={heroStyles.ratingRanks}>
         {/* A top ten in any period stands out from the rest. */}
-        {rankings.map((ranking) => <li className={cx(ranking.rank <= 10 && heroStyles.ratingTop)} key={rankingLabel(ranking)}>{rankingLabel(ranking)}</li>)}
+        {rankings.map((ranking) => <li className={cx(ranking.rank <= 10 && heroStyles.ratingTop)} key={rankingLabel(t, ranking)}>{rankingLabel(t, ranking)}</li>)}
       </ul>}
       {(rating.listed !== null || rating.favourites !== null) && <dl className={heroStyles.ratingCounts}>
         {rating.listed !== null && <div><dt>목록에 담은 사람</dt><dd>{compactCount.format(rating.listed)}명</dd></div>}
@@ -182,6 +187,7 @@ function RatingDetails({ rating }: { rating: Rating }) {
 
 /** How the site's users keep the work on their lists, in the colours the stats screen gives Plot's own statuses. */
 function StatusSpread({ statuses }: { statuses: NonNullable<Rating["statuses"]> }) {
+  const t = useT();
   const total = statusOrder.reduce((sum, status) => sum + statuses[status], 0);
   if (!total) return null;
   const share = (status: TrackingStatus) => Math.round(statuses[status] / total * 100);
@@ -189,13 +195,13 @@ function StatusSpread({ statuses }: { statuses: NonNullable<Rating["statuses"]> 
     <div className={heroStyles.ratingStatuses}>
       {/* The bar names each share on hover, as the score chart does; the same counts are read out from the list. */}
       <HoverShareBar
-        data={statusOrder.map((status) => ({ key: status, label: statusLabels[status], value: statuses[status], color: statusChartColors[status] }))}
+        data={statusOrder.map((status) => ({ key: status, label: statusLabels(t)[status], value: statuses[status], color: statusChartColors[status] }))}
         format={(count, part) => `${count.toLocaleString("ko-KR")}명 · ${Math.round(part * 100)}%`}
       />
       <ul aria-label="기록 상태" className={heroStyles.ratingStatusList}>
         {statusOrder.map((status) => <li key={status}>
           <span aria-hidden="true" className={heroStyles.ratingStatusDot} style={{ background: statusChartColors[status] }} />
-          {statusLabels[status]} <strong>{compactCount.format(statuses[status])}명</strong> <small>{share(status)}%</small>
+          {statusLabels(t)[status]} <strong>{compactCount.format(statuses[status])}명</strong> <small>{share(status)}%</small>
         </li>)}
       </ul>
     </div>
@@ -203,8 +209,8 @@ function StatusSpread({ statuses }: { statuses: NonNullable<Rating["statuses"]> 
 }
 
 /** "역대 TV 시리즈 평점 1위", "2023년 가을 TV 시리즈 인기 1위". */
-export function rankingLabel({ format, kind, rank, season, year }: Rating["rankings"][number]) {
-  const period = year === null ? "역대" : season ? `${year}년 ${getSeasonLabel(season)}` : `${year}년`;
-  const scope = format ? mediaFormatLabels[format] ?? format : "";
+export function rankingLabel(t: Translate, { format, kind, rank, season, year }: Rating["rankings"][number]) {
+  const period = year === null ? "역대" : season ? `${year}년 ${getSeasonLabel(t, season)}` : `${year}년`;
+  const scope = format ? mediaFormatLabels(t)[format] ?? format : "";
   return [period, scope, kind === "rated" ? "평점" : "인기", `${rank}위`].filter(Boolean).join(" ");
 }

@@ -55,7 +55,7 @@ export function AppScreens({
   const t = useT();
   const seasonEntry = detailEntry ?? catalogEntry;
   return <>
-    <DocumentTitle title={screenTitle(screen, seasonEntry?.item)} />
+    <DocumentTitle title={screenTitle(t, screen, seasonEntry?.item)} />
     <Suspense fallback={<LoadingState label={t("app.loading.screen")} screen />}>
       {screen.kind === "not-found" && (
         <NotFoundScreen

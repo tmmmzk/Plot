@@ -1,3 +1,4 @@
+import { type Translate } from "../../i18n";
 import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, PartialDate, ScreenDetails, SearchResult, StoredMediaType } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -46,8 +47,8 @@ function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] 
   return ["러닝타임", `${runtime.scope === "episode" ? "회당 " : ""}${runtime.minutes}분`];
 }
 
-export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
-  return getDetailRows({ catalog: result.catalog, classification: { effective: catalogCategory(result) }, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
+export function getCatalogDetailRows(t: Translate, result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
+  return getDetailRows(t, { catalog: result.catalog, classification: { effective: catalogCategory(result) }, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
 }
 
 function releaseDate(date: PartialDate | null | undefined, year: number | null, preferences: UserPreferences) {
@@ -59,8 +60,8 @@ function ratingRow(overview: Overview | null | undefined, include: boolean): [st
   return ["평균 점수", rating ? formatAverageScore(rating.value, rating.scale) : ""];
 }
 
-function formatRow(value: string | null | undefined): [string, string] {
-  return ["형식", value ? mediaFormatLabels[value] ?? value : ""];
+function formatRow(t: Translate, value: string | null | undefined): [string, string] {
+  return ["형식", value ? mediaFormatLabels(t)[value] ?? value : ""];
 }
 
 export type DetailRowsSource = {
@@ -68,8 +69,8 @@ export type DetailRowsSource = {
   classification: Pick<LibraryClassification, "effective">; title?: string;
 };
 
-export function getDetailRows(item: DetailRowsSource, preferences: UserPreferences, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
-  const common: Array<[string, string]> = [["카테고리", getCategoryLabel(item.classification.effective)]];
+export function getDetailRows(t: Translate, item: DetailRowsSource, preferences: UserPreferences, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
+  const common: Array<[string, string]> = [["카테고리", getCategoryLabel(t, item.classification.effective)]];
   const { contributors, overview, screen, game, publication } = item.catalog;
   if (["book", "manga"].includes(item.media_type)) {
     const edition = publication?.edition;
@@ -89,18 +90,18 @@ export function getDetailRows(item: DetailRowsSource, preferences: UserPreferenc
       ["판매 상태", edition?.availability ?? ""], ["주제어", publication?.subjects?.join(", ") ?? ""]
     ];
     if (item.media_type === "manga") rows.push(
-      ["연재 상태", getReleaseStatusLabel(publication?.status, "serial")], formatRow(publication?.work_format), ratingRow(overview, includeAverageScore)
+      ["연재 상태", getReleaseStatusLabel(t, publication?.status, "serial")], formatRow(t, publication?.work_format), ratingRow(overview, includeAverageScore)
     );
     return [...common, ...rows].filter(([, value]) => value);
   }
   let rows: Array<[string, string]>;
   if (item.media_type === "game") rows = [
-    ["출시일", releaseDate(game?.released_at, item.release_year, preferences)], ["출시 상태", getReleaseStatusLabel(game?.status, "game")], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
-    ["배급사", companiesWith(contributors, ["publisher"])], ["기타 참여사", companiesWith(contributors, ["other"])], formatRow(game?.game_type), ratingRow(overview, includeAverageScore)
+    ["출시일", releaseDate(game?.released_at, item.release_year, preferences)], ["출시 상태", getReleaseStatusLabel(t, game?.status, "game")], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
+    ["배급사", companiesWith(contributors, ["publisher"])], ["기타 참여사", companiesWith(contributors, ["other"])], formatRow(t, game?.game_type), ratingRow(overview, includeAverageScore)
   ];
   else if (item.media_type === "movie") rows = [
     ["개봉일", releaseDate(screen?.released_at, item.release_year, preferences)], ["감독", peopleWith(contributors, ["director"])],
-    ["각본", peopleWith(contributors, ["screenplay", "writer"])], ["원작", peopleWith(contributors, ["original_creator"])], ["상태", getReleaseStatusLabel(screen?.status, "movie")],
+    ["각본", peopleWith(contributors, ["screenplay", "writer"])], ["원작", peopleWith(contributors, ["original_creator"])], ["상태", getReleaseStatusLabel(t, screen?.status, "movie")],
     runtimeRow(screen), ["제작사", companiesWith(contributors, ["production"])], ["언어", formatLanguage(screen?.original_language ?? "")],
     ratingRow(overview, includeAverageScore)
   ];
@@ -109,8 +110,8 @@ export function getDetailRows(item: DetailRowsSource, preferences: UserPreferenc
     const source = overview?.source_material;
     rows = [
       ["방영 시작일", releaseDate(screen?.released_at, item.release_year, preferences)], ["방영 종료일", formatPartialDate(screen?.ended_at, preferences)],
-      ["시즌", season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : ""],
-      ["방영 상태", getReleaseStatusLabel(screen?.status, "broadcast")], formatRow(screen?.format), ["원작", source ? sourceLabels[source] ?? source : ""],
+      ["시즌", season ? `${season.year ?? ""} ${getSeasonLabel(t, season.quarter)}`.trim() : ""],
+      ["방영 상태", getReleaseStatusLabel(t, screen?.status, "broadcast")], formatRow(t, screen?.format), ["원작", source ? sourceLabels(t)[source] ?? source : ""],
       ["에피소드", screen?.episode_count != null ? `${screen.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
       runtimeRow(screen), ["스튜디오", companiesWith(contributors, ["animation_studio"])],
       ["제작사", companiesWith(contributors, ["production"])], ["방송사", companiesWith(contributors, ["network"])], ["기획", peopleWith(contributors, ["creator"])],

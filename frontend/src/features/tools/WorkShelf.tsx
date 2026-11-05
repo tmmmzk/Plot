@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useDraggable } from "@dnd-kit/core";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
@@ -27,6 +28,7 @@ export function WorkShelf({ className, library, onFill, onToggle, placedKeys }: 
   onToggle: (work: BoardWork) => void;
   placedKeys: Set<string>;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ShelfView>("status");
   const [sort, setSort] = useState<ShelfSort>("score");
@@ -35,7 +37,7 @@ export function WorkShelf({ className, library, onFill, onToggle, placedKeys }: 
   const listQuery = useQuery({ queryKey: queryKeys.lists.detail(listId ?? undefined), queryFn: ({ signal }) => getMediaList(listId!, signal), enabled: listId !== null });
   const groups = useMemo(() => listId !== null
     ? listQuery.data ? [listShelfGroup(listQuery.data, query)] : []
-    : libraryShelfGroups(library, view as ShelfGrouping, sort, query), [library, listId, listQuery.data, query, sort, view]);
+    : libraryShelfGroups(t, library, view as ShelfGrouping, sort, query), [t, library, listId, listQuery.data, query, sort, view]);
   const term = query.trim();
   const grid = (works: BoardWork[]) => (
     <PosterGridFrame className={styles.shelfGrid} compact>

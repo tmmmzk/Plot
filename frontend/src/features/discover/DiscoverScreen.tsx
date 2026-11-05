@@ -1,3 +1,4 @@
+import { useT, type Translate } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
@@ -17,7 +18,7 @@ import type { DiscoverSection, MediaCategory, SearchResult } from "../../types/m
 import discoverStyles from "./discover.module.css";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
-const typeOptions = mediaCategories.map((type) => ({ label: type.label, value: type.value }));
+const typeOptions = (t: Translate) => (mediaCategories(t).map((type) => ({ label: type.label, value: type.value })));
 
 export function DiscoverScreen({
   category,
@@ -28,6 +29,7 @@ export function DiscoverScreen({
   onCategoryChange: (category: MediaCategory) => void;
   onOpenCatalog: (result: SearchResult) => void;
 }) {
+  const t = useT();
   const discoverQuery = useQuery({
     queryKey: queryKeys.discover(category),
     queryFn: ({ signal }) => getDiscover(category, signal),
@@ -50,7 +52,7 @@ export function DiscoverScreen({
         <SegmentedControl
           ariaLabel="둘러볼 미디어 종류"
           className={discoverStyles.typeControl}
-          options={typeOptions}
+          options={typeOptions(t)}
           value={category}
           onChange={onCategoryChange}
         />
@@ -61,7 +63,7 @@ export function DiscoverScreen({
         value={category}
         onChange={(event) => onCategoryChange(event.target.value as MediaCategory)}
       >
-        {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {typeOptions(t).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </Select>
 
       {discoverQuery.isLoading && <DiscoverSkeleton category={category} />}
@@ -78,7 +80,7 @@ export function DiscoverScreen({
         </Notice>
       )}
       {!discoverQuery.isLoading && !discoverQuery.error && !sections.length && (
-        <Notice>{problems.length ? "표시할 둘러보기 항목이 없습니다." : `${getCategoryLabel(category)} 둘러보기 항목이 아직 없습니다.`}</Notice>
+        <Notice>{problems.length ? "표시할 둘러보기 항목이 없습니다." : `${getCategoryLabel(t, category)} 둘러보기 항목이 아직 없습니다.`}</Notice>
       )}
 
       {!!sections.length && (
@@ -106,6 +108,7 @@ function DiscoverRail({
   onOpenCatalog: (result: SearchResult) => void;
   section: DiscoverSection;
 }) {
+  const t = useT();
   return (
     <PosterShelfFrame>
       <DragScrollRail
@@ -116,7 +119,7 @@ function DiscoverRail({
         variant="poster"
       >
         {section.items.map((result, index) => {
-          const summary = getSearchResultSummary(result, category, false) || getProviderName(result.source.provider);
+          const summary = getSearchResultSummary(t, result, category, false) || getProviderName(t, result.source.provider);
           return (
             <SearchResultCard
               key={workKey(result)}

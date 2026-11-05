@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
@@ -14,10 +15,11 @@ import detailStyles from "./detail.module.css";
 import statusStyles from "./tracking-status.module.css";
 
 function RecordCardHeading({ record }: { record: TrackingRecord }) {
+  const t = useT();
   return (
     <header>
       <strong>
-        {getStatusLabel(record.status)}
+        {getStatusLabel(t, record.status)}
         {record.scope.playthrough > 1 ? ` · ${record.scope.playthrough}회차` : ""}
       </strong>
     </header>
@@ -47,6 +49,7 @@ export function LibraryRecordsSection({
   onEdit: (record: TrackingRecord) => void;
   onOpenActivity: () => void;
 }) {
+  const t = useT();
   const label = getRecordSectionLabel(item.media_type);
 
   return (
@@ -82,7 +85,7 @@ export function LibraryRecordsSection({
                 type="button"
               />
               <header>
-                <span className={cx(detailStyles.recordStatusBadge, statusStyles[entry.status])}>{getStatusLabel(entry.status)}</span>
+                <span className={cx(detailStyles.recordStatusBadge, statusStyles[entry.status])}>{getStatusLabel(t, entry.status)}</span>
               </header>
               <div className={detailStyles.gameRecordMetric}>
                 <p className={detailStyles.gamePlaytimeValue}>
@@ -118,7 +121,7 @@ export function LibraryRecordsSection({
               ) : (
                 <span>
                   <FontAwesomeIcon icon={faHourglassHalf} />
-                  {getRecordProgressText(entry)}
+                  {getRecordProgressText(t, entry)}
                 </span>
               )}
             </article>

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faCheck, faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { restrictToWindowEdges } from "@dnd-kit/modifiers";
@@ -45,6 +46,7 @@ export function AddListItemsDialog({
   pendingKey: string;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const [source, setSource] = useState<"library" | "search">("library");
   const [libraryQuery, setLibraryQuery] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -79,7 +81,7 @@ export function AddListItemsDialog({
             {filteredLibrary.map(({ item }) => <MediaPickerItem
               added={currentMediaIds.has(item.id)}
               key={item.id}
-              meta={[item.release_year, getCategoryLabel(item.classification.effective)].filter(Boolean).join(" · ")}
+              meta={[item.release_year, getCategoryLabel(t, item.classification.effective)].filter(Boolean).join(" · ")}
               pending={pendingKey === `media:${item.id}`}
               disabled={!!pendingKey}
               posterUrl={item.images.poster.url}
@@ -102,7 +104,7 @@ export function AddListItemsDialog({
                 return <MediaPickerItem
                   added={currentProviderKeys.has(key)}
                   key={key}
-                  meta={[getCategoryLabel(catalogCategory(result)), result.release_year, getProviderName(result.source.provider)].filter(Boolean).join(" · ")}
+                  meta={[getCategoryLabel(t, catalogCategory(result)), result.release_year, getProviderName(t, result.source.provider)].filter(Boolean).join(" · ")}
                   pending={pendingKey === `catalog:${key}`}
                   disabled={!!pendingKey}
                   posterUrl={result.images.poster.url}
@@ -135,11 +137,12 @@ function MediaPickerItem({ added, disabled, meta, onAdd, pending, posterUrl, tit
 }
 
 function SortablePosterItem({ item, pending, onRemove }: { item: MediaListItem; pending: boolean; onRemove: () => void }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: pending });
   return (
     <PosterCardSlot ref={setNodeRef} className={cx(styles.managePosterSlot, isDragging && styles.dragging)} style={{ transform: DndCss.Transform.toString(transform), transition }}>
-      <PosterPresentation placeholder={getCategoryLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
-      <PosterMetaRow><PosterSummary textOnly tooltip={[getCategoryLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getCategoryLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
+      <PosterPresentation placeholder={getCategoryLabel(t, item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
+      <PosterMetaRow><PosterSummary textOnly tooltip={[getCategoryLabel(t, item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getCategoryLabel(t, item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
       <button {...attributes} {...listeners} aria-label={`${item.title} 순서 이동`} className={styles.managePosterDrag} disabled={pending} title="드래그하여 순서 변경" type="button" />
       <IconButton className={styles.manageRemove} disabled={pending} label={`${item.title} 빼기`} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
     </PosterCardSlot>

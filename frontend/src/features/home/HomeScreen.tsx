@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faSliders } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -89,6 +90,7 @@ export function HomeScreen({
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { over, screenRef, sectionRef } = useSectionsOverBackground();
   const overArtwork = useOverArtwork();
@@ -162,7 +164,7 @@ export function HomeScreen({
           ref={sectionRef(section.key)}
           showNextRelease={section.key === "in_progress" || section.key === "planned"}
           showStatusSummary={!(["in_progress", "planned", "completed"] as HomeSectionKey[]).includes(section.key)}
-          title={getHomeSectionLabel(section.key)}
+          title={getHomeSectionLabel(t, section.key)}
           onOpenDetail={onOpenDetail}
         />
       ))}

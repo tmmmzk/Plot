@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 export type SaveStep<T, K extends string> = {
   key: K;
   run: (current: T) => Promise<T>;
@@ -31,7 +32,7 @@ export async function runOrderedSave<T, K extends string>(initial: T, steps: Sav
     } catch (cause) {
       const message = typeof cause === "object" && cause !== null && "message" in cause
         ? String(cause.message)
-        : "변경을 저장하지 못했습니다";
+        : t("common.orderedSave.saveFailed");
       throw new PartialSaveError(message, current, completedSteps, cause);
     }
   }

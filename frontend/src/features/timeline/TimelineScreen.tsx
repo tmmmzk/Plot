@@ -1,3 +1,4 @@
+import { useT, type Translate } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
@@ -120,8 +121,9 @@ function TimelineAction({
   onOpenWork: OpenWork;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const first = group.records[0];
-  const action = timelineActionText(group.records);
+  const action = timelineActionText(t, group.records);
   const details = timelineActionDetails(group.records, preferences);
 
   return (
@@ -141,22 +143,22 @@ function TimelineAction({
   );
 }
 
-function timelineActionText(records: TimelineActivity[]) {
+function timelineActionText(t: Translate, records: TimelineActivity[]) {
   const first = records[0];
-  if (first.kind === "episode") return episodeActionText(records);
+  if (first.kind === "episode") return episodeActionText(t, records);
   if (first.kind === "completed") {
-    return first.record.season_number === null ? "작품을 완료했어요" : `${withParticle(seasonNumberLabel(first.record.season_number), "을")} 완료했어요`;
+    return first.record.season_number === null ? "작품을 완료했어요" : `${withParticle(seasonNumberLabel(t, first.record.season_number), "을")} 완료했어요`;
   }
-  return activityEventText(first, first.item);
+  return activityEventText(t, first, first.item);
 }
 
-function episodeActionText(records: TimelineActivity[]) {
+function episodeActionText(t: Translate, records: TimelineActivity[]) {
   const first = records[0];
   const numbers = [...new Set(records
     .map((record) => record.episode?.number)
     .filter((number): number is number => number !== undefined))]
     .sort((left, right) => left - right);
-  const season = first.record.season_number === null ? "" : `${seasonNumberLabel(first.record.season_number)} `;
+  const season = first.record.season_number === null ? "" : `${seasonNumberLabel(t, first.record.season_number)} `;
   if (numbers.length === 0) return `${season}에피소드를 봤어요`;
   if (numbers.length === 1) return `${season}${numbers[0]}화를 봤어요`;
   const consecutive = numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);
@@ -174,6 +176,7 @@ function timelineActionDetails(records: TimelineActivity[], preferences: UserPre
 }
 
 function TimelinePoster({ record }: { record: TimelineActivity }) {
+  const t = useT();
   // A season's activity shows the season's poster where it has one.
   const posterUrl = record.record.season?.poster_url || record.item.images.poster.url;
   if (posterUrl) {
@@ -181,7 +184,7 @@ function TimelinePoster({ record }: { record: TimelineActivity }) {
   }
   return (
     <span aria-hidden="true" className={cx(styles.poster, styles.posterFallback)}>
-      {getCategoryLabel(record.item.classification.effective).slice(0, 2)}
+      {getCategoryLabel(t, record.item.classification.effective).slice(0, 2)}
     </span>
   );
 }

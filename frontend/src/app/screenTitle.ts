@@ -1,17 +1,17 @@
+import { type Translate } from "../i18n";
 import { categoryLabels, seasonNumberLabel } from "../lib/mediaDefinitions";
 import type { Screen } from "./routing";
-import { t } from "../i18n";
 
 /** The tab title a screen has from its address and the library alone; a list names itself once it has loaded. */
-export function screenTitle(screen: Screen, work?: { title: string }) {
+export function screenTitle(t: Translate, screen: Screen, work?: { title: string }) {
   switch (screen.kind) {
     case "discover": return t("app.nav.discover");
-    case "category": return categoryLabels[screen.category];
+    case "category": return categoryLabels(t)[screen.category];
     case "detail": return work?.title;
     case "catalog": return work?.title ?? screen.result.title;
     case "season": {
       const title = work?.title ?? (screen.target.kind === "catalog" ? screen.target.result.title : undefined);
-      return title && `${title} ${seasonNumberLabel(screen.season)}`;
+      return title && `${title} ${seasonNumberLabel(t, screen.season)}`;
     }
     case "search": return screen.query ? t("app.titles.searchResults", { query: screen.query }) : t("app.titles.search");
     case "lists": return screen.listId === undefined ? t("app.nav.lists") : undefined;

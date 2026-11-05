@@ -1,3 +1,5 @@
+import { getArtworkLabel } from "../../lib/mediaDefinitions";
+import { useT } from "../../i18n";
 import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -8,7 +10,6 @@ import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import {
-  artworkConfig,
   artworkFocusCoordinate,
   artworkSelectionError,
   defaultArtworkFocus,
@@ -38,6 +39,7 @@ type ArtworkUpdate =
   | { kind: "focus"; focus: ArtworkFocus };
 
 export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose: () => void }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [stage, setStage] = useState<EditorStage>({ kind: "select" });
@@ -146,13 +148,13 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
     || Boolean(focusTarget?.file)
     || focusDraft.moved;
   const unsavedLabels = [
-    posterUnsaved && artworkConfig.poster.label,
-    backdropUnsaved && artworkConfig.backdrop.label
+    posterUnsaved && getArtworkLabel(t, "poster"),
+    backdropUnsaved && getArtworkLabel(t, "backdrop")
   ].filter(Boolean);
   const busy = cropProcessing || saveMutation.isPending;
   const title = stage.kind === "focus"
     ? "배경 위치 조정"
-    : stage.kind === "crop" ? `${artworkConfig[stage.target.kind].label} 자르기` : "이미지 변경";
+    : stage.kind === "crop" ? `${getArtworkLabel(t, stage.target.kind)} 자르기` : "이미지 변경";
 
   return (
     <DialogFrame

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faCheck, faCopy } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
@@ -22,6 +23,7 @@ export function CopyButton({
   onCopyError: () => void;
   value: string;
 }) {
+  const t = useT();
   const [copiedValue, setCopiedValue] = useState("");
   const copied = Boolean(value) && copiedValue === value;
 
@@ -46,7 +48,7 @@ export function CopyButton({
     <IconButton
       className={cx(styles.copy, copied && styles.copied, className)}
       disabled={disabled}
-      label={copied ? `${label} 복사됨` : `${label} 복사`}
+      label={copied ? t("common.copyButton.copied", { label }) : t("common.copyButton.copy", { label })}
       onClick={() => void copy()}
     >
       <FontAwesomeIcon

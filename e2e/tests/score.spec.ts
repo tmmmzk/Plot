@@ -83,7 +83,7 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
   const ranked = page.getByRole("region", { name: "최고 평점 작품" }).getByRole("listitem").filter({ hasText: works.editable });
   const added = page.getByRole("button", { name: `${works.editable}, 별점 4.5점을 추가했어요, 상세 보기` });
   const openDetail = async () => {
-    await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: /^영화 \d+$/ }).click();
+    await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: new RegExp(`^${ko.media.categories.movie} \\d+$`) }).click();
     await page.getByRole("main").getByRole("button", { name: works.editable }).click();
     await expect(page.getByRole("heading", { name: works.editable, level: 1 })).toBeVisible();
   };
@@ -108,7 +108,7 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
   expect((await saved).status()).toBe(200);
 
   await menu.getByRole("button", { name: ko.app.nav.stats }).click();
-  await expect(ranked.getByLabel("4.5점")).toBeVisible();
+  await expect(ranked.getByLabel(ko.common.librarySelectors.score.replace("{value}", String("4.5")))).toBeVisible();
   await menu.getByRole("button", { name: ko.app.nav.timeline }).click();
   await expect(added).toHaveCount(earlier + 1);
 
@@ -119,7 +119,7 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
   const deleted = page.waitForResponse((response) => response.request().method() === "DELETE");
   await page.getByRole("alertdialog", { name: "활동 기록 삭제" }).getByRole("button", { name: "활동 기록 삭제" }).click();
   expect((await deleted).status()).toBe(200);
-  await history.getByRole("button", { name: "닫기" }).click();
+  await history.getByRole("button", { name: ko.common.dialogFrame.close }).click();
   await expect(history).toBeHidden();
 
   await menu.getByRole("button", { name: ko.app.nav.timeline }).click();

@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { describe, expect, test } from "vitest";
 
 import { getSearchResultSummary } from "../src/features/library/searchResultSummary";
@@ -18,36 +20,36 @@ const asBook = { classification: { automatic: "book", basis: "goodsType" } } as 
 
 describe("검색 결과 요약", () => {
   test.each(["기타", "Hardcover"])("흔한 판본 문구 %s → 숨김", (edition) => {
-    expect(getSearchResultSummary(volume({ preview: { edition } }), "manga")).toBe("가상 작가 · 2026");
+    expect(getSearchResultSummary(t, volume({ preview: { edition } }), "manga")).toBe("가상 작가 · 2026");
   });
 
   test.each(["개정판", "큰 글씨 책", "Revised Edition"])("의미 있는 판본 문구 %s → 맨 앞", (edition) => {
-    expect(getSearchResultSummary(volume({ preview: { edition } }), "manga")).toBe(`${edition} · 가상 작가 · 2026`);
+    expect(getSearchResultSummary(t, volume({ preview: { edition } }), "manga")).toBe(`${edition} · 가상 작가 · 2026`);
   });
 
   test("전체 검색 → 카테고리 표시", () => {
-    expect(getSearchResultSummary(volume(), "")).toBe("만화 · 가상 작가 · 2026");
+    expect(getSearchResultSummary(t, volume(), "")).toBe(`${ko.media.categories.manga} · 가상 작가 · 2026`);
   });
 
   test("고른 탭과 다른 카테고리 → 카테고리 표시", () => {
-    expect(getSearchResultSummary(volume(asBook), "manga")).toBe("도서 · 가상 작가 · 2026");
+    expect(getSearchResultSummary(t, volume(asBook), "manga")).toBe(`${ko.media.categories.book} · 가상 작가 · 2026`);
   });
 
   test("연 탭의 카테고리로 보는 결과 → 카테고리 숨김", () => {
-    expect(getSearchResultSummary(volume({ ...asBook, context_category: "manga" }), "manga")).toBe("가상 작가 · 2026");
+    expect(getSearchResultSummary(t, volume({ ...asBook, context_category: "manga" }), "manga")).toBe("가상 작가 · 2026");
   });
 
   test("여러 제공처 결과 → 제공처 표시", () => {
-    expect(getSearchResultSummary(volume(), "manga", true)).toBe("가상 작가 · 2026 · 국립중앙도서관");
+    expect(getSearchResultSummary(t, volume(), "manga", true)).toBe(`가상 작가 · 2026 · ${ko.media.providers.nationalLibraryKorea}`);
   });
 
   test("제목/원제와 겹치는 판본 문구 → 띄어쓰기/대소문자 무시하고 숨김", () => {
     const repeated = volume({ title: "THE STORY (Revised Edition)", original_title: "The Story", preview: { creators: [], edition: "Revised  Edition" } });
-    expect(getSearchResultSummary(repeated, "manga")).toBe("2026");
+    expect(getSearchResultSummary(t, repeated, "manga")).toBe("2026");
   });
 
   test("저자와 같은 판본 문구 → 한 번만", () => {
-    expect(getSearchResultSummary(volume({ preview: { creators: ["합본"], edition: "합본" } }), "manga")).toBe("합본 · 2026");
+    expect(getSearchResultSummary(t, volume({ preview: { creators: ["합본"], edition: "합본" } }), "manga")).toBe("합본 · 2026");
   });
 
   test.each([
@@ -56,7 +58,7 @@ describe("검색 결과 요약", () => {
     ["가상 만화 15", "1", "1권 · 가상 작가 · 2026"],
     ["가상 만화 08", "8권", "가상 작가 · 2026"]
   ])("제목 %s + 권 %s → %s", (title, volumeNumber, summary) => {
-    expect(getSearchResultSummary(volume({ title, preview: { volume: volumeNumber } }), "manga")).toBe(summary);
+    expect(getSearchResultSummary(t, volume({ title, preview: { volume: volumeNumber } }), "manga")).toBe(summary);
   });
 
   describe("게임", () => {
@@ -66,31 +68,31 @@ describe("검색 결과 요약", () => {
     });
 
     test("묶음 → 종류와 플랫폼, 제목과 겹치는 에디션 숨김", () => {
-      expect(getSearchResultSummary(bundle("Bundle"), "game")).toBe("번들 · PC (Microsoft Windows), PlayStation 5 · 2026");
+      expect(getSearchResultSummary(t, bundle("Bundle"), "game")).toBe("번들 · PC (Microsoft Windows), PlayStation 5 · 2026");
     });
 
     test("확장팩 → 확장팩", () => {
-      expect(getSearchResultSummary(bundle("Expansion"), "game")).toMatch(/^확장팩 ·/);
+      expect(getSearchResultSummary(t, bundle("Expansion"), "game")).toMatch(/^확장팩 ·/);
     });
 
     test.each(["Main Game", "3", "", null])("본편이나 원본 코드 %o → 종류 숨김", (game_type) => {
-      expect(getSearchResultSummary(bundle(game_type), "game")).toBe("PC (Microsoft Windows), PlayStation 5 · 2026");
+      expect(getSearchResultSummary(t, bundle(game_type), "game")).toBe("PC (Microsoft Windows), PlayStation 5 · 2026");
     });
   });
 
   test("원제가 제목과 같음 → 숨김, 다름 → 표시", () => {
     const film = (original_title: string) => searchResult({ title: "가상 영화", original_title, release_year: 2019, classification: { automatic: "movie", basis: "provider_type" } });
-    expect(getSearchResultSummary(film("가상 영화"), "movie")).toBe("2019");
-    expect(getSearchResultSummary(film("Imaginary Film"), "movie")).toBe("Imaginary Film · 2019");
+    expect(getSearchResultSummary(t, film("가상 영화"), "movie")).toBe("2019");
+    expect(getSearchResultSummary(t, film("Imaginary Film"), "movie")).toBe("Imaginary Film · 2019");
   });
 
   test("정보 없음 → 빈 요약", () => {
-    expect(getSearchResultSummary(volume({ release_year: null, preview: { creators: [] } }), "manga")).toBe("");
+    expect(getSearchResultSummary(t, volume({ release_year: null, preview: { creators: [] } }), "manga")).toBe("");
   });
 
   test("긴 저자 이름 → 자르지 않음", () => {
     const long = "아주 긴 저자 이름 ".repeat(15).trim();
-    expect(getSearchResultSummary(volume({ release_year: null, preview: { creators: [long] } }), "manga")).toBe(long);
+    expect(getSearchResultSummary(t, volume({ release_year: null, preview: { creators: [long] } }), "manga")).toBe(long);
   });
 });
 

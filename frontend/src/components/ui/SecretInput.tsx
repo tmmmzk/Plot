@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faRotateLeft, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import type { ComponentProps } from "react";
 
@@ -10,7 +11,7 @@ import styles from "./password-field.module.css";
 /** A secret the server keeps and never sends back, such as an API token. The field stays blank while a stored
  * value is kept, and the placeholder says whether one is: dots while it is kept, `removedPlaceholder` once it
  * will be removed on save. Given `onRemove`, a button at the end removes it, and `onRestore` takes that back. */
-export function SecretInput({ disabled, onRemove, onRestore, placeholder, removed = false, removedPlaceholder = "저장하면 기존 값이 삭제됩니다", stored = false, value, ...props }: Omit<ComponentProps<"input">, "autoComplete" | "type"> & {
+export function SecretInput({ disabled, onRemove, onRestore, placeholder, removed = false, removedPlaceholder, stored = false, value, ...props }: Omit<ComponentProps<"input">, "autoComplete" | "type"> & {
   onRemove?: () => void;
   onRestore?: () => void;
   removed?: boolean;
@@ -18,9 +19,11 @@ export function SecretInput({ disabled, onRemove, onRestore, placeholder, remove
   stored?: boolean;
   value: string;
 }) {
+  const t = useT();
+  if (removedPlaceholder === undefined) removedPlaceholder = t("common.secretInput.removedPlaceholder");
   // A typed value replaces the stored one either way, so the button only shows while the field is blank.
-  const action = value ? undefined : removed ? onRestore && { icon: faRotateLeft, label: "삭제 취소", run: onRestore }
-    : stored ? onRemove && { icon: faTrashCan, label: "저장된 값 삭제", run: onRemove } : undefined;
+  const action = value ? undefined : removed ? onRestore && { icon: faRotateLeft, label: t("common.secretInput.undoRemove"), run: onRestore }
+    : stored ? onRemove && { icon: faTrashCan, label: t("common.secretInput.removeStored"), run: onRemove } : undefined;
   const input = <TextInput
     {...props}
     {...passwordManagerIgnore}

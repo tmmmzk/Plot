@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -40,8 +41,8 @@ describe("API 오류", () => {
   });
 
   test.each([
-    ["빈 400", new Response("", { status: 400 }), /요청 내용을 확인해 주세요/],
-    ["호스트 거부", new Response("<html>DisallowedHost: Invalid HTTP_HOST header</html>", { status: 400 }), /호스트 설정/]
+    ["빈 400", new Response("", { status: 400 }), ko.common.client.invalidRequest],
+    ["호스트 거부", new Response("<html>DisallowedHost: Invalid HTTP_HOST header</html>", { status: 400 }), ko.common.client.hostRejected]
   ])("%s → 그에 맞는 안내", async (_, response, message) => {
     server(() => response);
     await expect(apiFetch("/api/test")).rejects.toThrow(message);
@@ -54,7 +55,7 @@ describe("API 오류", () => {
 
   test("JSON이 아닌 성공 응답 → 응답 형식 오류", async () => {
     server(() => new Response("not-json", { status: 200 }));
-    await expect(apiFetch("/api/test")).rejects.toThrow(/응답 형식/);
+    await expect(apiFetch("/api/test")).rejects.toThrow(ko.common.client.invalidResponse);
   });
 });
 

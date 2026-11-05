@@ -8,7 +8,7 @@ import { ko } from "../../frontend/src/i18n/ko";
 // takes works out. Each change must reach the other screens' cached copies.
 
 async function openMovie(page: Page, title: string) {
-  await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: /^영화 \d+$/ }).click();
+  await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: new RegExp(`^${ko.media.categories.movie} \\d+$`) }).click();
   await page.getByRole("main").getByRole("button", { name: title }).click();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 }
@@ -38,7 +38,7 @@ test("a work added from its detail shows in the list already loaded, and taking 
   const dialog = page.getByRole("dialog", { name: "리스트에 추가" });
   const option = dialog.getByRole("listitem").filter({ hasText: title });
   // The header's close button and the one under the lists have the same name; this is the one below.
-  const close = dialog.getByRole("button", { name: "닫기" }).last();
+  const close = dialog.getByRole("button", { name: ko.common.dialogFrame.close }).last();
   const added = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items/${entry.item.id}`);
   await option.getByRole("button", { name: "추가" }).click();

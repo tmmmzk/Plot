@@ -1,3 +1,5 @@
+import { ko } from "../src/i18n/ko";
+import { t } from "../src/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -41,7 +43,7 @@ beforeEach(() => {
 
 /** Opens the card and waits until the popover has opened, a frame after it mounts. */
 async function openCard() {
-  const card = screen.getByRole("button", { name: /AniList 평점/ });
+  const card = screen.getByRole("button", { name: new RegExp(`${ko.media.providers.anilist} 평점`) });
   await userEvent.click(card);
   await findOpenPopover();
   return card;
@@ -66,7 +68,7 @@ async function openSite(name: RegExp) {
 describe("제공처 평점 카드", () => {
   test("카드만 보임 → 평점 상세 요청 안 함", () => {
     renderCard();
-    expect(screen.getByRole("button", { name: /AniList 평점/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: new RegExp(`${ko.media.providers.anilist} 평점`) })).toHaveAttribute("aria-expanded", "false");
     expect(getRating).not.toHaveBeenCalled();
   });
 
@@ -92,10 +94,10 @@ describe("제공처 평점 카드", () => {
     expect(within(panel).getByText("9점 50명")).toBeInTheDocument();
     // Rated rankings come before popular ones.
     expect(within(within(panel).getByRole("list", { name: "순위" })).getAllByRole("listitem").map((item) => item.textContent))
-      .toEqual(["2024년 봄 TV 시리즈 평점 3위", "역대 TV 시리즈 인기 12위"]);
+      .toEqual([`2024년 ${ko.media.seasons.spring} ${ko.media.formats.tv} 평점 3위`, `역대 ${ko.media.formats.tv} 인기 12위`]);
     // Only a top ten stands out.
-    expect(within(panel).getByText("2024년 봄 TV 시리즈 평점 3위")).toHaveClass("ratingTop");
-    expect(within(panel).getByText("역대 TV 시리즈 인기 12위")).not.toHaveClass("ratingTop");
+    expect(within(panel).getByText(`2024년 ${ko.media.seasons.spring} ${ko.media.formats.tv} 평점 3위`)).toHaveClass("ratingTop");
+    expect(within(panel).getByText(`역대 ${ko.media.formats.tv} 인기 12위`)).not.toHaveClass("ratingTop");
     expect(within(panel).getByText("1.5만명")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: /AniList에서 보기/ })).toHaveAttribute("href", "https://anilist.co/anime/7");
   });
@@ -144,10 +146,10 @@ describe("제공처 평점 카드", () => {
   test("평균 없음 → 카드와 줄은 \"-\"로, 펼쳐서 분포와 순위 보기", async () => {
     vi.mocked(getRating).mockResolvedValue(rated({ score: null, mean: null }));
     renderCard(anime, null);
-    expect(screen.getByRole("button", { name: /AniList 평점/ })).toHaveTextContent("AniList 평점- / 10");
+    expect(screen.getByRole("button", { name: new RegExp(`${ko.media.providers.anilist} 평점`) })).toHaveTextContent("AniList 평점- / 10");
     await openCard();
     expect(await openSite(/AniList/)).toHaveTextContent("AniList-/ 10100명");
-    expect(screen.getByText("역대 TV 시리즈 인기 12위")).toBeInTheDocument();
+    expect(screen.getByText(`역대 ${ko.media.formats.tv} 인기 12위`)).toBeInTheDocument();
   });
 
   test("상세를 주지 않는 제공처 → 누를 수 없는 카드", () => {
@@ -216,17 +218,17 @@ describe("점수 줄", () => {
         <HeroScoreSummary item={mediaItem({ media_type: "anime", source: { ...anime.source, rating_sources: [...sources] } })} />
       </QueryClientProvider>
     );
-    expect(screen.queryAllByText("AniList 평점")).toHaveLength(cards);
+    expect(screen.queryAllByText(`${ko.media.providers.anilist} 평점`)).toHaveLength(cards);
   });
 });
 
 describe("순위 문구", () => {
   test.each([
-    [{ rank: 1, kind: "rated", format: "MANGA", year: null, season: null }, "역대 만화 평점 1위"],
-    [{ rank: 2, kind: "popular", format: "TV", year: 2023, season: null }, "2023년 TV 시리즈 인기 2위"],
-    [{ rank: 5, kind: "rated", format: null, year: 2023, season: "FALL" }, "2023년 가을 평점 5위"]
+    [{ rank: 1, kind: "rated", format: "MANGA", year: null, season: null }, `역대 ${ko.media.formats.manga} 평점 1위`],
+    [{ rank: 2, kind: "popular", format: "TV", year: 2023, season: null }, `2023년 ${ko.media.formats.tv} 인기 2위`],
+    [{ rank: 5, kind: "rated", format: null, year: 2023, season: "FALL" }, `2023년 ${ko.media.seasons.fall} 평점 5위`]
   ] as const)("%o → %s", (ranking, label) => {
-    expect(rankingLabel(ranking)).toBe(label);
+    expect(rankingLabel(t, ranking)).toBe(label);
   });
 });
 

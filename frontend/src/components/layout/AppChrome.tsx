@@ -146,7 +146,7 @@ export function DesktopSidebar({
           ))}
         </div>
         <div className={styles.categoryNav}>
-          {mediaCategories.map((type) => (
+          {mediaCategories(t).map((type) => (
             <SidebarItem item={{ target: { kind: "category", category: type.value } }} key={type.value} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
               <span className={styles.label}><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
               <span className={styles.count}>{counts[type.value] ?? 0}</span>
@@ -222,7 +222,7 @@ export function TopSearchBar({
     }
   };
 
-  const scopeLabel = category ? getCategoryLabel(category) : t("app.search.all");
+  const scopeLabel = category ? getCategoryLabel(t, category) : t("app.search.all");
 
   return (
     <div className={inline ? styles.searchInline : styles.searchOverlay}>
@@ -241,7 +241,7 @@ export function TopSearchBar({
           onChange={(event) => setCategory(event.target.value as MediaCategory | "")}
         >
           <option value="">{t("app.search.all")}</option>
-          {mediaCategories.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+          {mediaCategories(t).map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
         </select>
       </form>
     </div>

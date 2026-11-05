@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faPenToSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useState } from "react";
 
@@ -125,6 +126,7 @@ function NotificationKinds({ mediaOptions, onChange, settings }: {
   /** Missing while loading; the sections keep their place with placeholders. */
   settings?: Settings;
 }) {
+  const t = useT();
   const placeholder = <SkeletonBlock className={notificationStyles.kindSkeleton} />;
   return <>
     <SettingsSection className={notificationStyles.kinds} title="알림 종류">
@@ -153,7 +155,7 @@ function NotificationKinds({ mediaOptions, onChange, settings }: {
         options={mediaOptions.map(({ item }) => ({
           label: item.title,
           value: item.id,
-          detail: categoryLabels[item.classification.effective as NotificationMediaType]
+          detail: categoryLabels(t)[item.classification.effective as NotificationMediaType]
         }))}
         placeholder="작품 추가…"
         values={settings.excluded_media_ids}

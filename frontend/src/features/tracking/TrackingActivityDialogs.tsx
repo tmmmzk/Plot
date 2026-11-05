@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";
 import { sortEpisodeWatches } from "../../lib/librarySelectors";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -227,6 +228,7 @@ export function ActivityHistoryDialog({
   preferences: UserPreferences;
   onClose: () => void;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [deletingEvent, setDeletingEvent] = useState<TrackingEvent | null>(null);
   const deleteMutation = useMutation({
@@ -247,7 +249,7 @@ export function ActivityHistoryDialog({
     <DialogFrame
       question={deletingEvent ? {
         confirmLabel: "활동 기록 삭제",
-        subject: activityEventText(deletingEvent, item),
+        subject: activityEventText(t, deletingEvent, item),
         description: "이 활동을 히스토리에서 삭제합니다. 현재 상태와 진행도는 유지됩니다.",
         error: deleteMutation.error?.message,
         loading: deleteMutation.isPending,
@@ -267,13 +269,13 @@ export function ActivityHistoryDialog({
           {events.map((event) => (
             <li key={event.id}>
               <div>
-                <strong>{activityEventText(event, item)}</strong>
+                <strong>{activityEventText(t, event, item)}</strong>
                 <span>{item.media_type !== "game" && event.record.playthrough > 1 ? `${event.record.playthrough}회차 · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
               </div>
               <IconButton
 
                 disabled={!!deletingEvent}
-                label={`${activityEventText(event, item)} 삭제`}
+                label={`${activityEventText(t, event, item)} 삭제`}
                 onClick={() => { deleteMutation.reset(); setDeletingEvent(event); }}
               >
                 <FontAwesomeIcon icon={faTrashCan} />

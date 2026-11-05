@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { CATALOG_CONTRACT } from "../types/catalog.generated";
 
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -68,7 +69,7 @@ async function ensureCsrf(signal: AbortSignal): Promise<void> {
   if (getCookie("csrftoken")) return;
   const response = await fetch("/api/auth/csrf", { credentials: "include", signal });
   if (!response.ok || !getCookie("csrftoken")) {
-    throw new ApiError("보안 토큰을 준비하지 못했습니다", response.status);
+    throw new ApiError(t("common.client.csrfFailed"), response.status);
   }
 }
 
@@ -77,7 +78,7 @@ async function responseText(response: Response) {
     return await response.text();
   } catch (error) {
     if (isAbortError(error)) throw error;
-    throw new ApiError("서버 응답을 읽지 못했습니다", response.status);
+    throw new ApiError(t("common.client.responseReadFailed"), response.status);
   }
 }
 
@@ -118,10 +119,10 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
       const parsedError = errorPayload(parsed);
       const isHostRejection = response.status === 400 && looksLikeHtml && /disallowedhost|invalid http_host/i.test(text);
       const fallback = response.status >= 500
-        ? "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요"
+        ? t("common.client.serverFailed")
         : isHostRejection
-          ? "서버가 이 접속 주소를 허용하지 않았습니다. 서버의 호스트 설정을 확인해 주세요"
-          : response.status === 400 ? "요청 내용을 확인해 주세요" : `${response.status} ${response.statusText}`;
+          ? t("common.client.hostRejected")
+          : response.status === 400 ? t("common.client.invalidRequest") : `${response.status} ${response.statusText}`;
       const message = parsedError.message
         ?? (text && !looksLikeHtml && text.length <= 500 ? text : fallback);
       const error = new ApiError(message, response.status, parsedError.fields);
@@ -133,15 +134,15 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
     try {
       return JSON.parse(text) as T;
     } catch {
-      throw new ApiError("서버 응답 형식이 올바르지 않습니다", response.status);
+      throw new ApiError(t("common.client.invalidResponse"), response.status);
     }
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (isAbortError(error)) {
       if (options.signal?.aborted && !timedOut) throw error;
-      throw new ApiError("요청 시간이 초과되었습니다", 408);
+      throw new ApiError(t("common.client.timeout"), 408);
     }
-    throw new ApiError("서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요", 0);
+    throw new ApiError(t("common.client.connectionFailed"), 0);
   } finally {
     window.clearTimeout(timeout);
     options.signal?.removeEventListener("abort", abortFromCaller);

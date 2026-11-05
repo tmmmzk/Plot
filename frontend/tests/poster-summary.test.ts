@@ -1,3 +1,5 @@
+import { ko } from "../src/i18n/ko";
+import { t } from "../src/i18n";
 import { describe, expect, test } from "vitest";
 
 import { compareWorkSeasons, getNextRelease, getPosterSummaryText, getRowPoster, getRowSeasonLabel, getShortProgress, getTrackingNumbers } from "../src/lib/librarySelectors";
@@ -11,35 +13,35 @@ const series = (overrides: Parameters<typeof libraryRecord>[0] = {}) => watching
 
 describe("포스터 요약", () => {
   test("상태별 묶음 + 진행 없음 → 빈 요약", () => {
-    expect(getPosterSummaryText(watching({ status: "planned", progress: { value: 0, total: 12, unit: "episode" } }), undefined, { includeStatus: false })).toBe("");
+    expect(getPosterSummaryText(t, watching({ status: "planned", progress: { value: 0, total: 12, unit: "episode" } }), undefined, { includeStatus: false })).toBe("");
   });
 
   test("상태별 묶음 → 상태 빼고 회차/진행/점수", () => {
-    expect(getPosterSummaryText(watching({ status: "paused", score: 8 }), 2, { includeStatus: false })).toBe("2회차 · 에피소드 3 / 12 · 8점");
+    expect(getPosterSummaryText(t, watching({ status: "paused", score: 8 }), 2, { includeStatus: false })).toBe(`${t("common.librarySelectors.playthrough", { trackingNumber: 2 })} · ${ko.media.progressUnits.episode} 3 / 12 · ${t("common.librarySelectors.score", { value: 8 })}`);
   });
 
   test("다시 보는 중, 이번 회차 점수 없음 → 마지막으로 매긴 점수", () => {
-    expect(getPosterSummaryText(watching({ score: null, last_score: 8 }), 2, { includeStatus: false })).toBe("2회차 · 에피소드 3 / 12 · 8점");
+    expect(getPosterSummaryText(t, watching({ score: null, last_score: 8 }), 2, { includeStatus: false })).toBe(`${t("common.librarySelectors.playthrough", { trackingNumber: 2 })} · ${ko.media.progressUnits.episode} 3 / 12 · ${t("common.librarySelectors.score", { value: 8 })}`);
   });
 
   test("게임 → 플레이 시간만", () => {
     const game = libraryRecord({ item: { media_type: "game" }, status: "completed", progress: { value: 15.5, total: null, unit: "hour" } });
-    expect(getPosterSummaryText(game, undefined, { includeStatus: false })).toBe("15.5시간");
+    expect(getPosterSummaryText(t, game, undefined, { includeStatus: false })).toBe(t("common.format.hours", { value: "15.5" }));
   });
 
   test("묶지 않은 목록 → 상태 포함", () => {
-    expect(getShortProgress(watching({ status: "planned", progress: { value: 0, total: 12, unit: "episode" } }))).toBe("계획됨");
-    expect(getShortProgress(watching({ status: "paused" }))).toBe("중단 · 에피소드 3 / 12");
+    expect(getShortProgress(t, watching({ status: "planned", progress: { value: 0, total: 12, unit: "episode" } }))).toBe(ko.media.statuses.planned);
+    expect(getShortProgress(t, watching({ status: "paused" }))).toBe(`${ko.media.statuses.paused} · ${ko.media.progressUnits.episode} 3 / 12`);
   });
 
   test("시즌 카드 → 제목 옆에 시즌을 쓰고 회차는 요약에 둠", () => {
     const season = (season_number: number, playthrough = 1) => series({ scope: workScope({ kind: "season", season_number, playthrough, parent_id: 1 }) });
-    expect(getRowSeasonLabel(season(1))).toBe("시즌 1");
-    expect(getRowSeasonLabel(season(2, 3))).toBe("시즌 2");
-    expect(getPosterSummaryText(season(2, 3), 3)).toBe("3회차 · 에피소드 3 / 12");
-    expect(getRowSeasonLabel(season(0))).toBe("스페셜");
-    expect(getRowSeasonLabel(watching())).toBeNull();
-    expect(getRowSeasonLabel(series({ scope: workScope({ kind: "season_group", counts_seasons: true }) }))).toBeNull();
+    expect(getRowSeasonLabel(t, season(1))).toBe(t("media.seasons.number", { number: "1" }));
+    expect(getRowSeasonLabel(t, season(2, 3))).toBe(t("media.seasons.number", { number: "2" }));
+    expect(getPosterSummaryText(t, season(2, 3), 3)).toBe(`${t("common.librarySelectors.playthrough", { trackingNumber: 3 })} · ${ko.media.progressUnits.episode} 3 / 12`);
+    expect(getRowSeasonLabel(t, season(0))).toBe(ko.media.seasons.special);
+    expect(getRowSeasonLabel(t, watching())).toBeNull();
+    expect(getRowSeasonLabel(t, series({ scope: workScope({ kind: "season_group", counts_seasons: true }) }))).toBeNull();
     expect(getTrackingNumbers([series()]).get(1)).toBe(1);
   });
 

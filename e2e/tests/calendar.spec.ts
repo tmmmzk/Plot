@@ -1,3 +1,4 @@
+import { ko } from "../../frontend/src/i18n/ko";
 import { expect, test } from "./fixtures";
 import { works } from "./data";
 import type { PlotApi } from "./api";
@@ -111,7 +112,7 @@ for (const browser of browsers) {
       // At 20:00 in Seoul it is still that day in Los Angeles, early in the morning.
       await page.clock.setFixedTime(new Date(`${addDays(day, -3)}T20:00:00+09:00`));
       await page.goto("/");
-      const card = page.getByRole("region", { name: "진행 중" })
+      const card = page.getByRole("region", { name: ko.media.statuses.inProgress })
         .getByRole("button", { name: new RegExp(`^${works.airing}: .*, 다음 일정 에피소드 12 · 3일 후$`) });
       await expect(card).toBeVisible();
 
@@ -144,7 +145,7 @@ test("dropping a work from its record takes its episodes off the calendar alread
   await expect(page.getByRole("heading", { name: works.airing, level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
-  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "그만둠" });
+  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: ko.media.statuses.dropped });
   const saved = page.waitForResponse((response) =>
     response.request().method() === "PATCH" && /\/api\/media\/trackings\/\d+$/.test(response.url()));
   await dialog.getByRole("button", { name: "저장" }).click();

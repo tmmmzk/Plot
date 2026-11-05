@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getSearchSourceOptions } from "../../api/providers";
@@ -19,6 +20,7 @@ const sourceDescriptions: Partial<Record<MediaCategory, Record<string, string>>>
 };
 
 export function SearchSourceSettings({ preferences }: { preferences: UserPreferences }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const optionsQuery = useQuery({
@@ -47,7 +49,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
       <div className={settingsStyles.searchSourceGroups}>
         {optionsQuery.data?.map((category) => {
           const selected = preferences.search_sources?.[category.media_type] ?? category.default_sources;
-          const label = getCategoryLabel(category.media_type);
+          const label = getCategoryLabel(t, category.media_type);
           return (
             <fieldset className={settingsStyles.searchSourceGroup} key={category.media_type}>
               <legend>{label}</legend>

@@ -1,7 +1,9 @@
+import { common } from "./common";
+import { media } from "./media";
 import type { Messages } from "../ko";
 import { app } from "./app";
 import { auth } from "./auth";
 import { settings } from "./settings";
 import { setup } from "./setup";
 
-export const en: Messages = { app, auth, setup, settings };
+export const en: Messages = { app, auth, setup, settings, common, media };

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useQuery } from "@tanstack/react-query";
@@ -77,13 +78,14 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
   options?: SmartListOptions;
   optionsFailed: boolean;
 }) {
-  const definition = smartListFieldDefinitions[condition.field];
+  const t = useT();
+  const definition = smartListFieldDefinitions(t)[condition.field];
   if ("min" in condition) {
     if (definition.kind !== "range") return null;
     const range = <RangeInput
       ariaLabel={definition.label}
       disabled={disabled}
-      invalid={!isSmartListRangeValid(condition)}
+      invalid={!isSmartListRangeValid(t, condition)}
       max={definition.max}
       min={definition.min}
       step={definition.step}
@@ -107,7 +109,7 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
         </Select>
         {dayPeriod && <>
           <TextInput
-            aria-invalid={!isSmartListRangeValid(condition) || undefined}
+            aria-invalid={!isSmartListRangeValid(t, condition) || undefined}
             aria-label={`${definition.label} 일수`}
             disabled={disabled}
             inputMode="numeric"
@@ -142,7 +144,7 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
   // Chosen values stay visible even after they leave the library.
   const values = [...available, ...condition.values.filter((value) => !known.has(value)).map((value) => ({ value, count: 0 }))];
   if (!values.length) return <Description>라이브러리에 {definition.label} 정보가 있는 작품이 없습니다</Description>;
-  const label = (value: string) => smartListValueLabel(condition.field, value);
+  const label = (value: string) => smartListValueLabel(t, condition.field, value);
   return definition.control === "chips"
     ? <ToggleChipGroup ariaLabel={definition.label} disabled={disabled} options={values.map(({ value }) => ({ label: label(value), value }))} values={condition.values} onChange={setValues} />
     : <TokenSelect
@@ -266,8 +268,9 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
   onSave: (rules: SmartListRules) => void;
   pending: boolean;
 }) {
+  const t = useT();
   const [rules, setRules] = useState(() => smartListRulesDraft(initialRules));
-  const normalized = useMemo(() => normalizeSmartListRules(rules), [rules]);
+  const normalized = useMemo(() => normalizeSmartListRules(t, rules), [t, rules]);
   const [savedKey] = useState(() => JSON.stringify(normalized));
   const rowItems = useMemo<RuleRowItem[]>(
     () => rules.limit ? [...rules.conditions, { field: "limit", limit: rules.limit }] : rules.conditions,
@@ -276,7 +279,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
   const [rows, finishLeaving] = useLeavingItems(rowItems, (item) => item.field);
   const [rowListRef, beforeRowShift] = useRowShift();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const valid = areSmartListRulesValid(rules);
+  const valid = areSmartListRulesValid(t, rules);
   const preview = useSmartListCount(normalized, valid, initialCount);
   const optionsQuery = useQuery({ queryKey: queryKeys.lists.smartOptions, queryFn: ({ signal }) => getSmartListOptions(signal) });
   const changed = JSON.stringify(normalized) !== savedKey;
@@ -310,7 +313,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
           <div className={styles.smartRuleRows} ref={rowListRef}>
             {rows.map(({ added, item: condition, leaving }) => {
               const isLimit = "limit" in condition;
-              const definition = isLimit ? undefined : smartListFieldDefinitions[condition.field];
+              const definition = isLimit ? undefined : smartListFieldDefinitions(t)[condition.field];
               const label = definition?.label ?? "개수 제한";
               const hint = definition?.kind === "range" ? definition.hint : undefined;
               const disabled = pending || leaving;
@@ -362,12 +365,12 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
             }
             const field = availableGroups.flatMap((group) => group.fields).find((candidate) => candidate === event.target.value);
             if (!field) return;
-            updateConditions((conditions) => [...conditions, emptySmartListCondition(field)]);
+            updateConditions((conditions) => [...conditions, emptySmartListCondition(t, field)]);
           }}
         >
           <option value="">조건 추가…</option>
           {availableGroups.map((group) => <optgroup key={group.label} label={group.label}>
-            {group.fields.map((field) => <option key={field} value={field}>{smartListFieldDefinitions[field].label}</option>)}
+            {group.fields.map((field) => <option key={field} value={field}>{smartListFieldDefinitions(t)[field].label}</option>)}
           </optgroup>)}
           {!rules.limit && <optgroup label="결과"><option value="limit">개수 제한</option></optgroup>}
         </Select>}

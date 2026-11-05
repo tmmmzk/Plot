@@ -1,9 +1,10 @@
+import { t } from "../i18n";
 import type { UserPreferences } from "../types/preferences";
 import type { PartialDate, PublicationQuantity } from "../types/media";
 
 export function clampNumber(value: number, min: number, max?: number) { if (Number.isNaN(value)) return min; return Math.min(Math.max(value, min), max ?? value); }
 export function formatHourValue(hours: number) { return Number.isInteger(hours) ? hours.toFixed(0) : hours.toFixed(1); }
-export function formatHours(hours: number) { return `${formatHourValue(hours)}시간`; }
+export function formatHours(hours: number) { return t("common.format.hours", { value: formatHourValue(hours) }); }
 export function normalizeCommunityScore(score: number | null, scale?: number) { if (score === null) return null; if (scale && scale > 0) return score * 10 / scale; return score > 10 ? score / 10 : score; }
 export function formatAverageScore(score: number | null, scale?: number) { const normalized = normalizeCommunityScore(score, scale); return normalized === null ? "" : `${normalized.toFixed(1)} / 10`; }
 export function calendarDate(value: string) {
@@ -19,8 +20,8 @@ export function formatDate(value: string | null, preferences: UserPreferences) {
   return format.startsWith("yyyy") ? `${year}${format[4]}${monthDay}` : `${monthDay}${format[5]}${year}`;
 }
 function formatDateRange(startedOn: string | null, finishedOn: string | null, preferences: UserPreferences, startedUnknown = false, finishedUnknown = false) {
-  const started = startedUnknown ? "시작일 미상" : formatDate(startedOn, preferences); const finished = finishedUnknown ? "종료일 미상" : formatDate(finishedOn, preferences);
-  if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return "날짜 없음";
+  const started = startedUnknown ? t("common.format.unknownStart") : formatDate(startedOn, preferences); const finished = finishedUnknown ? t("common.format.unknownEnd") : formatDate(finishedOn, preferences);
+  if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return t("common.format.noDates");
 }
 type RecordDates = { started: { date?: string | null; unknown?: boolean } | null; finished: { date?: string | null; unknown?: boolean } | null };
 export function formatRecordDates({ started, finished }: RecordDates, preferences: UserPreferences) {
@@ -43,7 +44,12 @@ export function formatPartialDate(value: PartialDate | null | undefined, prefere
 }
 export function formatPublicationQuantity(value?: PublicationQuantity | null) {
   if (!value) return "";
-  return `${value.basis === "estimate" ? "약 " : ""}${value.value}${({ page: "쪽", chapter: "화", volume: "권" } as const)[value.unit]}`;
+  const keys = {
+    page: { exact: "common.format.pageQuantity", estimate: "common.format.estimatedPageQuantity" },
+    chapter: { exact: "common.format.chapterQuantity", estimate: "common.format.estimatedChapterQuantity" },
+    volume: { exact: "common.format.volumeQuantity", estimate: "common.format.estimatedVolumeQuantity" }
+  } as const;
+  return t(keys[value.unit][value.basis === "estimate" ? "estimate" : "exact"], { value: value.value });
 }
 const languageNames = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames("ko", { type: "language", fallback: "none" }) : undefined;
 /** Korean name for a stored language code (two letters where one exists, see language_code in the backend). */

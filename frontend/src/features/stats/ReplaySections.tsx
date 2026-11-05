@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import NumberFlow from "@number-flow/react";
 import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -44,6 +45,7 @@ function ReplaySection({ children, title }: { children: ReactNode; title: string
 
 /** A work's poster; it opens the work. One without its title beside it names the work in a tooltip. */
 function WorkPoster({ className = "", row, titled = true, works }: { className?: string; row: LibraryRecord; titled?: boolean; works: ReplayWorks }) {
+  const t = useT();
   const { item } = row;
   // A poster that fails to load shows the category instead of a broken image; one that loads fades in over the blank.
   const [failed, setFailed] = useState("");
@@ -71,7 +73,7 @@ function WorkPoster({ className = "", row, titled = true, works }: { className?:
             src={item.images.poster.url}
           />
         )
-        : <span>{getCategoryLabel(item.classification.effective).slice(0, 2)}</span>}
+        : <span>{getCategoryLabel(t, item.classification.effective).slice(0, 2)}</span>}
     </button>
   );
   return titled ? poster() : <Tooltip announce={false} content={item.title}>{poster}</Tooltip>;
@@ -515,13 +517,14 @@ function CategoryBars({ grown, rows }: Pick<NonNullable<ReturnType<typeof catego
 /** What the year's works share most, by category beside last year, genre, studio, creator and source, and what the year
 met for the first time. */
 export function TasteSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
+  const t = useT();
   const {
     creators, genres, leader_works: leaders, new_creators: newCreators, new_genres: newGenres, new_studios: newStudios, sources, studios
   } = replay.taste;
-  const finished = categoryView(replay.taste, getCategoryLabel);
+  const finished = categoryView(replay.taste, (value) => getCategoryLabel(t, value));
   if (!finished && !genres.length && !studios.length && !creators.length && !sources.length) return null;
   const firsts = [
-    { label: "장르", keys: newGenres.map(getGenreLabel) },
+    { label: "장르", keys: newGenres.map((value) => getGenreLabel(t, value)) },
     { label: "제작사", keys: newStudios.slice(0, 3) },
     { label: "감독·작가", keys: newCreators.slice(0, 3) }
   ].filter((first) => first.keys.length > 0);
@@ -534,10 +537,10 @@ export function TasteSection({ replay, works }: { replay: StatsReplay; works: Re
         </div>
       )}
       <div className={styles.taste}>
-        <TasteList mediaIds={leaders.genres} rows={genres.map((row) => ({ ...row, key: getGenreLabel(row.key) }))} title="장르" works={works} />
+        <TasteList mediaIds={leaders.genres} rows={genres.map((row) => ({ ...row, key: getGenreLabel(t, row.key) }))} title="장르" works={works} />
         <TasteList mediaIds={leaders.studios} rows={studios} title="제작사" works={works} />
         <TasteList mediaIds={leaders.creators} rows={creators} title="감독·작가" works={works} />
-        <TasteList mediaIds={leaders.sources} rows={sources.map((row) => ({ ...row, key: sourceLabels[row.key] ?? row.key }))} title="원작" works={works} />
+        <TasteList mediaIds={leaders.sources} rows={sources.map((row) => ({ ...row, key: sourceLabels(t)[row.key] ?? row.key }))} title="원작" works={works} />
       </div>
       {firsts.length > 0 && (
         <div className={styles.firsts}>

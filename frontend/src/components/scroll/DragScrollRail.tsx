@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { type FocusEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
@@ -36,6 +37,7 @@ export function DragScrollRail({
   reserveControlSpace?: boolean;
   variant?: DragScrollRailVariant;
 }) {
+  const t = useT();
   const overArtwork = useOverArtwork();
   const railRef = useRef<HTMLDivElement>(null);
   const { dragging, dragProps } = useDragScroll<HTMLDivElement>();
@@ -90,9 +92,9 @@ export function DragScrollRail({
           <div className={scrollStyles.headerActions}>
             {actions}
             {scrollable && (
-              <div aria-label={`${label} 이동`} className={scrollStyles.controls} role="group">
-                <IconButton disabled={!edges.left} label={`${label} 이전`} onClick={() => moveByItem(-1)}><FontAwesomeIcon icon={faChevronLeft} /></IconButton>
-                <IconButton disabled={!edges.right} label={`${label} 다음`} onClick={() => moveByItem(1)}><FontAwesomeIcon icon={faChevronRight} /></IconButton>
+              <div aria-label={t("common.dragScrollRail.navigation", { label })} className={scrollStyles.controls} role="group">
+                <IconButton disabled={!edges.left} label={t("common.dragScrollRail.previous", { label })} onClick={() => moveByItem(-1)}><FontAwesomeIcon icon={faChevronLeft} /></IconButton>
+                <IconButton disabled={!edges.right} label={t("common.dragScrollRail.next", { label })} onClick={() => moveByItem(1)}><FontAwesomeIcon icon={faChevronRight} /></IconButton>
               </div>
             )}
           </div>

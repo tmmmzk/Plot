@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faChevronLeft, faChevronRight, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -87,6 +88,7 @@ export function MediaHero({
   scoreSummary?: ReactNode;
   title: string;
 }) {
+  const t = useT();
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [synopsisRef, synopsisClipped] = useClipped<HTMLParagraphElement>(description, 3);
   // A colour still on its way (null or undefined), such as a season's when moving to it, keeps the last one shown, so
@@ -102,7 +104,7 @@ export function MediaHero({
     `${artworkFocusCoordinate(backdrop.focusX) * 100}%`,
     `${artworkFocusCoordinate(backdrop.focusY) * 100}%`
   ].join(" ");
-  const genreNames = genres.map(getGenreLabel);
+  const genreNames = genres.map((value) => getGenreLabel(t, value));
   const visibleGenres = genreNames.slice(0, 5);
   const hiddenGenreCount = genreNames.length - visibleGenres.length;
   return (
@@ -313,11 +315,12 @@ export function RelatedMediaRail({
   preferences: UserPreferences;
   related: RelatedMedia[];
 }) {
+  const t = useT();
   return (
     <div className={structureStyles.block}>
       <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>추천 및 연관 작품</h2>} headingClassName={structureStyles.heading} itemCount={related.length} label="추천 및 연관 작품">
         {related.map((item) => {
-          const meta = [getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ");
+          const meta = [getRelationLabel(t, item.relation), item.release_year].filter(Boolean).join(" · ");
           const external = preferences.related_link_behavior === "external";
           return (
             <PosterCardSlot inRail key={`${item.media_type}:${item.source.id}`}>
@@ -325,7 +328,7 @@ export function RelatedMediaRail({
                 href={external ? item.source.url || undefined : undefined}
                 label={meta ? `${item.title}: ${meta}` : item.title}
                 onOpen={() => onOpenRelated(item)}
-                placeholder={getCategoryLabel(item.classification.automatic).slice(0, 2)}
+                placeholder={getCategoryLabel(t, item.classification.automatic).slice(0, 2)}
                 posterUrl={item.images.poster.url}
                 title={item.title}
               />

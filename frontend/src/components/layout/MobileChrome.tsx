@@ -260,7 +260,7 @@ export function MobileChrome({
             </form>
             <div aria-label={t("app.search.scopeGroup")} className={styles.scopeRail} role="group">
               <button aria-pressed={category === ""} onClick={() => setCategory("")} type="button">{t("app.search.all")}</button>
-              {mediaCategories.map((type) => (
+              {mediaCategories(t).map((type) => (
                 <button
                   aria-pressed={category === type.value}
                   key={type.value}
@@ -317,7 +317,7 @@ export function MobileChrome({
                   </button>
                 ))}
               </div>
-              {mediaCategories.map((type) => (
+              {mediaCategories(t).map((type) => (
                 <div className={styles.libraryGroup} key={type.value}>
                   <button
                     aria-current={isNavigationActive({ kind: "category", category: type.value }, screen, workCategory) ? "page" : undefined}

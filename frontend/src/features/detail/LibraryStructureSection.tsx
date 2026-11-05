@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { StructureSkeleton } from "./DetailSkeleton";
 import { useEffect, useState } from "react";
 
@@ -32,6 +33,7 @@ export function LibraryStructureSection({
   seasonTrackings: TrackingRecord[];
   structure?: MediaStructure;
 }) {
+  const t = useT();
   const [visibleCount, setVisibleCount] = useState(24);
   useEffect(() => setVisibleCount(24), [structure?.selected_group, structure?.items.length]);
 
@@ -58,7 +60,7 @@ export function LibraryStructureSection({
             const tracking = sortRecords(
               seasonTrackings.filter((record) => record.scope.season_number === group.number)
             )[0];
-            return tracking ? getSeasonTrackingSummary(tracking) : undefined;
+            return tracking ? getSeasonTrackingSummary(t, tracking) : undefined;
           }}
         />
         {error && <Notice state="error">{error}</Notice>}

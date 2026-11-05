@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { describe, expect, test } from "vitest";
 
 import { categoryView, difference, hourName, libraryWorks, releaseColumns, replayPalette, replayRecords, replaySentence } from "../src/features/stats/replayModel";
@@ -73,7 +74,7 @@ describe("Replay 분야", () => {
 
   test("작년과 함께 → 작년에만 있던 분야도 작년 비율과 함께", () => {
     expect(view(beside, "first_changed", "anime", "movie")?.rows.map((row) => [row.label, row.count, row.previous, row.previousShare]))
-      .toEqual([["애니메이션", 6, 1, 1 / 7], ["영화", 4, 4, 4 / 7], ["도서", 0, 2, 2 / 7]]);
+      .toEqual([[ko.media.categories.anime, 6, 1, 1 / 7], [ko.media.categories.movie, 4, 4, 4 / 7], [ko.media.categories.book, 0, 2, 2 / 7]]);
   });
 
   test.each<[string, string | null, string, Array<[string, number, number | null]>]>([

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 type JsonObject = Record<string, unknown>;
 
 function decodeBase64Url(value: string): ArrayBuffer {
@@ -19,7 +20,7 @@ function encodeBase64Url(value: ArrayBuffer): string {
 
 function ensurePasskeySupport() {
   if (!window.PublicKeyCredential || !navigator.credentials) {
-    throw new Error("이 브라우저에서는 패스키를 사용할 수 없습니다");
+    throw new Error(t("common.passkeys.unsupported"));
   }
 }
 
@@ -38,7 +39,7 @@ export async function createPasskey(options: JsonObject): Promise<JsonObject> {
   } as PublicKeyCredentialCreationOptions;
   const credential = await navigator.credentials.create({ publicKey });
   if (!(credential instanceof PublicKeyCredential) || !(credential.response instanceof AuthenticatorAttestationResponse)) {
-    throw new Error("패스키 등록이 취소되었거나 응답이 올바르지 않습니다");
+    throw new Error(t("common.passkeys.registrationFailed"));
   }
   return {
     id: credential.id,
@@ -73,12 +74,12 @@ export async function authenticateWithPasskey(options: JsonObject, signal?: Abor
       signal?.aborted
       || (error instanceof DOMException && ["AbortError", "NotAllowedError"].includes(error.name))
     ) {
-      throw new Error("패스키 로그인이 취소되었거나 시간이 초과되었습니다");
+      throw new Error(t("common.passkeys.loginTimedOut"));
     }
     throw error;
   }
   if (!(credential instanceof PublicKeyCredential) || !(credential.response instanceof AuthenticatorAssertionResponse)) {
-    throw new Error("패스키 로그인이 취소되었거나 응답이 올바르지 않습니다");
+    throw new Error(t("common.passkeys.loginFailed"));
   }
   return {
     id: credential.id,

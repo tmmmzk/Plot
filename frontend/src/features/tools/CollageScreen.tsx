@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, type DragStartEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
@@ -29,6 +30,7 @@ type RangeKey = Exclude<keyof typeof collageRanges, "grid">;
 const gridSizes = Array.from({ length: collageRanges.grid.max - collageRanges.grid.min + 1 }, (_, index) => collageRanges.grid.min + index);
 
 export function CollageScreen({ library, userId }: { library: LibraryRecord[]; userId: number }) {
+  const t = useT();
   const { showToast } = useToast();
   const [draft] = useState(() => loadCollageDraft(userId));
   const [settings, setSettings] = useState<CollageSettings>(draft.settings);
@@ -41,7 +43,7 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
   const visibleCells = useMemo(() => cells.slice(0, visible), [cells, visible]);
   const placedKeys = useMemo(() => new Set(cells.flatMap((cell) => cell ? [cell.key] : [])), [cells]);
   const layout = collageLayout(settings);
-  const records = useMemo(() => cellRecords(library), [library]);
+  const records = useMemo(() => cellRecords(t, library), [t, library]);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),

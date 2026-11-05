@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -57,7 +59,7 @@ const press = (name: string) => userEvent.click(screen.getByRole("button", { nam
 // Closing asks first only when something would be lost; the question says what.
 async function closingQuestion() {
   await press("닫기");
-  const question = screen.queryByText("저장하지 않고 닫을까요?")?.closest("[role=alertdialog], [role=dialog]");
+  const question = screen.queryByText(ko.common.dialogFrame.discardTitle)?.closest("[role=alertdialog], [role=dialog]");
   return question ? within(question as HTMLElement).queryByText(/변경은 저장되지 않습니다/)?.textContent ?? "" : null;
 }
 
@@ -68,7 +70,7 @@ describe("작품 이미지 단계", () => {
     expect(screen.getByText("자르는 파일: original.png")).toBeInTheDocument();
     await press("자르기 완료");
     expect(screen.getByText("위치 잡는 파일: cropped.webp")).toBeInTheDocument();
-    await press("뒤로가기");
+    await press(ko.common.dialogFrame.back);
     expect(screen.getByText("자르는 파일: original.png")).toBeInTheDocument();
   });
 
@@ -77,7 +79,7 @@ describe("작품 이미지 단계", () => {
     await choose("배경", image("original.png"));
     await press("자르기 완료");
     await press("위치 적용");
-    const preview = within(option("배경")).getByRole("img", { name: "배경 미리보기" });
+    const preview = within(option(ko.common.artwork.backdrop)).getByRole("img", { name: t("common.artworkOption.preview", { title: "배경" }) });
     expect(preview).toHaveAttribute("src", "preview:cropped.webp");
     expect(preview).toHaveStyle({ objectPosition: "20% 70%" });
   });
@@ -89,7 +91,7 @@ describe("작품 이미지 단계", () => {
     await press("위치 적용");
     await choose("배경", image("replacement.png"));
     await press("자르기 취소");
-    const preview = within(option("배경")).getByRole("img", { name: "배경 미리보기" });
+    const preview = within(option(ko.common.artwork.backdrop)).getByRole("img", { name: t("common.artworkOption.preview", { title: "배경" }) });
     expect(preview).toHaveAttribute("src", "preview:cropped.webp");
     expect(preview).toHaveStyle({ objectPosition: "20% 70%" });
   });
@@ -104,13 +106,13 @@ describe("닫기 전 확인", () => {
 
   test("자르는 중인 포스터 → 포스터 변경 확인", async () => {
     open(true);
-    await choose("포스터", image("poster.png"));
+    await choose(ko.common.artwork.poster, image("poster.png"));
     expect(await closingQuestion()).toBe("포스터 변경은 저장되지 않습니다.");
   });
 
   test("자르기 취소 → 묻지 않음", async () => {
     const { onClose } = open(true);
-    await choose("포스터", image("poster.png"));
+    await choose(ko.common.artwork.poster, image("poster.png"));
     await press("자르기 취소");
     expect(await closingQuestion()).toBeNull();
     expect(onClose).toHaveBeenCalledOnce();
@@ -118,21 +120,21 @@ describe("닫기 전 확인", () => {
 
   test("배경 위치 제자리 → 묻지 않음", async () => {
     open(true);
-    await press("위치 조정");
+    await press(ko.common.artworkOption.adjustPosition);
     await press("제자리");
     expect(await closingQuestion()).toBeNull();
   });
 
   test("배경 위치 옮김 → 배경 변경 확인", async () => {
     open(true);
-    await press("위치 조정");
+    await press(ko.common.artworkOption.adjustPosition);
     await press("왼쪽으로");
     expect(await closingQuestion()).toBe("배경 변경은 저장되지 않습니다.");
   });
 
   test("위치 조정 취소 → 묻지 않음", async () => {
     open(true);
-    await press("위치 조정");
+    await press(ko.common.artworkOption.adjustPosition);
     await press("왼쪽으로");
     await press("위치 취소");
     expect(await closingQuestion()).toBeNull();
@@ -141,10 +143,10 @@ describe("닫기 전 확인", () => {
   test("포스터/배경 모두 복원 → 둘 다 확인", async () => {
     const { onClose } = open(true);
     // Only the custom backdrop can be reset here; the poster is reset after choosing one.
-    await choose("포스터", image("poster.png"));
+    await choose(ko.common.artwork.poster, image("poster.png"));
     await press("자르기 완료");
-    await userEvent.click(within(option("포스터")).getByRole("button", { name: /기본으로 복원/ }));
-    await userEvent.click(within(option("배경")).getByRole("button", { name: /기본으로 복원/ }));
+    await userEvent.click(within(option(ko.common.artwork.poster)).getByRole("button", { name: ko.common.artworkOption.reset }));
+    await userEvent.click(within(option(ko.common.artwork.backdrop)).getByRole("button", { name: ko.common.artworkOption.reset }));
     expect(await closingQuestion()).toBe("포스터·배경 변경은 저장되지 않습니다.");
     expect(onClose).not.toHaveBeenCalled();
   });

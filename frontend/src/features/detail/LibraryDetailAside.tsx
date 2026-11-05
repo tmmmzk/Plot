@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { FactsSkeleton, factRowsFor } from "./DetailSkeleton";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 
@@ -23,7 +24,8 @@ export function LibraryDetailAside({
   preferences: UserPreferences;
   season: boolean;
 }) {
-  const detailRows = getDetailRows(facts, preferences, { includeAverageScore: false });
+  const t = useT();
+  const detailRows = getDetailRows(t, facts, preferences, { includeAverageScore: false });
   const provider = item.source.provider;
 
   return (
@@ -46,11 +48,11 @@ export function LibraryDetailAside({
               <dd>
                 {item.source.url ? (
                   <a href={item.source.url} rel="noreferrer" target="_blank">
-                    {getProviderName(provider)}
+                    {getProviderName(t, provider)}
                     <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
                   </a>
                 ) : (
-                  (getProviderName(provider))
+                  (getProviderName(t, provider))
                 )}
               </dd>
             </div>

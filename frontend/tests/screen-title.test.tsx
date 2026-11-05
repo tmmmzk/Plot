@@ -1,3 +1,4 @@
+import { t } from "../src/i18n";
 import { render } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -22,7 +23,7 @@ beforeEach(() => {
 describe("화면 제목", () => {
   test.each<[string, Screen, string]>([
     ["둘러보기", { kind: "discover", category: "movie" }, ko.app.nav.discover],
-    ["분류", { kind: "category", category: "anime" }, "애니메이션"],
+    ["분류", { kind: "category", category: "anime" }, ko.media.categories.anime],
     ["검색", { kind: "search", query: "항로", category: "" }, ko.app.titles.searchResults.replace("{query}", "항로")],
     ["리스트 목록", { kind: "lists" }, ko.app.nav.lists],
     ["캘린더", { kind: "calendar" }, ko.app.nav.calendar],
@@ -32,22 +33,22 @@ describe("화면 제목", () => {
     ["설정 탭", { kind: "settings", tab: "login-screen" }, ko.app.titles.settings.replace("{tab}", ko.settings.tabs["login-screen"])],
     ["정보 탭", { kind: "settings", tab: "info" }, ko.settings.tabs.info],
     ["기록에 없는 작품", { kind: "catalog", result }, "별빛 항로"],
-    ["기록에 없는 작품의 시즌", { kind: "season", season: "2", target: { kind: "catalog", result } }, "별빛 항로 시즌 2"],
-    ["스페셜", { kind: "season", season: "0", target: { kind: "catalog", result } }, "별빛 항로 스페셜"]
+    ["기록에 없는 작품의 시즌", { kind: "season", season: "2", target: { kind: "catalog", result } }, `별빛 항로 ${t("media.seasons.number", { number: 2 })}`],
+    ["스페셜", { kind: "season", season: "0", target: { kind: "catalog", result } }, `별빛 항로 ${ko.media.seasons.special}`]
   ])("%s → 화면 이름", (_, screen, title) => {
-    expect(screenTitle(screen)).toBe(title);
+    expect(screenTitle(t, screen)).toBe(title);
   });
 
   test("기록한 작품 → 라이브러리의 제목", () => {
-    expect(screenTitle({ kind: "detail", slug: "moon" }, work)).toBe("달빛 항로");
-    expect(screenTitle({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "moon" } }, work)).toBe("달빛 항로 시즌 1");
+    expect(screenTitle(t, { kind: "detail", slug: "moon" }, work)).toBe("달빛 항로");
+    expect(screenTitle(t, { kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "moon" } }, work)).toBe(`달빛 항로 ${t("media.seasons.number", { number: 1 })}`);
   });
 
   test("이름을 아직 모름 → 제목 없음", () => {
-    expect(screenTitle({ kind: "detail", slug: "moon" })).toBeUndefined();
-    expect(screenTitle({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "moon" } })).toBeUndefined();
-    expect(screenTitle({ kind: "lists", listId: 3 })).toBeUndefined();
-    expect(screenTitle({ kind: "home" })).toBeUndefined();
+    expect(screenTitle(t, { kind: "detail", slug: "moon" })).toBeUndefined();
+    expect(screenTitle(t, { kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "moon" } })).toBeUndefined();
+    expect(screenTitle(t, { kind: "lists", listId: 3 })).toBeUndefined();
+    expect(screenTitle(t, { kind: "home" })).toBeUndefined();
   });
 });
 

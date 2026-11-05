@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -56,7 +57,7 @@ describe("기존 표지 위치 옮기기", () => {
     fireEvent.click(screen.getByRole("button", { name: /위치 조정/ }));
   }
   async function closingQuestion() {
-    await userEvent.click(screen.getAllByRole("button", { name: "닫기" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: ko.common.dialogFrame.close })[0]);
     const question = document.querySelector<HTMLElement>("[role=alertdialog]");
     return question ? within(question).getByText(/저장되지 않습니다/).textContent : null;
   }

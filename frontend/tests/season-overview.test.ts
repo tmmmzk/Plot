@@ -1,3 +1,4 @@
+import { t } from "../src/i18n";
 import { describe, expect, test } from "vitest";
 
 import { seasonData, seasonName, seasonOverview, type SeasonData } from "../src/features/detail/seasonOverview";
@@ -133,7 +134,7 @@ describe("시즌 이름", () => {
   const name = (number: number, title: string, workTitles = titles) => seasonName({ number, title }, workTitles);
 
   test("TMDB 기본 이름이나 작품명 그대로 → 이름 숨김", () => {
-    expect(name(1, "시즌 1")).toBeNull();
+    expect(name(1, t("media.seasons.number", { number: "1" }))).toBeNull();
     expect(name(1, "Season 1")).toBeNull();
     expect(name(1, "사이버펑크: 엣지러너")).toBeNull();
     expect(name(1, " ")).toBeNull();
@@ -143,11 +144,11 @@ describe("시즌 이름", () => {
     expect(name(2, "사이버펑크: 엣지러너 2")).toBe("사이버펑크: 엣지러너 2");
     expect(name(1, "시즌 01 : 이스트 블루 편", ["원피스"])).toBe("시즌 01 : 이스트 블루 편");
     expect(name(3, "2기: 환락의 거리편", ["귀멸의 칼날"])).toBe("2기: 환락의 거리편");
-    expect(name(3, "시즌 2", ["가상 작품"])).toBe("시즌 2");
+    expect(name(3, t("media.seasons.number", { number: "2" }), ["가상 작품"])).toBe(t("media.seasons.number", { number: "2" }));
   });
 
   test("시즌 0 → 스페셜로 표시하고 이름은 따로 두지 않음", () => {
-    expect(seasonNumberLabel(0)).toBe("스페셜");
+    expect(seasonNumberLabel(t, 0)).toBe("스페셜");
     expect(name(0, "극장판 모음")).toBeNull();
   });
 });

@@ -40,7 +40,7 @@ test.describe("as an account with records", () => {
 
     const adjusted = page.waitForResponse((response) =>
       response.request().method() === "POST" && response.url().endsWith("/progress"));
-    await page.getByRole("region", { name: "진행 중" }).getByRole("button", { name: `${works.othersOnly} 진행량 1 증가` }).click();
+    await page.getByRole("region", { name: ko.media.statuses.inProgress }).getByRole("button", { name: `${works.othersOnly} 진행량 1 증가` }).click();
     expect((await adjusted).status()).toBe(200);
 
     // Nothing is left to scroll, so the section keeps its heading over the empty notice.
@@ -61,7 +61,7 @@ test.describe("as an account with records", () => {
     await expect(page.getByRole("dialog", { name: "리스트 삭제" })).toHaveCount(0);
 
     await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: ko.app.nav.home }).click();
-    await expect(page.getByRole("heading", { name: "진행 중", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: ko.media.statuses.inProgress, level: 2 })).toBeVisible();
     await expect(page.getByRole("heading", { name: doomed })).toHaveCount(0);
   });
 });
@@ -78,6 +78,6 @@ test.describe("as an account with an empty library", () => {
     await expect(page.getByText("아직 추가한 작품이 없어요")).toBeVisible();
     await expect(page.getByRole("region", { name: emptyAccountList.title })
       .getByRole("button", { name: `${emptyAccountList.work} 상세 보기` })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "진행 중" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: ko.media.statuses.inProgress })).toHaveCount(0);
   });
 });

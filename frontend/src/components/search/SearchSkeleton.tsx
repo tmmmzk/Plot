@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { SkeletonBlock, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
 import { cx } from "../../lib/cx";
 import searchStyles from "./search.module.css";
@@ -33,8 +34,9 @@ export function SearchResultCardSkeleton({
 }
 
 export function SearchResultsSkeleton() {
+  const t = useT();
   return (
-    <SkeletonRegion announce="검색 결과를 불러오는 중입니다" className={searchStyles.grid}>
+    <SkeletonRegion announce={t("common.searchSkeleton.loading")} className={searchStyles.grid}>
       {Array.from({ length: 8 }, (_, index) => (
         <SearchResultCardSkeleton key={index} />
       ))}

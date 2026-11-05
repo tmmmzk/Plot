@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -47,6 +48,7 @@ export default function HomeLayoutDialog({
   onSave: (update: HomeLayoutUpdate) => void;
   pending: boolean;
 }) {
+  const t = useT();
   const [sections, setSections] = useState(() => initialSections.map((section) => ({ ...section })));
   const [backgroundFile, setBackgroundFile] = useState<File>();
   const [backgroundUpdate, setBackgroundUpdate] = useState<HomeBackgroundUpdate>({ kind: "keep" });
@@ -63,9 +65,9 @@ export default function HomeLayoutDialog({
   const listsById = new Map((listsQuery.data ?? []).map((list) => [list.id, list]));
   const sectionLabel = (section: HomeSectionPreference) => isListSection(section)
     ? listsById.get(section.list_id)?.title ?? "리스트"
-    : getHomeSectionLabel(section.key);
+    : getHomeSectionLabel(t, section.key);
   const shownIds = new Set(sections.map(homeSectionId));
-  const availableBuiltins = homeSectionOptions.filter((option) => !shownIds.has(option.key));
+  const availableBuiltins = homeSectionOptions(t).filter((option) => !shownIds.has(option.key));
   const availableLists = (listsQuery.data ?? []).filter((list) => !shownIds.has(listSectionId(list.id)));
   // A select option cannot hold the wand, so smart lists get their own group.
   const listGroups = [

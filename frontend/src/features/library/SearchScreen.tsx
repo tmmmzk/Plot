@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -40,6 +41,7 @@ export function SearchScreen({
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
   useEffect(() => {
     setAddingResult(null);
@@ -65,7 +67,7 @@ export function SearchScreen({
   const problems = searchQuery.data?.problems ?? [];
   const hasNextPage = searchQuery.data?.pagination.has_next ?? false;
   const hasMixedProviders = new Set(results.map((result) => result.source.provider)).size > 1;
-  const scopeLabel = category ? getCategoryLabel(category) : "전체";
+  const scopeLabel = category ? getCategoryLabel(t, category) : "전체";
 
   return (
     <PageScreen>
@@ -81,7 +83,7 @@ export function SearchScreen({
       {!!results.length && (
         <SearchGrid>
           {results.map((result) => {
-            const summary = getSearchResultSummary(result, category, hasMixedProviders);
+            const summary = getSearchResultSummary(t, result, category, hasMixedProviders);
             const existing = findCatalogEntry(result, library);
             const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
             return (
@@ -106,7 +108,7 @@ export function SearchScreen({
                 onOpen={openResult}
                 result={result}
                 summary={summary}
-                summaryTitle={hasMixedProviders ? summary : [summary, getProviderName(result.source.provider)].filter(Boolean).join(" · ")}
+                summaryTitle={hasMixedProviders ? summary : [summary, getProviderName(t, result.source.provider)].filter(Boolean).join(" · ")}
               />
             );
           })}

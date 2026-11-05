@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { ProvidersSkeleton } from "./SettingsSkeleton";
 import { faArrowUpRightFromSquare, faChevronDown, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -206,6 +207,7 @@ function ProviderSettingsRow({
   onDirtyChange: (key: string, dirty: boolean) => void;
   onUpdate: (patch: ProviderPatch) => Promise<Provider>;
 }) {
+  const t = useT();
   const configuration = providerConfigurations[provider.provider_key];
   const credentialFields = configuration?.credentialFields ?? [];
   const [credentials, setCredentials] = useState<Record<string, string>>({});
@@ -236,7 +238,7 @@ function ProviderSettingsRow({
   const hasConfiguration = credentialFields.length > 0;
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
   const changed = hasCredentialChanges;
-  const categoryLabel = categories.map(getCategoryLabel).join(" · ");
+  const categoryLabel = categories.map((value) => getCategoryLabel(t, value)).join(" · ");
   useEffect(() => {
     onDirtyChange(provider.provider_key, changed);
     return () => onDirtyChange(provider.provider_key, false);

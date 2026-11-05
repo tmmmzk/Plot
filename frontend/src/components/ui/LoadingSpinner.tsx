@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { FontAwesomeIcon } from "./FontAwesomeIcon";
 import { faCircleNotch } from "@fortawesome/free-solid-svg-icons";
 import { cx } from "../../lib/cx";
@@ -33,9 +34,10 @@ export function LoadingState({ as: Element = "div", label, screen = false }: { a
 }
 
 export function BackgroundRefreshIndicator() {
+  const t = useT();
   return (
     <div className={styles.refreshIndicator}>
-      <LoadingSpinner label="최신 정보로 갱신 중" />
+      <LoadingSpinner label={t("common.loadingSpinner.refreshing")} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { CharacterSection, CharacterSectionSkeleton } from "./CharacterSection";
 import { expectedCreditKind, hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -246,10 +247,11 @@ export function LibraryDetailContent({
 }
 
 function StatusControls({ mediaType, onEdit, record }: { mediaType: StoredMediaType; onEdit: () => void; record: TrackingRecord }) {
+  const t = useT();
   const label = `최근 ${getRecordSectionLabel(mediaType)} 수정`;
   return (
     <ActionButton aria-label={label} className={cx(heroStyles.status, statusStyles[record.status])} onClick={onEdit}>
-      {getStatusLabel(record.status)}
+      {getStatusLabel(t, record.status)}
       <FontAwesomeIcon icon={faPenToSquare} />
     </ActionButton>
   );

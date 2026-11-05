@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { applyItemChange, applyTrackingChange } from "../../lib/trackingCache";
 import { faCalendarXmark, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -146,6 +147,7 @@ export function TrackingEditDialog({
   seasonNumber?: number | null;
   seasonOptions?: TVSeasonTrackingOption[];
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const trackedSeason = createNew ? addingSeason : record?.scope.season_number ?? null;
@@ -256,7 +258,7 @@ export function TrackingEditDialog({
           }
           </FormField>
         ) : <Notice className={styles.seasonNotice} state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : trackedSeason !== null ? (
-          <FormField label="시즌">{(controlId) => <TextInput id={controlId} readOnly value={seasonNumberLabel(trackedSeason)} />}</FormField>
+          <FormField label="시즌">{(controlId) => <TextInput id={controlId} readOnly value={seasonNumberLabel(t, trackedSeason)} />}</FormField>
         ) : undefined}
         progressReadOnly={!createNew && !!record?.scope.counts_seasons}
         showDelete={!createNew && !!record}
@@ -352,6 +354,7 @@ function TrackingForm({
   showPlaythrough?: boolean;
   submitDisabled?: boolean;
 }) {
+  const t = useT();
   const { draft, update, changeStatus } = form;
   const isGame = mediaType === "game";
   const hasPlaythrough = !isGame && showPlaythrough;
@@ -366,13 +369,13 @@ function TrackingForm({
         {seasonField}
         <FormField label="카테고리">{(controlId) =>
           <Select id={controlId} value={draft.libraryCategory} onChange={(event) => update("libraryCategory", event.target.value as TrackingDraft["libraryCategory"])}>
-            <option value="">자동 ({getCategoryLabel(draft.automaticCategory)})</option>
-            {mediaCategories.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            <option value="">자동 ({getCategoryLabel(t, draft.automaticCategory)})</option>
+            {mediaCategories(t).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </Select>
         }</FormField>
         <FormField label="상태">{(controlId) =>
           <Select id={controlId} value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
-            {statusOrder.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+            {statusOrder.map((status) => <option key={status} value={status}>{statusLabels(t)[status]}</option>)}
           </Select>
         }
         </FormField>

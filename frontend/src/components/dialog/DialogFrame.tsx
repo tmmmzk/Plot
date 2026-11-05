@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faArrowLeft, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -37,11 +38,11 @@ function focusDialogStart(panel: HTMLElement) {
 export function DialogFrame({
   children,
   className = "",
-  backLabel = "뒤로가기",
+  backLabel,
   closeDisabled = false,
   dirty = false,
   dismissible = true,
-  discardDescription = "변경 내용은 저장되지 않습니다.",
+  discardDescription,
   onBack,
   onClose,
   question = null,
@@ -79,6 +80,9 @@ export function DialogFrame({
   /** `sheet` rises from the bottom edge on a phone; `media` shows a picture on its own, without a panel. */
   variant?: "default" | "sheet" | "media";
 }) {
+  const t = useT();
+  if (backLabel === undefined) backLabel = t("common.dialogFrame.back");
+  if (discardDescription === undefined) discardDescription = t("common.dialogFrame.discardDescription");
   const presence = useDialogPresence();
   if (!presence) throw new Error("DialogFrame must be rendered inside a DialogPresence.");
   const titleId = useId();
@@ -92,10 +96,10 @@ export function DialogFrame({
     onClose();
   }, [onClose]);
   const asked: DialogQuestion | null = discard !== "idle" ? {
-    cancelLabel: "계속 편집",
-    confirmLabel: "닫기",
+    cancelLabel: t("common.dialogFrame.continueEditing"),
+    confirmLabel: t("common.dialogFrame.close"),
     description: discardDescription,
-    title: "저장하지 않고 닫을까요?",
+    title: t("common.dialogFrame.discardTitle"),
     onCancel: () => setDiscard("idle"),
     onConfirm: discardAndClose
   } : question;
@@ -249,7 +253,7 @@ export function DialogFrame({
         )}
         <h2 id={titleId}>{title}</h2>
         {dismissible && (
-          <IconButton className={styles.close} disabled={closeDisabled} label="닫기" onClick={requestClose}>
+          <IconButton className={styles.close} disabled={closeDisabled} label={t("common.dialogFrame.close")} onClick={requestClose}>
             <FontAwesomeIcon icon={faXmark} />
           </IconButton>
         )}

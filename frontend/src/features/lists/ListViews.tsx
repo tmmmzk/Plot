@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faArrowLeft, faFilter, faListCheck, faPen, faPlus, faShareNodes, faTrashCan, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
 
 import { PosterButton } from "../../components/poster/PosterCards";
@@ -40,7 +41,8 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
 
 /** A work in a list: its poster, title, category and year. The home shows lists with the same card. */
 export function ListPosterCard({ inRail, item, onOpen, role }: { inRail?: boolean; item: MediaListItem; onOpen: () => void; role?: "listitem" }) {
-  const typeLabel = getCategoryLabel(item.classification.effective);
+  const t = useT();
+  const typeLabel = getCategoryLabel(t, item.classification.effective);
   const summary = [typeLabel, item.release_year].filter(Boolean).join(" · ");
   return <PosterCardSlot inRail={inRail} role={role}>
     <PosterButton

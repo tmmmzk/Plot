@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faCheck, faChevronDown } from "@fortawesome/free-solid-svg-icons";
 import { type KeyboardEvent, useEffect, useRef } from "react";
 
@@ -16,6 +17,7 @@ export function SeasonNavigation({ groups, onChange, season, workTitles }: {
   // The work's title and original title, which a season's name may only repeat.
   workTitles: (string | null)[];
 }) {
+  const t = useT();
   const popover = usePopover();
   const panelRef = useRef<HTMLDivElement>(null);
   const options = groups
@@ -23,7 +25,7 @@ export function SeasonNavigation({ groups, onChange, season, workTitles }: {
     .sort((left, right) => left.number - right.number);
   const selected = options.find((group) => group.id === season);
   const names = new Map(options.map((group) => [group.id, seasonName(group, workTitles)]));
-  const label = seasonNumberLabel(selected?.number ?? season);
+  const label = seasonNumberLabel(t, selected?.number ?? season);
   const canSwitch = options.length > 1;
 
   useEffect(() => {
@@ -59,13 +61,13 @@ export function SeasonNavigation({ groups, onChange, season, workTitles }: {
                 <li key={group.id}>
                   <button aria-current={group.id === season ? "page" : undefined}
                     // Read apart, so "시즌 2" and "1부" are not heard as "시즌 21부".
-                    aria-label={[seasonNumberLabel(group.number), names.get(group.id)].filter(Boolean).join(", ")}
+                    aria-label={[seasonNumberLabel(t, group.number), names.get(group.id)].filter(Boolean).join(", ")}
                     className={styles.option} onClick={() => {
                     popover.panel.onClose(true);
                     if (group.id !== season) onChange(group.id);
                   }} type="button">
                     <span className={styles.optionText}>
-                      <span>{seasonNumberLabel(group.number)}</span>
+                      <span>{seasonNumberLabel(t, group.number)}</span>
                       {names.get(group.id) && <span className={styles.optionName}>{names.get(group.id)}</span>}
                     </span>
                     {group.id === season && <FontAwesomeIcon className={styles.check} icon={faCheck} />}

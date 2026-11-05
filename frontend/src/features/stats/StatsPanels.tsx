@@ -1,3 +1,4 @@
+import { useT, type Translate } from "../../i18n";
 import { useId, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -49,11 +50,12 @@ export function StatsSummaryCards({ locale, summary }: StatsSummaryCardsProps) {
 
 /** The server's score ranking, filterable by media type. Filtering happens before the ten-item cap. */
 export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
+  const t = useT();
   const headingId = useId();
   const filterId = useId();
   const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORIES);
   const [rankingDialogOpen, setRankingDialogOpen] = useState(false);
-  const availableCategories = useMemo(() => collectCategories(entries), [entries]);
+  const availableCategories = useMemo(() => collectCategories(t, entries), [t, entries]);
   const category = availableCategories.find((type) => type === selectedCategory) ?? ALL_CATEGORIES;
   const sortedRanking = useMemo(
     () => entries.filter(({ record }) => category === ALL_CATEGORIES || record.item.classification.effective === category),
@@ -79,7 +81,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
           >
             <option value={ALL_CATEGORIES}>전체 분야</option>
             {availableCategories.map((type) => (
-              <option key={type} value={type}>{getCategoryLabel(type)}</option>
+              <option key={type} value={type}>{getCategoryLabel(t, type)}</option>
             ))}
           </Select>
         </label>
@@ -126,16 +128,18 @@ function SummaryCard({ label, secondaryValue, unit, value }: { label: string; se
 }
 
 function Poster({ item: { item } }: { item: LibraryRecord }) {
+  const t = useT();
   return item.images.poster.url ? (
     <img alt="" className={statsStyles.poster} loading="lazy" src={item.images.poster.url} />
   ) : (
     <span aria-hidden="true" className={cx(statsStyles.poster, statsStyles.posterFallback)}>
-      {getCategoryLabel(item.classification.effective).slice(0, 2)}
+      {getCategoryLabel(t, item.classification.effective).slice(0, 2)}
     </span>
   );
 }
 
 function RankingList({ items }: { items: RankedRecord[] }) {
+  const t = useT();
   return (
     <ol className={statsStyles.rankingList}>
       {items.map(({ record, rank, score, showRank }) => (
@@ -149,7 +153,7 @@ function RankingList({ items }: { items: RankedRecord[] }) {
               <OverflowText as="strong" tooltip={record.item.title}>{record.item.title}</OverflowText>
               {getTrackingNumber(record) > 1 && <PosterSeasonBadge>{getTrackingNumber(record)}회차</PosterSeasonBadge>}
             </div>
-            <span>{getCategoryLabel(record.item.classification.effective)}</span>
+            <span>{getCategoryLabel(t, record.item.classification.effective)}</span>
           </div>
           <b aria-label={`${score.toFixed(1)}점`} className={statsStyles.score}>
             {score.toFixed(1)}
@@ -169,8 +173,8 @@ function addRanks(items: ScoredRecord[]): RankedRecord[] {
   });
 }
 
-function collectCategories(items: ScoredRecord[]) {
-  const configuredOrder = Object.keys(categoryLabels);
+function collectCategories(t: Translate, items: ScoredRecord[]) {
+  const configuredOrder = Object.keys(categoryLabels(t));
   const available: MediaCategory[] = [...new Set(items.map(({ record }) => record.item.classification.effective).filter(Boolean))];
   return available.sort((left, right) => {
     const leftIndex = configuredOrder.indexOf(left);

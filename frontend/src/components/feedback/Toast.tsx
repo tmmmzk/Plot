@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faCheck, faCircleExclamation, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -22,6 +23,7 @@ type ToastContextValue = {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(0);
   const timers = useRef(new Map<number, number>());
@@ -51,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={{ showToast }}>
       {children}
-      <div aria-label="알림" className={styles.viewport}>
+      <div aria-label={t("common.toast.notifications")} className={styles.viewport}>
         {toasts.map((toast) => (
           <div
             className={cx(styles.toast, toast.tone === "error" && styles.isError, toast.closing && styles.isClosing)}
@@ -61,7 +63,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             <span className={styles.icon}><FontAwesomeIcon icon={toast.tone === "error" ? faCircleExclamation : faCheck} /></span>
             <p>{toast.message}</p>
-            <IconButton label="알림 닫기" onClick={() => dismissToast(toast.id)}><FontAwesomeIcon icon={faXmark} /></IconButton>
+            <IconButton label={t("common.toast.closeNotification")} onClick={() => dismissToast(toast.id)}><FontAwesomeIcon icon={faXmark} /></IconButton>
           </div>
         ))}
       </div>
