@@ -26,9 +26,10 @@ class BackupFileApiTests(SettingsApiTestCase):
     def a_library_to_back_up(self):
         preferences = get_user_preferences(self.user)
         preferences.locale = "ja-JP"
+        preferences.language = "en"
         preferences.library_sort = "progress"
         preferences.home_sections = [{"key": "recent", "limit": 8}]
-        preferences.save(update_fields=["locale", "library_sort", "home_sections", "updated_at"])
+        preferences.save(update_fields=["locale", "language", "library_sort", "home_sections", "updated_at"])
         self.media = MediaItem.objects.create(
             media_type="tv", title="Backup TV", primary_provider="tmdb", primary_provider_id="backup-tv", metadata={"overview": "backup"},
         )
@@ -73,6 +74,7 @@ class BackupFileApiTests(SettingsApiTestCase):
         payload = json.loads(exported.content)
         self.assertEqual((payload["format"], payload["version"]), ("plot-data-export", 3))
         self.assertEqual(payload["preferences"]["locale"], "ja-JP")
+        self.assertEqual(payload["preferences"]["language"], "en")
         self.assertEqual(payload["preferences"]["library_sort"], "progress")
         self.assertEqual((len(payload["media"]), len(payload["trackings"])), (1, 2))
         self.assertEqual(payload["lists"][0]["title"], "다시 볼 작품")

@@ -58,7 +58,8 @@ def register(request, payload: RegisterIn):
                 is_staff=is_first_user,
                 is_superuser=is_first_user,
             )
-            UserPreferences.objects.create(user=user)
+            language = payload.language if payload.language in UserPreferences.Language.values else UserPreferences.Language.KOREAN
+            UserPreferences.objects.create(user=user, language=language)
     except IntegrityError as exc:
         raise HttpError(409, "이미 사용 중인 사용자 이름 또는 이메일입니다") from exc
     login(request, user)
