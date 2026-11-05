@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 
+import { type Particle, withParticle } from "../lib/korean";
 import { en } from "./en";
 import { ko, type Messages } from "./ko";
 
@@ -13,11 +14,12 @@ type Leaves<T, Prefix extends string = ""> = {
 type At<T, Key extends string> = Key extends `${infer Head}.${infer Rest}`
   ? Head extends keyof T ? At<T[Head], Rest> : never
   : Key extends keyof T ? T[Key] : never;
-type Placeholders<Text> = Text extends `${string}{${infer Name}}${infer Rest}` ? Name | Placeholders<Rest> : never;
+type PlaceName<Place> = Place extends `${infer Name}:${string}` ? Name : Place;
+type Placeholders<Text> = Text extends `${string}{${infer Place}}${infer Rest}` ? PlaceName<Place> | Placeholders<Rest> : never;
 
 export type MessageKey = Leaves<typeof ko>;
 type Params<Key extends MessageKey> = Placeholders<At<typeof ko, Key>>;
-/** The values a message's `{name}` places take, read from the Korean text; none for a message without them. */
+/** The values a message's `{name}` (or `{name:을}`) places take, read from the Korean text; none for a message without them. */
 export type MessageArgs<Key extends MessageKey> = [Params<Key>] extends [never] ? [] : [Record<Params<Key>, string | number>];
 /** The keys of messages without `{name}` places, for code that picks one of several and shows it as is. */
 export type PlainMessageKey = { [Key in MessageKey]: [Params<Key>] extends [never] ? Key : never }[MessageKey];
@@ -67,7 +69,11 @@ function translate(language: Language, key: string, params?: Record<string, stri
   let value: unknown = dictionaries[language];
   for (const part of key.split(".")) value = (value as Record<string, unknown> | undefined)?.[part];
   const text = typeof value === "string" ? value : key;
-  return params ? text.replace(/\{(\w+)\}/g, (place, name: string) => name in params ? String(params[name]) : place) : text;
+  // `{name:을}` puts the particle its last sound takes after the value, for Korean text about names it cannot know.
+  return params ? text.replace(/\{(\w+)(?::(을|이|은|과|으로))?\}/g, (place, name: string, particle?: Particle) => {
+    if (!(name in params)) return place;
+    return particle ? withParticle(String(params[name]), particle) : String(params[name]);
+  }) : text;
 }
 
 /** A message in the current language. Components use `useT` instead, so they show the new language when it changes. */

@@ -9,7 +9,7 @@ function leaves(messages: object, prefix = ""): Array<[string, string]> {
   return Object.entries(messages).flatMap(([key, value]) =>
     typeof value === "string" ? [[`${prefix}${key}`, value] as [string, string]] : leaves(value as object, `${prefix}${key}.`));
 }
-const places = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+const places = (text: string) => [...text.matchAll(/\{(\w+)(?::[^}]*)?\}/g)].map((match) => match[1]).sort();
 
 describe("사전", () => {
   test("영어는 한국어와 같은 키를 모두 채움", () => {
@@ -29,6 +29,34 @@ describe("t", () => {
     expect(t("app.titles.searchResults", { query: "기생충" })).toBe("기생충 검색 결과");
   });
 
+  test("{이름:을} 자리는 값 끝소리에 맞는 조사를 붙임", async () => {
+    vi.resetModules();
+    vi.doMock("../src/i18n/ko", async (original) => {
+      const actual = await original<typeof import("../src/i18n/ko")>();
+      return { ...actual, ko: { ...actual.ko, app: { ...actual.ko.app, nav: { ...actual.ko.app.nav, home: "{title:을} 지웠습니다" } } } };
+    });
+    try {
+      const i18n = await import("../src/i18n");
+      i18n.setLanguage("ko");
+      const remove = (title: string) => (i18n.t as (key: string, params: Record<string, string>) => string)("app.nav.home", { title });
+      expect([remove("기생충"), remove("파묘"), remove("Her")]).toEqual(["기생충을 지웠습니다", "파묘를 지웠습니다", "Her을 지웠습니다"]);
+    } finally {
+      vi.doUnmock("../src/i18n/ko");
+      vi.resetModules();
+    }
+  });
+
+  test("언어를 바꾸면 useT를 쓰는 화면이 새 언어로 바뀜", () => {
+    function Logout() {
+      const translate = useT();
+      return <button type="button">{translate("app.account.logout")}</button>;
+    }
+    render(<Logout />);
+    expect(screen.getByRole("button").textContent).toBe(ko.app.account.logout);
+    act(() => setLanguage("en"));
+    expect(screen.getByRole("button").textContent).toBe(en.app.account.logout);
+    expect(document.documentElement.lang).toBe("en");
+  });
 });
 
 describe("처음 언어", () => {
