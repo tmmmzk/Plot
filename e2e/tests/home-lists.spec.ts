@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { defaultHomeSections } from "./api";
 import { authFile, emptyAccountList, works } from "./data";
+import { ko } from "../../frontend/src/i18n/ko";
 
 // A list on the home shows the list's own works read-only, through the list screen's cache. These
 // tests change the home, so they run as accounts the other tests do not read the home of.
@@ -53,13 +54,13 @@ test.describe("as an account with records", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: doomed, level: 2 })).toBeVisible();
 
-    await page.getByRole("navigation", { name: "계정 및 설정" }).getByRole("button", { name: "리스트" }).click();
+    await page.getByRole("navigation", { name: ko.app.nav.utility }).getByRole("button", { name: ko.app.nav.lists }).click();
     await page.getByRole("button", { name: new RegExp(`^${doomed}`) }).click();
     await page.getByRole("button", { name: "삭제" }).click();
     await page.getByRole("dialog", { name: "리스트 삭제" }).getByRole("button", { name: "삭제" }).click();
     await expect(page.getByRole("dialog", { name: "리스트 삭제" })).toHaveCount(0);
 
-    await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: "홈" }).click();
+    await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: ko.app.nav.home }).click();
     await expect(page.getByRole("heading", { name: "진행 중", level: 2 })).toBeVisible();
     await expect(page.getByRole("heading", { name: doomed })).toHaveCount(0);
   });

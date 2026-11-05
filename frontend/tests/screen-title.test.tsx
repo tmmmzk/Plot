@@ -6,6 +6,7 @@ import { AppScreens } from "../src/app/AppScreens";
 import type { Screen } from "../src/app/routing";
 import { screenTitle } from "../src/app/screenTitle";
 import { DocumentTitle } from "../src/components/ui";
+import { ko } from "../src/i18n/ko";
 import type { SearchResult } from "../src/types/media";
 
 // A screen whose code is still on its way.
@@ -20,16 +21,16 @@ beforeEach(() => {
 
 describe("화면 제목", () => {
   test.each<[string, Screen, string]>([
-    ["둘러보기", { kind: "discover", category: "movie" }, "둘러보기"],
+    ["둘러보기", { kind: "discover", category: "movie" }, ko.app.nav.discover],
     ["분류", { kind: "category", category: "anime" }, "애니메이션"],
-    ["검색", { kind: "search", query: "항로", category: "" }, "항로 검색 결과"],
-    ["리스트 목록", { kind: "lists" }, "리스트"],
-    ["캘린더", { kind: "calendar" }, "캘린더"],
-    ["연도가 있는 Replay", { kind: "replay", year: 2025 }, "2025 Replay"],
-    ["도구 목록", { kind: "tools" }, "도구"],
-    ["콜라주", { kind: "tools", tool: "collage" }, "콜라주"],
-    ["설정 탭", { kind: "settings", tab: "login-screen" }, "로그인 화면 설정"],
-    ["정보 탭", { kind: "settings", tab: "info" }, "정보"],
+    ["검색", { kind: "search", query: "항로", category: "" }, ko.app.titles.searchResults.replace("{query}", "항로")],
+    ["리스트 목록", { kind: "lists" }, ko.app.nav.lists],
+    ["캘린더", { kind: "calendar" }, ko.app.nav.calendar],
+    ["연도가 있는 Replay", { kind: "replay", year: 2025 }, ko.app.titles.replay.replace("{year}", "2025")],
+    ["도구 목록", { kind: "tools" }, ko.app.nav.tools],
+    ["콜라주", { kind: "tools", tool: "collage" }, ko.app.titles.collage],
+    ["설정 탭", { kind: "settings", tab: "login-screen" }, ko.app.titles.settings.replace("{tab}", ko.settings.tabs["login-screen"])],
+    ["정보 탭", { kind: "settings", tab: "info" }, ko.settings.tabs.info],
     ["기록에 없는 작품", { kind: "catalog", result }, "별빛 항로"],
     ["기록에 없는 작품의 시즌", { kind: "season", season: "2", target: { kind: "catalog", result } }, "별빛 항로 시즌 2"],
     ["스페셜", { kind: "season", season: "0", target: { kind: "catalog", result } }, "별빛 항로 스페셜"]

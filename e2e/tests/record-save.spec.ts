@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
 import { works } from "./data";
+import { ko } from "../../frontend/src/i18n/ko";
 
 test("a saved record shows on the detail and library screens that were already loaded", async ({ page, api }) => {
   const entry = await api.resetEntry(await api.entry(works.editable), { status: "planned", score: null });
@@ -29,7 +30,7 @@ test("a saved record shows on the detail and library screens that were already l
   await expect(page.getByRole("button", { name: "최근 시청 기록 수정" })).toHaveText("완료");
   await expect(page.getByRole("button", { name: /^내 평점 9/ })).toBeVisible();
 
-  await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^영화 \d+$/ }).click();
+  await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: /^영화 \d+$/ }).click();
   await expect(library.getByRole("heading", { name: "완료", level: 2 })).toBeVisible();
   await expect(library.getByRole("heading", { name: "계획됨", level: 2 })).toHaveCount(0);
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);

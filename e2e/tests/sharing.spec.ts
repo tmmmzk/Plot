@@ -2,6 +2,7 @@ import type { Browser } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { works } from "./data";
+import { ko } from "../../frontend/src/i18n/ko";
 
 // A shared list is the one screen someone without an account sees. Stopping the share must take it away.
 
@@ -29,7 +30,7 @@ test("someone signed out sees a shared list through its link until the share sto
     await visitor.page.goto(link);
     await expect(visitor.page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
     await expect(visitor.page.getByRole("listitem").filter({ hasText: works.editable })).toBeVisible();
-    await expect(visitor.page.getByRole("heading", { name: "로그인" })).toHaveCount(0);
+    await expect(visitor.page.getByRole("heading", { name: ko.auth.login })).toHaveCount(0);
 
     await dialog.getByRole("button", { name: "공유 중단" }).click();
     const stop = page.getByRole("alertdialog", { name: "공유 중단" });

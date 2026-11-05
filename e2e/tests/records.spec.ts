@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { detailPath, seasonPath, type Entry, type PlotApi } from "./api";
 import { works } from "./data";
+import { ko } from "../../frontend/src/i18n/ko";
 
 // The record form sends its whole draft back on save. These flows catch the form sending something
 // the user did not change, or a save that other screens do not pick up.
@@ -101,7 +102,7 @@ test.describe("adding a playthrough", () => {
     await expect(page.getByRole("region", { name: "독서 기록" }).getByText("계획됨 · 3회차")).toBeVisible();
     await expect(page.getByRole("button", { name: "최근 독서 기록 수정" })).toHaveText("계획됨");
     // The library lists a work once, by its latest playthrough.
-    await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^도서 \d+$/ }).click();
+    await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: /^도서 \d+$/ }).click();
     const library = page.getByRole("main");
     await expect(library.getByRole("heading", { name: "도서", level: 1 })).toBeVisible();
     await expect(library.getByRole("button", { name: new RegExp(`^${works.reread}`) })).toHaveCount(1);
@@ -178,7 +179,7 @@ test("deleting a TV season playthrough leaves the series and the earlier one on 
 test("changing a record's category moves the work to that tab of the library already loaded", async ({ page, api }) => {
   const entry = await api.resetCategory(await api.entry(works.reading), null);
   expect(entry.item.classification.effective).toBe("book");
-  const tab = (name: string) => page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
+  const tab = (name: string) => page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
   const listed = page.getByRole("main").getByRole("button", { name: new RegExp(`^${works.reading}`) });
 
   await page.goto("/");

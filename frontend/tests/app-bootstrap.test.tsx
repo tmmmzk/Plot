@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { ApiError } from "../src/api/client";
 import App from "../src/app/App";
 import { useAppBootstrap } from "../src/app/useAppData";
+import { ko } from "../src/i18n/ko";
 
 vi.mock("../src/app/useAppData", () => ({ useAppBootstrap: vi.fn(), useAuthenticatedAppData: vi.fn() }));
 vi.mock("../src/lib/theme", () => ({ useTheme: () => {} }));
@@ -38,7 +39,7 @@ describe("앱 시작", () => {
   test("옛 버전 페이지(계약 불일치) + 다시 시도 → 새로고침", async () => {
     vi.stubGlobal("location", location);
     failed(refused(409, "contract_mismatch"));
-    await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+    await userEvent.click(screen.getByRole("button", { name: ko.app.retry }));
     expect(location.reload).toHaveBeenCalledOnce();
     expect(refetch).not.toHaveBeenCalled();
   });
@@ -46,7 +47,7 @@ describe("앱 시작", () => {
   test("서버 오류 + 다시 시도 → 같은 요청 다시", async () => {
     vi.stubGlobal("location", location);
     failed(refused(503));
-    await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+    await userEvent.click(screen.getByRole("button", { name: ko.app.retry }));
     expect(refetch).toHaveBeenCalledOnce();
     expect(location.reload).not.toHaveBeenCalled();
   });

@@ -2,18 +2,19 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { works } from "./data";
+import { ko } from "../../frontend/src/i18n/ko";
 
 // Lists change from other screens than their own: a work's detail adds to them, and the list screen
 // takes works out. Each change must reach the other screens' cached copies.
 
 async function openMovie(page: Page, title: string) {
-  await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^영화 \d+$/ }).click();
+  await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: /^영화 \d+$/ }).click();
   await page.getByRole("main").getByRole("button", { name: title }).click();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 }
 
 function openLists(page: Page) {
-  return page.getByRole("navigation", { name: "계정 및 설정" }).getByRole("button", { name: "리스트" }).click();
+  return page.getByRole("navigation", { name: ko.app.nav.utility }).getByRole("button", { name: ko.app.nav.lists }).click();
 }
 
 test("a work added from its detail shows in the list already loaded, and taking it out there frees it in the detail", async ({ page, api }) => {

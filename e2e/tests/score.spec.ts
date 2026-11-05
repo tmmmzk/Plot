@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { works } from "./data";
 import { detailPath } from "./api";
+import { ko } from "../../frontend/src/i18n/ko";
 
 // The detail's score card opens ten stars. A click only chooses a score and the check saves it, so trying a
 // few scores leaves one score change in the history, which Replay counts.
@@ -78,11 +79,11 @@ test("the stars save only the chosen score, once, and leaving them saves nothing
 
 test("a score from the stars reaches the stats and timeline already loaded, and deleting its activity takes it off the timeline", async ({ page, api }) => {
   const entry = await api.resetEntry(await api.entry(works.editable), { status: "completed", score: null });
-  const menu = page.getByRole("navigation", { name: "계정 및 설정" });
+  const menu = page.getByRole("navigation", { name: ko.app.nav.utility });
   const ranked = page.getByRole("region", { name: "최고 평점 작품" }).getByRole("listitem").filter({ hasText: works.editable });
   const added = page.getByRole("button", { name: `${works.editable}, 별점 4.5점을 추가했어요, 상세 보기` });
   const openDetail = async () => {
-    await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^영화 \d+$/ }).click();
+    await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: /^영화 \d+$/ }).click();
     await page.getByRole("main").getByRole("button", { name: works.editable }).click();
     await expect(page.getByRole("heading", { name: works.editable, level: 1 })).toBeVisible();
   };
@@ -91,7 +92,7 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
   await page.goto("/stats");
   await expect(page.getByRole("heading", { name: "최고 평점 작품" })).toBeVisible();
   await expect(ranked).toHaveCount(0);
-  await menu.getByRole("button", { name: "타임라인" }).click();
+  await menu.getByRole("button", { name: ko.app.nav.timeline }).click();
   // The reset above removed a score or found none, so the timeline already has today's activity.
   await expect(page.getByRole("region", { name: / 활동$/ }).first()).toBeVisible();
   // An earlier try of this test may have left the same activity behind.
@@ -106,9 +107,9 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
   await page.getByRole("button", { name: "점수 저장" }).click();
   expect((await saved).status()).toBe(200);
 
-  await menu.getByRole("button", { name: "통계" }).click();
+  await menu.getByRole("button", { name: ko.app.nav.stats }).click();
   await expect(ranked.getByLabel("4.5점")).toBeVisible();
-  await menu.getByRole("button", { name: "타임라인" }).click();
+  await menu.getByRole("button", { name: ko.app.nav.timeline }).click();
   await expect(added).toHaveCount(earlier + 1);
 
   await openDetail();
@@ -121,7 +122,7 @@ test("a score from the stars reaches the stats and timeline already loaded, and 
   await history.getByRole("button", { name: "닫기" }).click();
   await expect(history).toBeHidden();
 
-  await menu.getByRole("button", { name: "타임라인" }).click();
+  await menu.getByRole("button", { name: ko.app.nav.timeline }).click();
   await expect(added).toHaveCount(earlier);
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
