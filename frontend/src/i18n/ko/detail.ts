@@ -146,7 +146,6 @@ export const detail = {
     refresh: "작품 정보 새로 고침",
     refreshing: "작품 정보 새로 고침 중",
     editRecent: "최근 {label} 수정",
-    playthrough: " · {playthrough}회차",
     activity: "활동 히스토리",
     edit: "{label} 수정",
     empty: "아직 기록이 없습니다",

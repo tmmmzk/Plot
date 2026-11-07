@@ -1,6 +1,6 @@
 import { type Translate, useT } from "../../i18n";
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";
-import { sortEpisodeWatches } from "../../lib/librarySelectors";
+import { playthroughArgs, playthroughLabel, sortEpisodeWatches } from "../../lib/librarySelectors";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowUpRightFromSquare, faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
@@ -112,7 +112,7 @@ export function EpisodeWatchDialog({
               <li key={watch.id}>
                 <div className={activityStyles.historyInfo}>
                   <strong>{formatEpisodeWatchTime(t, watch, preferences)}</strong>
-                  <span>{watch.playthrough > 1 ? t("tracking.watch.playthrough", { playthrough: watch.playthrough }) : t("tracking.watch.firstPlaythrough")}</span>
+                  <span>{watch.playthrough > 1 ? t("tracking.watch.playthrough", playthroughArgs(watch.playthrough)) : t("tracking.watch.firstPlaythrough")}</span>
                 </div>
                 <div className={activityStyles.historyActions}>
                   <IconButton disabled={!!deletingWatch || createMutation.isPending} label={t("tracking.watch.delete")} onClick={() => { deleteMutation.reset(); setDeletingWatch(watch); }} title={t("tracking.watch.delete")}><FontAwesomeIcon icon={faTrashCan} /></IconButton>
@@ -272,7 +272,7 @@ export function ActivityHistoryDialog({
             <li key={event.id}>
               <div>
                 <strong>{activityEventText(t, event, item)}</strong>
-                <span>{item.media_type !== "game" && event.record.playthrough > 1 ? t("tracking.activity.playthrough", { playthrough: event.record.playthrough }) : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
+                <span>{item.media_type !== "game" && event.record.playthrough > 1 ? `${playthroughLabel(t, item.media_type, event.record.playthrough)} · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
               </div>
               <IconButton
 

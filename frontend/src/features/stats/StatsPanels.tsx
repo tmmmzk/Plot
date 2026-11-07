@@ -5,7 +5,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { ActionButton, OverflowText, Select } from "../../components/ui";
-import { getTrackingNumber } from "../../lib/librarySelectors";
+import { getTrackingNumber, playthroughLabel } from "../../lib/librarySelectors";
 import { getCategoryLabel, categoryLabels } from "../../lib/mediaDefinitions";
 import type { MediaCategory } from "../../types/media";
 import type { StatsSummary } from "../../types/activity";
@@ -150,7 +150,7 @@ function RankingList({ items }: { items: RankedRecord[] }) {
           <div className={statsStyles.rankingCopy}>
             <div className={statsStyles.rankingTitle}>
               <OverflowText as="strong" tooltip={record.item.title}>{record.item.title}</OverflowText>
-              {getTrackingNumber(record) > 1 && <PosterSeasonBadge>{t("common.librarySelectors.playthrough", { trackingNumber: getTrackingNumber(record) })}</PosterSeasonBadge>}
+              {getTrackingNumber(record) > 1 && <PosterSeasonBadge>{playthroughLabel(t, record.item.media_type, getTrackingNumber(record))}</PosterSeasonBadge>}
             </div>
             <span>{getCategoryLabel(t, record.item.classification.effective)}</span>
           </div>

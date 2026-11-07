@@ -9,7 +9,8 @@ function leaves(messages: object, prefix = ""): Array<[string, string]> {
   return Object.entries(messages).flatMap(([key, value]) =>
     typeof value === "string" ? [[`${prefix}${key}`, value] as [string, string]] : leaves(value as object, `${prefix}${key}.`));
 }
-const places = (text: string) => [...text.matchAll(/\{(\w+)(?::[^}]*)?\}/g)].map((match) => match[1]).sort();
+// A language may count repeats where Korean counts playthroughs: playthroughArgs passes both.
+const places = (text: string) => [...text.matchAll(/\{(\w+)(?::[^}]*)?\}/g)].map((match) => match[1] === "repeat" ? "playthrough" : match[1]).sort();
 
 describe("사전", () => {
   test("영어는 한국어와 같은 키를 모두 채움", () => {

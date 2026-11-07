@@ -27,7 +27,6 @@ export const tracking = {
     title: "활동 히스토리",
     loading: "활동을 불러오는 중입니다",
     empty: "아직 기록된 활동이 없습니다",
-    playthrough: "{playthrough}회차 · ",
     deleteLabel: "{activity} 삭제"
   },
   edit: {

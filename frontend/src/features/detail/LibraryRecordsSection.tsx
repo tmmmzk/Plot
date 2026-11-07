@@ -5,22 +5,23 @@ import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { ActionButton, DetailSection, IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { formatHourValue, formatRecordDates } from "../../lib/format";
-import { getRecordProgressText, getRecordSectionLabel } from "../../lib/librarySelectors";
+import { getRecordProgressText, getRecordSectionLabel, playthroughLabel } from "../../lib/librarySelectors";
 import { getStatusLabel } from "../../lib/mediaDefinitions";
 import type { MediaItem, TrackingRecord } from "../../types/library";
+import type { StoredMediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
 import { RecordCardSkeleton } from "./DetailSkeleton";
 import detailStyles from "./detail.module.css";
 import statusStyles from "./tracking-status.module.css";
 
-function RecordCardHeading({ record }: { record: TrackingRecord }) {
+function RecordCardHeading({ mediaType, record }: { mediaType: StoredMediaType; record: TrackingRecord }) {
   const t = useT();
   return (
     <header>
       <strong>
         {getStatusLabel(t, record.status)}
-        {record.scope.playthrough > 1 ? t("detail.records.playthrough", { playthrough: record.scope.playthrough }) : ""}
+        {record.scope.playthrough > 1 ? ` · ${playthroughLabel(t, mediaType, record.scope.playthrough)}` : ""}
       </strong>
     </header>
   );
@@ -107,7 +108,7 @@ export function LibraryRecordsSection({
                 onClick={() => onEdit(entry)}
                 type="button"
               />
-              <RecordCardHeading record={entry} />
+              <RecordCardHeading mediaType={item.media_type} record={entry} />
               <span>
                 <FontAwesomeIcon icon={faCalendarDays} />
                 {formatRecordDates(entry.dates, preferences)}

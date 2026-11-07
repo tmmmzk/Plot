@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { getTimeline } from "../../api/activity";
 import { LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen } from "../../components/ui";
 import { formatMonthDay } from "../../lib/format";
+import { playthroughLabel } from "../../lib/librarySelectors";
 import { getCategoryLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Timeline, TimelineItem, TimelineMonthSummary, TimelineRecord } from "../../types/activity";
@@ -170,7 +171,7 @@ function timelineActionDetails(t: Translate, records: TimelineActivity[], prefer
   const first = records[0];
   return [
     records.length === 1 && first.episode?.title ? first.episode.title : null,
-    first.record.playthrough > 1 ? t("common.posterCards.playthrough", { playthrough: first.record.playthrough }) : null,
+    first.record.playthrough > 1 ? playthroughLabel(t, first.item.media_type, first.record.playthrough) : null,
     first.occurred_at ? formatTime(first.occurred_at, preferences) : null
   ].filter(Boolean).join(" · ");
 }

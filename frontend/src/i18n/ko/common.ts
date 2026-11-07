@@ -21,7 +21,11 @@ export const common = {
     estimatedVolumeQuantity: "약 {value}권"
   },
   librarySelectors: {
-    playthrough: "{trackingNumber}회차",
+    playthrough: {
+      watch: "{playthrough}회차",
+      read: "{playthrough}회차",
+      play: "{playthrough}회차"
+    },
     score: "{value}점",
     readingRecords: "독서 기록",
     playRecords: "플레이 기록",
@@ -103,7 +107,6 @@ export const common = {
   posterCards: {
     workList: "작품 목록",
     openDetail: "{title} 상세 보기",
-    playthrough: "{playthrough}회차",
     nextEpisode: "{season}에피소드 {episodes}{schedule}",
     accessibleTitle: "{title}{description}{nextRelease}",
     quickProgress: "{controlName} 진행량 빠른 변경",

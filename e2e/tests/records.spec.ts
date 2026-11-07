@@ -99,7 +99,7 @@ test.describe("adding a playthrough", () => {
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
-    await expect(page.getByRole("region", { name: "독서 기록" }).getByText(ko.media.statuses.planned + ko.detail.records.playthrough.replace("{playthrough}", "3"))).toBeVisible();
+    await expect(page.getByRole("region", { name: "독서 기록" }).getByText(ko.media.statuses.planned + " · " + ko.common.librarySelectors.playthrough.read.replace("{playthrough}", "3"))).toBeVisible();
     await expect(page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.readingRecords) })).toHaveText(ko.media.statuses.planned);
     // The library lists a work once, by its latest playthrough.
     await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: new RegExp(`^${ko.media.categories.book} \\d+$`) }).click();
@@ -142,7 +142,7 @@ test.describe("adding a playthrough", () => {
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
-    await expect(page.getByRole("region", { name: "시청 기록" }).getByText(ko.media.statuses.planned + ko.detail.records.playthrough.replace("{playthrough}", "2"))).toBeVisible();
+    await expect(page.getByRole("region", { name: "시청 기록" }).getByText(ko.media.statuses.planned + " · " + ko.common.librarySelectors.playthrough.watch.replace("{playthrough}", "2"))).toBeVisible();
     expect((await api.entry(works.seasons, { season: 1 })).scope.playthrough).toBe(2);
   });
 });

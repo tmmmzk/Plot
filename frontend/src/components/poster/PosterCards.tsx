@@ -16,7 +16,8 @@ import {
   getRowPoster,
   getRowProgressUnit,
   getRowSeasonLabel,
-  getTrackingNumber
+  getTrackingNumber,
+  playthroughLabel
 } from "../../lib/librarySelectors";
 import { getCategoryLabel, getStatusIcon, getStatusLabel, episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
@@ -217,7 +218,7 @@ function PosterCard({
   const trackingPlaythrough = getTrackingNumber(item);
   const playthrough = showPlaythrough && trackingPlaythrough > 1 ? trackingPlaythrough : null;
   const summaryText = [
-    playthrough && t("common.posterCards.playthrough", { playthrough }),
+    playthrough && playthroughLabel(t, item.item.media_type, playthrough),
     getPosterSummaryText(t, item, trackingNumber, { includeScore: !showQuickProgress, includeStatus: showStatusSummary })
   ].filter(Boolean).join(" · ");
   const nextRelease = getNextRelease(item);

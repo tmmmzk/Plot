@@ -11,8 +11,8 @@ export const tracking: Messages["tracking"] = {
     historyCount: "{count}회",
     loading: "시청 기록을 불러오는 중입니다",
     empty: "시청 시각을 선택해 첫 기록을 추가해 보세요.",
-    playthrough: "{playthrough}회차 기록",
-    firstPlaythrough: "첫 회차 기록",
+    playthrough: "Rewatch #{repeat}",
+    firstPlaythrough: "First watch",
     newWatch: "새 시청 기록",
     date: "날짜",
     time: "시각",
@@ -28,7 +28,6 @@ export const tracking: Messages["tracking"] = {
     title: "활동 히스토리",
     loading: "활동을 불러오는 중입니다",
     empty: "아직 기록된 활동이 없습니다",
-    playthrough: "{playthrough}회차 · ",
     deleteLabel: "{activity} 삭제"
   },
   edit: {

@@ -1,8 +1,8 @@
 import { ko } from "../src/i18n/ko";
-import { t } from "../src/i18n";
+import { setLanguage, t } from "../src/i18n";
 import { describe, expect, test } from "vitest";
 
-import { compareWorkSeasons, getNextRelease, getPosterSummaryText, getRowPoster, getRowSeasonLabel, getShortProgress, getTrackingNumbers } from "../src/lib/librarySelectors";
+import { compareWorkSeasons, getNextRelease, getPosterSummaryText, getRowPoster, getRowSeasonLabel, getShortProgress, getTrackingNumbers, playthroughArgs, playthroughLabel } from "../src/lib/librarySelectors";
 import { libraryRecord, workScope } from "./factories";
 
 // An anime at episode 3 of 12.
@@ -17,11 +17,24 @@ describe("포스터 요약", () => {
   });
 
   test("상태별 묶음 → 상태 빼고 회차/진행/점수", () => {
-    expect(getPosterSummaryText(t, watching({ status: "paused", score: 8 }), 2, { includeStatus: false })).toBe(`${t("common.librarySelectors.playthrough", { trackingNumber: 2 })} · ${ko.media.progressUnits.episode} 3 / 12 · ${t("common.librarySelectors.score", { value: 8 })}`);
+    expect(getPosterSummaryText(t, watching({ status: "paused", score: 8 }), 2, { includeStatus: false })).toBe(`${t("common.librarySelectors.playthrough.watch", { playthrough: 2 })} · ${ko.media.progressUnits.episode} 3 / 12 · ${t("common.librarySelectors.score", { value: 8 })}`);
   });
 
   test("다시 보는 중, 이번 회차 점수 없음 → 마지막으로 매긴 점수", () => {
-    expect(getPosterSummaryText(t, watching({ score: null, last_score: 8 }), 2, { includeStatus: false })).toBe(`${t("common.librarySelectors.playthrough", { trackingNumber: 2 })} · ${ko.media.progressUnits.episode} 3 / 12 · ${t("common.librarySelectors.score", { value: 8 })}`);
+    expect(getPosterSummaryText(t, watching({ score: null, last_score: 8 }), 2, { includeStatus: false })).toBe(`${t("common.librarySelectors.playthrough.watch", { playthrough: 2 })} · ${ko.media.progressUnits.episode} 3 / 12 · ${t("common.librarySelectors.score", { value: 8 })}`);
+  });
+
+  test("회차 문구 → 보는·읽는·하는 작품마다 고르고, 다시 본 번호는 회차보다 하나 적음", () => {
+    // Korean names every kind alike, so the choice shows in English.
+    setLanguage("en");
+    try {
+      for (const [mediaType, kind] of [["tv", "watch"], ["anime", "watch"], ["book", "read"], ["manga", "read"], ["game", "play"]] as const) {
+        expect(playthroughLabel(t, mediaType, 3)).toBe(t(`common.librarySelectors.playthrough.${kind}`, playthroughArgs(3)));
+      }
+    } finally {
+      setLanguage("ko");
+    }
+    expect(playthroughArgs(3)).toEqual({ playthrough: 3, repeat: 2 });
   });
 
   test("게임 → 플레이 시간만", () => {
@@ -38,7 +51,7 @@ describe("포스터 요약", () => {
     const season = (season_number: number, playthrough = 1) => series({ scope: workScope({ kind: "season", season_number, playthrough, parent_id: 1 }) });
     expect(getRowSeasonLabel(t, season(1))).toBe(t("media.seasons.number", { number: "1" }));
     expect(getRowSeasonLabel(t, season(2, 3))).toBe(t("media.seasons.number", { number: "2" }));
-    expect(getPosterSummaryText(t, season(2, 3), 3)).toBe(`${t("common.librarySelectors.playthrough", { trackingNumber: 3 })} · ${ko.media.progressUnits.episode} 3 / 12`);
+    expect(getPosterSummaryText(t, season(2, 3), 3)).toBe(`${t("common.librarySelectors.playthrough.watch", { playthrough: 3 })} · ${ko.media.progressUnits.episode} 3 / 12`);
     expect(getRowSeasonLabel(t, season(0))).toBe(ko.media.seasons.special);
     expect(getRowSeasonLabel(t, watching())).toBeNull();
     expect(getRowSeasonLabel(t, series({ scope: workScope({ kind: "season_group", counts_seasons: true }) }))).toBeNull();

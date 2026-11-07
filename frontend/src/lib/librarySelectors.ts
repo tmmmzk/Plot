@@ -78,10 +78,17 @@ export function getShortProgress(t: Translate, item: LibraryRecord, { includeSta
 export function getPosterSummaryText(t: Translate, item: LibraryRecord, trackingNumber?: number, { includeScore = true, includeStatus = true }: { includeScore?: boolean; includeStatus?: boolean } = {}) {
   const parts: string[] = [];
   const mediaType = item.item.media_type;
-  if (mediaType !== "game" && trackingNumber && trackingNumber > 1) parts.push(t("common.librarySelectors.playthrough", { trackingNumber }));
+  if (mediaType !== "game" && trackingNumber && trackingNumber > 1) parts.push(playthroughLabel(t, mediaType, trackingNumber));
   const progress = getShortProgress(t, item, { includeStatus }); if (progress) parts.push(progress);
   if (item.status === "completed" && mediaType === "game" && item.progress.value > 0) parts.push(formatHours(item.progress.value));
   if (includeScore && item.last_score !== null) parts.push(t("common.librarySelectors.score", { value: item.last_score })); return parts.join(" · ");
+}
+/** A playthrough's number both ways, for each language to pick: Korean counts playthroughs ("3회차"), English counts repeats ("Rewatch #2"). */
+export function playthroughArgs(playthrough: number) { return { playthrough, repeat: playthrough - 1 }; }
+/** What a record's playthrough is called, by whether the kind is watched, read or played. */
+export function playthroughLabel(t: Translate, mediaType: StoredMediaType, playthrough: number) {
+  const kind = mediaType === "game" ? "play" : mediaType === "book" || mediaType === "manga" ? "read" : "watch";
+  return t(`common.librarySelectors.playthrough.${kind}`, playthroughArgs(playthrough));
 }
 /** What a record of the kind is called: read, played, or watched. The detail screen names its records and their buttons by it. */
 export function getRecordSectionLabel(mediaType: StoredMediaType) { if (mediaType === "book" || mediaType === "manga") return t("common.librarySelectors.readingRecords"); if (mediaType === "game") return t("common.librarySelectors.playRecords"); return t("common.librarySelectors.watchRecords"); }
