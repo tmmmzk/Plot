@@ -48,7 +48,6 @@
 
 | 위치 | 지금 | 바꿀 것 |
 | --- | --- | --- |
-| 탐색 섹션(`providers/discover.py`) | "이번 주 인기 영화" | 섹션 키만 넘김 |
 | 일정 종류(`release_providers/metadata.py`, `release_events.py`) | `label`에 "개봉"·"공개" 저장 | 종류 키 저장, 이미 저장된 값은 데이터 이행으로 바꿈 |
 | 시즌·회차 대체 제목(`providers/structure.py`) | 이름이 없으면 "시즌 N"·"에피소드 N"을 만들어 저장 | 이름을 비워 두고 화면이 번호로 만듦 |
 | 판본 형식(`providers/publication.py`) | "전자책"·"종이책" 저장 | 형식 키 저장, 데이터 이행 |

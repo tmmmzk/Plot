@@ -360,7 +360,6 @@ class SearchResponseOut(Schema):
 
 class DiscoverSectionOut(Schema):
     key: str
-    title: str
     items: list[SearchResultOut]
 
 

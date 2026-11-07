@@ -24,7 +24,6 @@ def discover(request, media_type: str = "movie", limit: int = 20):
         "sections": [
             {
                 "key": section.key,
-                "title": section.title,
                 "items": [catalog_result_payload(result) for result in section.items],
             }
             for section in sections
