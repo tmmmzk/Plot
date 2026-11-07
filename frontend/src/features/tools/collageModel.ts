@@ -1,3 +1,4 @@
+import { type PlainMessageKey, type Translate } from "../../i18n";
 import { getPosterSummaryText } from "../../lib/librarySelectors";
 import { getStatusLabel, workKey } from "../../lib/mediaDefinitions";
 import type { LibraryRecord } from "../../types/library";
@@ -31,15 +32,15 @@ export const collageRanges = {
 } satisfies Record<string, Range>;
 export const collagePosterWidth = 100;
 /** The backgrounds a board may take. */
-export const collageBackgrounds = [
-  { label: "검정", value: "#111111" },
-  { label: "먹색", value: "#2b2b2b" },
-  { label: "남색", value: "#1c2a44" },
-  { label: "버건디", value: "#4a1c24" },
-  { label: "숲", value: "#1f3326" },
-  { label: "모래", value: "#e9e1d3" },
-  { label: "아이보리", value: "#f6f2e9" },
-  { label: "흰색", value: "#ffffff" }
+export const collageBackgrounds: Array<{ label: PlainMessageKey; value: string }> = [
+  { label: "tools.background.black", value: "#111111" },
+  { label: "tools.background.charcoal", value: "#2b2b2b" },
+  { label: "tools.background.navy", value: "#1c2a44" },
+  { label: "tools.background.burgundy", value: "#4a1c24" },
+  { label: "tools.background.forest", value: "#1f3326" },
+  { label: "tools.background.sand", value: "#e9e1d3" },
+  { label: "tools.background.ivory", value: "#f6f2e9" },
+  { label: "tools.background.white", value: "#ffffff" }
 ];
 const maxCollageCells = collageRanges.grid.max ** 2;
 export const defaultCollageSettings: CollageSettings = {
@@ -56,11 +57,11 @@ export type CellRecord = { summary: string; score: number | null };
  * Each library work's record by work, the most recently updated when a work has several. A cell looks its work up
  * here when it is drawn, so a work placed from a list shows the record too, and an edit shows at once.
  */
-export function cellRecords(library: LibraryRecord[]) {
+export function cellRecords(t: Translate, library: LibraryRecord[]) {
   const records = new Map<string, CellRecord>();
   for (const row of latestLibraryRecords(library)) {
     const key = workKey(row.item);
-    const summary = [row.status === "in_progress" && row.progress.value > 0 && getStatusLabel(row.status), getPosterSummaryText(row, undefined, { includeScore: false })].filter(Boolean).join(" · ");
+    const summary = [row.status === "in_progress" && row.progress.value > 0 && getStatusLabel(t, row.status), getPosterSummaryText(t, row, undefined, { includeScore: false })].filter(Boolean).join(" · ");
     records.set(key, { summary, score: row.last_score });
   }
   return records;

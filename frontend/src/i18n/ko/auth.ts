@@ -1,0 +1,20 @@
+export const auth = {
+  login: "로그인",
+  register: "계정 만들기",
+  twoFactorTitle: "인증 코드",
+  twoFactorHint: "인증 앱의 6자리 코드 또는 복구 코드를 입력해 주세요.",
+  code: "인증 코드",
+  username: "사용자 이름",
+  email: "이메일",
+  password: "비밀번호",
+  confirm: "확인",
+  confirming: "확인 중",
+  loggingIn: "로그인 중",
+  registering: "계정 만드는 중",
+  or: "또는",
+  passkeyLogin: "패스키로 로그인",
+  passkeyCancel: "패스키 인증 취소",
+  backToPassword: "비밀번호 로그인으로 돌아가기",
+  haveAccount: "이미 계정이 있나요?",
+  newHere: "처음이신가요?"
+} as const;

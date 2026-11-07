@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { MediaStructure } from "../types/library";
 import type { CatalogCredits, CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverResponse, MediaCategory, Rating, SearchResponse, SearchResult, StoredMediaType } from "../types/media";
 import { apiFetch } from "./client";
@@ -20,7 +21,7 @@ export function supportsCreditDetail(entity: CreditEntity) {
     || entity.ref?.provider === "tmdb" && entity.ref.entity_type === "person";
 }
 export function getCharacterDetail(entity: CreditEntity, signal?: AbortSignal): Promise<CreditDetail> {
-  if (!entity.ref || !supportsCreditDetail(entity)) return Promise.reject(new Error("상세 조회를 지원하지 않는 인물 또는 캐릭터입니다"));
+  if (!entity.ref || !supportsCreditDetail(entity)) return Promise.reject(new Error(t("common.catalog.unsupportedDetail")));
   const params = new URLSearchParams({ provider_key: entity.ref.provider, entity_type: entity.ref.entity_type, entity_id: entity.ref.provider_id });
   return apiFetch(`/api/media/characters/detail?${params.toString()}`, { signal });
 }

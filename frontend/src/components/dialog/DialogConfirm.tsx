@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
@@ -27,7 +28,7 @@ export type DialogQuestion = {
  * no inputs, one level deep, and Esc or the backdrop picks the safe answer.
  */
 export function DialogConfirm({
-  cancelLabel = "취소",
+  cancelLabel,
   closing,
   confirmLabel,
   confirmVariant = "danger",
@@ -45,6 +46,8 @@ export function DialogConfirm({
   /** False when the whole dialog is closing: focus then goes back to what opened the dialog. */
   returnFocus?: boolean;
 }) {
+  const t = useT();
+  if (cancelLabel === undefined) cancelLabel = t("common.dialogConfirm.cancel");
   const titleId = useId();
   const panelRef = useRef<HTMLElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);

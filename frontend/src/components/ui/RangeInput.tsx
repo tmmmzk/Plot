@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { cx } from "../../lib/cx";
 import { TextInput } from "./FormField";
 import styles from "./range-input.module.css";
@@ -28,6 +29,7 @@ export function RangeInput({
   type?: "number" | "date";
   value: RangeInputValue;
 }) {
+  const t = useT();
   const numeric = type === "number";
   const inputProps = {
     "aria-invalid": invalid || undefined,
@@ -40,9 +42,9 @@ export function RangeInput({
   };
   return (
     <span className={cx(styles.range, className)}>
-      <TextInput {...inputProps} aria-label={`${ariaLabel} 최소`} placeholder={numeric ? "최소" : undefined} value={value.min} onChange={(event) => onChange({ ...value, min: event.target.value })} />
+      <TextInput {...inputProps} aria-label={t("common.rangeInput.minimumLabel", { ariaLabel })} placeholder={numeric ? t("common.rangeInput.minimum") : undefined} value={value.min} onChange={(event) => onChange({ ...value, min: event.target.value })} />
       <span aria-hidden="true" className={styles.separator}>~</span>
-      <TextInput {...inputProps} aria-label={`${ariaLabel} 최대`} placeholder={numeric ? "최대" : undefined} value={value.max} onChange={(event) => onChange({ ...value, max: event.target.value })} />
+      <TextInput {...inputProps} aria-label={t("common.rangeInput.maximumLabel", { ariaLabel })} placeholder={numeric ? t("common.rangeInput.maximum") : undefined} value={value.max} onChange={(event) => onChange({ ...value, max: event.target.value })} />
     </span>
   );
 }

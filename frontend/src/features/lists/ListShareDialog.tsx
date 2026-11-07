@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faShareNodes } from "@fortawesome/free-solid-svg-icons";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -13,6 +14,7 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
   onUpdated: (list: MediaList) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [shareError, setShareError] = useState("");
   const [confirmingStop, setConfirmingStop] = useState(false);
   const [nativeSharing, setNativeSharing] = useState(false);
@@ -38,7 +40,7 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
       setShareError("");
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
-        setShareError("공유 창을 열지 못했습니다. 링크를 복사해 공유해 주세요.");
+        setShareError(t("lists.share.failed"));
       }
     } finally {
       setNativeSharing(false);
@@ -50,28 +52,28 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
     closeDisabled={mutation.isPending}
     onClose={onClose}
     question={confirmingStop ? {
-      confirmLabel: "공유 중단",
-      description: "기존 링크는 즉시 만료되며, 다시 공유해도 같은 링크를 사용할 수 없습니다.",
+      confirmLabel: t("lists.share.stop"),
+      description: t("lists.share.stopDescription"),
       error: mutation.error?.message,
       loading: mutation.isPending,
-      loadingLabel: "중단 중",
+      loadingLabel: t("lists.share.stopping"),
       onCancel: () => {
         mutation.reset();
         setConfirmingStop(false);
       },
       onConfirm: () => mutation.mutate(false),
       subject: list.title,
-      title: "공유 중단"
+      title: t("lists.share.stop")
     } : null}
-    title="리스트 공유"
+    title={t("lists.share.title")}
   >
     <div className={styles.shareContent} key={url ? "shared" : "private"}>
       <Description className={styles.description}>{url
-        ? "링크를 가진 사람은 로그인 없이 이 리스트를 볼 수 있습니다."
-        : "공유 링크를 만들면 제목, 설명과 작품 목록이 공개됩니다."}</Description>
+        ? t("lists.share.activeDescription")
+        : t("lists.share.inactiveDescription")}</Description>
       {url && <CopyableLinkField
         disabled={mutation.isPending}
-        label="공유 링크"
+        label={t("lists.share.link")}
         onCopied={() => setShareError("")}
         value={url}
       />}
@@ -81,18 +83,18 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
         {url ? <>
           {typeof navigator.share === "function" && <ActionButton
             loading={nativeSharing}
-            loadingLabel="공유 중"
+            loadingLabel={t("lists.share.sharing")}
             disabled={mutation.isPending}
             onClick={() => void share()}
           >
-            <FontAwesomeIcon icon={faShareNodes} /> 기기로 공유
+            <FontAwesomeIcon icon={faShareNodes} /> {t("lists.share.device")}
           </ActionButton>}
           <div className={styles.shareActionGroup}>
-            <ActionButton disabled={mutation.isPending} onClick={() => { mutation.reset(); setConfirmingStop(true); }} variant="danger">공유 중단</ActionButton>
-            <ActionButton data-dialog-close disabled={mutation.isPending}>완료</ActionButton>
+            <ActionButton disabled={mutation.isPending} onClick={() => { mutation.reset(); setConfirmingStop(true); }} variant="danger">{t("lists.share.stop")}</ActionButton>
+            <ActionButton data-dialog-close disabled={mutation.isPending}>{t("lists.share.done")}</ActionButton>
           </div>
         </> : (
-          <ActionButton className={styles.shareTrailingAction} variant="primary" loading={mutation.isPending} loadingLabel="만드는 중" onClick={() => mutation.mutate(true)}>공유 링크 만들기</ActionButton>
+          <ActionButton className={styles.shareTrailingAction} variant="primary" loading={mutation.isPending} loadingLabel={t("lists.share.creating")} onClick={() => mutation.mutate(true)}>{t("lists.share.create")}</ActionButton>
         )}
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { useT, type Translate } from "../../i18n";
 import { type FormEvent, useState } from "react";
 
 import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
@@ -20,10 +21,10 @@ import styles from "./lists.module.css";
 
 type ListCoverFocusTarget = { file?: File; imageUrl?: string; initialFocus: ArtworkFocus };
 
-const kindCopy: Record<MediaListKind, { label: string; description: string }> = {
-  manual: { label: "일반 리스트", description: "작품을 직접 골라 원하는 순서로 모아 둡니다." },
-  smart: { label: "스마트 리스트", description: "조건을 정해 두면 라이브러리에서 맞는 작품이 자동으로 채워집니다." }
-};
+const listKindCopy = (t: Translate): Record<MediaListKind, { label: string; description: string }> => ({
+  manual: { label: t("lists.metadata.manual"), description: t("lists.metadata.manualDescription") },
+  smart: { label: t("lists.metadata.smart"), description: t("lists.metadata.smartDescription") }
+});
 
 export function ListMetadataDialog({
   baseline,
@@ -50,6 +51,8 @@ export function ListMetadataDialog({
   onSave: (payload: MediaListWrite, cover: ListCoverUpdate) => void;
   pending: boolean;
 }) {
+  const t = useT();
+  const kindCopy = listKindCopy(t);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [kind, setKind] = useState<MediaListKind>(initial?.kind ?? "manual");
@@ -113,10 +116,10 @@ export function ListMetadataDialog({
   });
 
   const convertDescription = (otherKind === "manual"
-    ? `지금 조건에 맞는 작품 ${initial?.item_count ?? 0}개가 순서 그대로 담기고 조건은 삭제됩니다. 이후에는 작품을 직접 추가하고 순서를 바꿀 수 있습니다.`
-    : `직접 담은 작품 ${initial?.item_count ?? 0}개가 리스트에서 빠지고, 조건에 맞는 작품이 자동으로 채워집니다.${initial?.share_path ? " 공유 링크도 해제됩니다." : ""}`)
-    + (unsavedFields.length ? ` 저장하지 않은 ${listMetadataFieldNames(unsavedFields)} 변경은 반영되지 않습니다.` : "");
-  const dialogTitle = focusTarget ? "표지 위치 조정" : initial ? "리스트 수정" : "새 리스트";
+    ? t("lists.metadata.convertManual", { count: initial?.item_count ?? 0 })
+    : t("lists.metadata.convertSmart", { count: initial?.item_count ?? 0, shareWarning: initial?.share_path ? t("lists.metadata.shareWarning") : "" }))
+    + (unsavedFields.length ? t("lists.metadata.unsavedConversion", { fields: listMetadataFieldNames(t, unsavedFields) }) : "");
+  const dialogTitle = focusTarget ? t("lists.metadata.adjustCover") : initial ? t("lists.metadata.edit") : t("lists.metadata.create");
   const back = focusTarget ? () => setFocusTarget(undefined) : undefined;
 
   return (
@@ -124,12 +127,12 @@ export function ListMetadataDialog({
       className={styles.metadataDialog}
       closeDisabled={busy}
       dirty={unsavedFields.length > 0}
-      discardDescription={describeUnsavedListMetadata(unsavedFields, !initial)}
+      discardDescription={describeUnsavedListMetadata(t, unsavedFields, !initial)}
       onBack={back}
       onClose={onClose}
       stage={focusTarget ? "cover-focus" : "details"}
       question={confirmingConvert ? {
-        confirmLabel: "전환",
+        confirmLabel: t("lists.metadata.convert"),
         confirmVariant: otherKind === "manual" ? "primary" : "danger",
         description: convertDescription,
         error: convertError,
@@ -139,8 +142,8 @@ export function ListMetadataDialog({
           setConfirmingConvert(false);
         },
         onConfirm: () => onConvert?.(otherKind),
-        subject: `${kindCopy[otherKind].label}로 전환`,
-        title: "리스트 종류 전환"
+        subject: t("lists.metadata.convertTo", { kind: kindCopy[otherKind].label }),
+        title: t("lists.metadata.convertTitle")
       } : null}
       title={dialogTitle}
     >
@@ -153,43 +156,43 @@ export function ListMetadataDialog({
         onFocusChange={focusDraft.report}
         onSave={applyCoverFocus}
         previewKind="listCover"
-        saveLabel="변경 적용"
+        saveLabel={t("detail.artwork.apply")}
       /> : <DialogForm single onSubmit={submit}>
         {!initial && <SegmentedControl
-          ariaLabel="리스트 종류"
+          ariaLabel={t("lists.metadata.kind")}
           options={[{ label: kindCopy.manual.label, value: "manual" }, { label: kindCopy.smart.label, value: "smart" }]}
           value={kind}
           onChange={setKind}
         />}
-        {!initial && <Description className={styles.kindDescription}>{kindCopy[kind].description}{kind === "smart" && " 만든 뒤 리스트 화면에서 조건을 정합니다."}</Description>}
+        {!initial && <Description className={styles.kindDescription}>{kindCopy[kind].description}{kind === "smart" && t("lists.metadata.smartHint")}</Description>}
         {initial && <div className={styles.metadataArtwork}>
           <ArtworkOption
-            statusLabel={customCover ? "사용자 이미지" : "기본 표지"}
-            kind="listCover" label="표지" resetLabel="기본 표지"
-            actionsDescription="1600 × 800px (2:1) 권장 · JPG/PNG/WebP · 최대 15MB"
+            statusLabel={customCover ? t("common.artworkOption.customImage") : t("lists.metadata.defaultCover")}
+            kind="listCover" label={t("lists.metadata.cover")} resetLabel={t("lists.metadata.defaultCover")}
+            actionsDescription={t("lists.metadata.coverRequirements")}
             focus={coverFocus} onAdjustFocus={adjustCover}
             custom={customCover} disabled={busy} imageUrl={previewUrl}
-            preview={<div className={cx(styles.coverCard, styles.coverPreview)}>{previewUrl && <img alt="표지 미리보기" src={previewUrl} style={{ objectPosition: `${coverFocus.x * 100}% ${coverFocus.y * 100}%` }} />}</div>}
+            preview={<div className={cx(styles.coverCard, styles.coverPreview)}>{previewUrl && <img alt={t("lists.metadata.coverPreview")} src={previewUrl} style={{ objectPosition: `${coverFocus.x * 100}% ${coverFocus.y * 100}%` }} />}</div>}
             resetting={false} onReset={() => setCoverUpdate({ kind: "remove" })} onSelect={selectCover}
           />
           {selectionError && <Notice state="error">{selectionError}</Notice>}
         </div>}
-        <FormField label="제목">
+        <FormField label={t("lists.metadata.title")}>
           {(controlId) => <TextInput id={controlId} maxLength={160} required value={title} onChange={(event) => setTitle(event.target.value)} />}
         </FormField>
-        <FormField label="설명">
-          {(controlId) => <TextArea id={controlId} maxLength={10000} placeholder="선택 사항" value={description} onChange={(event) => setDescription(event.target.value)} />}
+        <FormField label={t("lists.metadata.description")}>
+          {(controlId) => <TextArea id={controlId} maxLength={10000} placeholder={t("lists.metadata.optional")} value={description} onChange={(event) => setDescription(event.target.value)} />}
         </FormField>
         {initial && onConvert && <div className={styles.kindRow}>
           <div className={styles.kindCopy}>
             <strong>{kindCopy[kind].label}</strong>
             <span>{kindCopy[kind].description}</span>
           </div>
-          <ActionButton disabled={busy} onClick={() => setConfirmingConvert(true)} size="compact" variant="raised">{kindCopy[otherKind].label}로 전환</ActionButton>
+          <ActionButton disabled={busy} onClick={() => setConfirmingConvert(true)} size="compact" variant="raised">{t("lists.metadata.convertTo", { kind: kindCopy[otherKind].label })}</ActionButton>
         </div>}
         {error && <Notice state="error">{error}</Notice>}
         <DialogFormActions>
-          <ActionButton disabled={!title.trim() || busy || !changed} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">변경 저장</ActionButton>
+          <ActionButton disabled={!title.trim() || busy || !changed} loading={pending} loadingLabel={t("common.artworkFocusStage.saving")} type="submit" variant="primary">{t("detail.artwork.save")}</ActionButton>
         </DialogFormActions>
       </DialogForm>}
     </DialogFrame>

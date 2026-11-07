@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faCheck, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -20,6 +21,7 @@ export function AddToListDialog({ onClose, target }: {
   onClose: () => void;
   target: AddToListTarget;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const membershipQueryKey = target.kind === "library"
@@ -45,7 +47,7 @@ export function AddToListDialog({ onClose, target }: {
         current?.includes(updated.id) ? current : [...(current ?? []), updated.id]
       ));
       void queryClient.invalidateQueries({ queryKey: queryKeys.lists.all, refetchType: "none" });
-      showToast(`${updated.title}에 추가했습니다`);
+      showToast(t("lists.add.addedTo", { title: updated.title }));
     }
   });
   const allLists = listsQuery.data ?? [];
@@ -55,21 +57,21 @@ export function AddToListDialog({ onClose, target }: {
   const loadError = listsQuery.error || membershipQuery.error;
 
   return (
-    <DialogFrame className={styles.addDialog} closeDisabled={addMutation.isPending} onClose={onClose} title="리스트에 추가">
-      {loading && <div className={styles.dialogLoading}><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>}
+    <DialogFrame className={styles.addDialog} closeDisabled={addMutation.isPending} onClose={onClose} title={t("detail.catalog.addToList")}>
+      {loading && <div className={styles.dialogLoading}><LoadingSpinner label={t("lists.add.loading")} /></div>}
       {loadError && (
         <>
           <Notice className={styles.dialogNotice} state="error">{loadError.message}</Notice>
           <ActionButton onClick={() => {
             void listsQuery.refetch();
             void membershipQuery.refetch();
-          }}>다시 시도</ActionButton>
+          }}>{t("detail.retry")}</ActionButton>
         </>
       )}
       {!loading && !loadError && lists.length === 0 && (
         <Notice className={styles.dialogNotice}>{allLists.length
-          ? "작품을 직접 담는 일반 리스트가 없습니다. 스마트 리스트는 조건으로만 채워집니다."
-          : "만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요."}</Notice>
+          ? t("lists.add.noManual")
+          : t("lists.add.noLists")}</Notice>
       )}
       {!loading && !loadError && lists.length > 0 && (
         <div className={styles.addOptions} role="list">
@@ -83,18 +85,18 @@ export function AddToListDialog({ onClose, target }: {
                 </div>
                 <div className={styles.addCopy}>
                   <OverflowText as="strong" tooltip={list.title}>{list.title}</OverflowText>
-                  <span>{list.item_count}개 항목</span>
+                  <span>{t("lists.add.itemCount", { count: list.item_count })}</span>
                 </div>
                 <ActionButton
                   disabled={added || addMutation.isPending}
                   loading={pending}
-                  loadingLabel="추가 중"
+                  loadingLabel={t("lists.add.adding")}
                   size="compact"
                   variant={added ? "secondary" : "primary"}
                   onClick={() => addMutation.mutate(list.id)}
                 >
                   <FontAwesomeIcon icon={added ? faCheck : faPlus} />
-                  {added ? "추가됨" : "추가"}
+                  {added ? t("lists.add.added") : t("detail.catalog.add")}
                 </ActionButton>
               </article>
             );
@@ -103,7 +105,7 @@ export function AddToListDialog({ onClose, target }: {
       )}
       {addMutation.error && <Notice className={styles.dialogNotice} state="error">{addMutation.error.message}</Notice>}
       <DialogActions>
-        <ActionButton data-dialog-close disabled={addMutation.isPending}>닫기</ActionButton>
+        <ActionButton data-dialog-close disabled={addMutation.isPending}>{t("common.dialogFrame.close")}</ActionButton>
       </DialogActions>
     </DialogFrame>
   );

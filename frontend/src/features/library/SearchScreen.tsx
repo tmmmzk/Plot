@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -40,6 +41,7 @@ export function SearchScreen({
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
   useEffect(() => {
     setAddingResult(null);
@@ -65,23 +67,23 @@ export function SearchScreen({
   const problems = searchQuery.data?.problems ?? [];
   const hasNextPage = searchQuery.data?.pagination.has_next ?? false;
   const hasMixedProviders = new Set(results.map((result) => result.source.provider)).size > 1;
-  const scopeLabel = category ? getCategoryLabel(category) : "전체";
+  const scopeLabel = category ? getCategoryLabel(t, category) : t("app.search.all");
 
   return (
     <PageScreen>
-      <PageHeading subtitle={`${scopeLabel} 검색`} title={query} />
+      <PageHeading subtitle={t("library.search.subtitle", { scope: scopeLabel })} title={query} />
       {searchQuery.isLoading && <SearchResultsSkeleton />}
-      {searchQuery.error && <Notice state="error">{searchQuery.error.message}<ActionButton onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>다시 시도</ActionButton></Notice>}
+      {searchQuery.error && <Notice state="error">{searchQuery.error.message}<ActionButton onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>{t("app.retry")}</ActionButton></Notice>}
       {!!problems.length && (
         <Notice state="warning">{problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}
-          <ActionButton size="compact" onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>다시 시도</ActionButton>
+          <ActionButton size="compact" onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>{t("app.retry")}</ActionButton>
         </Notice>
       )}
-      {!searchQuery.isLoading && !searchQuery.error && !problems.length && !results.length && <Notice>{hasNextPage ? "이 페이지에는 일치하는 결과가 없습니다. 다음 페이지를 확인해 주세요." : page > 1 ? "이 페이지에는 결과가 없습니다. 이전 페이지로 돌아갈 수 있습니다." : "검색 결과가 없습니다"}</Notice>}
+      {!searchQuery.isLoading && !searchQuery.error && !problems.length && !results.length && <Notice>{hasNextPage ? t("library.search.noPageMatches") : page > 1 ? t("library.search.emptyPage") : t("lists.items.noResults")}</Notice>}
       {!!results.length && (
         <SearchGrid>
           {results.map((result) => {
-            const summary = getSearchResultSummary(result, category, hasMixedProviders);
+            const summary = getSearchResultSummary(t, result, category, hasMixedProviders);
             const existing = findCatalogEntry(result, library);
             const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
             return (
@@ -99,14 +101,14 @@ export function SearchScreen({
                     type="button"
                   >
                     {!existing && <FontAwesomeIcon icon={faPlus} />}
-                    {existing ? "열기" : "추가"}
+                    {existing ? t("library.search.open") : t("detail.catalog.add")}
                   </SearchResultAction>
                 )}
                 key={workKey(result)}
                 onOpen={openResult}
                 result={result}
                 summary={summary}
-                summaryTitle={hasMixedProviders ? summary : [summary, getProviderName(result.source.provider)].filter(Boolean).join(" · ")}
+                summaryTitle={hasMixedProviders ? summary : [summary, getProviderName(t, result.source.provider)].filter(Boolean).join(" · ")}
               />
             );
           })}

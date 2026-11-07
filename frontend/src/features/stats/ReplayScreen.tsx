@@ -1,3 +1,4 @@
+import { useT, type Translate } from "../../i18n";
 import NumberFlow from "@number-flow/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { memo, useDeferredValue, useId, useLayoutEffect, useMemo, useRef } from "react";
@@ -40,6 +41,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
   preferences: UserPreferences;
   year: number;
 }) {
+  const t = useT();
   const yearId = useId();
   // Replay is made of nearly everything the user keeps, so each visit asks again rather than every change naming it.
   const replayQuery = useQuery({
@@ -59,9 +61,9 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
   useLayoutEffect(() => {
     const back = lastShown.current;
     if (!replayQuery.isError || back === null || back === year) return;
-    showToast(`${year}년 Replay를 불러오지 못했어요`, "error");
+    showToast(t("stats.replay.loadFailed", { year }), "error");
     onChangeYear(back);
-  }, [onChangeYear, replayQuery.isError, showToast, year]);
+  }, [t, onChangeYear, replayQuery.isError, showToast, year]);
   const { locale } = preferences;
   const library = useMemo(() => libraryWorks(entriesById), [entriesById]);
   // The screen above hands a new opener each time it draws, as on every change of year; the works keep one that calls the
@@ -71,7 +73,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
     openWork.current = onOpenWork;
   }, [onOpenWork]);
   const works: ReplayWorks = useMemo(() => ({ get: (id) => id === null ? undefined : library.get(id), open: (row) => openWork.current(row) }), [library]);
-  const view = useMemo(() => replay && viewModel(replay, locale), [replay, locale]);
+  const view = useMemo(() => replay && viewModel(t, replay, locale), [t, replay, locale]);
   const years = replay?.years.includes(year) ? replay.years : [year, ...(replay?.years ?? [])].sort((left, right) => right - left);
 
   return (
@@ -81,9 +83,9 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
       <PageHeading
         actions={(
           <label className={statsStyles.filter} htmlFor={yearId}>
-            <span className="srOnly">연도</span>
-            <Select aria-label="연도" className={statsStyles.filterSelect} id={yearId} onChange={(event) => onChangeYear(Number(event.target.value))} value={year}>
-              {years.map((option) => <option key={option} value={option}>{option}년</option>)}
+            <span className="srOnly">{t("stats.replay.year")}</span>
+            <Select aria-label={t("stats.replay.year")} className={statsStyles.filterSelect} id={yearId} onChange={(event) => onChangeYear(Number(event.target.value))} value={year}>
+              {years.map((option) => <option key={option} value={option}>{t("stats.replay.yearOption", { year: option })}</option>)}
             </Select>
           </label>
         )}
@@ -100,7 +102,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
           </span>
         )}
       />
-      {replayQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label="Replay 불러오는 중" /></div>}
+      {replayQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.replay.loading")} /></div>}
       {replayQuery.error && <Notice state="error">{replayQuery.error.message}</Notice>}
       {replay && view && (
         <>
@@ -121,19 +123,19 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
   );
 }
 
-function viewModel(replay: StatsReplay, locale: UserPreferences["locale"]) {
+function viewModel(t: Translate, replay: StatsReplay, locale: UserPreferences["locale"]) {
   const dayFormatter = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" });
   const palette = replayPalette(replay);
   const minutes = Math.round(replay.recorded_minutes);
   return {
     formatDay: (value: string) => dayFormatter.format(new Date(`${value}T00:00:00Z`)),
     palette,
-    records: replayRecords(replay, locale),
+    records: replayRecords(t, replay, locale),
     progress: [
       // Progress times runtime, and some runtimes come from one episode, so this is an estimate.
-      ...(minutes ? [{ amount: minutes, label: "추정 활동 시간", unit: "분" }] : []),
+      ...(minutes ? [{ amount: minutes, label: t("stats.summary.estimatedTime"), unit: t("lists.rules.minuteUnit") }] : []),
       ...replay.progress.flatMap(({ amount, unit }) => {
-        const words = progressWords[unit];
+        const words = progressWords(t)[unit];
         return words ? [{ amount, ...words }] : [];
       })
     ]

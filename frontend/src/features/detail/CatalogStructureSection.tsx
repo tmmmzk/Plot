@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useEffect, useState } from "react";
 import { ActionButton, Notice } from "../../components/ui";
 import { cx } from "../../lib/cx";
@@ -39,6 +40,7 @@ export function CatalogStructureSection({
   structure?: MediaStructure;
   workTitles: (string | null)[];
 }) {
+  const t = useT();
   const [visibleCount, setVisibleCount] = useState(24);
   useEffect(() => setVisibleCount(24), [season, structure?.selected_group]);
 
@@ -61,9 +63,9 @@ export function CatalogStructureSection({
       )}
       {(!!visibleItems.length || season !== undefined) && (
         <div className={structureStyles.block}>
-          <div className={structureStyles.heading}><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
+          <div className={structureStyles.heading}><h2>{structure.kind === "editions" ? t("detail.structure.editions") : structure.kind === "episodes" ? t("media.formats.episode") : t("detail.structure.heading")}</h2></div>
           {itemsLoading && <GroupEpisodesSkeleton group={season} groups={structure.groups} />}
-          {itemsKnown && !visibleItems.length && <p className={structureStyles.empty}>아직 등록된 에피소드가 없습니다.</p>}
+          {itemsKnown && !visibleItems.length && <p className={structureStyles.empty}>{t("detail.structure.noRegisteredEpisodes")}</p>}
           {!!visibleItems.length && <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
             {visibleItems.map((item) => structure.kind === "episodes" ? <EpisodeRow item={item} key={item.id} preferences={preferences} /> : (
               <div key={item.id}>
@@ -72,15 +74,15 @@ export function CatalogStructureSection({
                   <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
                     source: { provider: structure.provider, id: item.id, url: item.external_url }, title: item.title, original_title: null,
                     media_type: storedMediaType("book"), images: { poster: { url: item.image_url } }, release_year: null
-                  })}>이 판본으로 기록</ActionButton>
+                  })}>{t("detail.structure.recordEdition")}</ActionButton>
                 )}
               </div>
             ))}
           </div>}
-          {visibleCount < shownItems.length && <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}
+          {visibleCount < shownItems.length && <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)} type="button">{t("detail.structure.more")}</ActionButton>}
         </div>
       )}
-      {error && <Notice state="error">{error}{onRetry && <ActionButton onClick={onRetry} type="button">다시 시도</ActionButton>}</Notice>}
+      {error && <Notice state="error">{error}{onRetry && <ActionButton onClick={onRetry} type="button">{t("detail.retry")}</ActionButton>}</Notice>}
       {!!structure.related.length && <RelatedMediaRail preferences={preferences} related={structure.related} onOpenRelated={onOpenRelated} />}
     </section>
   );

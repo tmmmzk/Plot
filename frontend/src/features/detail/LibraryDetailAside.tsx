@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { FactsSkeleton, factRowsFor } from "./DetailSkeleton";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 
@@ -23,14 +24,15 @@ export function LibraryDetailAside({
   preferences: UserPreferences;
   season: boolean;
 }) {
-  const detailRows = getDetailRows(facts, preferences, { includeAverageScore: false });
+  const t = useT();
+  const detailRows = getDetailRows(t, facts, preferences, { includeAverageScore: false });
   const provider = item.source.provider;
 
   return (
     <div className={detailStyles.aside}>
       {item.next_release && <NextReleaseSection nextRelease={item.next_release} preferences={preferences} />}
       <DetailSection className={detailStyles.factsSection}>
-        <h2>작품 정보</h2>
+        <h2>{t("detail.metadata.heading")}</h2>
         {loading ? (
           <FactsSkeleton rows={factRowsFor(item.media_type, season)} />
         ) : (
@@ -42,15 +44,15 @@ export function LibraryDetailAside({
               </div>
             ))}
             <div>
-              <dt>공급자</dt>
+              <dt>{t("detail.metadata.provider")}</dt>
               <dd>
                 {item.source.url ? (
                   <a href={item.source.url} rel="noreferrer" target="_blank">
-                    {getProviderName(provider)}
+                    {getProviderName(t, provider)}
                     <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
                   </a>
                 ) : (
-                  (getProviderName(provider))
+                  (getProviderName(t, provider))
                 )}
               </dd>
             </div>

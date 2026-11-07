@@ -7,6 +7,7 @@ import { LoadingState } from "../components/ui";
 import { findCatalogEntry } from "../lib/librarySelectors";
 import { catalogCategory } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
+import { useLanguagePreference, useT } from "../i18n";
 import type { AppBootstrap } from "../types/bootstrap";
 import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
@@ -67,6 +68,8 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   }, [catalogEntry, detailEntry, libraryModel.entriesById, libraryQuery.data, navigate, preferences.setup_completed, screen, user.is_staff]);
 
   useTheme(preferences.theme ?? "system");
+  useLanguagePreference(preferences.language);
+  const t = useT();
 
   const openDetail = useCallback((entryId: number, entry?: LibraryRecord) => {
     navigate(detailTarget(entryId, entry, libraryModel.entriesById));
@@ -82,7 +85,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
 
   if (screen.kind === "setup" || !preferences.setup_completed) {
     return (
-      <Suspense fallback={<LoadingState label="초기 설정을 불러오는 중입니다" screen />}>
+      <Suspense fallback={<LoadingState label={t("app.loading.setup")} screen />}>
         <SetupScreen
           isStaff={user.is_staff}
           preferences={preferences}

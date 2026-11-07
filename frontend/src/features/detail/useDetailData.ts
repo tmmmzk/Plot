@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -15,6 +16,7 @@ import { useCatalogDetailStructure, useLibraryDetailStructure } from "./useDetai
 
 // The work, its records and its structure are all read by the work's ID, so they load together.
 export function useLibraryDetailData(work: LibraryItem, requestedGroup: string | undefined, activityOpen: boolean) {
+  const t = useT();
   const mediaId = work.id;
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -56,9 +58,9 @@ export function useLibraryDetailData(work: LibraryItem, requestedGroup: string |
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.credits(mediaId) });
-      showToast("작품 정보를 새로고침했습니다");
+      showToast(t("detail.records.refreshed"));
     },
-    onError: (error) => showToast(error.message || "작품 정보를 새로 받아오지 못했습니다", "error")
+    onError: (error) => showToast(error.message || t("detail.records.refreshFailed"), "error")
   });
   // A season page's own cast, read apart from its episodes so either can fail alone.
   const groupCreditsQuery = useQuery({

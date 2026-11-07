@@ -1,3 +1,4 @@
+import { t } from "../src/i18n";
 import { describe, expect, test } from "vitest";
 
 import { appRedirect, detailTarget, findDetailEntry } from "../src/app/appNavigation";
@@ -27,7 +28,7 @@ function renamed(id: number, kind: MediaCategory, old: string, slug: string) {
 }
 
 describe("앱 라이브러리 모델", () => {
-  const model = buildAppLibraryModel([
+  const model = buildAppLibraryModel(t, [
     row(1, { mediaId: 100 }), row(2, { mediaId: 100, playthrough: 2 }),
     row(10, { kind: "tv", grouping: true }),
     row(11, { kind: "tv", mediaId: 10, season: 1, parent: 10 }),
@@ -61,7 +62,7 @@ describe("앱 라이브러리 모델", () => {
   test("TV를 애니로 지정 → 애니로 세고, 시즌 주소도 애니", () => {
     const anime = { automatic: "tv", override: "anime", effective: "anime" } as const;
     const season = row(11, { kind: "tv", mediaId: 10, season: 0, parent: 10, classification: anime });
-    const asAnime = buildAppLibraryModel([row(10, { kind: "tv", classification: anime }), season]);
+    const asAnime = buildAppLibraryModel(t, [row(10, { kind: "tv", classification: anime }), season]);
     expect([asAnime.counts.anime, asAnime.counts.tv]).toEqual([2, 0]);
     expect(detailTarget(season.id, undefined, asAnime.entriesById)).toEqual({ kind: "season", season: "0", target: { kind: "library", category: "anime", slug: "entry-10" } });
   });
@@ -70,7 +71,7 @@ describe("앱 라이브러리 모델", () => {
 describe("상세 이동", () => {
   const series = row(10, { kind: "tv", slug: "series" });
   const season = row(11, { kind: "tv", mediaId: 10, slug: "series", season: 1, parent: 10 });
-  const model = buildAppLibraryModel([series, season]);
+  const model = buildAppLibraryModel(t, [series, season]);
 
   test("시즌 기록 → 시리즈 주소에 시즌 선택", () => {
     expect(detailTarget(season.id, undefined, model.entriesById)).toEqual({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "series" } });
@@ -88,8 +89,8 @@ describe("상세 이동", () => {
     // The screen names the work, so deleting the playthrough it was opened from leaves the work's other one.
     const rewatch = row(12, { mediaId: 20, slug: "rewatched", playthrough: 2 });
     const first = row(13, { mediaId: 20, slug: "rewatched" });
-    const opened = detailTarget(rewatch.id, rewatch, buildAppLibraryModel([rewatch, first]).entriesById);
-    expect(findDetailEntry(opened, buildAppLibraryModel([first]))?.id).toBe(first.id);
+    const opened = detailTarget(rewatch.id, rewatch, buildAppLibraryModel(t, [rewatch, first]).entriesById);
+    expect(findDetailEntry(opened, buildAppLibraryModel(t, [first]))?.id).toBe(first.id);
   });
 
   test("검색 결과 → 같은 작품의 라이브러리 기록", () => {
@@ -154,7 +155,7 @@ describe("작품의 옛 주소", () => {
   const book = row(1, { kind: "book", slug: "look-back" });
   const anime = renamed(2, "anime", "look-back", "look-back-2024");
   const series = renamed(3, "tv", "harbor", "harbor-2020");
-  const model = buildAppLibraryModel([book, anime, series]);
+  const model = buildAppLibraryModel(t, [book, anime, series]);
   const redirectFrom = (screen: Screen) => appRedirect({
     pathname: "/old", search: "", screen, setupCompleted: true, isStaff: false, libraryLoaded: true,
     entriesById: model.entriesById, detailEntry: findDetailEntry(screen, model)
@@ -189,7 +190,7 @@ describe("분류 주소", () => {
   const edgerunners = row(1, { kind: "tv", slug: "edgerunners", classification: anime });
   const harbor = row(2, { kind: "tv", slug: "harbor", classification: { automatic: "tv", override: "anime", effective: "anime" } });
   const dawn = row(3, { kind: "movie", slug: "dawn" });
-  const model = buildAppLibraryModel([edgerunners, harbor, dawn]);
+  const model = buildAppLibraryModel(t, [edgerunners, harbor, dawn]);
   const redirectFrom = (screen: Screen) => appRedirect({
     pathname: "/old", search: "", screen, setupCompleted: true, isStaff: false, libraryLoaded: true,
     entriesById: model.entriesById, detailEntry: findDetailEntry(screen, model)
@@ -215,7 +216,7 @@ describe("분류 주소", () => {
   test("다른 분류로 내준 주소 → 앞부분이 맞는 작품", () => {
     const holder = row(4, { kind: "tv", slug: "look-back", classification: anime });
     const gaveUp = renamed(5, "book", "look-back", "look-back-2020");
-    const both = buildAppLibraryModel([holder, gaveUp]);
+    const both = buildAppLibraryModel(t, [holder, gaveUp]);
     expect(findDetailEntry({ kind: "detail", category: "book", slug: "look-back" }, both)?.id).toBe(5);
     expect(findDetailEntry({ kind: "detail", category: "tv", slug: "look-back" }, both)?.id).toBe(4);
     expect(findDetailEntry({ kind: "detail", category: "anime", slug: "look-back" }, both)?.id).toBe(4);

@@ -11,24 +11,20 @@ import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import type { UserPreferences } from "../../types/preferences";
 import { ProviderSettings } from "../settings/ProviderSettings";
 import { cx } from "../../lib/cx";
+import { type PlainMessageKey, useT } from "../../i18n";
 import styles from "./SetupScreen.module.css";
 
 type Step = "welcome" | "import" | "basics" | "providers" | "complete";
 type BasicKey = "theme" | "date_format" | "time_format";
-const basicOptions: Array<{ key: BasicKey; label: string; options: ReadonlyArray<readonly [string, string]> }> = [
-  { key: "theme", label: "테마", options: themeOptions },
-  { key: "date_format", label: "날짜 형식", options: dateFormatOptions },
-  { key: "time_format", label: "시간 형식", options: timeFormatOptions }
-];
 function basicDraft(preferences: UserPreferences) {
   return { theme: preferences.theme, date_format: preferences.date_format, time_format: preferences.time_format };
 }
 
-function validateBackupFile(file: File) {
-  if (file.size > 25 * 1024 * 1024) return "25MB 이하의 파일을 선택해 주세요.";
-  if (!file.size) return "비어 있는 파일입니다. 백업 파일을 다시 선택해 주세요.";
-  if (!file.name.toLowerCase().endsWith(".json")) return "Plot에서 내보낸 JSON 파일을 선택해 주세요.";
-  return "";
+function backupFileProblem(file: File): PlainMessageKey | undefined {
+  if (file.size > 25 * 1024 * 1024) return "setup.backup.tooLarge";
+  if (!file.size) return "setup.backup.empty";
+  if (!file.name.toLowerCase().endsWith(".json")) return "setup.backup.notJson";
+  return undefined;
 }
 
 export function SetupScreen({ isStaff, preferences, onFinish }: {
@@ -36,6 +32,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
   preferences: UserPreferences;
   onFinish: () => void;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>("welcome");
   const [draft, setDraft] = useState(() => basicDraft(preferences));
@@ -61,7 +58,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
         queryClient.setQueryData(queryKeys.preferences, refreshed.value);
         setDraft(basicDraft(refreshed.value));
       } else {
-        setFileError("기록은 불러왔지만 표시 설정을 새로 읽지 못했습니다. 다음 화면에서 설정을 확인해 주세요.");
+        setFileError(t("setup.backup.preferencesNotRefreshed"));
       }
     }
   });
@@ -91,43 +88,41 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
     importMutation.reset();
     setFileError("");
     setFile(null);
-    const error = validateBackupFile(selected);
-    if (error) setFileError(error);
+    const problem = backupFileProblem(selected);
+    if (problem) setFileError(t(problem));
     else setFile(selected);
   };
-  const titles: Record<Step, string> = {
-    welcome: "Plot에 오신 걸 환영합니다.",
-    import: "기존 기록을 가져올까요?",
-    basics: "표시 설정",
-    providers: "제공자 설정",
-    complete: "준비가 끝났어요."
-  };
   const descriptions: Partial<Record<Step, string>> = {
-    complete: importMutation.isSuccess ? "불러온 기록은 라이브러리에 있습니다." : undefined
+    complete: importMutation.isSuccess ? t("setup.importedInLibrary") : undefined
   };
+  const basicOptions: Array<{ key: BasicKey; label: string; options: ReadonlyArray<readonly [string, string]> }> = [
+    { key: "theme", label: t("setup.theme"), options: themeOptions(t) },
+    { key: "date_format", label: t("setup.dateFormat"), options: dateFormatOptions },
+    { key: "time_format", label: t("setup.timeFormat"), options: timeFormatOptions(t) }
+  ];
   const floatingActions = step !== "welcome" && step !== "complete";
 
   const actions = (
     <div className={styles.actions}>
           {step === "welcome" && <>
-            <ActionButton disabled={busy} onClick={() => void complete(true)} size="compact">건너뛰기</ActionButton>
-            <ActionButton disabled={busy} onClick={() => moveTo("basics")} size="compact" variant="primary">다음</ActionButton>
+            <ActionButton disabled={busy} onClick={() => void complete(true)} size="compact">{t("setup.skip")}</ActionButton>
+            <ActionButton disabled={busy} onClick={() => moveTo("basics")} size="compact" variant="primary">{t("setup.next")}</ActionButton>
           </>}
           {step === "import" && <>
-            <ActionButton disabled={busy} onClick={() => moveTo(isStaff ? "providers" : "basics")} size="compact">이전</ActionButton>
-            <ActionButton disabled={busy || Boolean(file && !importMutation.isSuccess)} onClick={() => void complete()} size="compact" variant="primary">다음</ActionButton>
+            <ActionButton disabled={busy} onClick={() => moveTo(isStaff ? "providers" : "basics")} size="compact">{t("setup.previous")}</ActionButton>
+            <ActionButton disabled={busy || Boolean(file && !importMutation.isSuccess)} onClick={() => void complete()} size="compact" variant="primary">{t("setup.next")}</ActionButton>
           </>}
           {step === "basics" && <>
-            <ActionButton disabled={busy} onClick={() => moveTo("welcome")} size="compact">이전</ActionButton>
-            <ActionButton disabled={busy} onClick={() => void saveBasics()} size="compact" variant="primary">다음</ActionButton>
+            <ActionButton disabled={busy} onClick={() => moveTo("welcome")} size="compact">{t("setup.previous")}</ActionButton>
+            <ActionButton disabled={busy} onClick={() => void saveBasics()} size="compact" variant="primary">{t("setup.next")}</ActionButton>
           </>}
           {step === "providers" && <>
-            <ActionButton disabled={busy || providerBlocked} onClick={() => moveTo("basics")} size="compact">이전</ActionButton>
-            <ActionButton disabled={busy || providerBlocked} onClick={() => moveTo("import")} size="compact" variant="primary">다음</ActionButton>
+            <ActionButton disabled={busy || providerBlocked} onClick={() => moveTo("basics")} size="compact">{t("setup.previous")}</ActionButton>
+            <ActionButton disabled={busy || providerBlocked} onClick={() => moveTo("import")} size="compact" variant="primary">{t("setup.next")}</ActionButton>
           </>}
           {step === "complete" && <>
-            <ActionButton onClick={() => moveTo("import")} size="compact">이전</ActionButton>
-            <ActionButton onClick={onFinish} size="compact" variant="primary">시작하기</ActionButton>
+            <ActionButton onClick={() => moveTo("import")} size="compact">{t("setup.previous")}</ActionButton>
+            <ActionButton onClick={onFinish} size="compact" variant="primary">{t("setup.start")}</ActionButton>
           </>}
     </div>
   );
@@ -137,29 +132,29 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
       <div className={cx(styles.layout, step === "providers" ? styles.layoutWide : "")}>
         <section className={styles.panel} key={step} aria-labelledby="setup-title">
           <div className={styles.heading}>
-            <h1 id="setup-title" ref={headingRef} tabIndex={-1}>{titles[step]}</h1>
+            <h1 id="setup-title" ref={headingRef} tabIndex={-1}>{t(`setup.titles.${step}`)}</h1>
             {descriptions[step] && <p>{descriptions[step]}</p>}
           </div>
           {step === "import" && (
             <div className={styles.import}>
               <div className={styles.importSurface}>
                 <div className={styles.importCopy}>
-                  <h2>Plot 백업</h2>
-                  <p>라이브러리, 리스트, 감상 기록과 표시 설정을 가져옵니다.</p>
+                  <h2>{t("setup.backup.title")}</h2>
+                  <p>{t("setup.backup.description")}</p>
                 </div>
                 <input ref={fileRef} type="file" hidden accept="application/json,.json" disabled={busy} onChange={(event) => {
                   selectFile(event.target.files?.[0]); event.currentTarget.value = "";
                 }} />
                 {file && <p className={styles.fileName}>{file.name}</p>}
                 <div className={styles.fileActions}>
-                  <ActionButton disabled={busy} variant="raised" onClick={() => fileRef.current?.click()}>{file ? "다른 파일 선택" : "파일 선택"}</ActionButton>
-                  {file && !importMutation.isSuccess && <ActionButton loading={importMutation.isPending} loadingLabel="불러오는 중" variant="primary" onClick={() => importMutation.mutate(file)}>불러오기</ActionButton>}
-                  {file && !importMutation.isSuccess && <ActionButton disabled={busy} onClick={() => { setFile(null); importMutation.reset(); }}>선택 취소</ActionButton>}
+                  <ActionButton disabled={busy} variant="raised" onClick={() => fileRef.current?.click()}>{file ? t("setup.backup.chooseAnotherFile") : t("setup.backup.chooseFile")}</ActionButton>
+                  {file && !importMutation.isSuccess && <ActionButton loading={importMutation.isPending} loadingLabel={t("setup.backup.importing")} variant="primary" onClick={() => importMutation.mutate(file)}>{t("setup.backup.import")}</ActionButton>}
+                  {file && !importMutation.isSuccess && <ActionButton disabled={busy} onClick={() => { setFile(null); importMutation.reset(); }}>{t("setup.backup.cancelFile")}</ActionButton>}
                 </div>
               </div>
               {fileError && <Notice state="error">{fileError}</Notice>}
               {importMutation.error && <Notice state="error">{importMutation.error.message}</Notice>}
-              {importMutation.isSuccess && <p className={styles.importResult} role="status">작품 {importMutation.data.media_count}개와 기록 {importMutation.data.tracking_count}개를 불러왔습니다.</p>}
+              {importMutation.isSuccess && <p className={styles.importResult} role="status">{t("setup.backup.imported", { media: importMutation.data.media_count, trackings: importMutation.data.tracking_count })}</p>}
             </div>
           )}
           {step === "basics" && (
@@ -172,7 +167,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
           {step === "providers" && isStaff && (
             <div className={styles.providers}>
               <ProviderSettings embedded onNavigationBlockedChange={setProviderBlocked} />
-              {providerBlocked && <p className={styles.finePrint} role="status">변경 사항을 저장하거나 취소해 주세요.</p>}
+              {providerBlocked && <p className={styles.finePrint} role="status">{t("setup.saveOrCancelProviders")}</p>}
             </div>
           )}
           {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
@@ -181,7 +176,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
 
       </div>
       {floatingActions && (
-        <nav className={styles.actionsFloating} aria-label="온보딩 이동">
+        <nav className={styles.actionsFloating} aria-label={t("setup.stepNavigation")}>
           {actions}
         </nav>
       )}

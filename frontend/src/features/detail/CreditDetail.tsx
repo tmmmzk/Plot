@@ -1,3 +1,4 @@
+import { useT, type Translate } from "../../i18n";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -16,12 +17,12 @@ import { cx } from "../../lib/cx";
 import detailStyles from "./detail.module.css";
 import characterStyles from "./character-detail.module.css";
 
-const genderLabels: Record<string, string> = {
-  Female: "여성",
-  Male: "남성",
-  "Non-binary": "논바이너리"
-};
-const genderLabel = (value: string | null) => value ? genderLabels[value] ?? value : "";
+const genderLabels = (t: Translate): Record<string, string> => ({
+  Female: t("detail.credits.female"),
+  Male: t("detail.credits.male"),
+  "Non-binary": t("detail.credits.nonBinary")
+});
+const genderLabel = (t: Translate, value: string | null) => value ? genderLabels(t)[value] ?? value : "";
 
 /** The provider's profile of a card's character or person, for the detail step of the credits dialog. */
 export function useCreditDetail(card: CreditCard | null) {
@@ -41,10 +42,11 @@ export function CreditDetailBody({ card, detailQuery, onOpenRelated, preferences
   onOpenRelated: (work: ItemSummary) => void;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const detail = detailQuery.data;
   return <>
-    {detailQuery.isLoading && <CharacterDetailSkeleton label={characterSectionLabels(card.kind).loadingLabel} />}
-    {detailQuery.error && <div className={characterStyles.detailError}><Notice state="error">{detailQuery.error.message}</Notice><ActionButton size="compact" onClick={() => detailQuery.refetch()}>다시 시도</ActionButton></div>}
+    {detailQuery.isLoading && <CharacterDetailSkeleton label={characterSectionLabels(t, card.kind).loadingLabel} />}
+    {detailQuery.error && <div className={characterStyles.detailError}><Notice state="error">{detailQuery.error.message}</Notice><ActionButton size="compact" onClick={() => detailQuery.refetch()}>{t("detail.retry")}</ActionButton></div>}
     {detail && <CharacterDetailContent detail={detail} fallback={card.entity} performances={card.performances} participationRole={card.participation?.participation_role} onOpenRelated={onOpenRelated} preferences={preferences} />}
   </>;
 }
@@ -55,7 +57,8 @@ export function CreditCardItem({ card, onOpen, preferences }: {
   onOpen: (card: CreditCard, opener: HTMLElement) => void;
   preferences: UserPreferences;
 }) {
-  const presentation = characterCreditPresentation(card, preferences.show_voice_actor_info);
+  const t = useT();
+  const presentation = characterCreditPresentation(t, card, preferences.show_voice_actor_info);
   const content = <><Portrait imageUrl={card.entity.image_url} label={presentation.primary} /><div>
     <OverflowText as="strong" focusParent tooltip={presentation.primary}>{presentation.primary}</OverflowText>
     {presentation.secondary && <OverflowText tooltip={presentation.secondary}>{presentation.secondary}</OverflowText>}
@@ -113,13 +116,14 @@ function CharacterProfileContent({
   onOpenRelated: (work: ItemSummary) => void;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const characterFacts = [
-    ["역할", characterRoleLabel(participationRole ?? "unknown")],
-    ["성별", genderLabel(detail.gender)],
-    ["나이", characterAge(detail.age)],
-    ["키", detail.height],
-    ["생일", formatPartialDate(detail.birth_date, preferences)],
-    ["혈액형", detail.blood_type]
+    [t("detail.credits.role"), characterRoleLabel(t, participationRole ?? "unknown")],
+    [t("detail.credits.gender"), genderLabel(t, detail.gender)],
+    [t("detail.credits.age"), characterAge(t, detail.age)],
+    [t("detail.credits.height"), detail.height],
+    [t("detail.credits.birthday"), formatPartialDate(detail.birth_date, preferences)],
+    [t("detail.credits.bloodType"), detail.blood_type]
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const alternativeNames = detail.alternative_names.filter(({ text }) => text !== detail.name && text !== detail.native_name);
   const voiceActors = performances.filter((credit) => credit.performance_type === "voice");
@@ -146,14 +150,14 @@ function CharacterProfileContent({
 
       {detail.description && (
         <section className={characterStyles.detailSection}>
-          <h3>소개</h3>
+          <h3>{t("detail.credits.introduction")}</h3>
           <CharacterDescription description={detail.description} />
         </section>
       )}
 
       {preferences.show_voice_actor_info && voiceActors.length > 0 && (
         <section className={characterStyles.detailSection}>
-          <h3>성우</h3>
+          <h3>{t("detail.credits.voiceActors")}</h3>
           <div className={characterStyles.voiceActorList}>
             {voiceActors.map((credit, index) => {
               const actor = credit.performer;
@@ -168,7 +172,7 @@ function CharacterProfileContent({
                       </a>
                     ) : <strong>{actor.name}</strong>}
                     {actor.native_name && actor.native_name !== actor.name && <span>{actor.native_name}</span>}
-                    {credit.language && <small>{credit.language === "ja" ? "일본어" : credit.language}</small>}
+                    {credit.language && <small>{credit.language === "ja" ? t("detail.credits.japanese") : credit.language}</small>}
                   </div>
                 </div>
               );
@@ -179,7 +183,7 @@ function CharacterProfileContent({
 
       {!!detail.appearances.length && (
         <section className={characterStyles.detailSection}>
-          <h3>등장 작품</h3>
+          <h3>{t("detail.credits.appearances")}</h3>
           <div className={characterStyles.appearanceList}>
             {detail.appearances.map((appearance) => (
               <AppearanceCard
@@ -195,8 +199,7 @@ function CharacterProfileContent({
 
       {detail.external_url && detail.entity_type === "character" && (
         <a className={characterStyles.detailSourceLink} href={detail.external_url} rel="noreferrer" target="_blank">
-          AniList에서 캐릭터 보기
-          <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+          {t("detail.credits.openAniList")}<FontAwesomeIcon icon={faArrowUpRightFromSquare} />
         </a>
       )}
     </div>
@@ -216,16 +219,17 @@ function CastDetailContent({
   onOpenRelated: (work: ItemSummary) => void;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const facts = [
-    ["분야", detail.occupations.map(tmdbDepartmentLabel).join(", ")],
-    ["성별", genderLabel(detail.gender)],
-    ["나이", personAge(detail.birth_date, detail.death_date)],
-    ["생년월일", formatPartialDate(detail.birth_date, preferences)],
-    ["사망일", formatPartialDate(detail.death_date, preferences)],
-    ["출생지", detail.home_town]
+    [t("detail.credits.occupations"), detail.occupations.map((department) => tmdbDepartmentLabel(t, department)).join(", ")],
+    [t("detail.credits.gender"), genderLabel(t, detail.gender)],
+    [t("detail.credits.age"), personAge(t, detail.birth_date, detail.death_date)],
+    [t("detail.credits.birthDate"), formatPartialDate(detail.birth_date, preferences)],
+    [t("detail.credits.deathDate"), formatPartialDate(detail.death_date, preferences)],
+    [t("detail.credits.birthplace"), detail.home_town]
   ].filter((row): row is [string, string] => Boolean(row[1]));
   // The role belongs to the opened work, so it comes from the work's credits rather than the person profile.
-  const roles = performanceRoleLines(performances);
+  const roles = performanceRoleLines(t, performances);
 
   return (
     <div className={characterStyles.detailContent}>
@@ -236,7 +240,7 @@ function CastDetailContent({
             <DetailFacts rows={facts}>
               {!!roles.length && (
                 <div className={characterStyles.detailFactWide}>
-                  <dt>배역</dt>
+                  <dt>{t("detail.credits.characterRole")}</dt>
                   <dd>{roles.map((line, index) => <span key={index}>{line}</span>)}</dd>
                 </div>
               )}
@@ -247,14 +251,14 @@ function CastDetailContent({
 
       {detail.description && (
         <section className={characterStyles.detailSection}>
-          <h3>소개</h3>
+          <h3>{t("detail.credits.introduction")}</h3>
           <p className={characterStyles.detailDescription}>{detail.description}</p>
         </section>
       )}
 
       {!!detail.appearances.length && (
         <section className={characterStyles.detailSection}>
-          <h3>출연작</h3>
+          <h3>{t("detail.credits.filmography")}</h3>
           <div className={characterStyles.appearanceList}>
             {detail.appearances.map((appearance) => (
               <AppearanceCard
@@ -270,8 +274,7 @@ function CastDetailContent({
 
       {detail.external_url && (
         <a className={characterStyles.detailSourceLink} href={detail.external_url} rel="noreferrer" target="_blank">
-          TMDB에서 인물 보기
-          <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+          {t("detail.credits.openTmdb")}<FontAwesomeIcon icon={faArrowUpRightFromSquare} />
         </a>
       )}
     </div>
@@ -287,8 +290,9 @@ function AppearanceCard({
   onOpen: () => void;
   openExternally: boolean;
 }) {
+  const t = useT();
   const metadata = [
-    appearance.participation_role ? characterRoleLabel(appearance.participation_role) : appearance.character_name ?? "",
+    appearance.participation_role ? characterRoleLabel(t, appearance.participation_role) : appearance.character_name ?? "",
     appearance.release_year
   ].filter(Boolean).join(" · ");
   const content = (
@@ -331,6 +335,7 @@ function CharacterDescription({ description }: { description: string }) {
 }
 
 function AliasSpoiler({ children }: { children: string }) {
+  const t = useT();
   const [revealed, setRevealed] = useState(false);
   const toggle = () => setRevealed((current) => !current);
   const handleKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
@@ -342,7 +347,7 @@ function AliasSpoiler({ children }: { children: string }) {
   return (
     <span
       aria-expanded={revealed}
-      aria-label={revealed ? "스포일러 숨기기" : "스포일러 보기"}
+      aria-label={revealed ? t("detail.credits.hideSpoiler") : t("detail.credits.showSpoiler")}
       className={cx(characterStyles.detailAliasSpoiler, revealed ? characterStyles.isRevealed : "")}
       onClick={toggle}
       onKeyDown={handleKeyDown}
@@ -355,16 +360,17 @@ function AliasSpoiler({ children }: { children: string }) {
 }
 
 function Spoiler({ children }: { children: string }) {
+  const t = useT();
   const [revealed, setRevealed] = useState(false);
   return (
     <button
       aria-expanded={revealed}
-      aria-label={revealed ? "스포일러 숨기기" : "스포일러 보기"}
+      aria-label={revealed ? t("detail.credits.hideSpoiler") : t("detail.credits.showSpoiler")}
       className={cx(characterStyles.detailSpoiler, revealed ? characterStyles.isRevealed : "")}
       onClick={() => setRevealed((current) => !current)}
       type="button"
     >
-      {revealed ? children : "스포일러"}
+      {revealed ? children : t("detail.credits.spoiler")}
     </button>
   );
 }

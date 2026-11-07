@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
 import { SkeletonBlock, SkeletonLine, SkeletonRegion } from "../../components/ui/Skeleton";
 import { cx } from "../../lib/cx";
@@ -6,8 +7,9 @@ import notificationStyles from "./notifications.module.css";
 import providerStyles from "./provider-settings.module.css";
 
 export function ManagedUsersSkeleton() {
+  const t = useT();
   return (
-    <SkeletonRegion announce="사용자 목록을 불러오는 중입니다" as="ul" className={settingsStyles.managedUserList}>
+    <SkeletonRegion announce={t("settings.skeleton.loadingUsers")} as="ul" className={settingsStyles.managedUserList}>
       {Array.from({ length: 4 }, (_, index) => (
         <li className={settingsStyles.managedUserRow} key={index}>
           <SkeletonBlock className={settingsStyles.managedUserAvatar} />
@@ -27,8 +29,9 @@ export function ManagedUsersSkeleton() {
 }
 
 export function NotificationChannelsSkeleton() {
+  const t = useT();
   return (
-    <SkeletonRegion announce="알림 목록을 불러오는 중입니다" as="ul" className={notificationStyles.channelList}>
+    <SkeletonRegion announce={t("settings.skeleton.loadingNotifications")} as="ul" className={notificationStyles.channelList}>
       {Array.from({ length: 2 }, (_, index) => (
         <li className={notificationStyles.channelRow} key={index}>
           <div className={notificationStyles.channelIdentity}>
@@ -45,8 +48,9 @@ export function NotificationChannelsSkeleton() {
 }
 
 export function ProvidersSkeleton() {
+  const t = useT();
   return (
-    <SkeletonRegion announce="제공자 목록을 불러오는 중입니다" className={providerStyles.list}>
+    <SkeletonRegion announce={t("settings.skeleton.loadingProviders")} className={providerStyles.list}>
       {Array.from({ length: 8 }, (_, index) => (
         <article className={providerStyles.row} key={index}>
           <header>
@@ -80,8 +84,9 @@ export function PasskeyListSkeleton() {
 }
 
 export function AuthPostersSkeleton() {
+  const t = useT();
   return (
-    <SkeletonRegion announce="로그인 포스터를 불러오는 중입니다" className={cx(settingsStyles.authPosterSelectedGrid, settingsStyles.authPostersSkeleton)}>
+    <SkeletonRegion announce={t("settings.skeleton.loadingPosters")} className={cx(settingsStyles.authPosterSelectedGrid, settingsStyles.authPostersSkeleton)}>
       {Array.from({ length: 12 }, (_, index) => <SkeletonBlock className={settingsStyles.authPosterSelectedItem} key={index} />)}
     </SkeletonRegion>
   );

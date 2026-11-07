@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -44,6 +45,7 @@ export function SeasonEpisodesSection({
   // The series' structure: its kind and related works.
   structure?: MediaStructure;
 }) {
+  const t = useT();
   const { showToast } = useToast();
   const [visibleCount, setVisibleCount] = useState(24);
   const [selectedEpisode, setSelectedEpisode] = useState<StructureItem | null>(null);
@@ -66,7 +68,7 @@ export function SeasonEpisodesSection({
   if (!structure)
     return (
       <section className={structureStyles.section}>
-        <Notice state="error">{error}<ActionButton onClick={onRetry}>다시 시도</ActionButton></Notice>
+        <Notice state="error">{error}<ActionButton onClick={onRetry}>{t("detail.retry")}</ActionButton></Notice>
       </section>
     );
   const visibleItems = (items ?? []).slice(0, visibleCount);
@@ -77,14 +79,13 @@ export function SeasonEpisodesSection({
         <div className={structureStyles.block}>
           <div className={structureStyles.heading}>
             <h2>
-              에피소드
-              {fetching && <LoadingSpinner className={structureStyles.loadingIcon} label="작품 구성 갱신 중" />}
+              {t("media.formats.episode")}{fetching && <LoadingSpinner className={structureStyles.loadingIcon} label={t("detail.structure.refreshing")} />}
             </h2>
           </div>
           {canTrackEpisodes && episodeWatchesQuery.error && (
             <Notice state="error">
               {episodeWatchesQuery.error.message}
-              <ActionButton onClick={() => episodeWatchesQuery.refetch()}>다시 시도</ActionButton>
+              <ActionButton onClick={() => episodeWatchesQuery.refetch()}>{t("detail.retry")}</ActionButton>
             </Notice>
           )}
           {!!visibleItems.length && (
@@ -110,14 +111,13 @@ export function SeasonEpisodesSection({
             </div>
           )}
           {items === undefined && !error && <GroupEpisodesSkeleton group={selectedGroup} groups={structure.groups} />}
-          {items !== undefined && !visibleItems.length && <p className={structureStyles.empty}>아직 공개된 항목이 없습니다</p>}
+          {items !== undefined && !visibleItems.length && <p className={structureStyles.empty}>{t("detail.structure.empty")}</p>}
           {items !== undefined && visibleCount < items.length && (
             <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)}>
-              더 보기
-            </ActionButton>
+              {t("detail.structure.more")}</ActionButton>
           )}
         </div>
-        {error && <Notice state="error">{error}<ActionButton onClick={onRetry}>다시 시도</ActionButton></Notice>}
+        {error && <Notice state="error">{error}<ActionButton onClick={onRetry}>{t("detail.retry")}</ActionButton></Notice>}
         {!!structure.related.length && (
           <RelatedMediaRail
             preferences={preferences}
@@ -136,8 +136,8 @@ export function SeasonEpisodesSection({
           seasonNumber={seasonNumber}
           watches={(episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === selectedEpisode.number)}
           onClose={() => setSelectedEpisode(null)}
-          onDeleted={() => showToast("에피소드 시청 기록을 삭제했습니다")}
-          onSaved={() => showToast("에피소드 시청 기록을 추가했습니다")}
+          onDeleted={() => showToast(t("detail.episodes.deleted"))}
+          onSaved={() => showToast(t("detail.episodes.saved"))}
         />
       )}</DialogPresence>
     </>

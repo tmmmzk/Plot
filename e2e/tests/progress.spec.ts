@@ -1,3 +1,4 @@
+import { ko } from "../../frontend/src/i18n/ko";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
@@ -9,7 +10,7 @@ import { works } from "./data";
 
 function quickButtons(page: Page, title: string) {
   // A card in progress also shows under the recently updated section; use the in-progress one.
-  const group = page.getByRole("region", { name: "진행 중" }).getByRole("group", { name: `${title} 진행량 빠른 변경` });
+  const group = page.getByRole("region", { name: ko.media.statuses.inProgress }).getByRole("group", { name: `${title} 진행량 빠른 변경` });
   return {
     more: group.getByRole("button", { name: `${title} 진행량 1 증가` }),
     less: group.getByRole("button", { name: `${title} 진행량 1 감소` })
@@ -42,7 +43,7 @@ test("a game's quick +/- moves played hours by one and keeps the half hour", asy
   await page.goto("/");
   const { more, less } = quickButtons(page, works.game);
 
-  const card = (hours: string) => page.getByRole("region", { name: "진행 중" }).getByRole("button", { name: `${works.game}: ${hours}시간` });
+  const card = (hours: string) => page.getByRole("region", { name: ko.media.statuses.inProgress }).getByRole("button", { name: `${works.game}: ${hours}시간` });
   await expect(card("12.5")).toBeVisible();
 
   await press(page, more);
@@ -65,8 +66,8 @@ test("a TV work's quick + records the next episode of its active season", async 
   expect((await api.entry(works.series)).progress.value).toBe(3);
 
   // The card, opened inside the app, leads to the season the + moved.
-  await page.getByRole("region", { name: "진행 중" }).getByRole("button", { name: new RegExp(`^${works.series}: 시즌 1`) }).click();
-  await expect(page.getByRole("button", { name: /^시즌 선택:/ })).toHaveText("시즌 1");
+  await page.getByRole("region", { name: ko.media.statuses.inProgress }).getByRole("button", { name: new RegExp(`^${works.series}: 시즌 1`) }).click();
+  await expect(page.getByRole("button", { name: new RegExp("^" + ko.detail.season.selection.replace("{label}", "").trimEnd()) })).toHaveText(ko.media.seasons.number.replace("{number}", String("1")));
 });
 
 test("watching a finished TV season again, the quick + moves that season", async ({ page, api }) => {
@@ -78,8 +79,8 @@ test("watching a finished TV season again, the quick + moves that season", async
   await page.goto("/");
 
   const { more } = quickButtons(page, `${works.series} 시즌 1`);
-  const group = page.getByRole("region", { name: "진행 중" }).getByRole("group", { name: `${works.series} 시즌 1 진행량 빠른 변경` });
-  await expect(page.getByRole("region", { name: "진행 중" }).getByRole("button", { name: new RegExp(`^${works.series}: 시즌 1`) })).toBeVisible();
+  const group = page.getByRole("region", { name: ko.media.statuses.inProgress }).getByRole("group", { name: `${works.series} 시즌 1 진행량 빠른 변경` });
+  await expect(page.getByRole("region", { name: ko.media.statuses.inProgress }).getByRole("button", { name: new RegExp(`^${works.series}: 시즌 1`) })).toBeVisible();
   await expect(group).toContainText("에피소드");
   await press(page, more);
 
@@ -94,11 +95,11 @@ test("completing a book fills its last page and finish date", async ({ page, api
   expect(entry.dates.finished).toBeNull();
   await page.goto(detailPath(entry));
 
-  await page.getByRole("button", { name: "최근 독서 기록 수정" }).click();
-  const dialog = page.getByRole("dialog", { name: "기록 편집" });
-  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "완료" });
+  await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.readingRecords) }).click();
+  const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+  await dialog.getByRole("combobox", { name: ko.tracking.form.status }).selectOption({ label: ko.media.statuses.completed });
   const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(`/api/media/trackings/${entry.id}`));
-  await dialog.getByRole("button", { name: "저장" }).click();
+  await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
   expect((await saved).status()).toBe(200);
   await expect(dialog).toBeHidden();
 
@@ -106,5 +107,5 @@ test("completing a book fills its last page and finish date", async ({ page, api
   expect({ status: completed.status, progress: completed.progress.value }).toEqual({ status: "completed", progress: 544 });
   // The date itself depends on the server's clock, so only that it was filled is checked.
   expect(completed.dates.finished).not.toBeNull();
-  await expect(page.getByRole("button", { name: "최근 독서 기록 수정" })).toHaveText("완료");
+  await expect(page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.readingRecords) })).toHaveText(ko.media.statuses.completed);
 });

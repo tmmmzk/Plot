@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { detailPath, seasonPath, type Entry, type PlotApi } from "./api";
 import { works } from "./data";
+import { ko } from "../../frontend/src/i18n/ko";
 
 // The record form sends its whole draft back on save. These flows catch the form sending something
 // the user did not change, or a save that other screens do not pick up.
@@ -33,12 +34,12 @@ test.describe("saving only a score keeps everything else", () => {
     const before = await eventIds(api, [first]);
 
     await page.goto(detailPath(first));
-    const card = page.getByRole("region", { name: "독서 기록" }).getByRole("article").filter({ hasText: "완료" });
-    await card.getByRole("button", { name: "독서 기록 수정", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "기록 편집" });
-    await dialog.getByRole("spinbutton", { name: "점수" }).fill("7");
+    const card = page.getByRole("region", { name: "독서 기록" }).getByRole("article").filter({ hasText: ko.media.statuses.completed });
+    await card.getByRole("button", { name: ko.detail.records.edit.replace("{label}", ko.common.librarySelectors.readingRecords), exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+    await dialog.getByRole("spinbutton", { name: ko.tracking.form.score }).fill("7");
     const saved = savedResponse(page, "PATCH");
-    await dialog.getByRole("button", { name: "저장" }).click();
+    await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
@@ -63,11 +64,11 @@ test.describe("saving only a score keeps everything else", () => {
     const before = await eventIds(api, [parent, season]);
 
     await page.goto(detailPath(parent));
-    await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
-    const dialog = page.getByRole("dialog", { name: "기록 편집" });
-    await dialog.getByRole("spinbutton", { name: "점수" }).fill("9");
+    await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.watchRecords) }).click();
+    const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+    await dialog.getByRole("spinbutton", { name: ko.tracking.form.score }).fill("9");
     const saved = savedResponse(page, "PATCH");
-    await dialog.getByRole("button", { name: "저장" }).click();
+    await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
@@ -89,23 +90,23 @@ test.describe("adding a playthrough", () => {
     const latest = await api.entry(works.reread);
     await page.goto(detailPath(latest));
 
-    await page.getByRole("button", { name: "기록 추가" }).click();
-    const dialog = page.getByRole("dialog", { name: "기록 추가" });
-    await expect(dialog.getByRole("spinbutton", { name: "회차" })).toHaveValue("3");
-    await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "계획됨" });
+    await page.getByRole("button", { name: ko.detail.records.add }).click();
+    const dialog = page.getByRole("dialog", { name: ko.detail.records.add });
+    await expect(dialog.getByRole("spinbutton", { name: ko.tracking.form.playthrough })).toHaveValue("3");
+    await dialog.getByRole("combobox", { name: ko.tracking.form.status }).selectOption({ label: ko.media.statuses.planned });
     const saved = savedResponse(page, "POST");
-    await dialog.getByRole("button", { name: "저장" }).click();
+    await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
-    await expect(page.getByRole("region", { name: "독서 기록" }).getByText("계획됨 · 3회차")).toBeVisible();
-    await expect(page.getByRole("button", { name: "최근 독서 기록 수정" })).toHaveText("계획됨");
+    await expect(page.getByRole("region", { name: "독서 기록" }).getByText(ko.media.statuses.planned + ko.detail.records.playthrough.replace("{playthrough}", "3"))).toBeVisible();
+    await expect(page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.readingRecords) })).toHaveText(ko.media.statuses.planned);
     // The library lists a work once, by its latest playthrough.
-    await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^도서 \d+$/ }).click();
+    await page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: new RegExp(`^${ko.media.categories.book} \\d+$`) }).click();
     const library = page.getByRole("main");
-    await expect(library.getByRole("heading", { name: "도서", level: 1 })).toBeVisible();
+    await expect(library.getByRole("heading", { name: ko.media.categories.book, level: 1 })).toBeVisible();
     await expect(library.getByRole("button", { name: new RegExp(`^${works.reread}`) })).toHaveCount(1);
-    await expect(library.getByRole("heading", { name: "계획됨", level: 2 })).toBeVisible();
+    await expect(library.getByRole("heading", { name: ko.media.statuses.planned, level: 2 })).toBeVisible();
   });
 
   test("a TV work records a season chosen from its detail screen", async ({ page, api }) => {
@@ -113,13 +114,13 @@ test.describe("adding a playthrough", () => {
     const entry = await api.entry(works.seasons);
     await page.goto(detailPath(entry));
 
-    await page.getByRole("button", { name: "기록 추가" }).click();
-    const dialog = page.getByRole("dialog", { name: "기록 추가" });
-    await dialog.getByRole("combobox", { name: "시즌" }).selectOption({ label: "시즌 2" });
-    await expect(dialog.getByRole("spinbutton", { name: "전체 진행량" })).toHaveValue("10");
-    await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "진행 중" });
+    await page.getByRole("button", { name: ko.detail.records.add }).click();
+    const dialog = page.getByRole("dialog", { name: ko.detail.records.add });
+    await dialog.getByRole("combobox", { name: ko.tracking.form.season }).selectOption({ label: ko.media.seasons.number.replace("{number}", String("2")) });
+    await expect(dialog.getByRole("spinbutton", { name: ko.tracking.form.totalProgress })).toHaveValue("10");
+    await dialog.getByRole("combobox", { name: ko.tracking.form.status }).selectOption({ label: ko.media.statuses.inProgress });
     const saved = savedResponse(page, "POST");
-    await dialog.getByRole("button", { name: "저장" }).click();
+    await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
@@ -132,16 +133,16 @@ test.describe("adding a playthrough", () => {
     await page.goto(seasonPath(entry, 1));
     await expect(page.getByRole("heading", { name: works.seasons, level: 1 })).toBeVisible();
 
-    await page.getByRole("button", { name: "기록 추가" }).click();
-    const dialog = page.getByRole("dialog", { name: "기록 추가" });
-    await expect(dialog.getByRole("spinbutton", { name: "회차" })).toHaveValue("2");
-    await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "계획됨" });
+    await page.getByRole("button", { name: ko.detail.records.add }).click();
+    const dialog = page.getByRole("dialog", { name: ko.detail.records.add });
+    await expect(dialog.getByRole("spinbutton", { name: ko.tracking.form.playthrough })).toHaveValue("2");
+    await dialog.getByRole("combobox", { name: ko.tracking.form.status }).selectOption({ label: ko.media.statuses.planned });
     const saved = savedResponse(page, "POST");
-    await dialog.getByRole("button", { name: "저장" }).click();
+    await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
-    await expect(page.getByRole("region", { name: "시청 기록" }).getByText("계획됨 · 2회차")).toBeVisible();
+    await expect(page.getByRole("region", { name: "시청 기록" }).getByText(ko.media.statuses.planned + ko.detail.records.playthrough.replace("{playthrough}", "2"))).toBeVisible();
     expect((await api.entry(works.seasons, { season: 1 })).scope.playthrough).toBe(2);
   });
 });
@@ -159,9 +160,9 @@ test("deleting a TV season playthrough leaves the series and the earlier one on 
   await seasons.getByRole("button", { name: "시즌 1: 계획됨" }).click();
   await expect(page.getByRole("heading", { name: works.deletable, level: 1 })).toBeVisible();
 
-  await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
-  const dialog = page.getByRole("dialog", { name: "기록 편집" });
-  await dialog.getByRole("button", { name: "기록 삭제" }).click();
+  await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.watchRecords) }).click();
+  const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+  await dialog.getByRole("button", { name: ko.tracking.edit.delete }).click();
   const deleted = page.waitForResponse((response) => response.request().method() === "DELETE");
   await page.getByRole("alertdialog").getByRole("button", { name: /삭제/ }).click();
   expect((await deleted).status()).toBe(200);
@@ -178,16 +179,16 @@ test("deleting a TV season playthrough leaves the series and the earlier one on 
 test("changing a record's category moves the work to that tab of the library already loaded", async ({ page, api }) => {
   const entry = await api.resetCategory(await api.entry(works.reading), null);
   expect(entry.item.classification.effective).toBe("book");
-  const tab = (name: string) => page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
+  const tab = (name: string) => page.getByRole("navigation", { name: ko.app.nav.library }).getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
   const listed = page.getByRole("main").getByRole("button", { name: new RegExp(`^${works.reading}`) });
 
   await page.goto("/");
   await tab("도서").click();
   await expect(listed).toBeVisible();
   await listed.click();
-  await page.getByRole("button", { name: "최근 독서 기록 수정" }).click();
-  const dialog = page.getByRole("dialog", { name: "기록 편집" });
-  await dialog.getByRole("combobox", { name: "카테고리" }).selectOption({ label: "만화" });
+  await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.readingRecords) }).click();
+  const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+  await dialog.getByRole("combobox", { name: ko.detail.metadata.category }).selectOption({ label: ko.media.categories.manga });
   // The category is the work's, so it goes to the work's address and the unchanged record is not sent again.
   const recordSaves: string[] = [];
   page.on("request", (request) => {
@@ -195,15 +196,15 @@ test("changing a record's category moves the work to that tab of the library alr
   });
   const saved = page.waitForResponse((response) =>
     response.request().method() === "PATCH" && new URL(response.url()).pathname === `/api/media/items/${entry.item.id}`);
-  await dialog.getByRole("button", { name: "저장" }).click();
+  await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
   expect((await saved).request().postDataJSON()).toEqual({ library_category_override: "manga" });
   await expect(dialog).toBeHidden();
   expect(recordSaves).toEqual([]);
 
   await tab("만화").click();
-  await expect(page.getByRole("heading", { name: "만화", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: ko.media.categories.manga, level: 1 })).toBeVisible();
   await expect(listed).toBeVisible();
   await tab("도서").click();
-  await expect(page.getByRole("heading", { name: "도서", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: ko.media.categories.book, level: 1 })).toBeVisible();
   await expect(listed).toHaveCount(0);
 });

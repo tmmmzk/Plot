@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, type ReactNode, useState } from "react";
@@ -45,6 +46,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
   preferences: UserPreferences;
   startEditingRules?: boolean;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   // A new or just-converted smart list has no conditions yet, so its editor opens first.
@@ -65,7 +67,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     mutationFn: createMediaList,
     onSuccess: (created) => {
       cacheMediaList(queryClient, created);
-      showToast("리스트를 만들었습니다");
+      showToast(t("lists.screen.created"));
     }
   });
   const updateMutation = useMutation({
@@ -86,7 +88,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     onSuccess: ({ value }) => {
       setPartialListSave(undefined);
       cacheMediaList(queryClient, value, false);
-      showToast("리스트를 수정했습니다");
+      showToast(t("lists.screen.updated"));
     },
     onError: (error, variables) => {
       if (error instanceof PartialSaveError && error.completedSteps.includes("details")) {
@@ -104,14 +106,14 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     scope: rulesScope,
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated, false);
-      showToast("조건을 저장했습니다");
+      showToast(t("lists.screen.rulesSaved"));
     }
   });
   const sortMutation = useMutation({
     mutationFn: ({ listId, sort }: { listId: number; sort: SmartListSort }) => updateSmartListRules(listId, { sort }),
     scope: rulesScope,
     onSuccess: (updated) => cacheMediaList(queryClient, updated, false),
-    onError: (error) => showToast(error.message || "정렬을 저장하지 못했습니다", "error")
+    onError: (error) => showToast(error.message || t("lists.screen.sortFailed"), "error")
   });
   // The picked order shows until its save lands; a failed save falls back to the saved one.
   const shownSort: SmartListSort | undefined = sortMutation.isPending && sortMutation.variables.listId === selectedList?.id
@@ -123,14 +125,14 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
       cacheMediaList(queryClient, updated, false);
       void invalidateListMemberships(queryClient);
       setManaging(false);
-      showToast(updated.kind === "smart" ? "스마트 리스트로 전환했습니다" : "일반 리스트로 전환했습니다");
+      showToast(updated.kind === "smart" ? t("lists.screen.convertedSmart") : t("lists.screen.convertedManual"));
     }
   });
   const deleteMutation = useMutation({
     mutationFn: deleteMediaList,
     onSuccess: (_result, deletedId) => {
       void removeMediaList(queryClient, deletedId);
-      showToast("리스트를 삭제했습니다");
+      showToast(t("lists.screen.deleted"));
     }
   });
   const addLibraryMutation = useMutation({
@@ -138,7 +140,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
-      showToast("리스트에 추가했습니다");
+      showToast(t("lists.screen.added"));
     }
   });
   const addCatalogMutation = useMutation({
@@ -146,7 +148,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
-      showToast("리스트에 추가했습니다");
+      showToast(t("lists.screen.added"));
     }
   });
   const manageMutation = useMutation({
@@ -155,7 +157,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
       cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
       setManaging(false);
-      showToast("작품 목록을 저장했습니다");
+      showToast(t("lists.screen.itemsSaved"));
     }
   });
 
@@ -173,7 +175,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
       initial={dialog.kind === "edit" ? dialog.list : undefined}
       error={dialog.kind === "create" ? createMutation.error?.message : (
         updateMutation.error instanceof PartialSaveError && updateMutation.error.completedSteps.length
-          ? `리스트 정보는 저장했습니다. 표지 변경만 다시 저장해 주세요. (${updateMutation.error.message})`
+          ? t("lists.screen.partialSave", { error: updateMutation.error.message })
           : updateMutation.error?.message
       )}
       pending={createMutation.isPending || updateMutation.isPending}
@@ -227,10 +229,10 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
   } else if (selectedList && dialog?.kind === "share") {
     dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;
   } else if (dialog?.kind === "delete") {
-    dialogElement = <DialogFrame key={dialogKey} size="compact" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title="리스트 삭제">
+    dialogElement = <DialogFrame key={dialogKey} size="compact" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title={t("lists.screen.deleteTitle")}>
       <DestructiveActionConfirm
-        confirmLabel="삭제"
-        description="리스트만 삭제되며 라이브러리의 작품과 기록은 그대로 남습니다."
+        confirmLabel={t("lists.view.delete")}
+        description={t("lists.screen.deleteDescription")}
         error={deleteMutation.error?.message}
         loading={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate(dialog.list.id, {
@@ -246,13 +248,13 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
 
   let content: ReactNode;
   if (listId !== undefined ? detailQuery.isPending && dialog?.kind !== "delete" : listsQuery.isPending) {
-    content = <LoadingState label="리스트를 불러오는 중입니다" screen />;
+    content = <LoadingState label={t("lists.add.loading")} screen />;
   } else if (listId !== undefined && !selectedList) {
     content = <PageScreen>
-      <PageHeading title={detailQuery.error ? "리스트를 불러오지 못했습니다" : "리스트를 찾지 못했습니다"} />
+      <PageHeading title={detailQuery.error ? t("lists.screen.loadFailed") : t("lists.screen.notFound")} />
       {detailQuery.error && <Notice state="error">{detailQuery.error.message}</Notice>}
-      {detailQuery.error && <ActionButton onClick={() => void detailQuery.refetch()}>다시 시도</ActionButton>}
-      <ActionButton onClick={() => onNavigate()}><FontAwesomeIcon icon={faArrowLeft} /> 리스트로 돌아가기</ActionButton>
+      {detailQuery.error && <ActionButton onClick={() => void detailQuery.refetch()}>{t("detail.retry")}</ActionButton>}
+      <ActionButton onClick={() => onNavigate()}><FontAwesomeIcon icon={faArrowLeft} /> {t("lists.screen.back")}</ActionButton>
     </PageScreen>;
   } else {
     content = <PageScreen>

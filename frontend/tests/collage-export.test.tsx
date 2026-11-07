@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -32,14 +33,14 @@ test("기록이 바뀌면 이전 이미지 저장을 막고 새 이미지가 완
   const pending = pendingImage();
   vi.mocked(renderCollage).mockResolvedValueOnce(first).mockReturnValueOnce(pending.promise);
   const view = render(dialog(new Map()));
-  const save = screen.getByRole("button", { name: "저장" });
+  const save = screen.getByRole("button", { name: ko.common.artworkFocusStage.save });
   expect(save).toBeDisabled();
-  await screen.findByAltText("만든 콜라주 이미지");
+  await screen.findByAltText(ko.tools.export.preview);
   expect(save).toBeEnabled();
 
   view.rerender(dialog(new Map([["work", { summary: "완료", score: 8 }]])));
   expect(save).toBeDisabled();
-  expect(screen.queryByAltText("만든 콜라주 이미지")).not.toBeInTheDocument();
+  expect(screen.queryByAltText(ko.tools.export.preview)).not.toBeInTheDocument();
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:collage");
   await act(async () => pending.resolve(next));
   fireEvent.click(save);
@@ -52,9 +53,9 @@ test("이전 이미지 생성이 늦게 끝나도 최신 결과를 덮어쓰지 
   vi.mocked(renderCollage).mockReturnValueOnce(pending.promise).mockResolvedValueOnce(latest);
   const view = render(dialog(new Map()));
   view.rerender(dialog(new Map([["work", { summary: "진행 중", score: 7 }]])));
-  await screen.findByAltText("만든 콜라주 이미지");
+  await screen.findByAltText(ko.tools.export.preview);
   await act(async () => pending.resolve(new Blob(["old"])));
-  fireEvent.click(screen.getByRole("button", { name: "저장" }));
+  fireEvent.click(screen.getByRole("button", { name: ko.common.artworkFocusStage.save }));
   expect(saveImage).toHaveBeenCalledWith(latest, expect.any(String));
   expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
 });

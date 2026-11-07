@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { ReactNode } from "react";
 
 import { catalogCategory, getCategoryLabel } from "../../lib/mediaDefinitions";
@@ -25,17 +26,18 @@ export function SearchResultCard({
   summaryTitle?: string;
   titleLines?: 1 | 2;
 }) {
+  const t = useT();
   return (
     <article className={cx(searchStyles.card, layout === "rail" ? searchStyles["is-rail"] : "")}>
       <button
-        aria-label={[`${result.title} 상세 보기`, summaryTitle || summary].filter(Boolean).join(" · ")}
+        aria-label={[t("common.searchResultCard.openDetail", { title: result.title }), summaryTitle || summary].filter(Boolean).join(" · ")}
         className={searchStyles.poster}
         onClick={onOpen}
         type="button"
       >
         {result.images.poster.url
           ? <img alt="" loading="lazy" src={result.images.poster.url} />
-          : <span>{getCategoryLabel(catalogCategory(result))}</span>}
+          : <span>{getCategoryLabel(t, catalogCategory(result))}</span>}
         {posterOverlay}
       </button>
       <button

@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -28,10 +30,10 @@ async function openCard(record: TrackingRecord = watched) {
       <PersonalScoreCard record={record} />
     </QueryClientProvider>
   );
-  const card = screen.getByRole("button", { name: /내 평점/ });
+  const card = screen.getByRole("button", { name: new RegExp(ko.detail.rating.personal) });
   await userEvent.click(card);
-  await findOpenPopover("내 평점 매기기");
-  const stars = screen.getByRole("slider", { name: "내 평점" });
+  await findOpenPopover(ko.detail.rating.choose);
+  const stars = screen.getByRole("slider", { name: ko.detail.rating.personal });
   // Ten stars across 200px: each half star is 10px wide.
   vi.spyOn(stars, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x: 0, width: 200, height: 24 }));
   return { card, stars };
@@ -46,9 +48,9 @@ async function openBesideButton() {
       <button type="button" onClick={pressedBehind}>기록 편집</button>
     </QueryClientProvider>
   );
-  const card = screen.getByRole("button", { name: /내 평점/ });
+  const card = screen.getByRole("button", { name: new RegExp(ko.detail.rating.personal) });
   await userEvent.click(card);
-  await findOpenPopover("내 평점 매기기");
+  await findOpenPopover(ko.detail.rating.choose);
   return { card, outside: screen.getByRole("button", { name: "기록 편집" }), pressedBehind };
 }
 
@@ -59,7 +61,7 @@ describe("내 평점 팝오버", () => {
     const { card, stars } = await openCard();
     press(stars, 170);
     press(stars, 95);
-    expect(stars).toHaveAttribute("aria-valuetext", "10점 중 5.0점");
+    expect(stars).toHaveAttribute("aria-valuetext", t("detail.rating.value", { score: "5.0" }));
     expect(card).toHaveTextContent("5.0 / 10");
     expect(card).toHaveAttribute("aria-expanded", "true");
     expect(updateTracking).not.toHaveBeenCalled();
@@ -69,7 +71,7 @@ describe("내 평점 팝오버", () => {
     const { card, stars } = await openCard();
     press(stars, 170);
     press(stars, 95);
-    await userEvent.click(screen.getByRole("button", { name: "점수 저장" }));
+    await userEvent.click(screen.getByRole("button", { name: ko.detail.rating.save }));
     await waitFor(() => expect(card).toHaveAttribute("aria-expanded", "false"));
     expect(updateTracking).toHaveBeenCalledExactlyOnceWith(4, { score: 5 });
   });
@@ -84,7 +86,7 @@ describe("내 평점 팝오버", () => {
   test("지금과 같은 점수 저장 → 요청 없이 닫힘", async () => {
     const { card, stars } = await openCard();
     press(stars, 135);
-    await userEvent.click(screen.getByRole("button", { name: "점수 저장" }));
+    await userEvent.click(screen.getByRole("button", { name: ko.detail.rating.save }));
     expect(card).toHaveAttribute("aria-expanded", "false");
     expect(updateTracking).not.toHaveBeenCalled();
   });
@@ -99,9 +101,9 @@ describe("내 평점 팝오버", () => {
 
   test("점수 없음 → 저장 버튼은 고르기 전까지 꺼져 있고 지우기 없음", async () => {
     const { stars } = await openCard({ ...watched, score: null, last_score: null });
-    const save = screen.getByRole("button", { name: "점수 저장" });
+    const save = screen.getByRole("button", { name: ko.detail.rating.save });
     expect(save).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "점수 지우기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ko.detail.rating.clear })).not.toBeInTheDocument();
     press(stars, 95);
     expect(save).toBeEnabled();
   });
@@ -109,17 +111,17 @@ describe("내 평점 팝오버", () => {
   test("다시 보는 중, 이번 회차 점수 없음 → 지난 점수에서 시작하고 고른 점수는 이번 회차에 저장", async () => {
     const { card, stars } = await openCard({ ...watched, score: null, last_score: 7 });
     expect(card).toHaveTextContent("7.0 / 10");
-    expect(stars).toHaveAttribute("aria-valuetext", "10점 중 7.0점");
-    expect(screen.queryByRole("button", { name: "점수 지우기" })).not.toBeInTheDocument();
+    expect(stars).toHaveAttribute("aria-valuetext", t("detail.rating.value", { score: "7.0" }));
+    expect(screen.queryByRole("button", { name: ko.detail.rating.clear })).not.toBeInTheDocument();
     press(stars, 95);
-    await userEvent.click(screen.getByRole("button", { name: "점수 저장" }));
+    await userEvent.click(screen.getByRole("button", { name: ko.detail.rating.save }));
     await waitFor(() => expect(updateTracking).toHaveBeenCalledExactlyOnceWith(4, { score: 5 }));
   });
 
   test("고른 점수 없이 지우기 → 점수 비움", async () => {
     await openCard();
-    expect(screen.queryByRole("button", { name: "점수 저장" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "점수 지우기" }));
+    expect(screen.queryByRole("button", { name: ko.detail.rating.save })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: ko.detail.rating.clear }));
     await waitFor(() => expect(updateTracking).toHaveBeenCalledExactlyOnceWith(4, { score: null }));
   });
 
@@ -172,7 +174,7 @@ describe("내 평점 팝오버", () => {
 
   test("닫히는 동안 → 팝오버는 inert", async () => {
     const { card } = await openCard();
-    const popover = screen.getByRole("dialog", { name: "내 평점 매기기" });
+    const popover = screen.getByRole("dialog", { name: ko.detail.rating.choose });
     expect(popover).not.toHaveAttribute("inert");
     await userEvent.keyboard("{Escape}");
     expect(card).toHaveAttribute("aria-expanded", "false");
@@ -183,7 +185,7 @@ describe("내 평점 팝오버", () => {
   test("오른쪽 버튼 → 점수 안 고름", async () => {
     const { stars } = await openCard();
     press(stars, 95, 2);
-    expect(stars).toHaveAttribute("aria-valuetext", "10점 중 7.0점");
-    expect(screen.queryByRole("button", { name: "점수 저장" })).not.toBeInTheDocument();
+    expect(stars).toHaveAttribute("aria-valuetext", t("detail.rating.value", { score: "7.0" }));
+    expect(screen.queryByRole("button", { name: ko.detail.rating.save })).not.toBeInTheDocument();
   });
 });

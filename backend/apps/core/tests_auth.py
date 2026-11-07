@@ -504,6 +504,19 @@ class RegistrationAndLogoutTests(TestCase):
         self.assertEqual(created.json()["email"], "new.user@example.com")
         self.assertFalse(get_user_preferences(get_user_model().objects.get(username="new-user")).setup_completed)
 
+    def test_a_new_account_starts_in_the_language_it_signed_up_in(self):
+        for username, language, expected in (("english-user", "en", "en"), ("unknown-language", "xx", "ko"), ("no-language", None, "ko")):
+            with self.subTest(language=language):
+                # Each sign-up comes from a new visitor, since signing up signs that visitor in.
+                self.client = Client(enforce_csrf_checks=True)
+                self.client.get("/api/auth/csrf")
+                self.csrf = self.client.cookies["csrftoken"].value
+                payload = {"username": username, "email": f"{username}@example.com", "password": "Language-pass-123"}
+                if language is not None:
+                    payload["language"] = language
+                self.assertEqual(self.post("/api/auth/register", payload).status_code, 200)
+                self.assertEqual(get_user_preferences(get_user_model().objects.get(username=username)).language, expected)
+
     def test_first_owner_starts_with_setup_incomplete(self):
         self.existing.delete()
 

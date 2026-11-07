@@ -14,6 +14,7 @@ import { removeLegacyImageCacheWorker } from "./lib/cache";
 import { installAuthSessionSync } from "./lib/authSession";
 import { ToastProvider } from "./components/feedback/Toast";
 import { publicRouteFromPath } from "./app/routing";
+import { t } from "./i18n";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,7 +39,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
         {publicRoute?.kind === "shared-list" ? (
           <React.Suspense
             fallback={
-              <LoadingState label="리스트를 불러오는 중입니다" screen />
+              <LoadingState label={t("app.loading.list")} screen />
             }
           >
             <SharedListScreen token={publicRoute.token} />

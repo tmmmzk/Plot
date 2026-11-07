@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { CharacterSection, CharacterSectionSkeleton } from "./CharacterSection";
 import { expectedCreditKind, hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -28,7 +29,7 @@ import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 
 export function CatalogDetailContent({
-  addLabel = "추가",
+  addLabel,
   artworkPointColor,
   headingContent,
   children,
@@ -62,6 +63,7 @@ export function CatalogDetailContent({
   preferences: UserPreferences;
   result: SearchResult;
 }) {
+  const t = useT();
   const [adding, setAdding] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
@@ -79,21 +81,21 @@ export function CatalogDetailContent({
   return (
     <section className={detailStyles.screen}>
       {/* One word for the page: its parts wait as busy regions of their own, without each speaking up. */}
-      {isDetailLoading(loading) && <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>}
+      {isDetailLoading(loading) && <LoadingAnnouncement>{t("detail.loading.detail")}</LoadingAnnouncement>}
       <MediaHero
         actions={(
           <>
             {/* Adding takes the category and totals the details give. */}
             <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} disabled={!existing && loading?.actions} onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
-              {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />{addLabel}</>}
+              {existing ? t("detail.catalog.openRecord") : <><FontAwesomeIcon icon={faPlus} />{addLabel ?? t("detail.catalog.add")}</>}
             </ActionButton>
             <ActionButton
-              aria-label="리스트에 추가"
+              aria-label={t("detail.catalog.addToList")}
               className={heroStyles.catalogAddToListButton}
               disabled={loading?.actions}
               onClick={() => setAddingToList(true)}
               size="large"
-              title="리스트에 추가"
+              title={t("detail.catalog.addToList")}
               type="button"
               variant="primary"
             >
@@ -140,13 +142,13 @@ export function CatalogDetailContent({
             <NextReleaseSection nextRelease={nextRelease} preferences={preferences} />
           )}
           <DetailSection className={detailStyles.factsSection}>
-            <h2>작품 정보</h2>
+            <h2>{t("detail.metadata.heading")}</h2>
             {loading?.facts ? <FactsSkeleton rows={factRowsFor(result.media_type, creditGroup !== undefined)} /> : (
               <dl className={detailStyles.factList}>
                 {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 <div>
-                  <dt>공급자</dt>
-                  <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(result.source.provider)}</dd>
+                  <dt>{t("detail.metadata.provider")}</dt>
+                  <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(t, result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(t, result.source.provider)}</dd>
                 </div>
               </dl>
             )}

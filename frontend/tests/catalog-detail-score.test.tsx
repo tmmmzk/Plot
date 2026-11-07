@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -41,31 +43,31 @@ function renderDetail(detail: CatalogDetail = rated, result: SearchResult = anim
 
 test("미추가 작품 → 상단 제공처 평점만 표시하고 작품 정보에 중복 안 함", async () => {
   renderDetail();
-  const card = await screen.findByRole("button", { name: /AniList 평점/ });
+  const card = await screen.findByRole("button", { name: new RegExp(t("detail.rating.provider", { source: "AniList" })) });
   const hero = screen.getByRole("heading", { level: 1 }).closest("header")!;
-  expect(within(hero).getByRole("button", { name: /AniList 평점/ })).toBe(card);
+  expect(within(hero).getByRole("button", { name: new RegExp(t("detail.rating.provider", { source: "AniList" })) })).toBe(card);
   expect(card).toHaveTextContent("8.4");
-  expect(screen.queryByText("평균 점수")).not.toBeInTheDocument();
-  expect(screen.queryByText("내 평점")).not.toBeInTheDocument();
+  expect(screen.queryByText(ko.detail.metadata.averageScore)).not.toBeInTheDocument();
+  expect(screen.queryByText(ko.detail.rating.personal)).not.toBeInTheDocument();
   expect(getRating).not.toHaveBeenCalled();
   await userEvent.click(card);
-  expect(await screen.findByRole("dialog", { name: "AniList 평점 상세" })).toBeInTheDocument();
-  expect(await screen.findByText("목록에 담은 사람")).toBeInTheDocument();
+  expect(await screen.findByRole("dialog", { name: t("detail.rating.providerDetails", { source: "AniList" }) })).toBeInTheDocument();
+  expect(await screen.findByText(ko.detail.rating.listed)).toBeInTheDocument();
   expect(getRating).toHaveBeenCalledOnce();
 });
 
 test("미추가 AniList 평균 없음 → 상세 팝오버는 열 수 있음", async () => {
   renderDetail({ ...rated, catalog: emptyCatalog });
-  await userEvent.click(await screen.findByRole("button", { name: /AniList 평점/ }));
-  expect(await screen.findByText("목록에 담은 사람")).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: new RegExp(t("detail.rating.provider", { source: "AniList" })) }));
+  expect(await screen.findByText(ko.detail.rating.listed)).toBeInTheDocument();
 });
 
 test("평점 상세 미지원 → 상단 평균만 표시", async () => {
   renderDetail({ ...rated, source: { rating_sources: [] } }, searchResult());
-  const label = await screen.findByText("TMDB 평점");
+  const label = await screen.findByText(t("detail.rating.provider", { source: "TMDB" }));
   expect(label.closest("header")).not.toBeNull();
   expect(label.parentElement).toHaveTextContent("8.4");
-  expect(screen.queryByRole("button", { name: /TMDB 평점/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: new RegExp(t("detail.rating.provider", { source: "TMDB" })) })).not.toBeInTheDocument();
   expect(getRating).not.toHaveBeenCalled();
 });
 
@@ -75,12 +77,12 @@ test("TV 시즌 상세 → 시리즈 대신 시즌 평점 표시", async () => {
     groups: [{ id: "2", number: 2, title: "두 번째 시즌", description: "", poster_url: "", item_count: 8, rating: { value: 7.1, scale: 10 } }]
   });
   renderDetail({ ...rated, source: { rating_sources: [] } }, searchResult({ media_type: "tv" }), "2");
-  const label = await screen.findByText("TMDB 평점");
+  const label = await screen.findByText(t("detail.rating.provider", { source: "TMDB" }));
   expect(label.parentElement).toHaveTextContent("7.1");
 });
 
 test("평점 없음 + 상세 미지원 → 점수 줄 없음", async () => {
   renderDetail({ ...rated, source: { rating_sources: [] }, catalog: emptyCatalog }, searchResult());
   await screen.findByRole("heading", { level: 1 });
-  expect(screen.queryByLabelText("점수 및 기록")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(ko.detail.hero.scores)).not.toBeInTheDocument();
 });

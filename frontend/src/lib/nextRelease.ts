@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { calendarDate, formatDate } from "./format";
 import type { NextRelease } from "../types/releaseSchedules";
 import type { UserPreferences } from "../types/preferences";
@@ -36,7 +37,7 @@ export function daysUntilText(date: Date, now = new Date()) {
   const eventDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const daysUntil = Math.max(0, Math.round((eventDay - today) / 86_400_000));
-  return daysUntil === 0 ? "오늘" : `${daysUntil}일 후`;
+  return daysUntil === 0 ? t("common.nextRelease.today") : t("common.nextRelease.daysUntil", { daysUntil });
 }
 
 export function formatNextRelease(nextRelease: NextRelease, preferences: UserPreferences) {

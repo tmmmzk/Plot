@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import NumberFlow from "@number-flow/react";
 import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -44,6 +45,7 @@ function ReplaySection({ children, title }: { children: ReactNode; title: string
 
 /** A work's poster; it opens the work. One without its title beside it names the work in a tooltip. */
 function WorkPoster({ className = "", row, titled = true, works }: { className?: string; row: LibraryRecord; titled?: boolean; works: ReplayWorks }) {
+  const t = useT();
   const { item } = row;
   // A poster that fails to load shows the category instead of a broken image; one that loads fades in over the blank.
   const [failed, setFailed] = useState("");
@@ -51,7 +53,7 @@ function WorkPoster({ className = "", row, titled = true, works }: { className?:
   const poster = (triggerProps?: TooltipTriggerProps) => (
     <button
       {...triggerProps}
-      aria-label={`${item.title} 상세 보기`}
+      aria-label={t("common.posterCards.openDetail", { title: item.title })}
       className={cx(styles.poster, className)}
       onClick={() => {
         triggerProps?.onClick?.();
@@ -71,7 +73,7 @@ function WorkPoster({ className = "", row, titled = true, works }: { className?:
             src={item.images.poster.url}
           />
         )
-        : <span>{getCategoryLabel(item.classification.effective).slice(0, 2)}</span>}
+        : <span>{getCategoryLabel(t, item.classification.effective).slice(0, 2)}</span>}
     </button>
   );
   return titled ? poster() : <Tooltip announce={false} content={item.title}>{poster}</Tooltip>;
@@ -150,31 +152,32 @@ function RollingNumber({ locale, value, maximumFractionDigits = 0 }: { locale: L
 
 /** The year in one sentence, and the three numbers it comes to beside last year's. */
 export function ReplayHero({ locale, replay }: { locale: Locale; replay: StatsReplay }) {
-  const time = replayDuration(replay.recorded_minutes, locale);
+  const t = useT();
+  const time = replayDuration(t, replay.recorded_minutes, locale);
   const before = replay.previous;
-  const sentence = replaySentence(replay, replay.year === new Date().getFullYear(), locale);
-  const beforeHours = before && replayDuration(before.recorded_minutes, locale);
+  const sentence = replaySentence(t, replay, replay.year === new Date().getFullYear(), locale);
+  const beforeHours = before && replayDuration(t, before.recorded_minutes, locale);
   return (
-    <section aria-label={`${replay.year} 요약`} className={styles.hero}>
+    <section aria-label={t("stats.hero.summary", { year: replay.year })} className={styles.hero}>
       <p className={styles.heroSentence}>{sentence}</p>
       {(replay.completed_count > 0 || replay.activity.active_days > 0) && (
         <dl className={styles.heroNumbers}>
           <div>
-            <dt>끝낸 작품</dt>
-            <dd><strong><RollingNumber locale={locale} value={replay.completed_count} /></strong>편</dd>
-            <Delta value={difference(replay.completed_count, before?.completed_count)} />
+            <dt>{t("stats.hero.completed")}</dt>
+            <dd><strong><RollingNumber locale={locale} value={replay.completed_count} /></strong>{t("stats.units.work")}</dd>
+            <Delta value={difference(t, replay.completed_count, before?.completed_count, locale)} />
           </div>
           <div>
-            <dt>활동한 날</dt>
-            <dd><strong><RollingNumber locale={locale} value={replay.activity.active_days} /></strong>일</dd>
-            <Delta value={difference(replay.activity.active_days, before?.active_days)} />
+            <dt>{t("stats.hero.activeDays")}</dt>
+            <dd><strong><RollingNumber locale={locale} value={replay.activity.active_days} /></strong>{t("lists.rules.dayUnit")}</dd>
+            <Delta value={difference(t, replay.activity.active_days, before?.active_days, locale)} />
           </div>
           {time.value > 0 && (
             <div>
               {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
-              <dt>추정 시간</dt>
+              <dt>{t("stats.hero.estimatedTime")}</dt>
               <dd><strong><RollingNumber locale={locale} value={time.value} /></strong>{time.unit}</dd>
-              <Delta value={beforeHours && beforeHours.unit === time.unit ? difference(time.value, beforeHours.value) : null} />
+              <Delta value={beforeHours && beforeHours.unit === time.unit ? difference(t, time.value, beforeHours.value, locale) : null} />
             </div>
           )}
         </dl>
@@ -184,6 +187,7 @@ export function ReplayHero({ locale, replay }: { locale: Locale; replay: StatsRe
 }
 
 export function TopWorksSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
+  const t = useT();
   const rows = replay.top_works.flatMap((work) => {
     const row = works.get(work.media_id);
     return row ? [{ row, count: work.activity_count }] : [];
@@ -191,22 +195,22 @@ export function TopWorksSection({ replay, works }: { replay: StatsReplay; works:
   if (!rows.length) return null;
   const [first, ...rest] = rows;
   return (
-    <ReplaySection title="올해의 작품">
+    <ReplaySection title={t("stats.topWorks.title")}>
       <div className={styles.top}>
         <WorkPoster className={styles.isFirst} key={first.row.item.id} row={first.row} works={works} />
         <div className={styles.topCopy}>
-          <span className={styles.topRank}>1위</span>
+          <span className={styles.topRank}>{t("detail.rating.rank", { rank: 1 })}</span>
           <strong>{first.row.item.title}</strong>
-          <span>활동 {first.count}건</span>
+          <span>{t("stats.topWorks.activity", { count: first.count })}</span>
         </div>
         {rest.length > 0 && (
           <ol className={styles.runnersUp}>
             {rest.map(({ row, count }, index) => (
               <li key={row.item.id}>
                 <WorkPoster row={row} works={works} />
-                <span className={styles.runnerRank}>{index + 2}위</span>
+                <span className={styles.runnerRank}>{t("detail.rating.rank", { rank: index + 2 })}</span>
                 <Clipped as="strong">{row.item.title}</Clipped>
-                <span>활동 {count}건</span>
+                <span>{t("stats.topWorks.activity", { count })}</span>
               </li>
             ))}
           </ol>
@@ -219,6 +223,7 @@ export function TopWorksSection({ replay, works }: { replay: StatsReplay; works:
 /** The months as their works' posters over bars of their activity, each naming its numbers on hover, and the year's
 moments under them. */
 export function MonthsSection({ formatDay, replay, works }: { formatDay: (value: string) => string; replay: StatsReplay; works: ReplayWorks }) {
+  const t = useT();
   const [shown, setShown] = useState<string | null>(null);
   if (!replay.months.some((month) => month.activity_count)) return null;
   // Square roots, so a quiet month still shows beside a busy one.
@@ -228,21 +233,24 @@ export function MonthsSection({ formatDay, replay, works }: { formatDay: (value:
   const today = new Date();
   const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   return (
-    <ReplaySection title="한 해의 흐름">
+    <ReplaySection title={t("stats.months.title")}>
       {busiestRow && (
         <p className={styles.lead}>
-          {Number(busiestRow.month.slice(5))}월에 가장 바빴어요
-          <span>활동 {busiestRow.activity_count}건{busiestDay && ` · 가장 바빴던 날은 ${formatDay(busiestDay.date)}(${busiestDay.count}건)`}</span>
+          {t("stats.months.busiest", { month: Number(busiestRow.month.slice(5)) })}
+          <span>{t("stats.months.activityDetail", {
+            count: busiestRow.activity_count,
+            busiestDay: busiestDay ? t("stats.months.busiestDay", { date: formatDay(busiestDay.date), count: busiestDay.count }) : ""
+          })}</span>
         </p>
       )}
       <ol className={styles.months} onMouseLeave={() => setShown(null)}>
         {replay.months.map((month) => {
           const row = works.get(month.media_id);
           const state = month.month === busiest ? styles.isBusiest : month.month > thisMonth ? styles.isAhead : undefined;
-          const name = `${Number(month.month.slice(5))}월`;
+          const name = t("stats.months.month", { month: Number(month.month.slice(5)) });
           return (
             <li
-              aria-label={`${name} 활동 ${month.activity_count}건`}
+              aria-label={t("stats.months.activityLabel", { name, count: month.activity_count })}
               className={state}
               key={month.month}
               onBlur={() => setShown(null)}
@@ -256,8 +264,8 @@ export function MonthsSection({ formatDay, replay, works }: { formatDay: (value:
               {shown === month.month && (
                 <span className={styles.tooltip} role="tooltip">
                   <b>{name}</b>
-                  <span>활동 {month.activity_count}건 · 작품 {month.work_count}개</span>
-                  {month.episode_count > 0 && <span>에피소드 {month.episode_count}화</span>}
+                  <span>{t("stats.months.counts", { activities: month.activity_count, works: month.work_count })}</span>
+                  {month.episode_count > 0 && <span>{t("stats.months.episodes", { count: month.episode_count })}</span>}
                   {row && <span>{row.item.title}</span>}
                 </span>
               )}
@@ -267,12 +275,12 @@ export function MonthsSection({ formatDay, replay, works }: { formatDay: (value:
       </ol>
       {(first || binge) && (
         <dl className={styles.facts}>
-          {first && <div><dt>첫 작품 · {formatDay(first.date)}</dt><dd><WorkLine mediaId={first.media_id} works={works} /></dd></div>}
-          {last && last.media_id !== first?.media_id && <div><dt>마지막 작품 · {formatDay(last.date)}</dt><dd><WorkLine mediaId={last.media_id} works={works} /></dd></div>}
+          {first && <div><dt>{t("stats.months.first", { date: formatDay(first.date) })}</dt><dd><WorkLine mediaId={first.media_id} works={works} /></dd></div>}
+          {last && last.media_id !== first?.media_id && <div><dt>{t("stats.months.last", { date: formatDay(last.date) })}</dt><dd><WorkLine mediaId={last.media_id} works={works} /></dd></div>}
           {binge && (
             <div>
-              <dt>몰아본 날 · {formatDay(binge.date)}</dt>
-              <dd><WorkLine mediaId={binge.media_id} works={works}>하루에 {binge.episodes}화</WorkLine></dd>
+              <dt>{t("stats.months.binge", { date: formatDay(binge.date) })}</dt>
+              <dd><WorkLine mediaId={binge.media_id} works={works}>{t("stats.months.bingeEpisodes", { count: binge.episodes })}</WorkLine></dd>
             </div>
           )}
         </dl>
@@ -283,15 +291,16 @@ export function MonthsSection({ formatDay, replay, works }: { formatDay: (value:
 
 /** The year's records: each one's works as a pile of posters beside what it is and its number. */
 export function RecordsSection({ records, works }: { records: ReplayRecord[]; works: ReplayWorks }) {
+  const t = useT();
   // Nine fill three rows on a wide screen.
   const shown = records.filter((record) => record.mediaIds.some((id) => works.get(id))).slice(0, 9);
   if (!shown.length) return null;
   return (
-    <ReplaySection title="올해의 기록들">
+    <ReplaySection title={t("stats.records.title")}>
       <ul className={styles.records}>
         {shown.map((record) => {
           const titles = record.mediaIds.flatMap((id) => works.get(id)?.item.title ?? []);
-          const named = titles.slice(0, 2).join(", ") + (titles.length > 2 ? ` 외 ${titles.length - 2}편` : "");
+          const named = titles.slice(0, 2).join(", ") + (titles.length > 2 ? t("stats.records.moreTitles", { count: titles.length - 2 }) : "");
           return (
             <li key={record.key}>
               <PosterPile mediaIds={record.mediaIds} works={works} />
@@ -318,18 +327,19 @@ const perfectPosters = 12;
 /** The user's scores against everyone's, when the server found enough to compare: each work as two dots on a line from 0
 to 10, and the user's spread. Then the works scored ten. */
 export function VersusSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
+  const t = useT();
   const { average_gap: gap, gaps, perfect, score_counts: scores } = replay.versus;
   const perfectShown = perfect.filter((id) => works.get(id));
   if (gap === null && !perfectShown.length) return null;
   const rest = perfectShown.length - perfectPosters;
   return (
-    <ReplaySection title="나 vs 모두">
+    <ReplaySection title={t("stats.versus.title")}>
       {gap !== null && <Versus gap={gap} gaps={gaps} replay={replay} scores={scores} works={works} />}
       {perfectShown.length > 0 && (
         <div className={styles.perfect}>
-          <p className={styles.lead}>10점을 준 작품 {perfectShown.length}편</p>
+          <p className={styles.lead}>{t("stats.versus.perfect", { count: perfectShown.length })}</p>
           <PosterRow mediaIds={perfectShown.slice(0, perfectPosters)} works={works} />
-          {rest > 0 && <span className={styles.more}>외 {rest}편</span>}
+          {rest > 0 && <span className={styles.more}>{t("stats.versus.more", { count: rest })}</span>}
         </div>
       )}
     </ReplaySection>
@@ -343,9 +353,10 @@ function Versus({ gap, gaps, replay, scores, works }: {
   scores: StatsReplay["versus"]["score_counts"];
   works: ReplayWorks;
 }) {
+  const t = useT();
   const headline = gap >= 0.1
-    ? `남들보다 평균 ${gap.toFixed(1)}점 후하게 줬어요`
-    : gap <= -0.1 ? `남들보다 평균 ${Math.abs(gap).toFixed(1)}점 짜게 줬어요` : "남들과 거의 같게 줬어요";
+    ? t("stats.versus.generous", { gap: gap.toFixed(1) })
+    : gap <= -0.1 ? t("stats.versus.harsh", { gap: Math.abs(gap).toFixed(1) }) : t("stats.versus.same");
   const counts = new Map(scores.map((row) => [row.score_point, row.count]));
   const average = Math.round(replay.average_score ?? -1);
   return (
@@ -353,13 +364,13 @@ function Versus({ gap, gaps, replay, scores, works }: {
       <div className={styles.versusHead}>
         <div className={styles.lead}>
           {headline}
-          <p className={styles.legend}><span className={styles.isMe}>나</span><span className={styles.isAll}>제공처 평균</span></p>
+          <p className={styles.legend}><span className={styles.isMe}>{t("stats.versus.me")}</span><span className={styles.isAll}>{t("stats.versus.providerAverage")}</span></p>
         </div>
         <figure className={styles.scores}>
           <Bars
             data={Array.from({ length: 11 }, (_, point) => ({ label: String(point), value: counts.get(point) ?? 0, highlight: point === average }))}
             height={64}
-            unit="편"
+            unit={t("stats.units.work")}
           />
         </figure>
       </div>
@@ -374,11 +385,11 @@ function Versus({ gap, gaps, replay, scores, works }: {
               <div className={styles.gapBody}>
                 <Clipped as="strong">{row.item.title}</Clipped>
                 <div
-                  aria-label={`나 ${work.score.toFixed(1)}점, 모두 ${work.provider_score.toFixed(1)}점`}
+                  aria-label={t("stats.versus.scoreLabel", { me: work.score.toFixed(1), all: work.provider_score.toFixed(1) })}
                   className={styles.gapTrack}
                   role="img"
                   style={{ "--from": `${low * 10}%`, "--to": `${high * 10}%`, "--me": `${work.score * 10}%`, "--all": `${work.provider_score * 10}%` } as CSSProperties}
-                  title={`나 ${work.score.toFixed(1)} · 모두 ${work.provider_score.toFixed(1)}`}
+                  title={t("stats.versus.scoreTitle", { me: work.score.toFixed(1), all: work.provider_score.toFixed(1) })}
                 >
                   <span className={styles.gapSpan} />
                   <span className={styles.gapAll} />
@@ -397,20 +408,21 @@ function Versus({ gap, gaps, replay, scores, works }: {
 /** How old the year's works were: their release years as bars up to the year, the split of new and older works, the
 oldest and the quickest new one, and the anime seasons followed. */
 export function ErasSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
+  const t = useT();
   const { anime_seasons: seasons, average_age: age, new_count: fresh, old_count: old, oldest, quickest_new: quickest } = replay.eras;
   const columns = releaseColumns(replay);
   if (!columns.length) return null;
   return (
-    <ReplaySection title="시간 여행">
+    <ReplaySection title={t("stats.eras.title")}>
       <div className={styles.erasHead}>
         <p className={styles.lead}>
-          {age !== null ? `평균 ${age.toFixed(1)}년 전 작품을 봤어요` : "작품의 시간"}
-          <span>{fresh ? `${replay.year}년에 나온 신작 ${fresh}편` : `${replay.year}년 신작은 없었어요`}</span>
+          {age !== null ? t("stats.eras.averageAge", { age: age.toFixed(1) }) : t("stats.eras.workTime")}
+          <span>{fresh ? t("stats.eras.newWorks", { year: replay.year, fresh }) : t("stats.eras.noNewWorks", { year: replay.year })}</span>
         </p>
         {fresh + old > 0 && (
-          <div aria-label={`신작 ${fresh}편, 구작 ${old}편`} className={styles.split} role="img">
-            {fresh > 0 && <span style={{ flexGrow: fresh }}>신작 {fresh}</span>}
-            {old > 0 && <span style={{ flexGrow: old }}>구작 {old}</span>}
+          <div aria-label={t("stats.eras.splitLabel", { fresh, old })} className={styles.split} role="img">
+            {fresh > 0 && <span style={{ flexGrow: fresh }}>{t("stats.eras.newCount", { count: fresh })}</span>}
+            {old > 0 && <span style={{ flexGrow: old }}>{t("stats.eras.oldCount", { count: old })}</span>}
           </div>
         )}
       </div>
@@ -421,27 +433,27 @@ export function ErasSection({ replay, works }: { replay: StatsReplay; works: Rep
           highlight: column.to === replay.year
         }))}
         height={110}
-        unit="편"
+        unit={t("stats.units.work")}
       />
       {(oldest || quickest || seasons.length > 0) && (
         <dl className={styles.facts}>
           {oldest && (
             <div>
-              <dt>가장 오래된 작품</dt>
-              <dd><WorkLine mediaId={oldest.media_id} works={works}>{oldest.release_year}년 작품</WorkLine></dd>
+              <dt>{t("stats.eras.oldest")}</dt>
+              <dd><WorkLine mediaId={oldest.media_id} works={works}>{t("stats.eras.releaseYear", { year: oldest.release_year })}</WorkLine></dd>
             </div>
           )}
           {quickest && (
             <div>
-              <dt>가장 빨리 본 신작</dt>
-              <dd><WorkLine mediaId={quickest.media_id} works={works}>{quickest.days ? `공개 ${quickest.days}일 만에 봤어요` : "공개 당일에 봤어요"}</WorkLine></dd>
+              <dt>{t("stats.eras.quickest")}</dt>
+              <dd><WorkLine mediaId={quickest.media_id} works={works}>{quickest.days ? t("stats.eras.quickestDays", { days: quickest.days }) : t("stats.eras.quickestToday")}</WorkLine></dd>
             </div>
           )}
           {seasons.length > 0 && (
             <div>
-              <dt>{replay.year}년 분기 애니</dt>
+              <dt>{t("stats.eras.animeSeasons", { year: replay.year })}</dt>
               <dd className={styles.seasons}>
-                {animeSeasons.map(({ className, key, name }) => {
+                {animeSeasons(t).map(({ className, key, name }) => {
                   const count = seasons.find((season) => season.season === key)?.count ?? 0;
                   return (
                     <span className={cx(styles[className], count > 0 && styles.isSeen)} key={key}>
@@ -461,6 +473,7 @@ export function ErasSection({ replay, works }: { replay: StatsReplay; works: Rep
 /** One kind of what the year's works share, five at most: the first with its works' posters, the rest as bars beside
 it. */
 function TasteList({ mediaIds = [], rows, title, works }: { mediaIds?: number[]; rows: { key: string; count: number }[]; title: string; works: ReplayWorks }) {
+  const t = useT();
   if (!rows.length) return null;
   const [first, ...rest] = rows;
   return (
@@ -470,7 +483,7 @@ function TasteList({ mediaIds = [], rows, title, works }: { mediaIds?: number[];
         <PosterPile mediaIds={mediaIds} works={works} />
         <div>
           <Clipped as="strong">{first.key}</Clipped>
-          <span>{first.count}편</span>
+          <span>{t("stats.taste.workCount", { count: first.count })}</span>
         </div>
       </div>
       {rest.length > 0 && (
@@ -479,7 +492,7 @@ function TasteList({ mediaIds = [], rows, title, works }: { mediaIds?: number[];
             <li key={row.key}>
               <Clipped>{row.key}</Clipped>
               <span className={styles.tasteBar}><span style={{ inlineSize: `${(row.count / first.count) * 100}%` }} /></span>
-              <span>{row.count}편</span>
+              <span>{t("stats.taste.workCount", { count: row.count })}</span>
             </li>
           ))}
         </ol>
@@ -493,6 +506,7 @@ function TasteList({ mediaIds = [], rows, title, works }: { mediaIds?: number[];
  * points it moved since last year when there are enough to set beside it.
  */
 function CategoryBars({ grown, rows }: Pick<NonNullable<ReturnType<typeof categoryView>>, "grown" | "rows">) {
+  const t = useT();
   const most = Math.max(...rows.map((row) => row.share));
   const percent = (share: number) => Math.round(share * 100);
   return (
@@ -500,7 +514,7 @@ function CategoryBars({ grown, rows }: Pick<NonNullable<ReturnType<typeof catego
       {rows.map((row) => {
         const change = row.previousShare === null ? null : percent(row.share) - percent(row.previousShare);
         return (
-          <li className={row.key === grown ? styles.isGrown : undefined} key={row.key} title={row.previous === null ? `${row.count}편` : `올해 ${row.count}편 · 작년 ${row.previous}편`}>
+          <li className={row.key === grown ? styles.isGrown : undefined} key={row.key} title={row.previous === null ? t("stats.taste.workCount", { count: row.count }) : t("stats.taste.comparison", { count: row.count, previous: row.previous })}>
             <Clipped>{row.label}</Clipped>
             <span className={styles.tasteBar}>{row.share > 0 && <span style={{ inlineSize: `${(row.share / most) * 100}%` }} />}</span>
             <span>{percent(row.share)}%</span>
@@ -515,18 +529,19 @@ function CategoryBars({ grown, rows }: Pick<NonNullable<ReturnType<typeof catego
 /** What the year's works share most, by category beside last year, genre, studio, creator and source, and what the year
 met for the first time. */
 export function TasteSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
+  const t = useT();
   const {
     creators, genres, leader_works: leaders, new_creators: newCreators, new_genres: newGenres, new_studios: newStudios, sources, studios
   } = replay.taste;
-  const finished = categoryView(replay.taste, getCategoryLabel);
+  const finished = categoryView(t, replay.taste, (value) => getCategoryLabel(t, value));
   if (!finished && !genres.length && !studios.length && !creators.length && !sources.length) return null;
   const firsts = [
-    { label: "장르", keys: newGenres.map(getGenreLabel) },
-    { label: "제작사", keys: newStudios.slice(0, 3) },
-    { label: "감독·작가", keys: newCreators.slice(0, 3) }
+    { label: t("lists.rules.genre"), keys: newGenres.map((value) => getGenreLabel(t, value)) },
+    { label: t("stats.taste.studio"), keys: newStudios.slice(0, 3) },
+    { label: t("stats.taste.creator"), keys: newCreators.slice(0, 3) }
   ].filter((first) => first.keys.length > 0);
   return (
-    <ReplaySection title="취향">
+    <ReplaySection title={t("stats.taste.title")}>
       {finished && (
         <div className={styles.categoriesHead}>
           <p className={styles.lead}>{finished.lead}</p>
@@ -534,14 +549,14 @@ export function TasteSection({ replay, works }: { replay: StatsReplay; works: Re
         </div>
       )}
       <div className={styles.taste}>
-        <TasteList mediaIds={leaders.genres} rows={genres.map((row) => ({ ...row, key: getGenreLabel(row.key) }))} title="장르" works={works} />
-        <TasteList mediaIds={leaders.studios} rows={studios} title="제작사" works={works} />
-        <TasteList mediaIds={leaders.creators} rows={creators} title="감독·작가" works={works} />
-        <TasteList mediaIds={leaders.sources} rows={sources.map((row) => ({ ...row, key: sourceLabels[row.key] ?? row.key }))} title="원작" works={works} />
+        <TasteList mediaIds={leaders.genres} rows={genres.map((row) => ({ ...row, key: getGenreLabel(t, row.key) }))} title={t("lists.rules.genre")} works={works} />
+        <TasteList mediaIds={leaders.studios} rows={studios} title={t("stats.taste.studio")} works={works} />
+        <TasteList mediaIds={leaders.creators} rows={creators} title={t("stats.taste.creator")} works={works} />
+        <TasteList mediaIds={leaders.sources} rows={sources.map((row) => ({ ...row, key: sourceLabels(t)[row.key] ?? row.key }))} title={t("detail.metadata.original")} works={works} />
       </div>
       {firsts.length > 0 && (
         <div className={styles.firsts}>
-          <h3>올해 처음 만났어요</h3>
+          <h3>{t("stats.taste.firsts")}</h3>
           <dl>
             {firsts.map((first) => (
               <div key={first.label}>
@@ -588,6 +603,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
   preferences: UserPreferences;
   replay: StatsReplay;
 }) {
+  const t = useT();
   const { activity } = replay;
   const heatmapRef = useHeatmapCells(activity.total_count > 0, weeksCovering(replay.start_date, replay.end_date, preferences.week_starts_on));
   // The graph lays out its weeks again only when the days change.
@@ -596,11 +612,11 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
   // The days of activity are in the summary at the top; here the streak leads, with the busiest weekday and the count.
   const weekday = activity.most_active_weekday === null ? null : formatWeekdayName(activity.most_active_weekday, locale);
   const streak = activity.longest_streak > 1 ? activity.longest_streak : null;
-  const total = `활동 ${activity.total_count.toLocaleString(locale)}건`;
-  const lead = streak ? `최장 ${streak}일 연속으로 기록했어요` : weekday ? `${weekday}에 가장 많이 기록했어요` : `${total}을 남겼어요`;
-  const detail = [streak && weekday ? `${weekday}에 가장 많이` : "", streak || weekday ? total : ""].filter(Boolean).join(" · ");
+  const total = t("stats.numbers.total", { count: activity.total_count.toLocaleString(locale) });
+  const lead = streak ? t("stats.numbers.streak", { streak }) : weekday ? t("stats.numbers.weekday", { weekday }) : t("stats.numbers.recorded", { total });
+  const detail = [streak && weekday ? t("stats.numbers.busiestWeekday", { weekday }) : "", streak || weekday ? total : ""].filter(Boolean).join(" · ");
   return (
-    <ReplaySection title="숫자로 본 한 해">
+    <ReplaySection title={t("stats.numbers.title")}>
       {cards.length > 0 && (
         <dl className={styles.numbers}>
           {cards.map(({ amount, label, unit }) => (
@@ -616,7 +632,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
           <p className={styles.lead}>{lead}{detail && <span>{detail}</span>}</p>
           <ActivityGraph
             activity={days}
-            label={`${replay.year}년 동안 활동 ${activity.total_count}건을 표시한 그래프`}
+            label={t("stats.numbers.graphLabel", { year: replay.year, count: activity.total_count })}
             locale={locale}
             weekStartsOn={preferences.week_starts_on}
             wholeRange
@@ -630,23 +646,24 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
 
 /** What carries on past the year: works still under way and the lists made in it. */
 export function ClosingSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
+  const t = useT();
   const going = replay.still_going.filter((id) => works.get(id));
   const { lists } = replay;
   if (!going.length && !lists.count) return null;
   return (
-    <ReplaySection title="계속되는 이야기">
+    <ReplaySection title={t("stats.closing.title")}>
       <div className={cx(styles.closing, lists.count ? styles.hasLists : "")}>
         {going.length > 0 && (
           <div className={styles.going}>
-            <p className={styles.lead}>아직 {going.length}편과 함께하고 있어요</p>
+            <p className={styles.lead}>{t("stats.closing.going", { count: going.length })}</p>
             <PosterRow mediaIds={going} works={works} />
           </div>
         )}
         {lists.count > 0 && (
           <div className={styles.listsMade}>
-            <p className={styles.lead}>리스트 {lists.count}개를 만들었어요</p>
+            <p className={styles.lead}>{t("stats.closing.lists", { count: lists.count })}</p>
             <ul>{lists.first.map((list) => <li key={list.id}>{list.title}</li>)}</ul>
-            {lists.count > lists.first.length && <span>외 {lists.count - lists.first.length}개</span>}
+            {lists.count > lists.first.length && <span>{t("stats.closing.more", { count: lists.count - lists.first.length })}</span>}
           </div>
         )}
       </div>

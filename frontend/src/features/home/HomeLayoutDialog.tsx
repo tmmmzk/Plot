@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -47,6 +48,7 @@ export default function HomeLayoutDialog({
   onSave: (update: HomeLayoutUpdate) => void;
   pending: boolean;
 }) {
+  const t = useT();
   const [sections, setSections] = useState(() => initialSections.map((section) => ({ ...section })));
   const [backgroundFile, setBackgroundFile] = useState<File>();
   const [backgroundUpdate, setBackgroundUpdate] = useState<HomeBackgroundUpdate>({ kind: "keep" });
@@ -62,15 +64,15 @@ export default function HomeLayoutDialog({
   const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
   const listsById = new Map((listsQuery.data ?? []).map((list) => [list.id, list]));
   const sectionLabel = (section: HomeSectionPreference) => isListSection(section)
-    ? listsById.get(section.list_id)?.title ?? "리스트"
-    : getHomeSectionLabel(section.key);
+    ? listsById.get(section.list_id)?.title ?? t("lists.view.title")
+    : getHomeSectionLabel(t, section.key);
   const shownIds = new Set(sections.map(homeSectionId));
-  const availableBuiltins = homeSectionOptions.filter((option) => !shownIds.has(option.key));
+  const availableBuiltins = homeSectionOptions(t).filter((option) => !shownIds.has(option.key));
   const availableLists = (listsQuery.data ?? []).filter((list) => !shownIds.has(listSectionId(list.id)));
   // A select option cannot hold the wand, so smart lists get their own group.
   const listGroups = [
-    { label: "리스트", lists: availableLists.filter((list) => list.kind !== "smart") },
-    { label: "스마트 리스트", lists: availableLists.filter((list) => list.kind === "smart") }
+    { label: t("lists.view.title"), lists: availableLists.filter((list) => list.kind !== "smart") },
+    { label: t("lists.metadata.smart"), lists: availableLists.filter((list) => list.kind === "smart") }
   ].filter((group) => group.lists.length);
   const available = [...availableBuiltins.map((option) => option.key), ...availableLists.map((list) => listSectionId(list.id))];
   const [chosenId, setChosenId] = useState("");
@@ -107,17 +109,17 @@ export default function HomeLayoutDialog({
       className={dialogStyles.layoutDialog}
       closeDisabled={busy}
       dirty={changed || Boolean(backgroundFile)}
-      discardDescription="홈 구성 변경은 저장되지 않습니다."
+      discardDescription={t("home.layout.unsaved")}
       onBack={backgroundFile ? () => setBackgroundFile(undefined) : undefined}
       onClose={onClose}
       stage={backgroundFile ? "background-crop" : "layout"}
-      title={backgroundFile ? "홈 배경 자르기" : "홈 구성"}
+      title={backgroundFile ? t("home.layout.cropBackground") : t("home.layout.title")}
     >
       {backgroundFile ? (
         <ArtworkCropStage
           file={backgroundFile}
           kind="homeBackground"
-          saveLabel="변경 적용"
+          saveLabel={t("home.layout.apply")}
           saving={false}
           onProcessingChange={setCropProcessing}
           onCancel={() => setBackgroundFile(undefined)}
@@ -131,8 +133,8 @@ export default function HomeLayoutDialog({
           <section className={dialogStyles.backgroundEditor}>
             <div className={dialogStyles.layoutSectionHeading}>
               <div className={dialogStyles.layoutSectionCopy}>
-                <h2>배경</h2>
-                <Description>업로드 된 이미지는 디더링 처리 되어 표시됩니다.</Description>
+                <h2>{t("common.artwork.backdrop")}</h2>
+                <Description>{t("home.layout.dithering")}</Description>
               </div>
               <div className={dialogStyles.backgroundActions}>
                 <input
@@ -147,7 +149,7 @@ export default function HomeLayoutDialog({
                 />
                 <ActionButton disabled={busy} onClick={() => backgroundInputRef.current?.click()} size="compact">
                   <FontAwesomeIcon icon={faImage} />
-                  {previewUrl ? "이미지 교체" : "이미지 선택"}
+                  {previewUrl ? t("home.layout.replaceImage") : t("home.layout.chooseImage")}
                 </ActionButton>
                 {previewUrl && (
                   <ActionButton
@@ -157,7 +159,7 @@ export default function HomeLayoutDialog({
                     variant="danger"
                   >
                     <FontAwesomeIcon icon={faTrashCan} />
-                    제거
+                    {t("home.layout.remove")}
                   </ActionButton>
                 )}
                 {backgroundUpdate.kind !== "keep" && (
@@ -167,19 +169,19 @@ export default function HomeLayoutDialog({
                     size="compact"
                   >
                     <FontAwesomeIcon icon={faRotateLeft} />
-                    변경 취소
+                    {t("home.layout.undo")}
                   </ActionButton>
                 )}
               </div>
             </div>
             <div className={dialogStyles.backgroundPreview}>
-              {previewUrl ? <img alt="홈 배경 미리보기" src={previewUrl} /> : <span>설정된 배경이 없습니다</span>}
+              {previewUrl ? <img alt={t("home.layout.preview")} src={previewUrl} /> : <span>{t("home.layout.noBackground")}</span>}
             </div>
             {selectionError && <Notice state="error">{selectionError}</Notice>}
           </section>
 
           <section className={dialogStyles.sectionsEditor}>
-            <div className={dialogStyles.layoutSectionHeading}><h2>홈 섹션</h2></div>
+            <div className={dialogStyles.layoutSectionHeading}><h2>{t("home.layout.sections")}</h2></div>
             <DndContext collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} sensors={sensors} onDragEnd={handleDragEnd}>
               <SortableContext items={sections.map(homeSectionId)} strategy={verticalListSortingStrategy}>
                 <div className={dialogStyles.layoutRows}>
@@ -198,8 +200,8 @@ export default function HomeLayoutDialog({
               </SortableContext>
             </DndContext>
             <div className={dialogStyles.layoutAdd}>
-              <FormField label="새 섹션">{(id) => <Select aria-label="추가할 홈 섹션" disabled={busy || full || !available.length} id={id} onChange={(event) => setChosenId(event.target.value)} value={nextId}>
-                {!available.length && <option>추가할 섹션 없음</option>}
+              <FormField label={t("home.layout.newSection")}>{(id) => <Select aria-label={t("home.layout.addSection")} disabled={busy || full || !available.length} id={id} onChange={(event) => setChosenId(event.target.value)} value={nextId}>
+                {!available.length && <option>{t("home.layout.noSections")}</option>}
                 {availableBuiltins.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
                 {listGroups.map((group) => (
                   <optgroup key={group.label} label={group.label}>
@@ -207,13 +209,13 @@ export default function HomeLayoutDialog({
                   </optgroup>
                 ))}
               </Select>}</FormField>
-              <ActionButton disabled={busy || full || !nextId} onClick={() => nextId && setSections((current) => [...current, newHomeSection(nextId)])} type="button"><FontAwesomeIcon icon={faPlus} />추가</ActionButton>
+              <ActionButton disabled={busy || full || !nextId} onClick={() => nextId && setSections((current) => [...current, newHomeSection(nextId)])} type="button"><FontAwesomeIcon icon={faPlus} />{t("detail.catalog.add")}</ActionButton>
             </div>
-            {full && <Notice>홈 섹션은 {MAX_HOME_SECTIONS}개까지 둘 수 있습니다. 새로 추가하려면 하나를 지워 주세요.</Notice>}
+            {full && <Notice>{t("home.layout.maxSections", { max: MAX_HOME_SECTIONS })}</Notice>}
           </section>
           {error && <Notice state="error">{error}</Notice>}
           <div className={dialogStyles.layoutActions}>
-            <ActionButton variant="primary" disabled={busy || !changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">저장</ActionButton>
+            <ActionButton variant="primary" disabled={busy || !changed} loading={pending} loadingLabel={t("common.artworkCropStage.saving")} onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">{t("common.artworkFocusStage.save")}</ActionButton>
           </div>
         </>
       )}
@@ -236,6 +238,7 @@ function SortableHomeSection({
   section: HomeSectionPreference;
   smart: boolean;
 }) {
+  const t = useT();
   const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({ id: homeSectionId(section), disabled });
   return (
     <article
@@ -248,15 +251,15 @@ function SortableHomeSection({
         {...listeners}
         className={dialogStyles.layoutHandle}
         disabled={disabled}
-        label={`${label} 순서 이동`}
-        title="순서 변경"
+        label={t("home.layout.move", { label: label })}
+        title={t("home.layout.reorder")}
       >
         <FontAwesomeIcon icon={faGripVertical} />
       </IconButton>
       <strong>{label}{smart && <SmartListMark />}</strong>
       <label className={dialogStyles.layoutLimit}>
         <input
-          aria-label={`${label} 표시 개수`}
+          aria-label={t("home.layout.limit", { label: label })}
           disabled={disabled}
           max={30}
           min={1}
@@ -264,10 +267,10 @@ function SortableHomeSection({
           type="number"
           value={section.limit}
         />
-        <span aria-hidden="true">개</span>
+        <span aria-hidden="true">{t("home.layout.countUnit")}</span>
       </label>
       <div className={dialogStyles.layoutRowActions}>
-        <IconButton disabled={disabled} label="홈에서 제거" onClick={onRemove} title="홈에서 제거"><FontAwesomeIcon icon={faXmark} /></IconButton>
+        <IconButton disabled={disabled} label={t("home.layout.removeSection")} onClick={onRemove} title={t("home.layout.removeSection")}><FontAwesomeIcon icon={faXmark} /></IconButton>
       </div>
     </article>
   );

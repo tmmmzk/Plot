@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 
 import { expect, test } from "./fixtures";
 import { password, twoFactorAccount } from "./data";
+import { ko } from "../../frontend/src/i18n/ko";
 
 // An account with an authenticator app is let in only after its code. If this breaks, nobody with one
 // can sign in at all. Each code works once, so running this again within the same 30 seconds is refused.
@@ -23,18 +24,18 @@ function authenticatorCode(secret: string) {
 test("signing in with an authenticator asks for its code after the password and lets the account in", async ({ page }) => {
   const menu = page.getByRole("button", { name: `${twoFactorAccount.email} 계정 메뉴` });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "로그인", level: 1 })).toBeVisible();
-  await page.getByLabel("이메일").fill(twoFactorAccount.email);
-  await page.getByLabel("비밀번호", { exact: true }).fill(password());
-  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(page.getByRole("heading", { name: ko.auth.login, level: 1 })).toBeVisible();
+  await page.getByLabel(ko.auth.email).fill(twoFactorAccount.email);
+  await page.getByLabel(ko.auth.password, { exact: true }).fill(password());
+  await page.getByRole("button", { name: ko.auth.login, exact: true }).click();
 
-  await expect(page.getByRole("heading", { name: "인증 코드", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: ko.auth.twoFactorTitle, level: 1 })).toBeVisible();
   // The password alone opened nothing.
   expect((await page.request.get("/api/media/library")).ok()).toBe(false);
   await expect(menu).toHaveCount(0);
 
-  await page.getByLabel("인증 코드").fill(authenticatorCode(twoFactorAccount.secret));
-  await page.getByRole("button", { name: "확인", exact: true }).click();
+  await page.getByLabel(ko.auth.code).fill(authenticatorCode(twoFactorAccount.secret));
+  await page.getByRole("button", { name: ko.auth.confirm, exact: true }).click();
   await expect(menu).toBeVisible();
   // The session holds after the page loads again.
   await page.goto("/lists");

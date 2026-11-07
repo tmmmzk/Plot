@@ -101,6 +101,8 @@ services:
     volumes:
       - ./artifacts:/e2e/artifacts
       - ../backend/apps/media/catalog_contract.openapi.json:/backend/apps/media/catalog_contract.openapi.json:ro
+      # The tests find screen text by the app's own messages, so changing a message does not break them.
+      - ../frontend/src/i18n:/frontend/src/i18n:ro
     networks: [edge]
     ipc: host
 

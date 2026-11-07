@@ -1,3 +1,4 @@
+import { type Translate, useT } from "../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getSearchSourceOptions } from "../../api/providers";
@@ -11,14 +12,15 @@ import type { MediaCategory } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import settingsStyles from "./settings.module.css";
 
-const sourceDescriptions: Partial<Record<MediaCategory, Record<string, string>>> = {
-  movie: { anilist: "극장판 애니메이션" },
-  anime: { tmdb: "영화·TV 중 애니메이션 장르" },
-  manga: { "kakao-books": "추가할 때 분류 확인", yes24: "만화 분류 기준" },
-  book: { anilist: "라이트노벨" }
-};
+const sourceDescriptions = (t: Translate): Partial<Record<MediaCategory, Record<string, string>>> => ({
+  movie: { anilist: t("settings.searchSources.movieAnime") },
+  anime: { tmdb: t("settings.searchSources.tvAnime") },
+  manga: { "kakao-books": t("settings.searchSources.classifyOnAdd"), yes24: t("settings.searchSources.mangaClassification") },
+  book: { anilist: t("settings.searchSources.lightNovel") }
+});
 
 export function SearchSourceSettings({ preferences }: { preferences: UserPreferences }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const optionsQuery = useQuery({
@@ -39,15 +41,15 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
 
   return (
     <SettingsSection
-      title="검색 소스"
-      description="카테고리 별로 검색 시 사용할 소스를 선택합니다."
+      title={t("settings.searchSources.title")}
+      description={t("settings.searchSources.description")}
     >
-      {optionsQuery.isPending && <LoadingSpinner label="검색 소스 불러오는 중" />}
+      {optionsQuery.isPending && <LoadingSpinner label={t("settings.searchSources.loading")} />}
       {optionsQuery.error && <Notice state="error">{optionsQuery.error.message}</Notice>}
       <div className={settingsStyles.searchSourceGroups}>
         {optionsQuery.data?.map((category) => {
           const selected = preferences.search_sources?.[category.media_type] ?? category.default_sources;
-          const label = getCategoryLabel(category.media_type);
+          const label = getCategoryLabel(t, category.media_type);
           return (
             <fieldset className={settingsStyles.searchSourceGroup} key={category.media_type}>
               <legend>{label}</legend>
@@ -56,15 +58,15 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
                   <div className={settingsStyles.searchSourceRow} key={source.provider_key}>
                     <div className={settingsStyles.searchSourceCopy}>
                       <strong>{source.display_name}</strong>
-                      {sourceDescriptions[category.media_type]?.[source.provider_key] && (
-                        <span>{sourceDescriptions[category.media_type]?.[source.provider_key]}</span>
+                      {sourceDescriptions(t)[category.media_type]?.[source.provider_key] && (
+                        <span>{sourceDescriptions(t)[category.media_type]?.[source.provider_key]}</span>
                       )}
-                      {!source.available && <span>사용 불가 · 관리자 연결 설정 필요</span>}
+                      {!source.available && <span>{t("settings.searchSources.unavailable")}</span>}
                     </div>
                     <Switch
                       checked={selected.includes(source.provider_key)}
                       disabled={mutation.isPending || (!source.available && !selected.includes(source.provider_key))}
-                      label={`${label} 검색에 ${source.display_name} 사용`}
+                      label={t("settings.searchSources.enabledLabel", { category: label, source: source.display_name })}
                       onChange={(event) => mutation.mutate({
                         category: category.media_type,
                         sources: event.target.checked
@@ -75,7 +77,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
                   </div>
                 ))}
               </div>
-              {selected.length === 0 && <Description className={settingsStyles.searchSourceEmpty}>이 카테고리는 검색하지 않습니다.</Description>}
+              {selected.length === 0 && <Description className={settingsStyles.searchSourceEmpty}>{t("settings.searchSources.empty")}</Description>}
             </fieldset>
           );
         })}

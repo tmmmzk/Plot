@@ -102,6 +102,7 @@ class PreferencesApiTests(SettingsApiTestCase):
         preferences = response.json()
         self.assertFalse(preferences["setup_completed"])
         self.assertEqual(preferences["date_format"], "yyyy-mm-dd")
+        self.assertEqual(preferences["language"], "ko")
         self.assertEqual(preferences["library_grouping"], "status")
         self.assertEqual(preferences["duplicate_display"], "latest")
         self.assertEqual(preferences["library_sort"], "recent")
@@ -119,6 +120,7 @@ class PreferencesApiTests(SettingsApiTestCase):
             "time_format": "12h",
             "week_starts_on": "sunday",
             "locale": "ja-JP",
+            "language": "en",
             "set_finished_on_complete": False,
             "complete_all_tv_seasons": True,
             "library_grouping": "none",
@@ -132,6 +134,7 @@ class PreferencesApiTests(SettingsApiTestCase):
         preferences = UserPreferences.objects.get(user=self.user)
         self.assertTrue(preferences.setup_completed)
         self.assertEqual(preferences.date_format, "yyyy.mm.dd")
+        self.assertEqual(preferences.language, "en")
         self.assertFalse(preferences.set_finished_on_complete)
         self.assertTrue(preferences.complete_all_tv_seasons)
         self.assertEqual(preferences.library_grouping, "none")
@@ -149,6 +152,7 @@ class PreferencesApiTests(SettingsApiTestCase):
             {"avatar_data_url": "data:image/png;base64,aGVsbG8="},
             {"related_link_behavior": "new-tab"},
             {"library_sort": "random"},
+            {"language": "ja"},
         ):
             with self.subTest(payload=payload):
                 self.assertEqual(self.patch("/api/auth/preferences", payload).status_code, 400)

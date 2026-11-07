@@ -1,3 +1,5 @@
+import { getArtworkLabel } from "../../lib/mediaDefinitions";
+import { useT } from "../../i18n";
 import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -8,7 +10,6 @@ import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import {
-  artworkConfig,
   artworkFocusCoordinate,
   artworkSelectionError,
   defaultArtworkFocus,
@@ -38,6 +39,7 @@ type ArtworkUpdate =
   | { kind: "focus"; focus: ArtworkFocus };
 
 export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose: () => void }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [stage, setStage] = useState<EditorStage>({ kind: "select" });
@@ -70,7 +72,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
     },
     onSuccess: ({ value: change }) => {
       if (change) void applyItemChange(queryClient, change);
-      showToast("이미지 변경을 저장했습니다");
+      showToast(t("detail.artwork.saved"));
       onClose();
     },
     onError: (error) => {
@@ -146,19 +148,19 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
     || Boolean(focusTarget?.file)
     || focusDraft.moved;
   const unsavedLabels = [
-    posterUnsaved && artworkConfig.poster.label,
-    backdropUnsaved && artworkConfig.backdrop.label
+    posterUnsaved && getArtworkLabel(t, "poster"),
+    backdropUnsaved && getArtworkLabel(t, "backdrop")
   ].filter(Boolean);
   const busy = cropProcessing || saveMutation.isPending;
   const title = stage.kind === "focus"
-    ? "배경 위치 조정"
-    : stage.kind === "crop" ? `${artworkConfig[stage.target.kind].label} 자르기` : "이미지 변경";
+    ? t("detail.artwork.adjustBackdrop")
+    : stage.kind === "crop" ? t("detail.artwork.crop", { label: getArtworkLabel(t, stage.target.kind) }) : t("detail.artwork.change");
 
   return (
     <DialogFrame
       closeDisabled={busy}
       dirty={posterUnsaved || backdropUnsaved}
-      discardDescription={`${unsavedLabels.join("·")} 변경은 저장되지 않습니다.`}
+      discardDescription={t("detail.artwork.unsaved", { labels: unsavedLabels.join("·") })}
       onBack={stage.kind !== "select" ? goBack : undefined}
       onClose={onClose}
       stage={stage.kind}
@@ -170,7 +172,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
           file={stage.target.file}
           imageUrl={stage.target.imageUrl}
           initialFocus={stage.target.initialFocus}
-          saveLabel="변경 적용"
+          saveLabel={t("detail.artwork.apply")}
           onCancel={cancelAdjustment}
           onFocusChange={focusDraft.report}
           onSave={applyBackdropFocus}
@@ -179,9 +181,9 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
         <ArtworkCropStage
           file={stage.target.file}
           kind={stage.target.kind}
-          saveLabel={stage.target.kind === "backdrop" ? "다음" : "변경 적용"}
+          saveLabel={stage.target.kind === "backdrop" ? t("common.pagination.next") : t("detail.artwork.apply")}
           saving={false}
-          savingLabel={stage.target.kind === "backdrop" ? "이미지 준비 중" : undefined}
+          savingLabel={stage.target.kind === "backdrop" ? t("detail.artwork.preparing") : undefined}
           onProcessingChange={setCropProcessing}
           onCancel={cancelAdjustment}
           onSave={async (file) => {
@@ -220,7 +222,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
           {(selectionError || saveMutation.error) && (
             <Notice state="error">{selectionError || (
               saveMutation.error instanceof PartialSaveError && saveMutation.error.completedSteps.length
-                ? `일부 이미지는 저장했습니다. 남은 변경만 다시 저장해 주세요. (${saveMutation.error.message})`
+                ? t("detail.artwork.partialSave", { error: saveMutation.error.message })
                 : saveMutation.error?.message
             )}</Notice>
           )}
@@ -228,12 +230,11 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
             <ActionButton
               disabled={busy || !changed}
               loading={saveMutation.isPending}
-              loadingLabel="저장 중"
+              loadingLabel={t("common.artworkFocusStage.saving")}
               onClick={() => saveMutation.mutate()}
               variant="primary"
             >
-              변경 저장
-            </ActionButton>
+              {t("detail.artwork.save")}</ActionButton>
           </DialogActions>
         </>
       )}

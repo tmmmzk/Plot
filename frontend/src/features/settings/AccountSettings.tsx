@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faCamera } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -21,6 +22,7 @@ const SecuritySettingsPanel = lazy(() =>
 );
 
 export function AccountSettings({ preferences, user }: { preferences: UserPreferences; user: User }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [username, setUsername] = useState(user.username);
@@ -39,7 +41,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
     onSuccess: (updatedUser) => {
       setProfileReauthOpen(false);
       queryClient.setQueryData(queryKeys.app.user, updatedUser);
-      showToast("프로필을 변경했습니다");
+      showToast(t("settings.account.profileUpdated"));
     },
     onError: (error) => {
       if (
@@ -59,7 +61,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
     onSuccess: (updatedPreferences, file) => {
       queryClient.setQueryData(queryKeys.preferences, updatedPreferences);
       setAvatarFile(undefined);
-      showToast(file ? "프로필 사진을 변경했습니다" : "프로필 사진을 삭제했습니다");
+      showToast(file ? t("settings.account.avatarUpdated") : t("settings.account.avatarDeleted"));
     },
     onError: (error, file) => {
       // A failed upload is shown in the crop dialog, which stays open.
@@ -73,7 +75,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      showToast("비밀번호를 변경했습니다");
+      showToast(t("settings.account.passwordUpdated"));
     }
   });
   useEffect(() => setUsername(user.username), [user.username]);
@@ -96,12 +98,12 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
     if (!file) return;
     try {
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-        throw new Error("PNG, JPEG, WebP 이미지만 사용할 수 있습니다");
-      if (file.size > 10 * 1024 * 1024) throw new Error("10MB 이하 이미지를 선택해 주세요");
+        throw new Error(t("common.artwork.invalidType"));
+      if (file.size > 10 * 1024 * 1024) throw new Error(t("settings.account.imageTooLarge"));
       avatarMutation.reset();
       setAvatarFile(file);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "프로필 사진을 처리하지 못했습니다", "error");
+      showToast(error instanceof Error ? error.message : t("settings.account.avatarFailed"), "error");
     }
   };
   const avatar = preferences.avatar_data_url;
@@ -109,7 +111,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   return (
     <>
       <div className={settingsStyles.tabPanel}>
-        <SettingsSection title="프로필">
+        <SettingsSection title={t("settings.account.profile")}>
           <div className={settingsStyles.avatarEditor}>
             <UserAvatar avatar={avatar} className={settingsStyles.avatarEditorAvatar} username={username || user.username} />
             <div className={settingsStyles.avatarActions}>
@@ -129,24 +131,24 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
                 size="compact"
               >
                 <FontAwesomeIcon icon={faCamera} />
-                사진 선택
+                {t("settings.account.selectPhoto")}
               </ActionButton>
               {avatar && (
                 <ActionButton
                   disabled={avatarMutation.isPending}
                   loading={avatarMutation.isPending && avatarMutation.variables === null}
-                  loadingLabel="삭제 중"
+                  loadingLabel={t("settings.account.deleting")}
                   onClick={() => avatarMutation.mutate(null)}
                   size="compact"
                   variant="danger"
                 >
-                  삭제
+                  {t("settings.account.delete")}
                 </ActionButton>
               )}
             </div>
           </div>
           <form className={settingsStyles.profileForm} onSubmit={submitProfile}>
-            <FormField label="사용자 이름">
+            <FormField label={t("settings.account.username")}>
               {(controlId) => (
                 <TextInput
                   aria-invalid={isFieldError(profileMutation.error, "username") || undefined}
@@ -159,7 +161,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
                 />
               )}
             </FormField>
-            <FormField label="이메일">
+            <FormField label={t("settings.account.email")}>
               {(controlId) => (
                 <TextInput
                   aria-invalid={isFieldError(profileMutation.error, "email") || undefined}
@@ -177,17 +179,17 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
               <ActionButton
                 disabled={!username.trim() || !email.trim() || !profileChanged}
                 loading={profileMutation.isPending}
-                loadingLabel="저장 중"
+                loadingLabel={t("common.artworkCropStage.saving")}
                 type="submit"
                 variant="primary"
               >
-                저장
+                {t("common.artworkFocusStage.save")}
               </ActionButton>
             </div>
             <FormError className={settingsStyles.profileError} message={profileMutation.error?.message} />
           </form>
         </SettingsSection>
-        <SettingsSection title="비밀번호">
+        <SettingsSection title={t("settings.account.password")}>
           <form className={settingsStyles.passwordChangeForm} onSubmit={submitPassword}>
             <input
               aria-hidden="true"
@@ -201,7 +203,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             <PasswordField
               autoComplete="current-password"
               invalid={isFieldError(passwordMutation.error, "current_password")}
-              label="현재 비밀번호"
+              label={t("settings.account.currentPassword")}
               name="current-password"
               onChange={setCurrentPassword}
               value={currentPassword}
@@ -209,7 +211,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             <PasswordField
               autoComplete="new-password"
               invalid={isFieldError(passwordMutation.error, "new_password")}
-              label="새 비밀번호"
+              label={t("settings.account.newPassword")}
               name="new-password"
               onChange={(value) => {
                 setNewPassword(value);
@@ -220,7 +222,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
             <PasswordField
               autoComplete="new-password"
               invalid={passwordMismatch}
-              label="새 비밀번호 확인"
+              label={t("settings.account.newPasswordConfirmation")}
               name="new-password-confirmation"
               onChange={(value) => {
                 setConfirmPassword(value);
@@ -228,22 +230,22 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
               }}
               value={confirmPassword}
             />
-            <FormError message={passwordMismatch ? "새 비밀번호가 일치하지 않습니다" : passwordMutation.error?.message} />
+            <FormError message={passwordMismatch ? t("settings.account.passwordMismatch") : passwordMutation.error?.message} />
             <ActionButton
               className={settingsStyles.passwordSubmit}
               disabled={!currentPassword || !newPassword || !confirmPassword}
               loading={passwordMutation.isPending}
-              loadingLabel="저장 중"
+              loadingLabel={t("common.artworkCropStage.saving")}
               type="submit"
               variant="primary"
             >
-              저장
+              {t("common.artworkFocusStage.save")}
             </ActionButton>
           </form>
         </SettingsSection>
         <Suspense
           fallback={
-            <LoadingState label="보안 설정 화면을 불러오는 중입니다" />
+            <LoadingState label={t("settings.account.loadingSecurity")} />
           }
         >
           <SecuritySettingsPanel preferences={preferences} username={user.email || user.username} />
@@ -261,7 +263,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
       )}</DialogPresence>
       <DialogPresence>{profileReauthOpen && (
         <SecurityReauthDialog
-          description="이메일을 변경하기 전에"
+          description={t("settings.account.beforeEmailChange")}
           onAuthenticated={() => {
             setProfileReauthOpen(false);
             profileMutation.mutate();

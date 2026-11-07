@@ -9,6 +9,7 @@ import { completeTwoFactorLogin, login, loginWithPasskey, logout, register } fro
 import { SidebarProfile } from "../src/components/layout/AppChrome";
 import { AuthScreen } from "../src/features/auth/AuthScreen";
 import { completeAuthTransition } from "../src/lib/authSession";
+import { ko } from "../src/i18n/ko";
 import type { User } from "../src/types/auth";
 
 vi.mock("../src/api/auth");
@@ -22,9 +23,9 @@ function show(screenElement: ReactNode) {
   render(<QueryClientProvider client={new QueryClient()}>{screenElement}</QueryClientProvider>);
 }
 async function signIn() {
-  await userEvent.type(screen.getByLabelText("이메일"), "new@example.test");
-  await userEvent.type(screen.getByLabelText("비밀번호"), "test-password");
-  await userEvent.click(screen.getByRole("button", { name: "로그인" }));
+  await userEvent.type(screen.getByLabelText(ko.auth.email), "new@example.test");
+  await userEvent.type(screen.getByLabelText(ko.auth.password), "test-password");
+  await userEvent.click(screen.getByRole("button", { name: ko.auth.login }));
 }
 
 beforeEach(() => {
@@ -44,7 +45,7 @@ describe("로그인 화면", () => {
     vi.mocked(login).mockResolvedValue({ requires_two_factor: true });
     show(<AuthScreen />);
     await signIn();
-    expect(await screen.findByLabelText("인증 코드")).toBeInTheDocument();
+    expect(await screen.findByLabelText(ko.auth.code)).toBeInTheDocument();
     expect(completeAuthTransition).not.toHaveBeenCalled();
   });
 
@@ -53,34 +54,36 @@ describe("로그인 화면", () => {
     vi.mocked(completeTwoFactorLogin).mockResolvedValue({ ...user, used_recovery_code: false });
     show(<AuthScreen />);
     await signIn();
-    await userEvent.type(await screen.findByLabelText("인증 코드"), "123456");
-    await userEvent.click(screen.getByRole("button", { name: "확인" }));
+    await userEvent.type(await screen.findByLabelText(ko.auth.code), "123456");
+    await userEvent.click(screen.getByRole("button", { name: ko.auth.confirm }));
     await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
   });
 
   test("패스키 로그인 → 홈으로 새 문서", async () => {
     vi.mocked(loginWithPasskey).mockResolvedValue(user);
     show(<AuthScreen />);
-    await userEvent.click(screen.getByRole("button", { name: "패스키로 로그인" }));
+    await userEvent.click(screen.getByRole("button", { name: ko.auth.passkeyLogin }));
     await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
   });
 
   test("계정 만들기 → 홈으로 새 문서", async () => {
     vi.mocked(register).mockResolvedValue(user);
     show(<AuthScreen />);
-    await userEvent.click(await screen.findByRole("button", { name: "계정 만들기" }));
-    await userEvent.type(screen.getByLabelText("사용자 이름"), "새 사용자");
-    await userEvent.type(screen.getByLabelText("이메일"), "new@example.test");
-    await userEvent.type(screen.getByLabelText("비밀번호"), "test-password");
-    await userEvent.click(screen.getByRole("button", { name: "계정 만들기" }));
+    await userEvent.click(await screen.findByRole("button", { name: ko.auth.register }));
+    await userEvent.type(screen.getByLabelText(ko.auth.username), "새 사용자");
+    await userEvent.type(screen.getByLabelText(ko.auth.email), "new@example.test");
+    await userEvent.type(screen.getByLabelText(ko.auth.password), "test-password");
+    await userEvent.click(screen.getByRole("button", { name: ko.auth.register }));
     await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
+    // The new account starts in the language the sign-up screen showed.
+    expect(register).toHaveBeenCalledExactlyOnceWith("새 사용자", "new@example.test", "test-password", "ko");
   });
 });
 
 test("로그아웃 → 로그인 화면으로 새 문서", async () => {
   vi.mocked(logout).mockResolvedValue({ ok: true });
   show(<SidebarProfile avatar="" username="사용자" />);
-  await userEvent.click(screen.getByRole("button", { name: "사용자 계정 메뉴" }));
-  await userEvent.click(await screen.findByRole("button", { name: "로그아웃" }));
+  await userEvent.click(screen.getByRole("button", { name: ko.app.account.menu.replace("{username}", "사용자") }));
+  await userEvent.click(await screen.findByRole("button", { name: ko.app.account.logout }));
   await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/login"));
 });

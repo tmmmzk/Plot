@@ -29,6 +29,7 @@ def update_preferences(request, payload: PreferencesPatchIn):
         "time_format": {value for value, _ in UserPreferences.TimeFormat.choices},
         "week_starts_on": {value for value, _ in UserPreferences.WeekStartsOn.choices},
         "locale": {value for value, _ in UserPreferences.Locale.choices},
+        "language": {value for value, _ in UserPreferences.Language.choices},
         "library_grouping": {value for value, _ in UserPreferences.LibraryGrouping.choices},
         "duplicate_display": {value for value, _ in UserPreferences.DuplicateDisplay.choices},
         "library_sort": {value for value, _ in UserPreferences.LibrarySort.choices},

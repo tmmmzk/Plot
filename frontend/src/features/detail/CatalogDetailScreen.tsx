@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -14,8 +15,9 @@ export function CatalogDetailScreen({ library, onOpenCatalog, onOpenDetail, onOp
   preferences: UserPreferences;
   result: SearchResult;
 }) {
+  const t = useT();
   const { baseQuery, detailQuery } = useCatalogDetailData(result);
-  const model = createCatalogDetailModel({ detail: detailQuery.data, library, preferences, result });
+  const model = createCatalogDetailModel(t, { detail: detailQuery.data, library, preferences, result });
   return (
     <CatalogDetailContent artworkPointColor={detailQuery.data?.images.point_color}
       error={detailQuery.error?.message} loading={detailQuery.isLoading ? workDetailLoading(result) : undefined}
