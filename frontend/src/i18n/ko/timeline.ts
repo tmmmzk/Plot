@@ -2,7 +2,7 @@ export const timeline = {
   heatmap: {
     title: "활동 기록",
     activeDays: "{days}일 활동",
-    loading: "활동 기록 불러오는 중",
+    loading: "활동 기록을 불러오는 중입니다",
     graphLabel: "최근 1년 동안 활동 {count}건을 표시한 그래프"
   },
   summary: {
@@ -22,8 +22,8 @@ export const timeline = {
   },
   screen: {
     title: "타임라인",
-    loading: "활동 히스토리 불러오는 중",
-    empty: "아직 날짜가 있는 활동이 없어요",
+    loading: "활동 내역을 불러오는 중입니다",
+    empty: "아직 날짜가 기록된 활동이 없습니다",
     monthLabel: "{label} 활동"
   },
   action: {

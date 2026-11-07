@@ -22,12 +22,12 @@ export const tracking = {
   },
   activity: {
     delete: "활동 기록 삭제",
-    deleteDescription: "이 활동을 히스토리에서 삭제합니다. 현재 상태와 진행도는 유지됩니다.",
+    deleteDescription: "이 활동을 활동 내역에서 삭제합니다. 현재 상태와 진행도는 유지됩니다.",
     deleting: "활동 기록 삭제 중",
-    title: "활동 히스토리",
+    title: "활동 내역",
     loading: "활동을 불러오는 중입니다",
     empty: "아직 기록된 활동이 없습니다",
-    deleteLabel: "{activity} 삭제"
+    deleteLabel: "‘{activity}’ 삭제"
   },
   edit: {
     chooseSeason: "기록을 추가할 시즌을 선택해 주세요",
@@ -60,7 +60,7 @@ export const tracking = {
     playthrough: "회차",
     startedOn: "시작 날짜",
     finishedOn: "종료 날짜",
-    notes: "노트",
+    notes: "메모",
     unknownLabel: "{label} 미상",
     unknown: "미상",
     episodes: "진행 에피소드",
@@ -76,16 +76,16 @@ export const tracking = {
     pages: "{to}페이지까지 읽었어요",
     playTime: "플레이 시간을 {to}시간으로 변경했어요",
     progress: "진행량을 {progress:으로} 변경했어요",
-    status: "상태를 {status} 상태로 변경했어요",
+    status: "상태를 {status:으로} 변경했어요",
     totalRemoved: "전체 진행량을 제거했어요",
     totalChanged: "전체 진행량을 {to:으로} 변경했어요",
     startedOn: "시작 날짜를 {to:으로} 변경했어요",
     startedOnRemoved: "시작 날짜를 삭제했어요",
     finishedOn: "종료 날짜를 {to:으로} 변경했어요",
     finishedOnRemoved: "종료 날짜를 삭제했어요",
-    notes: "노트를 수정했어요",
-    notesRemoved: "노트를 삭제했어요",
-    repeats: "이전 반복 횟수를 {to:으로} 변경했어요",
+    notes: "메모를 수정했어요",
+    notesRemoved: "메모를 삭제했어요",
+    repeats: "회차를 {to}회차로 변경했어요",
     dateUnknown: "날짜의 미상 여부를 변경했어요",
     changed: "기록 정보를 변경했어요"
   }

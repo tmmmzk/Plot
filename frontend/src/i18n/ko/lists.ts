@@ -4,13 +4,13 @@ export const lists = {
     loading: "리스트를 불러오는 중입니다",
     noManual: "작품을 직접 담는 일반 리스트가 없습니다. 스마트 리스트는 조건으로만 채워집니다.",
     noLists: "만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요.",
-    itemCount: "{count}개 항목",
+    itemCount: "작품 {count}개",
     adding: "추가 중",
     added: "추가됨"
   },
   items: {
     add: "작품 추가",
-    source: "작품을 찾을 곳",
+    source: "검색 대상",
     library: "라이브러리",
     searchAll: "전체 검색",
     searchLibrary: "라이브러리 작품 검색",
@@ -27,15 +27,15 @@ export const lists = {
     drag: "드래그하여 순서 변경",
     remove: "{title} 빼기",
     manage: "작품 관리",
-    empty: "리스트에 담긴 작품이 없습니다."
+    empty: "리스트에 담긴 작품이 없습니다"
   },
   metadata: {
     manual: "일반 리스트",
-    manualDescription: "작품을 직접 골라 원하는 순서로 모아 둡니다.",
+    manualDescription: "작품을 직접 선택해 원하는 순서로 구성합니다.",
     smart: "스마트 리스트",
-    smartDescription: "조건을 정해 두면 라이브러리에서 맞는 작품이 자동으로 채워집니다.",
-    convertManual: "지금 조건에 맞는 작품 {count}개가 순서 그대로 담기고 조건은 삭제됩니다. 이후에는 작품을 직접 추가하고 순서를 바꿀 수 있습니다.",
-    convertSmart: "직접 담은 작품 {count}개가 리스트에서 빠지고, 조건에 맞는 작품이 자동으로 채워집니다.{shareWarning}",
+    smartDescription: "설정한 조건에 맞는 라이브러리 작품이 자동으로 표시됩니다.",
+    convertManual: "현재 조건에 맞는 작품 {count}개가 순서대로 유지되며 조건은 삭제됩니다. 전환 후에는 작품을 직접 추가하고 순서를 변경할 수 있습니다.",
+    convertSmart: "직접 추가한 작품 {count}개가 제외되고 조건에 맞는 작품이 자동으로 표시됩니다.{shareWarning}",
     shareWarning: " 공유 링크도 해제됩니다.",
     unsavedConversion: " 저장하지 않은 {fields} 변경은 반영되지 않습니다.",
     adjustCover: "표지 위치 조정",
@@ -45,7 +45,7 @@ export const lists = {
     convertTo: "{kind}로 전환",
     convertTitle: "리스트 종류 전환",
     kind: "리스트 종류",
-    smartHint: " 만든 뒤 리스트 화면에서 조건을 정합니다.",
+    smartHint: " 생성한 뒤 리스트 화면에서 조건을 설정합니다.",
     defaultCover: "기본 표지",
     cover: "표지",
     coverRequirements: "1600 × 800px (2:1) 권장 · JPG/PNG/WebP · 최대 15MB",
@@ -84,7 +84,7 @@ export const lists = {
     delete: "삭제",
     noMatches: "조건에 맞는 작품이 없습니다. 기록이 바뀌면 자동으로 채워집니다.",
     manage: "관리",
-    noItems: "아직 추가한 작품이 없습니다."
+    noItems: "아직 추가한 작품이 없습니다"
   },
   screen: {
     created: "리스트를 만들었습니다",
@@ -104,7 +104,7 @@ export const lists = {
     back: "리스트로 돌아가기"
   },
   shared: {
-    failed: "공유가 중단되었거나 리스트를 불러올 수 없습니다.",
+    failed: "공유가 중단되었거나 리스트를 불러올 수 없습니다",
     owner: "{name} 님이 공유한 리스트"
   },
   rules: {
@@ -113,7 +113,7 @@ export const lists = {
     daysLabel: "{label} 일수",
     days: "일수",
     dayUnit: "일",
-    optionsFailed: "선택지를 불러오지 못했습니다.",
+    optionsFailed: "선택지를 불러오지 못했습니다",
     optionsLoading: "선택지를 불러오는 중입니다",
     noOptions: "라이브러리에 {label} 정보가 있는 작품이 없습니다",
     addValue: "{label} 추가",
@@ -126,7 +126,7 @@ export const lists = {
     countUnit: "개",
     unsaved: "조건 변경은 저장되지 않습니다.",
     edit: "조건 편집",
-    empty: "조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.",
+    empty: "조건이 없으면 라이브러리의 모든 작품이 포함되며, 여러 조건을 추가하면 모두 충족하는 작품만 표시됩니다.",
     limit: "개수 제한",
     removeLimit: "개수 제한 삭제",
     remove: "{label} 조건 삭제",

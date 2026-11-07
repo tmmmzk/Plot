@@ -6,12 +6,12 @@ export const detail = {
   },
   loading: {
     detail: "상세 정보를 불러오는 중입니다",
-    failed: "상세 정보를 불러오지 못했습니다.",
+    failed: "상세 정보를 불러오지 못했습니다",
     structure: "작품 구성을 불러오는 중입니다"
   },
   metadata: {
     heading: "작품 정보",
-    provider: "공급자",
+    provider: "제공자",
     director: "감독",
     screenplay: "각본",
     production: "제작",
@@ -30,7 +30,7 @@ export const detail = {
     episodeRuntime: "회당 {minutes}분",
     averageScore: "평균 점수",
     format: "형식",
-    category: "카테고리",
+    category: "분류",
     author: "저자",
     otherContributors: "기타 참여",
     firstPublished: "최초 출간",
@@ -75,14 +75,14 @@ export const detail = {
   structure: {
     editions: "판본",
     heading: "작품 구성",
-    noRegisteredEpisodes: "아직 등록된 에피소드가 없습니다.",
+    noRegisteredEpisodes: "아직 등록된 에피소드가 없습니다",
     recordEdition: "이 판본으로 기록",
     more: "더 보기",
     related: "추천 및 연관 작품",
     refreshing: "작품 구성 갱신 중",
     empty: "아직 공개된 항목이 없습니다",
     episode: "에피소드 {number}",
-    episodeCount: "{count}개 에피소드",
+    episodeCount: "에피소드 {count}개",
     noRecords: "기록 없음",
     pages: "{count}페이지",
     minutes: "{minutes}분",
@@ -122,8 +122,8 @@ export const detail = {
     // Accessible name of the credits search field.
     searchLabel: "{label} 이름 검색",
     searchPlaceholder: "이름 검색",
-    noSearchResults: "찾는 이름이 없습니다.",
-    noInformation: "{label} 정보가 없습니다.",
+    noSearchResults: "일치하는 이름이 없습니다",
+    noInformation: "{label} 정보가 없습니다",
     loadMoreFailed: "목록을 더 불러오지 못했습니다",
     reload: "다시 불러오기",
     count: "{count}명",
@@ -134,7 +134,7 @@ export const detail = {
     loadingCharacters: "캐릭터 정보를 불러오는 중입니다",
     cast: "출연진",
     loadingCast: "출연자 정보를 불러오는 중입니다",
-    episodes: "{count}화",
+    episodes: "{count}화 출연",
     unknownRole: "배역 미상",
     voice: "성우: {name}",
     voices: "성우: {name} 외 {count}명",
@@ -143,14 +143,14 @@ export const detail = {
   },
   records: {
     add: "기록 추가",
-    refresh: "작품 정보 새로 고침",
-    refreshing: "작품 정보 새로 고침 중",
+    refresh: "작품 정보 새로고침",
+    refreshing: "작품 정보 새로고침 중",
     editRecent: "최근 {label} 수정",
-    activity: "활동 히스토리",
+    activity: "활동 내역",
     edit: "{label} 수정",
     empty: "아직 기록이 없습니다",
     refreshed: "작품 정보를 새로고침했습니다",
-    refreshFailed: "작품 정보를 새로 받아오지 못했습니다"
+    refreshFailed: "작품 정보를 새로고침하지 못했습니다"
   },
   artwork: {
     changeLabel: "포스터와 배경 이미지 변경",
@@ -175,11 +175,11 @@ export const detail = {
     provider: "{source} 평점",
     providerDetails: "{source} 평점 상세",
     sites: "평점 사이트",
-    notFound: "평점 사이트에 이 작품의 평점이 없어요",
-    loadFailed: "불러오지 못했어요",
+    notFound: "평점 사이트에 등록된 평점이 없습니다",
+    loadFailed: "평점을 불러오지 못했습니다",
     loading: "{source} 평점을 불러오는 중입니다",
-    scored: "{count}명이 점수를 매겼어요",
-    noRatings: "아직 점수를 매긴 사람이 없어요",
+    scored: "{count}명이 평가했습니다",
+    noRatings: "아직 등록된 평점이 없습니다",
     mean: "단순 평균 {score}",
     share: "{count}명 · {percent}%",
     distribution: "점수 분포",
@@ -202,7 +202,7 @@ export const detail = {
     enlarge: "크게 보기",
     openSeries: "시리즈 보기",
     moreGenres: "장르 {count}개 더 보기: {genres}",
-    readMore: "더보기",
+    readMore: "더 보기",
     banner: "{title} 배너 이미지",
     bannerLabel: "배너 이미지",
     images: "{title} 이미지",
@@ -217,7 +217,7 @@ export const detail = {
     normally: "일반 플레이",
     completely: "100% 완료",
     heading: "예상 플레이타임",
-    records: " · {count}개 기록"
+    records: " · 기록 {count}개"
   },
   nextRelease: {
     heading: "다음 방영"
@@ -231,7 +231,7 @@ export const detail = {
     selection: "시즌 선택: {label}",
     select: "시즌 선택",
     failed: "시즌 정보를 불러오지 못했습니다",
-    notFound: "해당 시즌 정보를 찾지 못했습니다.",
+    notFound: "해당 시즌 정보를 찾지 못했습니다",
     addSeries: "시리즈 추가"
   },
   departments: {

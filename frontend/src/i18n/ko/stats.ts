@@ -5,16 +5,16 @@ export const stats = {
     lead: "주로 {hour}대에 기록했어요"
   },
   replay: {
-    loadFailed: "{year}년 Replay를 불러오지 못했어요",
+    loadFailed: "{year}년 Replay를 불러오지 못했습니다",
     // Accessible label of the year selector.
     year: "연도",
     yearOption: "{year}년",
-    loading: "Replay 불러오는 중"
+    loading: "Replay를 불러오는 중입니다"
   },
   summary: {
     estimatedTime: "추정 활동 시간",
     label: "통계 요약",
-    completed: "완료한 항목"
+    completed: "완료한 작품"
   },
   hero: {
     // Accessible name of the yearly summary.
@@ -73,7 +73,7 @@ export const stats = {
     harsh: "남들보다 평균 {gap}점 짜게 줬어요",
     same: "남들과 거의 같게 줬어요",
     me: "나",
-    providerAverage: "제공처 평균",
+    providerAverage: "제공자 평균",
     // Screen-reader description of the score comparison.
     scoreLabel: "나 {me}점, 모두 {all}점",
     scoreTitle: "나 {me} · 모두 {all}"
@@ -120,25 +120,25 @@ export const stats = {
   charts: {
     mediaRatio: "미디어 비율",
     progress: "진행 상황",
-    mediaType: "미디어 타입",
+    mediaType: "분류",
     scores: "점수 분포",
-    empty: "표시할 데이터가 없어요"
+    empty: "표시할 데이터가 없습니다"
   },
   ranking: {
     title: "최고 평점 작품",
     // Accessible label of the category filter.
-    category: "분야",
-    allCategories: "전체 분야",
+    category: "분류",
+    allCategories: "전체 분류",
     showAll: "최고 평점 작품 {count}개 보기",
-    more: "더보기",
-    empty: "점수가 등록된 항목이 없어요",
-    emptyCategory: "이 분야에 등록된 점수가 없어요"
+    more: "더 보기",
+    empty: "점수가 등록된 작품이 없습니다",
+    emptyCategory: "이 분류에 등록된 점수가 없습니다"
   },
   screen: {
     title: "통계",
     replayHint: "한 해의 기록 돌아보기",
-    loading: "통계 불러오는 중",
-    chartsLoading: "통계 차트 불러오는 중"
+    loading: "통계를 불러오는 중입니다",
+    chartsLoading: "통계 차트를 불러오는 중입니다"
   },
   progress: {
     movie: "본 영화",
@@ -164,7 +164,7 @@ export const stats = {
     similar: "작년과 크게 다르지 않았어요",
     mostly: "올해는 {name:이} 대부분이었어요",
     first: "올해는 {name:을} 가장 많이 봤어요",
-    spread: "여러 분야를 고루 즐겼어요"
+    spread: "여러 분류를 고루 즐겼어요"
   },
   difference: {
     same: "작년과 같아요",

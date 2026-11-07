@@ -63,7 +63,7 @@ export const common = {
   artworkFocusStage: {
     save: "저장",
     // Screen-reader instruction for the focus control.
-    focusPosition: "주요하게 보여질 부분을 선택하세요. 현재 가로 {x}%, 세로 {y}%",
+    focusPosition: "중심으로 보일 위치를 선택해 주세요. 현재 가로 {x}%, 세로 {y}%",
     loadingImage: "이미지를 불러오는 중입니다",
     imageReadFailed: "이미지를 읽지 못했습니다",
     listCover: "리스트 표지",
@@ -182,11 +182,11 @@ export const common = {
   client: {
     csrfFailed: "보안 토큰을 준비하지 못했습니다",
     responseReadFailed: "서버 응답을 읽지 못했습니다",
-    serverFailed: "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요",
-    hostRejected: "서버가 이 접속 주소를 허용하지 않았습니다. 서버의 호스트 설정을 확인해 주세요",
+    serverFailed: "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    hostRejected: "서버가 이 접속 주소를 허용하지 않았습니다. 서버의 호스트 설정을 확인해 주세요.",
     invalidRequest: "요청 내용을 확인해 주세요",
     invalidResponse: "서버 응답 형식이 올바르지 않습니다",
     timeout: "요청 시간이 초과되었습니다",
-    connectionFailed: "서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요"
+    connectionFailed: "서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."
   }
 } as const;

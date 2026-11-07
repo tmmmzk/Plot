@@ -1,8 +1,8 @@
 export const discover = {
   screen: {
-    mediaType: "둘러볼 미디어 종류",
-    empty: "표시할 둘러보기 항목이 없습니다.",
-    emptyCategory: "{category} 둘러보기 항목이 아직 없습니다.",
+    mediaType: "둘러볼 분류",
+    empty: "표시할 둘러보기 작품이 없습니다",
+    emptyCategory: "아직 {category} 둘러보기 작품이 없습니다",
     loading: "둘러보기 작품을 불러오는 중입니다"
   }
 } as const;

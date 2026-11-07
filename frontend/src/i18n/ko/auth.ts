@@ -15,6 +15,6 @@ export const auth = {
   passkeyLogin: "패스키로 로그인",
   passkeyCancel: "패스키 인증 취소",
   backToPassword: "비밀번호 로그인으로 돌아가기",
-  haveAccount: "이미 계정이 있나요?",
+  haveAccount: "이미 계정이 있으신가요?",
   newHere: "처음이신가요?"
 } as const;

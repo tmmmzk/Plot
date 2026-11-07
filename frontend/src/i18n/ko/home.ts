@@ -1,11 +1,11 @@
 export const home = {
   layout: {
-    maxSections: "홈 섹션은 {max}개까지 둘 수 있습니다. 새로 추가하려면 하나를 지워 주세요.",
+    maxSections: "홈 섹션은 최대 {max}개까지 추가할 수 있습니다. 기존 섹션을 제거한 뒤 다시 시도해 주세요.",
     unsaved: "홈 구성 변경은 저장되지 않습니다.",
     cropBackground: "홈 배경 자르기",
     title: "홈 구성",
     apply: "변경 적용",
-    dithering: "업로드 된 이미지는 디더링 처리 되어 표시됩니다.",
+    dithering: "업로드한 이미지는 디더링 효과를 적용해 표시합니다.",
     replaceImage: "이미지 교체",
     chooseImage: "이미지 선택",
     remove: "제거",
@@ -23,7 +23,7 @@ export const home = {
     removeSection: "홈에서 제거"
   },
   list: {
-    empty: "항목이 없습니다"
+    empty: "표시할 작품이 없습니다"
   },
   screen: {
     edit: "홈 구성 편집",

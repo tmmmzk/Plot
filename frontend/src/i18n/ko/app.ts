@@ -36,8 +36,8 @@ export const app = {
     placeholder: "{scope} 검색",
     mobilePlaceholder: "검색",
     all: "전체",
-    scope: "미디어 종류",
-    scopeGroup: "검색 분야",
+    scope: "검색 분류",
+    scopeGroup: "검색 분류",
     open: "작품 검색 열기",
     close: "검색 닫기"
   },

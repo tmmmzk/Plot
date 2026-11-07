@@ -1,12 +1,12 @@
 export const library = {
   category: {
-    recordCount: "{count}개 항목 · {records}개 기록",
+    recordCount: "작품 {count}개 · 기록 {records}개",
     emptyDescription: "{category} 둘러보기에서 작품을 찾아 라이브러리에 추가해 보세요.",
-    emptyTitle: "{category} 라이브러리가 비어 있어요"
+    emptyTitle: "{category} 라이브러리가 비어 있습니다"
   },
   empty: {
     description: "둘러보기에서 작품을 찾아 라이브러리에 추가해 보세요.",
-    title: "아직 추가한 작품이 없어요"
+    title: "아직 추가한 작품이 없습니다"
   },
   view: {
     grouping: "목록 구성",
