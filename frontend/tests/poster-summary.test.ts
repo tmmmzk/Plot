@@ -3,6 +3,7 @@ import { setLanguage, t } from "../src/i18n";
 import { describe, expect, test } from "vitest";
 
 import { compareWorkSeasons, getNextRelease, getPosterSummaryText, getRowPoster, getRowSeasonLabel, getShortProgress, getTrackingNumbers, playthroughArgs, playthroughLabel } from "../src/lib/librarySelectors";
+import { storedMediaType } from "../src/lib/mediaDefinitions";
 import { libraryRecord, workScope } from "./factories";
 
 // An anime at episode 3 of 12.
@@ -29,7 +30,7 @@ describe("포스터 요약", () => {
     setLanguage("en");
     try {
       for (const [mediaType, kind] of [["tv", "watch"], ["anime", "watch"], ["book", "read"], ["manga", "read"], ["game", "play"]] as const) {
-        expect(playthroughLabel(t, mediaType, 3)).toBe(t(`common.librarySelectors.playthrough.${kind}`, playthroughArgs(3)));
+        expect(playthroughLabel(t, storedMediaType(mediaType), 3)).toBe(t(`common.librarySelectors.playthrough.${kind}`, playthroughArgs(3)));
       }
     } finally {
       setLanguage("ko");
