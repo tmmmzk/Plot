@@ -63,9 +63,11 @@
     gap: 4px;
   }
 
-  /* A block, not a flex box, so a line too long for the card ends in an ellipsis instead of being cut at both ends. */
+  /* A block, not a flex box, so a line too long for the card ends in an ellipsis instead of being cut at both ends.
+     The full row's width, since a box fitted to its words can come up a fraction short and Chrome then hides its icons for the ellipsis. */
   .summary {
     display: block;
+    width: 100%;
     min-width: 0;
     padding: 0;
     overflow: hidden;
@@ -82,7 +84,6 @@
 
   /* A summary that is only words, under a card that has no status or progress to show. */
   .summary.textOnly {
-    width: 100%;
     line-height: 1.6;
   }
 
@@ -287,8 +288,10 @@
     will-change: transform;
   }
 
+  /* Centred on the words, as the summary's flex row once did; the base baseline offset sits icons too high here. */
   .summary svg {
     width: 11px;
+    vertical-align: middle;
   }
 
   .statusMetadata {
