@@ -413,11 +413,12 @@
   margin: 0;
   line-height: 1.45;
 }
+/* A label longer than its column, as some languages have, wraps instead of running into the value. */
 .factList dt {
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 500;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .factList dd {
   min-width: 0;
