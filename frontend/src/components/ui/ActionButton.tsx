@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
 import { LoadingSpinner } from "./LoadingSpinner";
 import { cx } from "../../lib/cx";
@@ -9,6 +9,7 @@ type ActionButtonSize = "default" | "compact" | "large";
 type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean;
   loadingLabel?: ReactNode;
+  ref?: Ref<HTMLButtonElement>;
   size?: ActionButtonSize;
   variant?: "primary" | "secondary" | "raised" | "danger" | "text";
 };

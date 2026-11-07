@@ -91,6 +91,15 @@ export function MediaHero({
   const t = useT();
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [synopsisRef, synopsisClipped] = useClipped<HTMLParagraphElement>(description, 3);
+  // The synopsis fades out under the whole read-more button, however long its label is in the language shown.
+  const [readMoreButton, setReadMoreButton] = useState<HTMLButtonElement | null>(null);
+  const [readMoreWidth, setReadMoreWidth] = useState(0);
+  useEffect(() => {
+    if (!readMoreButton || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setReadMoreWidth(readMoreButton.offsetWidth));
+    observer.observe(readMoreButton);
+    return () => observer.disconnect();
+  }, [readMoreButton]);
   // A colour still on its way (null or undefined), such as a season's when moving to it, keeps the last one shown, so
   // the badges move from one colour to the next rather than through grey. "" is a colour known to be missing.
   const [shownPointColor, setShownPointColor] = useState(artworkPointColor ?? "");
@@ -152,9 +161,9 @@ export function MediaHero({
             </div>
           )}
           {loading?.synopsis ? <SynopsisSkeleton /> : (
-            <div className={heroStyles.synopsis}>
+            <div className={heroStyles.synopsis} style={readMoreWidth ? { "--read-more-space": `${readMoreWidth}px` } as CSSProperties : undefined}>
               <p className={cx(heroStyles.synopsisPreview, synopsisClipped && heroStyles.isClipped)} ref={synopsisRef}>{description}</p>
-              {synopsisClipped && <ActionButton className={heroStyles.readMoreButton} onClick={onReadMore} variant="text">{t("detail.hero.readMore")}</ActionButton>}
+              {synopsisClipped && <ActionButton className={heroStyles.readMoreButton} onClick={onReadMore} ref={setReadMoreButton} variant="text">{t("detail.hero.readMore")}</ActionButton>}
             </div>
           )}
           {(scoreSummary || actions) && (
