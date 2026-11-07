@@ -654,11 +654,17 @@
 }
 
 @media (max-width: 460px) {
+  /* The title keeps its width; buttons too long to fit beside it, as in some languages, go under it on the right. */
   .heading {
-    --page-heading-block-flex: 1 1 auto;
+    --page-heading-block-flex: 0 0 auto;
 
     align-items: flex-start;
     flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .headingActions {
+    margin-left: auto;
   }
 
   .panel {
