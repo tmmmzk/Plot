@@ -129,14 +129,15 @@ class DiscoverApiTests(CatalogApiTestCase):
             poster_url="https://example.com/book.jpg",
             raw={"author": "Writer", "pages": 320},
         )
-        sections = [DiscoverSection(key="realtime", title="실시간 베스트셀러", items=[result])]
+        sections = [DiscoverSection(key="realtime", items=[result])]
         with patch("apps.providers.discover.discover_media_type", return_value=(sections, [])) as discover:
             response = self.client.get("/api/media/discover", {"media_type": "book"})
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["media_type"], "book")
-        self.assertEqual(payload["sections"][0]["key"], "realtime")
+        # The screen names a section by its key.
+        self.assertEqual(payload["sections"][0], {"key": "realtime", "items": payload["sections"][0]["items"]})
         # A result previews only its card; opening it fetches the details.
         self.assertEqual(payload["sections"][0]["items"][0]["preview"]["creators"], ["Writer"])
         self.assertNotIn("catalog", payload["sections"][0]["items"][0])

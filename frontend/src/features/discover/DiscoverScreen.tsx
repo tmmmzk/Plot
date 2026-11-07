@@ -19,6 +19,15 @@ import discoverStyles from "./discover.module.css";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
 const typeOptions = (t: Translate) => (mediaCategories(t).map((type) => ({ label: type.label, value: type.value })));
+/** Rail headings by the server's section keys (`DISCOVER_SECTIONS` in `providers/discover.py`); a test keeps the two the same. */
+export const discoverSectionTitles = (t: Translate): Record<MediaCategory, Record<string, string>> => ({
+  movie: { trending: t("discover.sections.movie.trending"), now_playing: t("discover.sections.movie.nowPlaying"), upcoming: t("discover.sections.movie.upcoming") },
+  tv: { trending: t("discover.sections.tv.trending"), on_the_air: t("discover.sections.tv.onTheAir"), popular: t("discover.sections.tv.popular") },
+  anime: { trending: t("discover.sections.anime.trending"), airing: t("discover.sections.anime.airing"), upcoming: t("discover.sections.anime.upcoming") },
+  manga: { trending: t("discover.sections.manga.trending"), popular: t("discover.sections.manga.popular"), new: t("discover.sections.manga.new") },
+  game: { popular: t("discover.sections.game.popular"), upcoming: t("discover.sections.game.upcoming"), recent: t("discover.sections.game.recent") },
+  book: { realtime: t("discover.sections.book.realtime"), bestseller: t("discover.sections.book.bestseller"), new: t("discover.sections.book.new") }
+});
 
 export function DiscoverScreen({
   category,
@@ -109,12 +118,13 @@ function DiscoverRail({
   section: DiscoverSection;
 }) {
   const t = useT();
+  const title = discoverSectionTitles(t)[category][section.key];
   return (
     <PosterShelfFrame>
       <DragScrollRail
-        heading={<h2>{section.title}</h2>}
+        heading={<h2>{title}</h2>}
         itemCount={section.items.length}
-        label={section.title}
+        label={title}
         reserveControlSpace
         variant="poster"
       >
