@@ -2,170 +2,170 @@ import type { Messages } from "../ko";
 
 export const stats: Messages["stats"] = {
   recordingHours: {
-    peakLabel: "가장 많이 기록한 시간 {peak}시, {days}일",
-    hour: "{hour}시",
-    lead: "주로 {hour}대에 기록했어요"
+    peakLabel: "Most active hour: {peak}:00, {days} days",
+    hour: "{hour}:00",
+    lead: "Mostly recorded around {hour}"
   },
   replay: {
-    loadFailed: "{year}년 Replay를 불러오지 못했어요",
-    year: "연도",
-    yearOption: "{year}년",
-    loading: "Replay 불러오는 중"
+    loadFailed: "Could not load {year} Replay",
+    year: "Year",
+    yearOption: "{year}",
+    loading: "Loading Replay"
   },
   summary: {
-    estimatedTime: "추정 활동 시간",
-    label: "통계 요약",
-    completed: "완료한 항목"
+    estimatedTime: "Estimated time",
+    label: "Stats summary",
+    completed: "Completed titles"
   },
   hero: {
-    summary: "{year} 요약",
-    completed: "끝낸 작품",
-    activeDays: "활동한 날",
-    estimatedTime: "추정 시간",
-    completedWithTime: "{count}편을 끝내고, {text}{unit}을 보냈어요",
-    completedSentence: "{count}편을 끝냈어요",
-    activeSentence: "{days}일 동안 기록했어요",
-    emptyThisYear: "아직 남긴 기록이 없어요",
-    empty: "남긴 기록이 없어요"
+    summary: "{year} summary",
+    completed: "Completed",
+    activeDays: "Active days",
+    estimatedTime: "Estimated time",
+    completedWithTime: "Finished {count} titles and spent {text} {unit}",
+    completedSentence: "Finished {count} titles",
+    activeSentence: "Logged activity on {days} days",
+    emptyThisYear: "No records logged this year yet",
+    empty: "No records logged"
   },
   units: {
-    work: "편",
-    yearsApart: "년 만"
+    work: " titles",
+    yearsApart: " yr gap"
   },
   topWorks: {
-    title: "올해의 작품",
-    activity: "활동 {count}건"
+    title: "Titles of the year",
+    activity: "{count} activities"
   },
   months: {
-    title: "한 해의 흐름",
-    busiest: "{month}월에 가장 바빴어요",
-    busiestDay: " · 가장 바빴던 날은 {date}({count}건)",
-    activityDetail: "활동 {count}건{busiestDay}",
-    month: "{month}월",
-    activityLabel: "{name} 활동 {count}건",
-    counts: "활동 {activities}건 · 작품 {works}개",
-    episodes: "에피소드 {count}화",
-    first: "첫 작품 · {date}",
-    last: "마지막 작품 · {date}",
-    binge: "몰아본 날 · {date}",
-    bingeEpisodes: "하루에 {count}화"
+    title: "Through the year",
+    busiest: "Most active in month {month}",
+    busiestDay: " · Busiest day: {date} ({count})",
+    activityDetail: "{count} activities{busiestDay}",
+    month: "{month}",
+    activityLabel: "{name}: {count} activities",
+    counts: "{activities} activities · {works} titles",
+    episodes: "{count} episodes",
+    first: "First title · {date}",
+    last: "Last title · {date}",
+    binge: "Biggest binge · {date}",
+    bingeEpisodes: "{count} episodes in a day"
   },
   records: {
-    title: "올해의 기록들",
-    moreTitles: " 외 {count}편",
-    quickest: "가장 빨리 끝낸 작품",
-    longest: "가장 오래 붙잡은 작품",
-    wait: "보기까지 가장 오래 걸린 작품",
-    improved: "다시 보니 더 좋아진 작품",
-    reconsidered: "다시 생각해 본 작품",
-    game: "가장 오래 한 게임",
-    rewatched: "다시 본 작품",
-    dropped: "보다가 그만둔 작품",
-    mostTime: "올해 가장 오래 본 작품",
-    reunion: "가장 오랜만에 다시 본 작품",
-    firstYear: "{firstYear}년에 처음"
+    title: "Year in records",
+    moreTitles: " +{count} more",
+    quickest: "Fastest finish",
+    longest: "Longest journey",
+    wait: "Longest wait to start",
+    improved: "Better on a revisit",
+    reconsidered: "Second thoughts",
+    game: "Most played game",
+    rewatched: "Revisited titles",
+    dropped: "Dropped along the way",
+    mostTime: "Most time spent",
+    reunion: "Longest time between visits",
+    firstYear: "First in {firstYear}"
   },
   versus: {
-    title: "나 vs 모두",
-    perfect: "10점을 준 작품 {count}편",
-    more: "외 {count}편",
-    generous: "남들보다 평균 {gap}점 후하게 줬어요",
-    harsh: "남들보다 평균 {gap}점 짜게 줬어요",
-    same: "남들과 거의 같게 줬어요",
-    me: "나",
-    providerAverage: "제공처 평균",
-    scoreLabel: "나 {me}점, 모두 {all}점",
-    scoreTitle: "나 {me} · 모두 {all}"
+    title: "You vs. everyone",
+    perfect: "{count} titles rated 10",
+    more: "+{count} more",
+    generous: "Rated {gap} pts higher than average",
+    harsh: "Rated {gap} pts lower than average",
+    same: "Rated right in line with the average",
+    me: "Me",
+    providerAverage: "Provider average",
+    scoreLabel: "Me {me}, everyone {all}",
+    scoreTitle: "Me {me} · All {all}"
   },
   eras: {
-    title: "시간 여행",
-    averageAge: "평균 {age}년 전 작품을 봤어요",
-    workTime: "작품의 시간",
-    newWorks: "{year}년에 나온 신작 {fresh}편",
-    noNewWorks: "{year}년 신작은 없었어요",
-    splitLabel: "신작 {fresh}편, 구작 {old}편",
-    newCount: "신작 {count}",
-    oldCount: "구작 {count}",
-    oldest: "가장 오래된 작품",
-    releaseYear: "{year}년 작품",
-    quickest: "가장 빨리 본 신작",
-    quickestDays: "공개 {days}일 만에 봤어요",
-    quickestToday: "공개 당일에 봤어요",
-    animeSeasons: "{year}년 분기 애니"
+    title: "Time travel",
+    averageAge: "Watched titles released {age} years ago on average",
+    workTime: "Release eras",
+    newWorks: "{fresh} new releases from {year}",
+    noNewWorks: "No {year} releases",
+    splitLabel: "{fresh} new, {old} older",
+    newCount: "New {count}",
+    oldCount: "Older {count}",
+    oldest: "Oldest title",
+    releaseYear: "Released in {year}",
+    quickest: "Fastest to catch a new release",
+    quickestDays: "Started {days} days after release",
+    quickestToday: "Started on release day",
+    animeSeasons: "{year} seasonal anime"
   },
   taste: {
-    workCount: "{count}편",
-    comparison: "올해 {count}편 · 작년 {previous}편",
-    studio: "제작사",
-    creator: "감독·작가",
-    title: "취향",
-    firsts: "올해 처음 만났어요"
+    workCount: "{count} titles",
+    comparison: "{count} this year · {previous} last year",
+    studio: "Studios",
+    creator: "Creators & authors",
+    title: "Taste",
+    firsts: "New discoveries this year"
   },
   numbers: {
-    total: "활동 {count}건",
-    streak: "최장 {streak}일 연속으로 기록했어요",
-    weekday: "{weekday}에 가장 많이 기록했어요",
-    recorded: "{total}을 남겼어요",
-    busiestWeekday: "{weekday}에 가장 많이",
-    title: "숫자로 본 한 해",
-    graphLabel: "{year}년 동안 활동 {count}건을 표시한 그래프"
+    total: "{count} activities",
+    streak: "{streak}-day longest streak",
+    weekday: "Most active on {weekday}",
+    recorded: "Logged {total}",
+    busiestWeekday: "Most on {weekday}",
+    title: "Year in numbers",
+    graphLabel: "Graph showing {count} activities in {year}"
   },
   closing: {
-    title: "계속되는 이야기",
-    going: "아직 {count}편과 함께하고 있어요",
-    lists: "리스트 {count}개를 만들었어요",
-    more: "외 {count}개"
+    title: "The story continues",
+    going: "Still in progress with {count} titles",
+    lists: "Created {count} lists",
+    more: "+{count} more"
   },
   charts: {
-    mediaRatio: "미디어 비율",
-    progress: "진행 상황",
-    mediaType: "미디어 타입",
-    scores: "점수 분포",
-    empty: "표시할 데이터가 없어요"
+    mediaRatio: "Category share",
+    progress: "Status breakdown",
+    mediaType: "Category",
+    scores: "Score distribution",
+    empty: "No data to display"
   },
   ranking: {
-    title: "최고 평점 작품",
-    category: "분야",
-    allCategories: "전체 분야",
-    showAll: "최고 평점 작품 {count}개 보기",
-    more: "더보기",
-    empty: "점수가 등록된 항목이 없어요",
-    emptyCategory: "이 분야에 등록된 점수가 없어요"
+    title: "Highest rated titles",
+    category: "Category",
+    allCategories: "All categories",
+    showAll: "View {count} highest rated titles",
+    more: "Show more",
+    empty: "No scored titles yet",
+    emptyCategory: "No scores recorded in this category"
   },
   screen: {
-    title: "통계",
-    replayHint: "한 해의 기록 돌아보기",
-    loading: "통계 불러오는 중",
-    chartsLoading: "통계 차트 불러오는 중"
+    title: "Stats",
+    replayHint: "Look back on your year",
+    loading: "Loading stats",
+    chartsLoading: "Loading stats charts"
   },
   progress: {
-    movie: "본 영화",
-    episode: "본 에피소드",
-    chapter: "읽은 챕터",
-    page: "읽은 페이지",
-    hour: "플레이 시간"
+    movie: "Movies watched",
+    episode: "Episodes watched",
+    chapter: "Chapters read",
+    page: "Pages read",
+    hour: "Hours played"
   },
   hour: {
-    midnight: "밤 12시",
-    dawn: "새벽 {hour}시",
-    morning: "오전 {hour}시",
-    noon: "낮 12시",
-    afternoon: "오후 {hour}시",
-    night: "밤 {hour}시"
+    midnight: "12 AM",
+    dawn: "{hour} AM",
+    morning: "{hour} AM",
+    noon: "12 PM",
+    afternoon: "{hour} PM",
+    night: "{hour} PM"
   },
   category: {
-    firstChanged: "올해는 {previous}보다 {name:을} 더 많이 봤어요",
-    started: "작년엔 없던 {name:을} 새로 즐겼어요",
-    grew: "작년보다 {name:을} 더 자주 찾았어요",
-    stillMostly: "올해도 {name:이} 대부분이었어요",
-    stillFirst: "작년에 이어 올해도 {name:이} 1위예요",
-    similar: "작년과 크게 다르지 않았어요",
-    mostly: "올해는 {name:이} 대부분이었어요",
-    first: "올해는 {name:을} 가장 많이 봤어요",
-    spread: "여러 분야를 고루 즐겼어요"
+    firstChanged: "Enjoyed {name} more than {previous} this year",
+    started: "Started exploring {name} this year",
+    grew: "Turned to {name} more often than last year",
+    stillMostly: "{name} was still the main pick this year",
+    stillFirst: "{name} stayed #1 from last year",
+    similar: "A similar mix to last year",
+    mostly: "Mostly spent time with {name} this year",
+    first: "{name} topped the list this year",
+    spread: "Enjoyed a balanced mix of categories"
   },
   difference: {
-    same: "작년과 같아요",
-    changed: "작년보다 {sign}{change}"
+    same: "Same as last year",
+    changed: "{sign}{change} vs. last year"
   }
 };

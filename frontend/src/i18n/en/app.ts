@@ -33,10 +33,10 @@ export const app: Messages["app"] = {
   },
   search: {
     label: "Search titles",
-    placeholder: "Search {scope}",
+    placeholder: "Search in {scope}",
     mobilePlaceholder: "Search",
     all: "All",
-    scope: "Media type",
+    scope: "Search category",
     scopeGroup: "Search category",
     open: "Open title search",
     close: "Close search"
@@ -45,7 +45,7 @@ export const app: Messages["app"] = {
     search: "Search",
     searchResults: "Search results for {query}",
     collage: "Collage",
-    settings: "{tab} settings",
+    settings: "{tab} — Settings",
     replay: "{year} Replay",
     untitledWork: "Details"
   },

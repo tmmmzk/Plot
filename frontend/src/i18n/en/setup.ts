@@ -2,13 +2,13 @@ import type { Messages } from "../ko";
 
 export const setup: Messages["setup"] = {
   titles: {
-    welcome: "Welcome to Plot.",
+    welcome: "Welcome to Plot",
     import: "Import existing records?",
     basics: "Display settings",
     providers: "Provider settings",
-    complete: "You're all set."
+    complete: "You're all set"
   },
-  importedInLibrary: "Your imported records are in your library.",
+  importedInLibrary: "Your imported records are saved in your library.",
   skip: "Skip",
   next: "Next",
   previous: "Previous",
@@ -25,11 +25,11 @@ export const setup: Messages["setup"] = {
     import: "Import",
     importing: "Importing",
     cancelFile: "Clear selection",
-    imported: "Imported titles: {media}, records: {trackings}.",
-    tooLarge: "Choose a file under 25 MB.",
-    empty: "This file is empty. Choose a backup file again.",
-    notJson: "Choose a JSON file exported from Plot.",
+    imported: "Imported {media} titles and {trackings} records",
+    tooLarge: "Choose a file under 25 MB",
+    empty: "This file is empty. Please choose a valid backup file.",
+    notJson: "Choose a JSON file exported from Plot",
     preferencesNotRefreshed: "Records were imported, but display settings could not be refreshed. Check your settings on the next screen."
   },
-  saveOrCancelProviders: "Save or cancel your changes."
+  saveOrCancelProviders: "Save or cancel your changes"
 };

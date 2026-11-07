@@ -2,33 +2,33 @@ import type { Messages } from "../ko";
 
 export const home: Messages["home"] = {
   layout: {
-    maxSections: "홈 섹션은 {max}개까지 둘 수 있습니다. 새로 추가하려면 하나를 지워 주세요.",
-    unsaved: "홈 구성 변경은 저장되지 않습니다.",
-    cropBackground: "홈 배경 자르기",
-    title: "홈 구성",
-    apply: "변경 적용",
-    dithering: "업로드 된 이미지는 디더링 처리 되어 표시됩니다.",
-    replaceImage: "이미지 교체",
-    chooseImage: "이미지 선택",
-    remove: "제거",
-    undo: "변경 취소",
-    preview: "홈 배경 미리보기",
-    noBackground: "설정된 배경이 없습니다",
-    sections: "홈 섹션",
-    newSection: "새 섹션",
-    addSection: "추가할 홈 섹션",
-    noSections: "추가할 섹션 없음",
-    move: "{label} 순서 이동",
-    reorder: "순서 변경",
-    limit: "{label} 표시 개수",
-    countUnit: "개",
-    removeSection: "홈에서 제거"
+    maxSections: "You can add up to {max} home sections. Remove a section to add another.",
+    unsaved: "Your home layout changes will not be saved.",
+    cropBackground: "Crop home background",
+    title: "Home layout",
+    apply: "Apply changes",
+    dithering: "Uploaded images are displayed with a dithering effect.",
+    replaceImage: "Replace image",
+    chooseImage: "Choose image",
+    remove: "Remove",
+    undo: "Undo changes",
+    preview: "Home background preview",
+    noBackground: "No background set",
+    sections: "Home sections",
+    newSection: "New section",
+    addSection: "Home section to add",
+    noSections: "No sections to add",
+    move: "{label}: reorder",
+    reorder: "Reorder",
+    limit: "{label} item limit",
+    countUnit: "items",
+    removeSection: "Remove from home"
   },
   list: {
-    empty: "항목이 없습니다"
+    empty: "No titles to display"
   },
   screen: {
-    edit: "홈 구성 편집",
-    loadingLayout: "홈 구성 화면을 불러오는 중입니다"
+    edit: "Edit home layout",
+    loadingLayout: "Loading home layout editor"
   }
 };

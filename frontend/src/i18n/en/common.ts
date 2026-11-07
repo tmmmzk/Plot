@@ -2,25 +2,25 @@ import type { Messages } from "../ko";
 
 export const common: Messages["common"] = {
   artwork: {
-    poster: "포스터",
-    backdrop: "배경",
-    homeBackground: "홈 배경",
-    listCover: "리스트 표지",
-    invalidType: "PNG, JPEG, WebP 이미지만 사용할 수 있습니다",
-    tooLarge: "15MB 이하 이미지를 선택해 주세요",
-    emptyFile: "빈 이미지 파일은 사용할 수 없습니다"
+    poster: "Poster",
+    backdrop: "Background",
+    homeBackground: "Home background",
+    listCover: "List cover",
+    invalidType: "Only PNG, JPEG, and WebP images are supported",
+    tooLarge: "Choose an image under 15 MB",
+    emptyFile: "Cannot use an empty image file"
   },
   format: {
-    hours: "{value}시간",
-    unknownStart: "시작일 미상",
-    unknownEnd: "종료일 미상",
-    noDates: "날짜 없음",
-    pageQuantity: "{value}쪽",
-    estimatedPageQuantity: "약 {value}쪽",
-    chapterQuantity: "{value}화",
-    estimatedChapterQuantity: "약 {value}화",
-    volumeQuantity: "{value}권",
-    estimatedVolumeQuantity: "약 {value}권"
+    hours: "{value} hr",
+    unknownStart: "Unknown start date",
+    unknownEnd: "Unknown end date",
+    noDates: "No dates",
+    pageQuantity: "{value}p",
+    estimatedPageQuantity: "~{value}p",
+    chapterQuantity: "Ch. {value}",
+    estimatedChapterQuantity: "~Ch. {value}",
+    volumeQuantity: "Vol. {value}",
+    estimatedVolumeQuantity: "~Vol. {value}"
   },
   librarySelectors: {
     playthrough: {
@@ -28,163 +28,163 @@ export const common: Messages["common"] = {
       read: "Reread #{repeat}",
       play: "Replay #{repeat}"
     },
-    score: "{value}점",
-    readingRecords: "독서 기록",
-    playRecords: "플레이 기록",
-    watchRecords: "시청 기록"
+    score: "{value} pts",
+    readingRecords: "Reading records",
+    playRecords: "Play records",
+    watchRecords: "Watch records"
   },
   nextRelease: {
-    today: "오늘",
-    daysUntil: "{daysUntil}일 후"
+    today: "Today",
+    daysUntil: "In {daysUntil}d"
   },
   orderedSave: {
-    saveFailed: "변경을 저장하지 못했습니다"
+    saveFailed: "Could not save changes"
   },
   passkeys: {
-    unsupported: "이 브라우저에서는 패스키를 사용할 수 없습니다",
-    registrationFailed: "패스키 등록이 취소되었거나 응답이 올바르지 않습니다",
-    loginTimedOut: "패스키 로그인이 취소되었거나 시간이 초과되었습니다",
-    loginFailed: "패스키 로그인이 취소되었거나 응답이 올바르지 않습니다"
+    unsupported: "Passkeys are not supported in this browser",
+    registrationFailed: "Passkey registration was cancelled or returned an invalid response",
+    loginTimedOut: "Passkey login was cancelled or timed out",
+    loginFailed: "Passkey login was cancelled or returned an invalid response"
   },
   artworkCropStage: {
-    cropAndSave: "자르고 저장",
-    saving: "저장 중",
-    cannotProcessImage: "이미지를 처리할 수 없습니다",
-    imageProcessingFailed: "이미지를 처리하지 못했습니다",
-    loadingImage: "이미지를 불러오는 중입니다",
-    cropArea: "{label} 저장 영역. 이미지를 드래그하거나 방향키로 위치를 조정할 수 있습니다.",
-    imageReadFailed: "이미지를 읽지 못했습니다",
-    zoomIn: "확대",
-    zoomOut: "축소",
-    resetAdjustments: "조정 초기화",
-    cancel: "취소",
-    zoomLabel: "확대"
+    cropAndSave: "Crop and save",
+    saving: "Saving",
+    cannotProcessImage: "Cannot process image",
+    imageProcessingFailed: "Could not process image",
+    loadingImage: "Loading image",
+    cropArea: "{label} crop area. Drag the image or use the arrow keys to adjust the position.",
+    imageReadFailed: "Could not read image",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    resetAdjustments: "Reset adjustments",
+    cancel: "Cancel",
+    zoomLabel: "Zoom"
   },
   artworkFocusStage: {
-    save: "저장",
-    focusPosition: "주요하게 보여질 부분을 선택하세요. 현재 가로 {x}%, 세로 {y}%",
-    loadingImage: "이미지를 불러오는 중입니다",
-    imageReadFailed: "이미지를 읽지 못했습니다",
-    listCover: "리스트 표지",
-    listCoverPreview: "리스트 표지 미리보기",
-    desktopPreview: "PC 배경 미리보기",
-    mobile: "모바일",
-    mobilePreview: "모바일 배경 미리보기",
-    center: "가운데로",
-    cancel: "취소",
-    saving: "저장 중"
+    save: "Save",
+    focusPosition: "Choose the focal point. Currently {x}% horizontal, {y}% vertical",
+    loadingImage: "Loading image",
+    imageReadFailed: "Could not read image",
+    listCover: "List cover",
+    listCoverPreview: "List cover preview",
+    desktopPreview: "Desktop background preview",
+    mobile: "Mobile",
+    mobilePreview: "Mobile background preview",
+    center: "Center",
+    cancel: "Cancel",
+    saving: "Saving"
   },
   artworkOption: {
-    reset: "기본으로 복원",
-    customImage: "사용자 이미지",
-    defaultImage: "기본 이미지",
-    preview: "{title} 미리보기",
-    noImage: "이미지 없음",
-    replace: "교체",
-    upload: "업로드",
-    adjustPosition: "위치 조정",
-    resetting: "복원 중"
+    reset: "Reset to default",
+    customImage: "Custom image",
+    defaultImage: "Default image",
+    preview: "{title} preview",
+    noImage: "No image",
+    replace: "Replace",
+    upload: "Upload",
+    adjustPosition: "Adjust position",
+    resetting: "Resetting"
   },
   destructiveActionConfirm: {
-    cancel: "취소",
-    loading: "{confirmLabel} 중"
+    cancel: "Cancel",
+    loading: "{confirmLabel}…"
   },
   dialogConfirm: {
-    cancel: "취소"
+    cancel: "Cancel"
   },
   dialogFrame: {
-    back: "뒤로가기",
-    discardDescription: "변경 내용은 저장되지 않습니다.",
-    continueEditing: "계속 편집",
-    close: "닫기",
-    discardTitle: "저장하지 않고 닫을까요?"
+    back: "Back",
+    discardDescription: "Your changes will not be saved.",
+    continueEditing: "Keep editing",
+    close: "Close",
+    discardTitle: "Close without saving?"
   },
   toast: {
-    notifications: "알림",
-    closeNotification: "알림 닫기"
+    notifications: "Notifications",
+    closeNotification: "Dismiss notification"
   },
   posterCards: {
-    workList: "작품 목록",
-    openDetail: "{title} 상세 보기",
-    nextEpisode: "{season}에피소드 {episodes}{schedule}",
+    workList: "Title list",
+    openDetail: "View details for {title}",
+    nextEpisode: "{season}Episode {episodes}{schedule}",
     accessibleTitle: "{title}{description}{nextRelease}",
-    quickProgress: "{controlName} 진행량 빠른 변경",
-    decreaseProgress: "{controlName} 진행량 1 감소",
-    increaseProgress: "{controlName} 진행량 1 증가",
-    changeFailed: "변경 실패",
-    nextSchedule: ", 다음 일정 {nextReleaseText}"
+    quickProgress: "Quick progress for {controlName}",
+    decreaseProgress: "Decrease progress for {controlName} by 1",
+    increaseProgress: "Increase progress for {controlName} by 1",
+    changeFailed: "Could not update",
+    nextSchedule: ", next release: {nextReleaseText}"
   },
   posterSkeleton: {
-    loading: "작품 목록을 불러오는 중입니다"
+    loading: "Loading titles"
   },
   dragScrollRail: {
-    navigation: "{label} 이동",
-    previous: "{label} 이전",
-    next: "{label} 다음"
+    navigation: "{label} navigation",
+    previous: "{label}: previous",
+    next: "{label}: next"
   },
   searchResultCard: {
-    openDetail: "{title} 상세 보기"
+    openDetail: "View details for {title}"
   },
   searchSkeleton: {
-    loading: "검색 결과를 불러오는 중입니다"
+    loading: "Loading search results"
   },
   copyButton: {
-    copied: "{label} 복사됨",
-    copy: "{label} 복사"
+    copied: "{label} copied",
+    copy: "{label}: copy"
   },
   copyableLinkField: {
-    copyFailed: "자동으로 복사하지 못했습니다. 위 링크를 선택해 복사해 주세요."
+    copyFailed: "Could not copy automatically. Select the link above and copy it."
   },
   iconButton: {
-    loading: "{label} 중"
+    loading: "{label}…"
   },
   loadingSpinner: {
-    refreshing: "최신 정보로 갱신 중"
+    refreshing: "Refreshing details"
   },
   pagination: {
-    navigation: "검색 페이지",
-    previous: "이전",
-    page: "{page}페이지",
-    next: "다음"
+    navigation: "Search pagination",
+    previous: "Previous",
+    page: "Page {page}",
+    next: "Next"
   },
   passwordField: {
-    hidePassword: "비밀번호 숨기기",
-    showPassword: "비밀번호 보기",
-    hide: "숨기기",
-    show: "보기"
+    hidePassword: "Hide password",
+    showPassword: "Show password",
+    hide: "Hide",
+    show: "Show"
   },
   rangeInput: {
-    minimumLabel: "{ariaLabel} 최소",
-    minimum: "최소",
-    maximumLabel: "{ariaLabel} 최대",
-    maximum: "최대"
+    minimumLabel: "{ariaLabel} (minimum)",
+    minimum: "Min",
+    maximumLabel: "{ariaLabel} (maximum)",
+    maximum: "Max"
   },
   secretInput: {
-    removedPlaceholder: "저장하면 기존 값이 삭제됩니다",
-    undoRemove: "삭제 취소",
-    removeStored: "저장된 값 삭제"
+    removedPlaceholder: "Existing value will be removed when saved",
+    undoRemove: "Undo remove",
+    removeStored: "Remove saved value"
   },
   tokenSelect: {
-    maxSelected: "최대 {maxValues}개까지 선택할 수 있습니다",
-    remove: "{value} 삭제"
+    maxSelected: "You can select up to {maxValues}",
+    remove: "Remove {value}"
   },
   auth: {
-    exportFailed: "데이터를 내보내지 못했습니다"
+    exportFailed: "Could not export data"
   },
   calendarSubscription: {
-    downloadFailed: "캘린더 파일을 다운로드하지 못했습니다"
+    downloadFailed: "Could not download calendar file"
   },
   catalog: {
-    unsupportedDetail: "상세 조회를 지원하지 않는 인물 또는 캐릭터입니다"
+    unsupportedDetail: "Details are not available for this person or character"
   },
   client: {
-    csrfFailed: "보안 토큰을 준비하지 못했습니다",
-    responseReadFailed: "서버 응답을 읽지 못했습니다",
-    serverFailed: "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요",
-    hostRejected: "서버가 이 접속 주소를 허용하지 않았습니다. 서버의 호스트 설정을 확인해 주세요",
-    invalidRequest: "요청 내용을 확인해 주세요",
-    invalidResponse: "서버 응답 형식이 올바르지 않습니다",
-    timeout: "요청 시간이 초과되었습니다",
-    connectionFailed: "서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요"
+    csrfFailed: "Could not prepare security token",
+    responseReadFailed: "Could not read server response",
+    serverFailed: "The server could not process the request. Please try again shortly.",
+    hostRejected: "The server rejected this host address. Check the server's host configuration.",
+    invalidRequest: "Please check your request",
+    invalidResponse: "Invalid server response format",
+    timeout: "The request timed out",
+    connectionFailed: "Could not connect to the server. Please try again shortly."
   }
 };

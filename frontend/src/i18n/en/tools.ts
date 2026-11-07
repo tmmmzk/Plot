@@ -2,71 +2,71 @@ import type { Messages } from "../ko";
 
 export const tools: Messages["tools"] = {
   background: {
-    color: "색",
-    black: "검정",
-    charcoal: "먹색",
-    navy: "남색",
-    burgundy: "버건디",
-    forest: "숲",
-    sand: "모래",
-    ivory: "아이보리",
-    white: "흰색"
+    color: "Color",
+    black: "Black",
+    charcoal: "Charcoal",
+    navy: "Navy",
+    burgundy: "Burgundy",
+    forest: "Forest",
+    sand: "Sand",
+    ivory: "Ivory",
+    white: "White"
   },
   board: {
-    move: "{title} 옮기기"
+    move: "Move {title}"
   },
   export: {
-    failed: "이미지를 만들지 못했습니다",
-    loading: "이미지를 만드는 중입니다",
-    preview: "만든 콜라주 이미지"
+    failed: "Could not create image",
+    loading: "Creating image",
+    preview: "Generated collage image"
   },
   collage: {
-    export: "이미지 만들기",
-    noSpaceHint: "빈 칸이 없습니다. 판을 키우거나 작품을 빼 주세요.",
-    noSpace: "빈 칸이 없습니다",
-    nothingNew: "새로 넣을 작품이 없습니다",
-    partiallyFilled: "{total}개 중 {added}개를 채웠습니다",
-    filled: "{added}개를 채웠습니다",
-    sidePanel: "옆 칸에 보일 것",
-    works: "작품",
-    settingsTitle: "콜라주 설정",
-    board: "판",
-    columns: "가로",
-    rows: "세로",
-    gap: "간격",
-    padding: "여백",
-    clear: "판 비우기",
-    belowPoster: "포스터 아래",
-    heading: "제목",
-    titleAndRecord: "제목+기록",
-    recordHint: "라이브러리에 있는 작품만 상태와 내 점수가 나옵니다.",
-    headingPlaceholder: "예: 올해의 애니",
-    sort: "정렬",
-    headingAlign: "제목 정렬",
-    left: "왼쪽",
-    center: "가운데",
-    right: "오른쪽",
-    empty: "비우기",
-    emptyDescription: "판에 담은 작품 {count}개를 모두 뺍니다."
+    export: "Export image",
+    noSpaceHint: "No empty slots left. Increase the board size or remove a title.",
+    noSpace: "No empty slots",
+    nothingNew: "No new titles to add",
+    partiallyFilled: "Added {added} of {total} titles",
+    filled: "Added {added} titles",
+    sidePanel: "Source list",
+    works: "Titles",
+    settingsTitle: "Collage settings",
+    board: "Board",
+    columns: "Columns",
+    rows: "Rows",
+    gap: "Gap",
+    padding: "Padding",
+    clear: "Clear board",
+    belowPoster: "Below poster",
+    heading: "Title",
+    titleAndRecord: "Title + record",
+    recordHint: "Status and personal score are shown only for titles in your library.",
+    headingPlaceholder: "e.g., Anime of the Year",
+    sort: "Alignment",
+    headingAlign: "Title alignment",
+    left: "Left",
+    center: "Center",
+    right: "Right",
+    empty: "Clear",
+    emptyDescription: "Removes all {count} titles placed on the board."
   },
   cards: {
-    description: "작품 포스터를 격자로 모아 이미지로 저장합니다."
+    description: "Arrange title posters in a grid and save them as an image."
   },
   shelf: {
-    fill: "채우기",
-    search: "작품 검색",
-    group: "묶기",
-    byStatus: "상태별",
-    byType: "종류별",
-    sort: "순서",
-    highestScore: "평점 높은 순",
-    recent: "최근 기록 순",
-    noMatches: "일치하는 작품이 없습니다",
-    emptyList: "리스트에 작품이 없습니다",
-    emptyLibrary: "라이브러리에 작품이 없습니다.",
-    add: "{title} 담기"
+    fill: "Auto-fill",
+    search: "Search titles",
+    group: "Group by",
+    byStatus: "Status",
+    byType: "Category",
+    sort: "Sort by",
+    highestScore: "Highest score",
+    recent: "Recently updated",
+    noMatches: "No matching titles",
+    emptyList: "No titles in this list",
+    emptyLibrary: "No titles in your library",
+    add: "Add {title}"
   },
   image: {
-    failed: "이미지를 만들 수 없습니다"
+    failed: "Could not generate image"
   }
 };
