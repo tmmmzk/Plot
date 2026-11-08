@@ -30,9 +30,10 @@ from apps.providers.parsing import normalize_search_query
 from apps.providers.search import popular_tmdb_cached, search_provider_cached
 from apps.providers.types import ProviderSearchError
 
+from .account_validation import password_error, username_error
 from .api_common import email_is_taken, normalize_email
+from .api_errors import ApiError
 from .csrf import require_csrf
-from .field_errors import FieldError
 from .login_service import (
     clear_failed_logins,
     login_is_limited,
@@ -122,7 +123,7 @@ def managed_user_payload(user) -> dict:
 
 def require_admin(user) -> None:
     if not user.is_active or not user.is_staff:
-        raise HttpError(403, "관리자 권한이 필요합니다")
+        raise ApiError(403, "admin_required")
 
 
 def admin_reauthentication_key(request, user_id: int) -> str:
@@ -134,10 +135,10 @@ def admin_reauthentication_key(request, user_id: int) -> str:
 def require_admin_password(request, user, password: str) -> None:
     key = admin_reauthentication_key(request, user.id)
     if login_is_limited(key):
-        raise HttpError(429, "확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
+        raise ApiError(429, "too_many_attempts")
     if not user.check_password(password):
         record_failed_login(key)
-        raise FieldError(400, "현재 관리자 비밀번호가 올바르지 않습니다", "current_password")
+        raise ApiError(400, "admin_password_incorrect", field="current_password")
     clear_failed_logins(key)
 
 
@@ -151,24 +152,24 @@ def locked_actor(request, current_password: str):
 def locked_target(actor, user_id: int):
     target = User.objects.select_for_update().filter(pk=user_id).first()
     if target is None:
-        raise HttpError(404, "사용자를 찾을 수 없습니다")
+        raise ApiError(404, "user_not_found")
     if target.pk == actor.pk:
-        raise HttpError(400, "현재 계정은 이 화면에서 변경할 수 없습니다")
+        raise ApiError(400, "cannot_change_own_account")
     if target.is_superuser:
-        raise HttpError(403, "소유자 계정은 다른 계정에서 변경할 수 없습니다")
+        raise ApiError(403, "owner_account_protected")
     if target.is_staff and not actor.is_superuser:
-        raise HttpError(403, "관리자 계정은 소유자만 변경할 수 있습니다")
+        raise ApiError(403, "admin_change_owner_only")
     return target
 
 
 def validate_username(username: str) -> str:
     normalized = username.strip()
     if not normalized:
-        raise FieldError(400, "사용자 이름을 입력해 주세요", "username")
+        raise ApiError(400, "username_required", field="username")
     try:
         User._meta.get_field("username").run_validators(normalized)
     except ValidationError as exc:
-        raise FieldError(400, " ".join(exc.messages), "username") from exc
+        raise username_error(exc, "username") from exc
     return normalized
 
 
@@ -176,7 +177,7 @@ def validate_new_password(password: str, user, field: str) -> None:
     try:
         validate_password(password, user=user)
     except ValidationError as exc:
-        raise FieldError(400, "\n".join(exc.messages), field) from exc
+        raise password_error(exc, field) from exc
 
 
 def auth_poster_payload(poster: AuthPoster | AuthPosterSelectionIn) -> dict[str, Any]:
@@ -214,10 +215,10 @@ def auth_poster_search_payload(result) -> dict[str, Any] | None:
 def get_tmdb_provider() -> ProviderConfig:
     provider = ProviderConfig.objects.filter(provider_key="tmdb", enabled=True).first()
     if provider is None:
-        raise HttpError(409, "TMDB 제공자를 먼저 활성화해 주세요")
+        raise ApiError(409, "tmdb_provider_disabled")
     missing = missing_required_credentials(provider)
     if missing:
-        raise HttpError(409, "TMDB API 키 또는 액세스 토큰을 먼저 설정해 주세요")
+        raise ApiError(409, "tmdb_credentials_missing")
     return provider
 
 
@@ -227,7 +228,7 @@ def enforce_auth_poster_search_rate_limit(user_id: int) -> None:
         if cache.add(key, 1, timeout=60):
             return
         if cache.incr(key) > 30:
-            raise HttpError(429, "포스터 검색 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요")
+            raise ApiError(429, "too_many_poster_searches")
     except HttpError:
         raise
     except Exception:
@@ -236,7 +237,7 @@ def enforce_auth_poster_search_rate_limit(user_id: int) -> None:
 
 def validate_auth_poster_selection(payload: AuthPostersUpdateIn) -> list[AuthPosterSelectionIn]:
     if len(payload.posters) > MAX_AUTH_POSTERS:
-        raise HttpError(400, f"로그인 포스터는 최대 {MAX_AUTH_POSTERS}장까지 선택할 수 있습니다")
+        raise ApiError(400, "too_many_auth_posters", max_count=MAX_AUTH_POSTERS)
 
     validated: list[AuthPosterSelectionIn] = []
     seen: set[tuple[str, int]] = set()
@@ -244,17 +245,17 @@ def validate_auth_poster_selection(payload: AuthPostersUpdateIn) -> list[AuthPos
         title = poster.title.strip()
         key = (poster.media_type, poster.tmdb_id)
         if poster.media_type not in {AuthPoster.MediaType.MOVIE, AuthPoster.MediaType.TV}:
-            raise HttpError(400, "영화와 TV 포스터만 선택할 수 있습니다")
+            raise ApiError(400, "auth_poster_media_type_invalid")
         if poster.tmdb_id <= 0 or key in seen:
-            raise HttpError(400, "중복되거나 올바르지 않은 TMDB 작품입니다")
+            raise ApiError(400, "auth_poster_work_invalid")
         if not title or len(title) > 255:
-            raise HttpError(400, "포스터 제목이 올바르지 않습니다")
+            raise ApiError(400, "auth_poster_title_invalid")
         if poster.year is not None and not 1 <= poster.year <= 9999:
-            raise HttpError(400, "포스터 연도가 올바르지 않습니다")
+            raise ApiError(400, "auth_poster_year_invalid")
         try:
             auth_poster_source_url(poster.poster_path)
         except ImageSourceError as exc:
-            raise HttpError(400, "TMDB 포스터 경로가 올바르지 않습니다") from exc
+            raise ApiError(400, "auth_poster_path_invalid") from exc
         seen.add(key)
         validated.append(
             AuthPosterSelectionIn(
@@ -276,7 +277,7 @@ def warm_auth_poster_cache(posters: list[AuthPosterSelectionIn]) -> None:
             list(executor.map(lambda poster: cache_auth_poster(poster.poster_path), posters))
     except (ImageFetchError, ImageCacheError, ImageSourceError, OSError) as exc:
         prune_auth_poster_cache(list(AuthPoster.objects.values_list("poster_path", flat=True)))
-        raise HttpError(502, "TMDB 포스터를 서버에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요") from exc
+        raise ApiError(502, "auth_poster_save_failed") from exc
 
 
 @router.get("/auth-posters", response=list[AuthPosterOut], auth=django_auth)
@@ -290,9 +291,9 @@ def search_auth_posters(request, query: str, media_type: str | None = None):
     require_admin(request.user)
     normalized_query = normalize_search_query(query)
     if not normalized_query or len(normalized_query) > MAX_AUTH_POSTER_QUERY_LENGTH:
-        raise HttpError(400, f"검색어는 1자 이상 {MAX_AUTH_POSTER_QUERY_LENGTH}자 이하로 입력해 주세요")
+        raise ApiError(400, "search_query_length", max_length=MAX_AUTH_POSTER_QUERY_LENGTH)
     if media_type is not None and media_type not in {"movie", "tv"}:
-        raise HttpError(400, "영화 또는 TV만 검색할 수 있습니다")
+        raise ApiError(400, "auth_poster_search_media_type_invalid")
     enforce_auth_poster_search_rate_limit(request.user.id)
     provider = get_tmdb_provider()
     try:
@@ -306,9 +307,9 @@ def search_auth_posters(request, query: str, media_type: str | None = None):
         raise HttpError(400, str(exc)) from exc
     except httpx.TimeoutException as exc:
         logger.warning("TMDB authentication poster search timed out actor_id=%s", request.user.id)
-        raise HttpError(504, "TMDB 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요") from exc
+        raise ApiError(504, "tmdb_timeout") from exc
     except httpx.HTTPError as exc:
-        raise HttpError(502, "TMDB 검색 서버에 연결하지 못했습니다") from exc
+        raise ApiError(502, "tmdb_search_failed") from exc
 
     return [payload for result in results.results if (payload := auth_poster_search_payload(result)) is not None]
 
@@ -328,9 +329,9 @@ def rank_auth_posters(request):
         raise HttpError(400, str(exc)) from exc
     except httpx.TimeoutException as exc:
         logger.warning("TMDB authentication poster ranking timed out actor_id=%s", request.user.id)
-        raise HttpError(504, "TMDB 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요") from exc
+        raise ApiError(504, "tmdb_timeout") from exc
     except httpx.HTTPError as exc:
-        raise HttpError(502, "TMDB 인기 순위를 불러오지 못했습니다") from exc
+        raise ApiError(502, "tmdb_ranking_failed") from exc
     return [payload for result in results if (payload := auth_poster_search_payload(result)) is not None]
 
 
@@ -377,7 +378,7 @@ def create_managed_user(request, payload: ManagedUserCreateIn):
     username = validate_username(payload.username)
     email = normalize_email(payload.email)
     if payload.role not in {"user", "admin"}:
-        raise HttpError(400, "선택할 수 없는 역할입니다")
+        raise ApiError(400, "role_invalid")
 
     candidate = User(username=username, email=email)
     validate_new_password(payload.password, candidate, "password")
@@ -386,11 +387,11 @@ def create_managed_user(request, payload: ManagedUserCreateIn):
         with transaction.atomic():
             actor = locked_actor(request, payload.current_password)
             if payload.role == "admin" and not actor.is_superuser:
-                raise HttpError(403, "관리자 지정은 소유자만 할 수 있습니다")
+                raise ApiError(403, "admin_grant_owner_only")
             if User.objects.filter(username__iexact=username).exists():
-                raise FieldError(409, "이미 사용 중인 사용자 이름입니다", "username")
+                raise ApiError(409, "username_taken", field="username")
             if email_is_taken(email):
-                raise FieldError(409, "이미 등록된 이메일입니다", "email")
+                raise ApiError(409, "email_taken", field="email")
             user = User.objects.create_user(
                 username=username,
                 email=email,
@@ -401,7 +402,7 @@ def create_managed_user(request, payload: ManagedUserCreateIn):
             )
             UserPreferences.objects.create(user=user)
     except IntegrityError as exc:
-        raise HttpError(409, "이미 사용 중인 사용자 이름 또는 이메일입니다") from exc
+        raise ApiError(409, "username_or_email_taken") from exc
 
     logger.info(
         "Managed user created actor_id=%s target_id=%s role=%s",
@@ -417,9 +418,9 @@ def update_managed_user(request, user_id: int, payload: ManagedUserUpdateIn):
     require_csrf(request)
     require_admin(request.user)
     if payload.is_active is None and payload.role is None:
-        raise HttpError(400, "변경할 사용자 설정을 입력해 주세요")
+        raise ApiError(400, "user_update_empty")
     if payload.role is not None and payload.role not in {"user", "admin"}:
-        raise HttpError(400, "선택할 수 없는 역할입니다")
+        raise ApiError(400, "role_invalid")
 
     with transaction.atomic():
         actor = locked_actor(request, payload.current_password)
@@ -428,7 +429,7 @@ def update_managed_user(request, user_id: int, payload: ManagedUserUpdateIn):
 
         if payload.role is not None:
             if not actor.is_superuser:
-                raise HttpError(403, "역할 변경은 소유자만 할 수 있습니다")
+                raise ApiError(403, "role_change_owner_only")
             target.is_staff = payload.role == "admin"
             update_fields.append("is_staff")
 

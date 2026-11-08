@@ -110,13 +110,11 @@ class AdminUserCreationApiTests(AdminUserApiTestCase):
         self.assertEqual(created.json()["role"], "admin")
         self.assertFalse(UserPreferences.objects.get(user=User.objects.get(username="created-admin")).setup_completed)
 
-    def test_a_weak_password_is_refused_with_the_policys_own_messages(self):
+    def test_a_weak_password_is_refused_with_the_policys_first_reason(self):
         response = self.as_owner(self.new_user("weak-user", password="password"))
         self.assertEqual(refused_field(response), (400, "password"))
-        message = response.json()["detail"][0]["msg"]
-        self.assertEqual(message.splitlines(), ["최소 10자 이상이어야 합니다.", "너무 흔히 사용되는 비밀번호입니다."])
-        # Django's own wording for the same rule is replaced, not repeated.
-        self.assertNotIn("이 비밀번호는 너무 짧습니다", message)
+        # Too short and too common: the length rule comes first, and it is Plot's own, not Django's.
+        self.assertEqual((response.json()["code"], response.json()["params"]), ("password_too_short", {"min_length": 10}))
 
     def test_a_password_may_be_up_to_128_characters(self):
         longest = "Zx-" + ("a" * 123) + "1!"
@@ -126,7 +124,7 @@ class AdminUserCreationApiTests(AdminUserApiTestCase):
         too_long = self.as_owner(self.new_user("too-long-user", password=longest + "x"))
 
         self.assertEqual(refused_field(too_long), (400, "password"))
-        self.assertEqual(too_long.json()["detail"][0]["msg"], "최대 128자 이하여야 합니다.")
+        self.assertEqual((too_long.json()["code"], too_long.json()["params"]), ("password_too_long", {"max_length": 128}))
         self.assertFalse(User.objects.filter(username="too-long-user").exists())
 
 

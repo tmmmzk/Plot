@@ -214,7 +214,7 @@ class AuthPosterApiTests(TestCase):
         response = self.admin_client.get("/api/admin/auth-posters/ranking")
 
         self.assertEqual(response.status_code, 504)
-        self.assertEqual(response.json()["detail"], "TMDB 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요")
+        self.assertEqual(response.json()["code"], "tmdb_timeout")
         self.assertNotIn("api_key", response.content.decode())
 
     @patch("apps.core.admin_api.cache_auth_poster")
