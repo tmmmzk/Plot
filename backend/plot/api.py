@@ -31,7 +31,10 @@ OLD_PAGE_DETAIL = "새 버전이 배포되었습니다. 페이지를 새로고�
 
 @api.exception_handler(ApiError)
 def api_error(request, exc):
-    return JsonResponse({"code": exc.code, "params": exc.params, "detail": OLD_PAGE_DETAIL}, status=exc.status_code)
+    body = {"code": exc.code, "params": exc.params, "detail": OLD_PAGE_DETAIL}
+    if exc.field:
+        body["field"] = exc.field
+    return JsonResponse(body, status=exc.status_code)
 
 
 api.add_router("", core_router)

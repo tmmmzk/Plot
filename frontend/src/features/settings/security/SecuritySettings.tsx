@@ -53,7 +53,7 @@ function sudoModeAuthorizesAction(status: SecurityStatus | undefined) {
 }
 
 function needsSecurityReauth(error: Error) {
-  return error instanceof ApiError && error.status === 403;
+  return error instanceof ApiError && error.code === "reauth_required";
 }
 
 function dialogTitle(t: Translate, dialog: SecurityDialog) {

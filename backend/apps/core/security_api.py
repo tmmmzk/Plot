@@ -34,7 +34,6 @@ from webauthn.helpers.structs import (
 from .api_common import user_payload
 from .api_errors import ApiError
 from .csrf import require_csrf
-from .field_errors import FieldError
 from .login_service import (
     clear_failed_logins,
     login_attempt_key,
@@ -135,7 +134,7 @@ def security_payload(request) -> dict[str, Any]:
 
 def require_security_sudo(request) -> None:
     if security_sudo_expires_at(request) is None:
-        raise HttpError(403, "보안 인증이 필요합니다")
+        raise ApiError(403, "reauth_required")
 
 
 def webauthn_context(request) -> tuple[str, str]:
@@ -144,7 +143,7 @@ def webauthn_context(request) -> tuple[str, str]:
     rp_id = settings.PLOT_WEBAUTHN_RP_ID or host
     origin = settings.PLOT_WEBAUTHN_ORIGIN or request_origin
     if not rp_id or not origin:
-        raise HttpError(500, "패스키 도메인 설정이 올바르지 않습니다")
+        raise ApiError(500, "passkey_domain_misconfigured")
     return rp_id, origin
 
 
@@ -157,11 +156,11 @@ def qr_code_data_url(value: str) -> str:
 def credential_id_from_payload(credential: dict[str, Any]) -> bytes:
     encoded = credential.get("rawId") or credential.get("id")
     if not isinstance(encoded, str) or not encoded:
-        raise HttpError(400, "패스키 응답이 올바르지 않습니다")
+        raise ApiError(400, "passkey_response_invalid")
     try:
         return base64url_to_bytes(encoded)
     except (TypeError, ValueError) as exc:
-        raise HttpError(400, "패스키 식별자가 올바르지 않습니다") from exc
+        raise ApiError(400, "passkey_id_invalid") from exc
 
 
 @router.get("/auth/security", response=SecurityStatusOut, auth=django_auth)
@@ -177,26 +176,26 @@ def enter_security_sudo(request, payload: SecuritySudoIn):
     security = UserSecurity.objects.filter(user=request.user).first()
     totp_enabled = bool(security and security.totp_enabled)
     if not password:
-        raise HttpError(400, "현재 비밀번호를 입력해 주세요")
+        raise ApiError(400, "current_password_required")
     if totp_enabled and not code:
-        raise HttpError(400, "현재 비밀번호와 2단계 인증 코드를 모두 입력해 주세요")
+        raise ApiError(400, "password_and_code_required")
 
     attempt_key = login_attempt_key(request, f"security-sudo:{request.user.pk}")
     if login_is_limited(attempt_key):
-        raise HttpError(429, "확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
+        raise ApiError(429, "too_many_attempts")
 
     if not request.user.check_password(password):
         record_failed_login(attempt_key)
-        raise HttpError(400, "인증 정보가 올바르지 않습니다")
+        raise ApiError(400, "credentials_invalid")
 
     if totp_enabled:
         verification = verify_second_factor(request.user, code)
         if not verification.valid:
             record_failed_login(attempt_key)
         if verification.reused_totp:
-            raise HttpError(409, "이미 사용한 인증 코드입니다. 새 코드가 생성되면 다시 시도해 주세요.")
+            raise ApiError(409, "code_already_used")
         if not verification.valid:
-            raise HttpError(400, "인증 정보가 올바르지 않습니다")
+            raise ApiError(400, "credentials_invalid")
 
     clear_failed_logins(attempt_key)
     activate_security_sudo(request)
@@ -208,7 +207,7 @@ def security_sudo_passkey_options(request):
     require_csrf(request)
     passkeys = list(request.user.plot_passkeys.all())
     if not passkeys:
-        raise HttpError(400, "보안 인증에 사용할 패스키가 없습니다")
+        raise ApiError(400, "no_passkey_for_reauth")
 
     rp_id, origin = webauthn_context(request)
     options = generate_authentication_options(
@@ -237,14 +236,14 @@ def enter_security_sudo_with_passkey(request, payload: PasskeyAuthenticationIn):
     require_csrf(request)
     attempt_key = login_attempt_key(request, f"security-sudo:{request.user.pk}")
     if login_is_limited(attempt_key):
-        raise HttpError(429, "확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
+        raise ApiError(429, "too_many_attempts")
 
     pending = get_timed_session_value(request, PASSKEY_SUDO_SESSION_KEY, consume=True)
     if pending is None or pending.get("user_id") != request.user.pk:
-        raise HttpError(400, "패스키 인증 시간이 만료되었습니다. 다시 시도해 주세요")
+        raise ApiError(400, "passkey_challenge_expired")
     allowed_passkey_ids = pending.get("allowed_passkey_ids")
     if not isinstance(allowed_passkey_ids, list) or not all(isinstance(value, int) for value in allowed_passkey_ids):
-        raise HttpError(400, "패스키 인증 정보가 올바르지 않습니다")
+        raise ApiError(400, "passkey_challenge_invalid")
 
     try:
         credential_id = credential_id_from_payload(payload.credential)
@@ -264,7 +263,7 @@ def enter_security_sudo_with_passkey(request, payload: PasskeyAuthenticationIn):
         )
         if passkey is None:
             record_failed_login(attempt_key)
-            raise HttpError(400, "이 작업에 사용할 수 없는 패스키입니다")
+            raise ApiError(400, "passkey_not_allowed")
         try:
             verification = verify_authentication_response(
                 credential=payload.credential,
@@ -277,7 +276,7 @@ def enter_security_sudo_with_passkey(request, payload: PasskeyAuthenticationIn):
             )
         except (InvalidAuthenticationResponse, KeyError, TypeError, ValueError) as exc:
             record_failed_login(attempt_key)
-            raise HttpError(400, "패스키를 확인하지 못했습니다") from exc
+            raise ApiError(400, "passkey_verification_failed") from exc
 
         passkey.sign_count = verification.new_sign_count
         passkey.device_type = getattr(verification.credential_device_type, "value", str(verification.credential_device_type))
@@ -296,7 +295,7 @@ def start_totp_setup(request):
     require_security_sudo(request)
     security = get_user_security(request.user)
     if security.totp_enabled:
-        raise HttpError(409, "2단계 인증이 이미 설정되어 있습니다")
+        raise ApiError(409, "two_factor_already_enabled")
 
     secret = pyotp.random_base32()
     label = request.user.email or request.user.get_username()
@@ -322,18 +321,18 @@ def confirm_totp_setup(request, payload: CodeIn):
     require_security_sudo(request)
     pending = get_timed_session_value(request, PENDING_TOTP_SETUP_SESSION_KEY)
     if pending is None:
-        raise HttpError(400, "2단계 인증 설정 시간이 만료되었습니다. 다시 시작해 주세요")
+        raise ApiError(400, "two_factor_setup_expired")
     secret = decrypt_secret(str(pending.get("secret") or ""))
     code = normalize_security_code(payload.code)
     matched_timecode = matching_totp_timecode(secret, code, at_time=timezone.now())
     if matched_timecode is None:
-        raise FieldError(400, "인증 코드가 올바르지 않습니다", "code")
+        raise ApiError(400, "two_factor_code_invalid", field="code")
 
     recovery_codes, recovery_hashes = make_recovery_codes()
     with transaction.atomic():
         security = UserSecurity.objects.select_for_update().get(user=request.user)
         if security.totp_enabled:
-            raise HttpError(409, "2단계 인증이 이미 설정되어 있습니다")
+            raise ApiError(409, "two_factor_already_enabled")
         security.totp_secret_encrypted = encrypt_secret(secret)
         security.totp_confirmed_at = timezone.now()
         security.totp_last_used_timecode = matched_timecode
@@ -402,10 +401,10 @@ def register_passkey(request, payload: PasskeyRegistrationIn):
     require_security_sudo(request)
     pending = get_timed_session_value(request, PASSKEY_REGISTRATION_SESSION_KEY, consume=True)
     if pending is None:
-        raise HttpError(400, "패스키 등록 시간이 만료되었습니다. 다시 시도해 주세요")
+        raise ApiError(400, "passkey_registration_expired")
     name = payload.name.strip() or "내 패스키"
     if len(name) > 80:
-        raise HttpError(400, "패스키 이름은 80자 이하로 입력해 주세요")
+        raise ApiError(400, "passkey_name_too_long", max_length=80)
     try:
         verification = verify_registration_response(
             credential=payload.credential,
@@ -416,7 +415,7 @@ def register_passkey(request, payload: PasskeyRegistrationIn):
         )
     except (InvalidRegistrationResponse, KeyError, TypeError, ValueError) as exc:
         logger.warning("Passkey registration refused: %s", exc)
-        raise HttpError(400, "패스키 등록을 확인하지 못했습니다") from exc
+        raise ApiError(400, "passkey_registration_failed") from exc
 
     response = payload.credential.get("response")
     transports = response.get("transports", []) if isinstance(response, dict) else []
@@ -432,7 +431,7 @@ def register_passkey(request, payload: PasskeyRegistrationIn):
             backed_up=verification.credential_backed_up,
         )
     except IntegrityError as exc:
-        raise HttpError(409, "이미 등록된 패스키입니다") from exc
+        raise ApiError(409, "passkey_already_registered") from exc
     return passkey_payload(passkey)
 
 
@@ -442,7 +441,7 @@ def delete_passkey(request, passkey_id: int):
     require_security_sudo(request)
     deleted, _ = PasskeyCredential.objects.filter(id=passkey_id, user=request.user).delete()
     if not deleted:
-        raise HttpError(404, "패스키를 찾을 수 없습니다")
+        raise ApiError(404, "passkey_not_found")
     return security_payload(request)
 
 
@@ -467,7 +466,7 @@ def passkey_login(request, payload: PasskeyAuthenticationIn):
     require_csrf(request)
     pending = get_timed_session_value(request, PASSKEY_LOGIN_SESSION_KEY, consume=True)
     if pending is None:
-        raise HttpError(400, "패스키 로그인 시간이 만료되었습니다. 다시 시도해 주세요")
+        raise ApiError(400, "passkey_login_expired")
     credential_id = credential_id_from_payload(payload.credential)
     with transaction.atomic():
         passkey = (
@@ -480,7 +479,7 @@ def passkey_login(request, payload: PasskeyAuthenticationIn):
             # The code lets the browser tell the password manager to drop the passkey.
             raise ApiError(401, "unknown_passkey")
         if not passkey.user.is_active:
-            raise HttpError(401, "등록된 패스키를 찾을 수 없습니다")
+            raise ApiError(401, "passkey_account_inactive")
         try:
             verification = verify_authentication_response(
                 credential=payload.credential,
@@ -492,7 +491,7 @@ def passkey_login(request, payload: PasskeyAuthenticationIn):
                 require_user_verification=True,
             )
         except (InvalidAuthenticationResponse, KeyError, TypeError, ValueError) as exc:
-            raise HttpError(401, "패스키를 확인하지 못했습니다") from exc
+            raise ApiError(401, "passkey_verification_failed") from exc
 
         passkey.sign_count = verification.new_sign_count
         passkey.device_type = getattr(verification.credential_device_type, "value", str(verification.credential_device_type))
@@ -509,20 +508,20 @@ def complete_two_factor_login(request, payload: CodeIn):
     require_csrf(request)
     pending = get_timed_session_value(request, PENDING_TWO_FACTOR_SESSION_KEY)
     if pending is None:
-        raise HttpError(400, "로그인 인증 시간이 만료되었습니다. 다시 로그인해 주세요")
+        raise ApiError(400, "login_challenge_expired")
     user = User.objects.filter(pk=pending.get("user_id"), is_active=True).first()
     if user is None:
         request.session.pop(PENDING_TWO_FACTOR_SESSION_KEY, None)
-        raise HttpError(401, "로그인 정보를 확인할 수 없습니다")
+        raise ApiError(401, "login_challenge_invalid")
     attempt_key = login_attempt_key(request, user.email or user.get_username())
     if login_is_limited(attempt_key):
-        raise HttpError(429, "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
+        raise ApiError(429, "too_many_login_attempts")
     verification = verify_second_factor(user, payload.code)
     if verification.reused_totp:
-        raise HttpError(409, "이미 사용한 인증 코드입니다. 새 코드가 생성되면 다시 시도해 주세요.")
+        raise ApiError(409, "code_already_used")
     if not verification.valid:
         record_failed_login(attempt_key)
-        raise HttpError(401, "인증 코드 또는 복구 코드가 올바르지 않습니다")
+        raise ApiError(401, "two_factor_code_incorrect")
     clear_failed_logins(attempt_key)
     request.session.pop(PENDING_TWO_FACTOR_SESSION_KEY, None)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")

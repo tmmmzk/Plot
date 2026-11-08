@@ -3,10 +3,11 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from ..api_common import email_is_taken, normalize_email, user_payload
+from ..account_validation import password_error, username_error
+from ..api_errors import ApiError
 from ..csrf import require_csrf
 from ..api_schemas import LoginIn, RegisterIn, UserOut
 from ..login_service import (
@@ -31,26 +32,26 @@ def register(request, payload: RegisterIn):
     username = payload.username.strip()
     email = normalize_email(payload.email)
     if not username:
-        raise HttpError(400, "사용자 이름을 입력해 주세요")
+        raise ApiError(400, "username_required")
     try:
         User._meta.get_field("username").run_validators(username)
     except ValidationError as exc:
-        raise HttpError(400, " ".join(exc.messages)) from exc
+        raise username_error(exc) from exc
     try:
         validate_password(payload.password)
     except ValidationError as exc:
-        raise HttpError(400, "\n".join(exc.messages)) from exc
+        raise password_error(exc) from exc
 
     try:
         with transaction.atomic():
             lock_registration_bootstrap()
             is_first_user = not User.objects.exists()
             if not is_first_user and not settings.PLOT_ALLOW_REGISTRATION:
-                raise HttpError(403, "현재는 새 계정을 만들 수 없습니다")
+                raise ApiError(403, "registration_closed")
             if User.objects.filter(username__iexact=username).exists():
-                raise HttpError(409, "이미 사용 중인 사용자 이름입니다")
+                raise ApiError(409, "username_taken")
             if email_is_taken(email):
-                raise HttpError(409, "이미 등록된 이메일입니다")
+                raise ApiError(409, "email_taken")
             user = User.objects.create_user(
                 username=username,
                 email=email,
@@ -61,7 +62,7 @@ def register(request, payload: RegisterIn):
             language = payload.language if payload.language in UserPreferences.Language.values else UserPreferences.Language.KOREAN
             UserPreferences.objects.create(user=user, language=language)
     except IntegrityError as exc:
-        raise HttpError(409, "이미 사용 중인 사용자 이름 또는 이메일입니다") from exc
+        raise ApiError(409, "username_or_email_taken") from exc
     login(request, user)
     return user_payload(user)
 
@@ -73,12 +74,12 @@ def login_view(request, payload: LoginIn):
     legacy_identifier = payload.username.strip()
     identifier = email or legacy_identifier
     if len(identifier) > LOGIN_IDENTIFIER_MAX_LENGTH:
-        raise HttpError(400, f"로그인 식별자는 {LOGIN_IDENTIFIER_MAX_LENGTH}자 이하로 입력해 주세요")
+        raise ApiError(400, "login_identifier_too_long", max_length=LOGIN_IDENTIFIER_MAX_LENGTH)
     if len(payload.password) > LOGIN_PASSWORD_MAX_LENGTH:
-        raise HttpError(400, f"비밀번호는 {LOGIN_PASSWORD_MAX_LENGTH}자 이하로 입력해 주세요")
+        raise ApiError(400, "password_too_long", max_length=LOGIN_PASSWORD_MAX_LENGTH)
     attempt_key, ip_attempt_key, limited = reserve_login_attempt(request, identifier)
     if limited:
-        raise HttpError(429, "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
+        raise ApiError(429, "too_many_login_attempts")
 
     candidate = None
     if identifier:
@@ -95,7 +96,7 @@ def login_view(request, payload: LoginIn):
     if user is None:
         refresh_login_attempt(attempt_key)
         refresh_login_attempt(ip_attempt_key)
-        raise HttpError(401, "이메일 또는 비밀번호가 올바르지 않습니다")
+        raise ApiError(401, "login_failed")
     clear_failed_logins(attempt_key)
     release_login_attempt(ip_attempt_key)
     if totp_is_enabled(user):

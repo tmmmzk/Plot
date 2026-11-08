@@ -2,5 +2,57 @@ import type { Messages } from "../ko";
 
 export const apiErrors: Messages["apiErrors"] = {
   contract_mismatch: "A new version has been released. Refresh the page and try again.",
-  unknown_passkey: "This passkey is not registered"
+  csrf_failed: "Security check failed. Refresh the page and try again.",
+
+  registration_closed: "New accounts cannot be created right now",
+  login_failed: "Incorrect email or password",
+  login_identifier_too_long: "Sign-in name must be {max_length} characters or fewer",
+  too_many_login_attempts: "Too many sign-in attempts. Please try again shortly.",
+  login_challenge_expired: "Sign-in timed out. Please sign in again.",
+  login_challenge_invalid: "Could not verify the sign-in",
+  two_factor_code_incorrect: "Incorrect verification code or recovery code",
+  code_already_used: "This code has already been used. Try again once a new code appears.",
+
+  username_required: "Enter a username",
+  username_or_email_required: "Enter a username or email",
+  username_invalid: "Usernames can contain only letters, numbers, and @/./+/-/_",
+  username_too_long: "Username must be {max_length} characters or fewer",
+  username_taken: "This username is already in use",
+  email_taken: "This email is already registered",
+  username_or_email_taken: "This username or email is already in use",
+  email_change_reauth_required: "Confirm it's you to change your email",
+  current_password_incorrect: "Current password is incorrect",
+  password_too_short: "Password must be at least {min_length} characters",
+  password_too_long: "Password must be {max_length} characters or fewer",
+  password_too_similar: "Password is too similar to your username or email",
+  password_too_common: "This password is too common",
+  password_entirely_numeric: "Password cannot be only numbers",
+  password_rejected: "This password cannot be used",
+
+  reauth_required: "Confirm it's you to continue",
+  current_password_required: "Enter your current password",
+  password_and_code_required: "Enter your current password and verification code",
+  credentials_invalid: "Incorrect credentials",
+  too_many_attempts: "Too many attempts. Please try again shortly.",
+  no_passkey_for_reauth: "No passkey is available to confirm it's you",
+
+  two_factor_already_enabled: "Two-step verification is already set up",
+  two_factor_setup_expired: "Two-step verification setup timed out. Please start again.",
+  two_factor_code_invalid: "Incorrect verification code",
+
+  unknown_passkey: "This passkey is not registered",
+  passkey_account_inactive: "This passkey is not registered",
+  passkey_domain_misconfigured: "The passkey domain is not configured correctly",
+  passkey_response_invalid: "Invalid passkey response",
+  passkey_id_invalid: "Invalid passkey ID",
+  passkey_challenge_expired: "Passkey check timed out. Please try again.",
+  passkey_challenge_invalid: "Invalid passkey check",
+  passkey_not_allowed: "This passkey cannot be used for this action",
+  passkey_verification_failed: "Could not verify the passkey",
+  passkey_registration_expired: "Passkey registration timed out. Please try again.",
+  passkey_name_too_long: "Passkey name must be {max_length} characters or fewer",
+  passkey_registration_failed: "Could not verify the passkey registration",
+  passkey_already_registered: "This passkey is already registered",
+  passkey_not_found: "Passkey not found",
+  passkey_login_expired: "Passkey sign-in timed out. Please try again."
 };
