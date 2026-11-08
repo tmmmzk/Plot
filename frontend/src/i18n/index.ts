@@ -80,10 +80,11 @@ function translate(language: Language, key: string, params?: Record<string, stri
   }) : text;
 }
 
-/** What a refusal the server named by code says in the current language; undefined for a code this page does not know. */
+/** What a refusal the server named by code says in the current language; undefined for a code this page does not know.
+ * The code is the `apiErrors` key as sent, looked up as one word. */
 export function apiErrorMessage(code: string, params?: Record<string, string | number>) {
-  const key = `apiErrors.${code}`;
-  return lookup(current, key) === undefined ? undefined : translate(current, key, params);
+  if (!Object.prototype.hasOwnProperty.call(dictionaries[current].apiErrors, code)) return undefined;
+  return translate(current, `apiErrors.${code}`, params);
 }
 
 /** A message in the current language. Components use `useT` instead, so they show the new language when it changes. */

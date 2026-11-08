@@ -1,4 +1,4 @@
-"""The code list of coded API errors, which the frontend dictionary is checked against."""
+"""Coded API errors: what they are, and the code list the frontend dictionary is checked against."""
 
 import json
 import os
@@ -7,7 +7,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 from ninja.errors import HttpError
 
-from .api_errors import ApiError, api_error_codes
+from .api_errors import ApiError, api_error_codes, collect_api_error_codes
 
 CODES_PATH = Path(__file__).with_name("api_error_codes.json")
 
@@ -26,6 +26,31 @@ class ApiErrorCodeListTests(SimpleTestCase):
     def test_codes_already_in_use_keep_their_names(self):
         # Pages from older releases look for these exact codes.
         self.assertLessEqual({"contract_mismatch", "unknown_passkey"}, set(api_error_codes()))
+
+
+class ApiErrorSourceRuleTests(SimpleTestCase):
+    def collect(self, source):
+        return collect_api_error_codes([("sample.py", source)])
+
+    def test_reads_plain_and_module_raises_with_their_params(self):
+        self.assertEqual(self.collect(
+            'raise ApiError(404, "channel_not_found", name=name)\n'
+            'raise api_errors.ApiError(409, "already_added")\n'
+            'raise ApiError(404, "channel_not_found", name=other)\n'
+        ), {"already_added": [], "channel_not_found": ["name"]})
+
+    def test_refuses_raises_the_list_could_miss_or_misread(self):
+        for source in (
+            'raise ApiError(400, code)',
+            'raise ApiError(400, "notifications.channel_not_found")',
+            'raise ApiError(400, "ChannelMissing")',
+            'raise ApiError(400, "invalid", **params)',
+            'raise ApiError(400, "invalid", field="a")\nraise ApiError(400, "invalid")',
+            'from apps.core.api_errors import ApiError as Refused',
+            'class Missing(ApiError):\n    pass',
+        ):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                self.collect(source)
 
     def test_is_an_http_error_so_existing_pass_through_rules_keep_it(self):
         # Rate limits and failed login counts let HttpError through and swallow or count the rest.
