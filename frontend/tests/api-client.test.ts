@@ -38,6 +38,19 @@ describe("API 오류", () => {
     await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 400, code: "from_a_newer_server", message: ko.apiErrors.contract_mismatch, fields: undefined, outdated: true });
   });
 
+  test("필드를 가리키는 코드 오류 → 그 입력칸만 사전 문구로 표시", async () => {
+    server(() => json({ code: "username_taken", params: {}, field: "username" }, 409));
+    const error = await rejection(apiFetch("/api/test"));
+    expect(error).toMatchObject({ code: "username_taken", fields: { username: [ko.apiErrors.username_taken] } });
+    expect(isFieldError(error, "username")).toBe(true);
+    expect(isFieldError(error, "email")).toBe(false);
+  });
+
+  test("params가 있는 코드 오류 → 문구에 값을 채움", async () => {
+    server(() => json({ code: "password_too_short", params: { min_length: 10 }, field: "new_password" }, 400));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ message: ko.apiErrors.password_too_short.replace("{min_length}", "10") });
+  });
+
   test("코드 오류 → 2단계 인증 code 칸을 잘못된 입력으로 표시하지 않음", async () => {
     server(() => json({ code: "unknown_passkey", params: {} }, 401));
     expect(isFieldError(await rejection(apiFetch("/api/test")), "code")).toBe(false);

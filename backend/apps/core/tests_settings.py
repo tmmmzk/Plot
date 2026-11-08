@@ -208,6 +208,13 @@ class ProfileApiTests(SettingsApiTestCase):
 
         self.assertEqual(refused_field(wrong), (400, "current_password"))
         self.assertEqual(refused_field(weak), (400, "new_password"))
+        self.assertEqual(wrong.json()["code"], "current_password_incorrect")
+        self.assertEqual(weak.json()["code"], "password_too_short")
+
+    def test_a_password_like_the_account_name_is_refused_by_code(self):
+        similar = self.post("/api/auth/change-password", {"current_password": "Initial-pass-123", "new_password": self.user.email})
+        self.assertEqual(refused_field(similar), (400, "new_password"))
+        self.assertEqual(similar.json()["code"], "password_too_similar")
 
     def test_profile_email_is_required_when_changed_and_unique_case_insensitively(self):
         get_user_model().objects.create_user(

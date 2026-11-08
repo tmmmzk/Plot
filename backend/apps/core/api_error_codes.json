@@ -1,4 +1,61 @@
 {
+  "code_already_used": [],
   "contract_mismatch": [],
-  "unknown_passkey": []
+  "credentials_invalid": [],
+  "csrf_failed": [],
+  "current_password_incorrect": [],
+  "current_password_required": [],
+  "email_change_reauth_required": [],
+  "email_taken": [],
+  "login_challenge_expired": [],
+  "login_challenge_invalid": [],
+  "login_failed": [],
+  "login_identifier_too_long": [
+    "max_length"
+  ],
+  "no_passkey_for_reauth": [],
+  "passkey_account_inactive": [],
+  "passkey_already_registered": [],
+  "passkey_challenge_expired": [],
+  "passkey_challenge_invalid": [],
+  "passkey_domain_misconfigured": [],
+  "passkey_id_invalid": [],
+  "passkey_login_expired": [],
+  "passkey_name_too_long": [
+    "max_length"
+  ],
+  "passkey_not_allowed": [],
+  "passkey_not_found": [],
+  "passkey_registration_expired": [],
+  "passkey_registration_failed": [],
+  "passkey_response_invalid": [],
+  "passkey_verification_failed": [],
+  "password_and_code_required": [],
+  "password_entirely_numeric": [],
+  "password_rejected": [],
+  "password_too_common": [],
+  "password_too_long": [
+    "max_length"
+  ],
+  "password_too_short": [
+    "min_length"
+  ],
+  "password_too_similar": [],
+  "reauth_required": [],
+  "registration_closed": [],
+  "too_many_attempts": [],
+  "too_many_login_attempts": [],
+  "two_factor_already_enabled": [],
+  "two_factor_code_incorrect": [],
+  "two_factor_code_invalid": [],
+  "two_factor_setup_expired": [],
+  "unknown_passkey": [],
+  "username_invalid": [],
+  "username_or_email_required": [],
+  "username_or_email_taken": [],
+  "username_required": [],
+  "username_taken": [],
+  "username_too_long": [
+    "max_length"
+  ]
 }
