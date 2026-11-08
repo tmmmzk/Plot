@@ -1,4 +1,4 @@
-"""Coded API errors: the response body and the code list the frontend dictionary is checked against."""
+"""The code list of coded API errors, which the frontend dictionary is checked against."""
 
 import json
 import os

@@ -24,13 +24,14 @@ def field_error(request, exc):
     return api.create_response(request, {"detail": [{"loc": ["body", exc.field], "msg": str(exc)}]}, status=exc.status_code)
 
 
+# Pages from before error codes show only the detail; all they can usefully be told is to load the new page,
+# which words the code. Pages that read codes ignore it.
+OLD_PAGE_DETAIL = "새 버전이 배포되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요."
+
+
 @api.exception_handler(ApiError)
 def api_error(request, exc):
-    body = {"code": exc.code, "params": exc.params}
-    if exc.code == "contract_mismatch":
-        # Pages from before error codes show only the detail, and they are the ones this reaches.
-        body["detail"] = "새 버전이 배포되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요."
-    return JsonResponse(body, status=exc.status_code)
+    return JsonResponse({"code": exc.code, "params": exc.params, "detail": OLD_PAGE_DETAIL}, status=exc.status_code)
 
 
 api.add_router("", core_router)

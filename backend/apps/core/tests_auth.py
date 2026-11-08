@@ -432,7 +432,10 @@ class PasskeyApiTests(AccountSecurityApiTestCase):
         )
 
         self.assertEqual(refused.status_code, 401)
-        self.assertEqual(refused.json(), {"code": "unknown_passkey", "params": {}})
+        self.assertEqual(refused.json()["code"], "unknown_passkey")
+        self.assertEqual(refused.json()["params"], {})
+        # A page from before error codes, opened ahead of the release, is told to load the new page.
+        self.assertTrue(refused.json()["detail"])
 
 
 class TotpVerificationTests(TestCase):
