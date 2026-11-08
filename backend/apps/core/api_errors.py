@@ -1,17 +1,19 @@
 import ast
 from pathlib import Path
 
+from ninja.errors import HttpError
 
-class ApiError(Exception):
+
+class ApiError(HttpError):
     """A refused request named by a code; the screen words it in the user's language from its params.
 
+    An `HttpError`, so code that lets those through (rate limits, failed login counts) treats it the same.
     Raise it with the code as a literal, so the code list the frontend dictionary is checked against
     can be read from the source.
     """
 
     def __init__(self, status_code: int, code: str, **params: str | int | float):
-        super().__init__(code)
-        self.status_code = status_code
+        super().__init__(status_code, code)
         self.code = code
         self.params = params
 

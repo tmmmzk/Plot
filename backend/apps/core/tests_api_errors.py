@@ -5,8 +5,9 @@ import os
 from pathlib import Path
 
 from django.test import SimpleTestCase
+from ninja.errors import HttpError
 
-from .api_errors import api_error_codes
+from .api_errors import ApiError, api_error_codes
 
 CODES_PATH = Path(__file__).with_name("api_error_codes.json")
 
@@ -25,3 +26,7 @@ class ApiErrorCodeListTests(SimpleTestCase):
     def test_codes_already_in_use_keep_their_names(self):
         # Pages from older releases look for these exact codes.
         self.assertLessEqual({"contract_mismatch", "unknown_passkey"}, set(api_error_codes()))
+
+    def test_is_an_http_error_so_existing_pass_through_rules_keep_it(self):
+        # Rate limits and failed login counts let HttpError through and swallow or count the rest.
+        self.assertIsInstance(ApiError(429, "too_many_requests"), HttpError)
