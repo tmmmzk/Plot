@@ -133,9 +133,10 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
         : isHostRejection
           ? t("common.client.hostRejected")
           : response.status === 400 ? t("common.client.invalidRequest") : `${response.status} ${response.statusText}`;
-      // A code is worded here; one from a newer server that this page does not know gets the general refusal.
+      // A code is worded here. The tests keep a release's codes and dictionary the same, so a code this page
+      // does not know comes from a newer server, and loading the new page is the answer.
       const message = code
-        ? apiErrorMessage(code, params) ?? t("common.client.refused")
+        ? apiErrorMessage(code, params) ?? t("apiErrors.contract_mismatch")
         : parsedError.message ?? (text && !looksLikeHtml && text.length <= 500 ? text : fallback);
       const error = new ApiError(message, response.status, parsedError.fields);
       error.code = code;

@@ -28,14 +28,14 @@ afterEach(() => {
 });
 
 describe("API 오류", () => {
-  test("코드 오류 → 사전 문구", async () => {
-    server(() => json({ code: "unknown_passkey", params: {} }, 401));
+  test("코드 오류 → 옛 페이지용 detail 대신 사전 문구", async () => {
+    server(() => json({ code: "unknown_passkey", params: {}, detail: "새로고침해 주세요" }, 401));
     await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 401, code: "unknown_passkey", message: ko.apiErrors.unknown_passkey });
   });
 
-  test("이 페이지가 모르는 코드 → 본문 대신 일반 거절 문구", async () => {
-    server(() => json({ code: "from_a_newer_server", params: { name: "x" } }, 400));
-    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 400, code: "from_a_newer_server", message: ko.common.client.refused, fields: undefined });
+  test("이 페이지가 모르는 코드 → 더 새 서버이므로 새로고침 안내", async () => {
+    server(() => json({ code: "from_a_newer_server", params: { name: "x" }, detail: "새로고침해 주세요" }, 400));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 400, code: "from_a_newer_server", message: ko.apiErrors.contract_mismatch, fields: undefined });
   });
 
   test("코드 오류 → 2단계 인증 code 칸을 잘못된 입력으로 표시하지 않음", async () => {

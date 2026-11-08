@@ -184,8 +184,6 @@ export const common = {
     responseReadFailed: "서버 응답을 읽지 못했습니다",
     serverFailed: "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     hostRejected: "서버가 이 접속 주소를 허용하지 않았습니다. 서버의 호스트 설정을 확인해 주세요.",
-    // A refusal the server named by a code this page does not know yet.
-    refused: "요청을 처리하지 못했습니다",
     invalidRequest: "요청 내용을 확인해 주세요",
     invalidResponse: "서버 응답 형식이 올바르지 않습니다",
     timeout: "요청 시간이 초과되었습니다",

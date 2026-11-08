@@ -182,7 +182,6 @@ export const common: Messages["common"] = {
     responseReadFailed: "Could not read server response",
     serverFailed: "The server could not process the request. Please try again shortly.",
     hostRejected: "The server rejected this host address. Check the server's host configuration.",
-    refused: "Could not process the request",
     invalidRequest: "Please check your request",
     invalidResponse: "Invalid server response format",
     timeout: "The request timed out",
