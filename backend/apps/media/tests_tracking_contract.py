@@ -295,6 +295,8 @@ class TrackingContractTests(TestCase):
             response = getattr(bare, method)(path, json.dumps(payload), content_type="application/json") if payload is not None else getattr(bare, method)(path)
             self.assertEqual(response.status_code, 409, response.content)
             self.assertEqual(response.json()["code"], "contract_mismatch")
+            # Pages from before error codes read only the detail.
+            self.assertTrue(response.json()["detail"])
         self.assertEqual(Client().get("/api/media/library").status_code, 401)
         self.assertEqual(Client().get("/api/bootstrap").status_code, 401)
         current = Client(HTTP_X_PLOT_CATALOG_CONTRACT=CATALOG_CONTRACT)

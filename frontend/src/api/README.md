@@ -21,6 +21,11 @@ catalog and library responses require it. A missing or different value returns
 409 with `code: contract_mismatch` and a refresh notice before reads or writes; `/api/bootstrap`, which
 carries the library rows, checks it too. Other 409 responses keep their own error messages.
 
+A refusal raised as `ApiError(status, "code", **params)` answers `{code, params}`; the client words it from the
+`apiErrors` dictionary and shows the general refusal for a code it does not know. The backend lists its codes in
+`backend/apps/core/api_error_codes.json` (its tests keep the file current), and a frontend test checks the
+dictionary against it. Errors not moved yet still answer `{detail}` in Korean, shown as sent.
+
 A library work is read by its media ID: `/items/{id}` is the work (facts, the user's images and
 category), `/items/{id}/trackings` its records, and `/items/{id}/structure` its seasons and related
 works, so the detail screen requests all three at once. Record requests (`/trackings/{id}` and its

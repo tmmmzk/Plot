@@ -65,15 +65,25 @@ export function setLanguage(language: Language) {
   for (const listener of listeners) listener();
 }
 
-function translate(language: Language, key: string, params?: Record<string, string | number>) {
+function lookup(language: Language, key: string) {
   let value: unknown = dictionaries[language];
   for (const part of key.split(".")) value = (value as Record<string, unknown> | undefined)?.[part];
-  const text = typeof value === "string" ? value : key;
+  return typeof value === "string" ? value : undefined;
+}
+
+function translate(language: Language, key: string, params?: Record<string, string | number>) {
+  const text = lookup(language, key) ?? key;
   // `{name:을}` puts the particle its last sound takes after the value, for Korean text about names it cannot know.
   return params ? text.replace(/\{(\w+)(?::(을|이|은|과|으로))?\}/g, (place, name: string, particle?: Particle) => {
     if (!(name in params)) return place;
     return particle ? withParticle(String(params[name]), particle) : String(params[name]);
   }) : text;
+}
+
+/** What a refusal the server named by code says in the current language; undefined for a code this page does not know. */
+export function apiErrorMessage(code: string, params?: Record<string, string | number>) {
+  const key = `apiErrors.${code}`;
+  return lookup(current, key) === undefined ? undefined : translate(current, key, params);
 }
 
 /** A message in the current language. Components use `useT` instead, so they show the new language when it changes. */

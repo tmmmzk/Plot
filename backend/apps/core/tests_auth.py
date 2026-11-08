@@ -432,7 +432,7 @@ class PasskeyApiTests(AccountSecurityApiTestCase):
         )
 
         self.assertEqual(refused.status_code, 401)
-        self.assertEqual(refused.json()["code"], "unknown_passkey")
+        self.assertEqual(refused.json(), {"code": "unknown_passkey", "params": {}})
 
 
 class TotpVerificationTests(TestCase):

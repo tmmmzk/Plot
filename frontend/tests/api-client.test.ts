@@ -28,6 +28,26 @@ afterEach(() => {
 });
 
 describe("API 오류", () => {
+  test("코드 오류 → 사전 문구", async () => {
+    server(() => json({ code: "unknown_passkey", params: {} }, 401));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 401, code: "unknown_passkey", message: ko.apiErrors.unknown_passkey });
+  });
+
+  test("이 페이지가 모르는 코드 → 본문 대신 일반 거절 문구", async () => {
+    server(() => json({ code: "from_a_newer_server", params: { name: "x" } }, 400));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 400, code: "from_a_newer_server", message: ko.common.client.refused, fields: undefined });
+  });
+
+  test("코드 오류 → 2단계 인증 code 칸을 잘못된 입력으로 표시하지 않음", async () => {
+    server(() => json({ code: "unknown_passkey", params: {} }, 401));
+    expect(isFieldError(await rejection(apiFetch("/api/test")), "code")).toBe(false);
+  });
+
+  test("코드 없는 detail → 서버 문구 그대로", async () => {
+    server(() => json({ detail: "작품을 찾을 수 없습니다" }, 404));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 404, code: undefined, message: "작품을 찾을 수 없습니다" });
+  });
+
   test("필드 검증 오류 → 메시지와 필드별 메시지", async () => {
     server(() => json({ detail: [{ loc: ["body", "email"], msg: "올바른 이메일을 입력해 주세요" }] }, 422));
     await expect(apiFetch("/api/test")).rejects.toMatchObject({ message: "올바른 이메일을 입력해 주세요", fields: { email: ["올바른 이메일을 입력해 주세요"] } });
@@ -69,9 +89,9 @@ describe("계약 표식", () => {
     expect(new Headers(fetch.mock.calls[0][1]?.headers).get("X-Plot-Catalog-Contract")).toBe(snapshot.info.version);
   });
 
-  test("계약 불일치 409 → 계약 오류", async () => {
-    server(() => json({ detail: message, code: "contract_mismatch" }, 409));
-    await expect(apiFetch("/api/media/library/1")).rejects.toMatchObject({ status: 409, code: "contract_mismatch", message });
+  test("계약 불일치 409 → 계약 오류, 문구는 서버 detail 대신 사전", async () => {
+    server(() => json({ code: "contract_mismatch", params: {}, detail: message }, 409));
+    await expect(apiFetch("/api/media/library/1")).rejects.toMatchObject({ status: 409, code: "contract_mismatch", message: ko.apiErrors.contract_mismatch });
   });
 
   test("다른 409 → 계약 오류 아님", async () => {

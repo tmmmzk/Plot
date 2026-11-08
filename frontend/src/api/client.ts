@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { apiErrorMessage, t } from "../i18n";
 import { CATALOG_CONTRACT } from "../types/catalog.generated";
 
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -65,6 +65,14 @@ function errorPayload(payload: unknown): { fields?: Record<string, string[]>; me
   return fields ? { fields, message: Object.values(fields).flat().join(" ") } : {};
 }
 
+/** The code a refusal names (`ApiError` in the backend) and the values its message takes. */
+function errorCode(payload: unknown): { code?: string; params?: Record<string, string | number> } {
+  if (!payload || typeof payload !== "object") return {};
+  const { code, params } = payload as { code?: unknown; params?: unknown };
+  if (typeof code !== "string") return {};
+  return { code, params: params && typeof params === "object" && !Array.isArray(params) ? params as Record<string, string | number> : undefined };
+}
+
 async function ensureCsrf(signal: AbortSignal): Promise<void> {
   if (getCookie("csrftoken")) return;
   const response = await fetch("/api/auth/csrf", { credentials: "include", signal });
@@ -116,17 +124,21 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
       if (text && !looksLikeHtml) {
         try { parsed = JSON.parse(text); } catch { /* Plain-text errors are handled below. */ }
       }
-      const parsedError = errorPayload(parsed);
+      const { code, params } = errorCode(parsed);
+      // A coded body is not field messages, even though its keys look like them.
+      const parsedError = code ? {} : errorPayload(parsed);
       const isHostRejection = response.status === 400 && looksLikeHtml && /disallowedhost|invalid http_host/i.test(text);
       const fallback = response.status >= 500
         ? t("common.client.serverFailed")
         : isHostRejection
           ? t("common.client.hostRejected")
           : response.status === 400 ? t("common.client.invalidRequest") : `${response.status} ${response.statusText}`;
-      const message = parsedError.message
-        ?? (text && !looksLikeHtml && text.length <= 500 ? text : fallback);
+      // A code is worded here; one from a newer server that this page does not know gets the general refusal.
+      const message = code
+        ? apiErrorMessage(code, params) ?? t("common.client.refused")
+        : parsedError.message ?? (text && !looksLikeHtml && text.length <= 500 ? text : fallback);
       const error = new ApiError(message, response.status, parsedError.fields);
-      if (parsed && typeof parsed === "object" && "code" in parsed && typeof parsed.code === "string") error.code = parsed.code;
+      error.code = code;
       throw error;
     }
 

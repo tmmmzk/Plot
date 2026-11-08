@@ -32,6 +32,7 @@ from webauthn.helpers.structs import (
 )
 
 from .api_common import user_payload
+from .api_errors import ApiError
 from .csrf import require_csrf
 from .field_errors import FieldError
 from .login_service import (
@@ -79,13 +80,6 @@ class CodeIn(Schema):
 class PasskeyRegistrationIn(Schema):
     name: str = ""
     credential: dict[str, Any]
-
-
-class UnknownPasskey(HttpError):
-    """A passkey Plot holds no record of, such as one deleted here but still kept by a password manager."""
-
-    def __init__(self) -> None:
-        super().__init__(401, "등록된 패스키를 찾을 수 없습니다")
 
 
 class PasskeyAuthenticationIn(Schema):
@@ -483,7 +477,8 @@ def passkey_login(request, payload: PasskeyAuthenticationIn):
             .first()
         )
         if passkey is None:
-            raise UnknownPasskey()
+            # The code lets the browser tell the password manager to drop the passkey.
+            raise ApiError(401, "unknown_passkey")
         if not passkey.user.is_active:
             raise HttpError(401, "등록된 패스키를 찾을 수 없습니다")
         try:
