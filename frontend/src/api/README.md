@@ -23,7 +23,8 @@ carries the library rows, checks it too. Other 409 responses keep their own erro
 
 A refusal raised as `ApiError(status, "code", **params)` answers `{code, params}`, plus one fixed `detail` telling
 pages from before error codes to reload. The client words the code from the `apiErrors` dictionary; a code it does
-not know comes from a newer server, so it shows the same reload notice as `contract_mismatch`. The backend lists its
+not know comes from a newer server, so it shows the same reload notice as `contract_mismatch` and marks the error
+`outdated`. Codes are snake_case words, the dictionary keys as sent. The backend lists its
 codes in `backend/apps/core/api_error_codes.json` (its tests keep the file current), and a frontend test checks the
 dictionary against it. Errors not moved yet still answer `{detail}` in Korean, shown as sent.
 

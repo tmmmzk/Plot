@@ -8,6 +8,8 @@ export class ApiError extends Error {
   status: number;
   fields?: Record<string, string[]>;
   code?: string;
+  /** The server is a newer release than this page, so loading the new page is the way forward. */
+  outdated = false;
 
   constructor(message: string, status: number, fields?: Record<string, string[]>) {
     super(message);
@@ -135,11 +137,14 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
           : response.status === 400 ? t("common.client.invalidRequest") : `${response.status} ${response.statusText}`;
       // A code is worded here. The tests keep a release's codes and dictionary the same, so a code this page
       // does not know comes from a newer server, and loading the new page is the answer.
+      const known = code ? apiErrorMessage(code, params) : undefined;
+      const outdated = code === "contract_mismatch" || Boolean(code) && known === undefined;
       const message = code
-        ? apiErrorMessage(code, params) ?? t("apiErrors.contract_mismatch")
+        ? known ?? t("apiErrors.contract_mismatch")
         : parsedError.message ?? (text && !looksLikeHtml && text.length <= 500 ? text : fallback);
       const error = new ApiError(message, response.status, parsedError.fields);
       error.code = code;
+      error.outdated = outdated;
       throw error;
     }
 

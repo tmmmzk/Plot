@@ -30,17 +30,22 @@ afterEach(() => {
 describe("API 오류", () => {
   test("코드 오류 → 옛 페이지용 detail 대신 사전 문구", async () => {
     server(() => json({ code: "unknown_passkey", params: {}, detail: "새로고침해 주세요" }, 401));
-    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 401, code: "unknown_passkey", message: ko.apiErrors.unknown_passkey });
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 401, code: "unknown_passkey", message: ko.apiErrors.unknown_passkey, outdated: false });
   });
 
   test("이 페이지가 모르는 코드 → 더 새 서버이므로 새로고침 안내", async () => {
     server(() => json({ code: "from_a_newer_server", params: { name: "x" }, detail: "새로고침해 주세요" }, 400));
-    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 400, code: "from_a_newer_server", message: ko.apiErrors.contract_mismatch, fields: undefined });
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 400, code: "from_a_newer_server", message: ko.apiErrors.contract_mismatch, fields: undefined, outdated: true });
   });
 
   test("코드 오류 → 2단계 인증 code 칸을 잘못된 입력으로 표시하지 않음", async () => {
     server(() => json({ code: "unknown_passkey", params: {} }, 401));
     expect(isFieldError(await rejection(apiFetch("/api/test")), "code")).toBe(false);
+  });
+
+  test("객체에 원래 있는 이름의 코드 → 사전 문구로 보지 않음", async () => {
+    server(() => json({ code: "toString", params: {} }, 400));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ code: "toString", message: ko.apiErrors.contract_mismatch, outdated: true });
   });
 
   test("코드 없는 detail → 서버 문구 그대로", async () => {
@@ -91,7 +96,7 @@ describe("계약 표식", () => {
 
   test("계약 불일치 409 → 계약 오류, 문구는 서버 detail 대신 사전", async () => {
     server(() => json({ code: "contract_mismatch", params: {}, detail: message }, 409));
-    await expect(apiFetch("/api/media/library/1")).rejects.toMatchObject({ status: 409, code: "contract_mismatch", message: ko.apiErrors.contract_mismatch });
+    await expect(apiFetch("/api/media/library/1")).rejects.toMatchObject({ status: 409, code: "contract_mismatch", message: ko.apiErrors.contract_mismatch, outdated: true });
   });
 
   test("다른 409 → 계약 오류 아님", async () => {
