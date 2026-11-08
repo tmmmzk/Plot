@@ -17,9 +17,11 @@ class ApiError(HttpError):
     code list the frontend dictionary is checked against can be read from the source.
     """
 
-    def __init__(self, status_code: int, code: str, **params: str | int | float):
+    def __init__(self, status_code: int, code: str, *, field: str | None = None, **params: str | int | float):
         super().__init__(status_code, code)
         self.code = code
+        # The request field it is about, whose input the screen marks; not part of the wording.
+        self.field = field
         self.params = params
 
 
@@ -47,7 +49,7 @@ def collect_api_error_codes(sources: Iterable[tuple[str, str]]) -> dict[str, lis
                 raise _source_problem(where, node, f"code {code.value!r} is not snake_case")
             if any(keyword.arg is None for keyword in node.keywords):
                 raise _source_problem(where, node, "ApiError params are named one by one")
-            params = sorted(keyword.arg for keyword in node.keywords)
+            params = sorted(keyword.arg for keyword in node.keywords if keyword.arg != "field")
             if codes.setdefault(code.value, params) != params:
                 raise _source_problem(where, node, f"{code.value!r} is raised elsewhere with params {codes[code.value]}")
     return dict(sorted(codes.items()))

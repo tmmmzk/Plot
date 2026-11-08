@@ -67,12 +67,16 @@ function errorPayload(payload: unknown): { fields?: Record<string, string[]>; me
   return fields ? { fields, message: Object.values(fields).flat().join(" ") } : {};
 }
 
-/** The code a refusal names (`ApiError` in the backend) and the values its message takes. */
-function errorCode(payload: unknown): { code?: string; params?: Record<string, string | number> } {
+/** The code a refusal names (`ApiError` in the backend), the values its message takes and the field it is about. */
+function errorCode(payload: unknown): { code?: string; params?: Record<string, string | number>; field?: string } {
   if (!payload || typeof payload !== "object") return {};
-  const { code, params } = payload as { code?: unknown; params?: unknown };
+  const { code, params, field } = payload as { code?: unknown; params?: unknown; field?: unknown };
   if (typeof code !== "string") return {};
-  return { code, params: params && typeof params === "object" && !Array.isArray(params) ? params as Record<string, string | number> : undefined };
+  return {
+    code,
+    params: params && typeof params === "object" && !Array.isArray(params) ? params as Record<string, string | number> : undefined,
+    field: typeof field === "string" && field ? field : undefined
+  };
 }
 
 async function ensureCsrf(signal: AbortSignal): Promise<void> {
@@ -126,7 +130,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
       if (text && !looksLikeHtml) {
         try { parsed = JSON.parse(text); } catch { /* Plain-text errors are handled below. */ }
       }
-      const { code, params } = errorCode(parsed);
+      const { code, params, field } = errorCode(parsed);
       // A coded body is not field messages, even though its keys look like them.
       const parsedError = code ? {} : errorPayload(parsed);
       const isHostRejection = response.status === 400 && looksLikeHtml && /disallowedhost|invalid http_host/i.test(text);
@@ -142,7 +146,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
       const message = code
         ? known ?? t("apiErrors.contract_mismatch")
         : parsedError.message ?? (text && !looksLikeHtml && text.length <= 500 ? text : fallback);
-      const error = new ApiError(message, response.status, parsedError.fields);
+      const error = new ApiError(message, response.status, field ? { [field]: [message] } : parsedError.fields);
       error.code = code;
       error.outdated = outdated;
       throw error;

@@ -21,7 +21,8 @@ catalog and library responses require it. A missing or different value returns
 409 with `code: contract_mismatch` and a refresh notice before reads or writes; `/api/bootstrap`, which
 carries the library rows, checks it too. Other 409 responses keep their own error messages.
 
-A refusal raised as `ApiError(status, "code", **params)` answers `{code, params}`, plus one fixed `detail` telling
+A refusal raised as `ApiError(status, "code", **params)` answers `{code, params}` (and `field`, the input it marks, when
+raised with one), plus one fixed `detail` telling
 pages from before error codes to reload. The client words the code from the `apiErrors` dictionary; a code it does
 not know comes from a newer server, so it shows the same reload notice as `contract_mismatch` and marks the error
 `outdated`. Codes are snake_case words, the dictionary keys as sent. The backend lists its

@@ -37,6 +37,8 @@ class ApiErrorSourceRuleTests(SimpleTestCase):
             'raise ApiError(404, "channel_not_found", name=name)\n'
             'raise api_errors.ApiError(409, "already_added")\n'
             'raise ApiError(404, "channel_not_found", name=other)\n'
+            # The field marks an input and is not wording, so the same code may name one or not.
+            'raise ApiError(409, "already_added", field="email")\n'
         ), {"already_added": [], "channel_not_found": ["name"]})
 
     def test_refuses_raises_the_list_could_miss_or_misread(self):
@@ -45,7 +47,7 @@ class ApiErrorSourceRuleTests(SimpleTestCase):
             'raise ApiError(400, "notifications.channel_not_found")',
             'raise ApiError(400, "ChannelMissing")',
             'raise ApiError(400, "invalid", **params)',
-            'raise ApiError(400, "invalid", field="a")\nraise ApiError(400, "invalid")',
+            'raise ApiError(400, "invalid", name="a")\nraise ApiError(400, "invalid")',
             'from apps.core.api_errors import ApiError as Refused',
             'class Missing(ApiError):\n    pass',
         ):
