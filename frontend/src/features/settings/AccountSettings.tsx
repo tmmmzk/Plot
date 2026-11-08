@@ -44,13 +44,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
       showToast(t("settings.account.profileUpdated"));
     },
     onError: (error) => {
-      if (
-        error instanceof ApiError &&
-        error.status === 403 &&
-        email.trim().toLowerCase() !== user.email.trim().toLowerCase()
-      ) {
-        setProfileReauthOpen(true);
-      }
+      if (error instanceof ApiError && error.code === "email_change_reauth_required") setProfileReauthOpen(true);
       void queryClient.invalidateQueries({ queryKey: queryKeys.app.user });
     }
   });
