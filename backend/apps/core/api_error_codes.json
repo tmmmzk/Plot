@@ -117,7 +117,9 @@
   "notification_telegram_chat_invalid": [],
   "notification_telegram_token_invalid": [],
   "notification_test_cooldown": [],
-  "notification_test_failed": [],
+  "notification_test_failed": [
+    "reason"
+  ],
   "notification_to_email_invalid": [],
   "notification_webex_room_invalid": [],
   "notification_webex_token_invalid": [],

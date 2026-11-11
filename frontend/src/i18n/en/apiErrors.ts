@@ -145,7 +145,7 @@ export const apiErrors: Messages["apiErrors"] = {
   notification_excluded_full: "You can exclude up to {max_count} titles",
   notification_excluded_not_in_library: "Only supported titles in your library can be excluded",
   notification_test_cooldown: "Please wait a moment before sending another test notification",
-  notification_test_failed: "Could not send the notification",
+  notification_test_failed: "Could not send the notification: {reason}",
 
   notification_webhook_invalid: "The {service} webhook address is not valid",
   notification_server_invalid: "The {service} server address is not valid",

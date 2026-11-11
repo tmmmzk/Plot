@@ -162,7 +162,8 @@ export const apiErrors = {
   notification_excluded_full: "제외 작품은 최대 {max_count}개까지 설정할 수 있습니다",
   notification_excluded_not_in_library: "라이브러리에 있는 지원 작품만 제외할 수 있습니다",
   notification_test_cooldown: "테스트 알림은 잠시 후 다시 보내 주세요",
-  notification_test_failed: "알림을 전송하지 못했습니다",
+  // `reason` is the sender's own message, still worded by the server.
+  notification_test_failed: "{reason}",
 
   // Notification connection details, by service.
   notification_webhook_invalid: "{service} 웹훅 주소가 올바르지 않습니다",

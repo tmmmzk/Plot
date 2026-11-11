@@ -246,7 +246,8 @@ def test_notification_channel(request, channel_id: int):
     channel.last_error = "" if success else (error or "알림을 전송하지 못했습니다")[:255]
     channel.save(update_fields=["last_tested_at", "last_test_success", "last_error"])
     if not success:
-        raise ApiError(502, "notification_test_failed")
+        # The sender's reason is still server wording until send results are stored as codes (plan step 2, sender.py).
+        raise ApiError(502, "notification_test_failed", reason=channel.last_error)
     return channel_payload(channel)
 
 
