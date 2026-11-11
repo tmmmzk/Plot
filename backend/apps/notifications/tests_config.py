@@ -7,7 +7,9 @@ from django.test import TransactionTestCase
 
 from apps.providers.crypto import decrypt_json, encrypt_json
 
-from .config import CHANNEL_CONFIG_KEYS, DIRECT_PROVIDERS, NotificationConfigurationError, build_apprise_url, validate_channel_config
+from apps.core.api_errors import ApiError
+
+from .config import CHANNEL_CONFIG_KEYS, DIRECT_PROVIDERS, build_apprise_url, validate_channel_config
 from .models import NotificationChannel
 from .sender import DIRECT_SENDERS
 from .test_support import NotificationTestCase
@@ -197,8 +199,19 @@ class ChannelConfigTests(NotificationTestCase):
         ]
 
         for provider, config in invalid_configs:
-            with self.subTest(provider=provider), self.assertRaises(NotificationConfigurationError):
+            with self.subTest(provider=provider), self.assertRaises(ApiError):
                 validate_channel_config(provider, config)
+
+    def test_a_refused_connection_is_named_by_code_and_service(self):
+        with self.assertRaises(ApiError) as webhook:
+            validate_channel_config(NotificationChannel.Provider.DISCORD, {"webhook_url": "https://example.com/hook"})
+        self.assertEqual((webhook.exception.code, webhook.exception.params), ("notification_webhook_invalid", {"service": "Discord"}))
+        with self.assertRaises(ApiError) as server:
+            validate_channel_config(NotificationChannel.Provider.BARK, {"server_url": "ftp://bark.example.com", "device_key": "abcdefghijklmnopqrstuvwx"})
+        self.assertEqual((server.exception.code, server.exception.params), ("notification_server_invalid", {"service": "Bark"}))
+        with self.assertRaises(ApiError) as unknown_key:
+            validate_channel_config(NotificationChannel.Provider.BARK, {"service_url": "barks://api.day.app/abcdefghijklmnopqrstuvwx"})
+        self.assertEqual(unknown_key.exception.code, "invalid_request")
 
     def test_config_with_keys_the_provider_does_not_take_is_rejected(self):
         # The old one-line Apprise URL form is one of them.
@@ -209,7 +222,7 @@ class ChannelConfigTests(NotificationTestCase):
                 {"server_url": "https://ntfy.sh", "topic": "plot_updates", "access_token": "tk_secret"},
             ),
         ):
-            with self.subTest(provider=provider), self.assertRaises(NotificationConfigurationError):
+            with self.subTest(provider=provider), self.assertRaises(ApiError):
                 validate_channel_config(provider, config)
 
     def test_direct_providers_keep_only_their_config_keys(self):

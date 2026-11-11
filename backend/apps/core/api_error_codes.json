@@ -62,6 +62,48 @@
   "notes_too_long": [
     "max_length"
   ],
+  "notification_apprise_api_key_invalid": [],
+  "notification_apprise_url_invalid": [],
+  "notification_bark_key_invalid": [],
+  "notification_chanify_token_invalid": [],
+  "notification_channels_full": [
+    "max_count"
+  ],
+  "notification_excluded_full": [
+    "max_count"
+  ],
+  "notification_excluded_not_in_library": [],
+  "notification_from_email_invalid": [],
+  "notification_gotify_token_invalid": [],
+  "notification_home_assistant_target_invalid": [],
+  "notification_home_assistant_token_invalid": [],
+  "notification_ifttt_event_invalid": [],
+  "notification_ifttt_key_invalid": [],
+  "notification_matrix_room_invalid": [],
+  "notification_matrix_token_invalid": [],
+  "notification_name_length": [],
+  "notification_not_found": [],
+  "notification_ntfy_topic_invalid": [],
+  "notification_pushbullet_token_invalid": [],
+  "notification_pushover_token_invalid": [],
+  "notification_pushover_user_invalid": [],
+  "notification_server_invalid": [
+    "service"
+  ],
+  "notification_smtp_credentials_incomplete": [],
+  "notification_smtp_host_invalid": [],
+  "notification_smtp_port_invalid": [],
+  "notification_synology_token_invalid": [],
+  "notification_telegram_chat_invalid": [],
+  "notification_telegram_token_invalid": [],
+  "notification_test_cooldown": [],
+  "notification_test_failed": [],
+  "notification_to_email_invalid": [],
+  "notification_webex_room_invalid": [],
+  "notification_webex_token_invalid": [],
+  "notification_webhook_invalid": [
+    "service"
+  ],
   "owner_account_protected": [],
   "passkey_account_inactive": [],
   "passkey_already_registered": [],

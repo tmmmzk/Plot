@@ -4,7 +4,9 @@ import logging
 
 import httpx
 
-from .config import NotificationConfigurationError, build_apprise_url, channel_config
+from apps.core.api_errors import ApiError
+
+from .config import build_apprise_url, channel_config
 from .models import NotificationChannel
 
 logger = logging.getLogger(__name__)
@@ -23,8 +25,9 @@ def send_notification(
             return direct_sender(channel, title=title, body=body, image_url=image_url)
         target_url = build_apprise_url(channel)
         return send_apprise_url(target_url, title=title, body=body)
-    except NotificationConfigurationError as exc:
-        return False, str(exc)
+    except ApiError:
+        # A saved connection that no longer passes its own checks; the checks name the field when it is edited.
+        return False, "알림 연결 정보가 올바르지 않습니다"
     except Exception:
         logger.exception("Notification delivery failed for channel %s", channel.pk)
         return False, "알림을 전송하지 못했습니다"

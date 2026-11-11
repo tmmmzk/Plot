@@ -7,14 +7,13 @@ from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from ninja import Router, Schema
-from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.core.api_errors import ApiError
 from apps.core.csrf import require_csrf
 from apps.media.models import TrackingEntry
 
 from .config import (
-    NotificationConfigurationError,
     edited_channel_config,
     public_channel_config,
     validate_channel_config,
@@ -79,25 +78,25 @@ class DeleteOut(Schema):
     ok: bool
 
 
-def _name(value: Any, *, label: str) -> str:
+def _name(value: Any) -> str:
     if not isinstance(value, str):
-        raise HttpError(400, f"{label}이 올바르지 않습니다")
+        raise ApiError(400, "invalid_request")
     name = value.strip()
     if not name or len(name) > 80:
-        raise HttpError(400, f"{label}은 1~80자로 입력해 주세요")
+        raise ApiError(400, "notification_name_length")
     return name
 
 
 def _provider(value: Any) -> str:
     allowed = {choice for choice, _ in NotificationChannel.Provider.choices}
     if value not in allowed:
-        raise HttpError(400, "지원하지 않는 알림 제공자입니다")
+        raise ApiError(400, "invalid_request")
     return value
 
 
 def _lead_minutes(value: Any) -> int:
     if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 10_080:
-        raise HttpError(400, "사전 알림은 일정 1주 전까지 설정할 수 있습니다")
+        raise ApiError(400, "invalid_request")
     return value
 
 
@@ -105,12 +104,12 @@ def _excluded_media_ids(user, value: Any, current_ids: set[int]) -> list[int]:
     """Check a new exclusion list against the one stored. Only added works must be in the library, so a work
     removed from it can still be taken off the list, and a list already over the cap can still shrink."""
     if not isinstance(value, list):
-        raise HttpError(400, "제외 작품이 올바르지 않습니다")
+        raise ApiError(400, "invalid_request")
     if any(not isinstance(media_id, int) or isinstance(media_id, bool) or media_id < 1 for media_id in value):
-        raise HttpError(400, "제외 작품이 올바르지 않습니다")
+        raise ApiError(400, "invalid_request")
     media_ids = list(dict.fromkeys(value))
     if len(media_ids) > MAX_EXCLUDED_MEDIA and len(media_ids) > len(current_ids):
-        raise HttpError(400, f"제외 작품은 최대 {MAX_EXCLUDED_MEDIA}개까지 설정할 수 있습니다")
+        raise ApiError(400, "notification_excluded_full", max_count=MAX_EXCLUDED_MEDIA)
     added_ids = set(media_ids) - current_ids
     if not added_ids:
         return media_ids
@@ -122,7 +121,7 @@ def _excluded_media_ids(user, value: Any, current_ids: set[int]) -> list[int]:
         ).values_list("media_id", flat=True)
     )
     if owned_ids != added_ids:
-        raise HttpError(400, "라이브러리에 있는 지원 작품만 제외할 수 있습니다")
+        raise ApiError(400, "notification_excluded_not_in_library")
     return media_ids
 
 
@@ -158,7 +157,7 @@ def settings_payload(notification_settings: NotificationSettings) -> dict[str, A
 def user_channel(request, channel_id: int) -> NotificationChannel:
     channel = NotificationChannel.objects.filter(pk=channel_id, user=request.user).first()
     if channel is None:
-        raise HttpError(404, "알림을 찾을 수 없습니다")
+        raise ApiError(404, "notification_not_found")
     return channel
 
 
@@ -172,15 +171,12 @@ def list_notification_channels(request):
 def create_notification_channel(request, payload: NotificationChannelCreateIn):
     require_csrf(request)
     if NotificationChannel.objects.filter(user=request.user).count() >= MAX_NOTIFICATION_CHANNELS:
-        raise HttpError(400, f"알림은 최대 {MAX_NOTIFICATION_CHANNELS}개까지 추가할 수 있습니다")
+        raise ApiError(400, "notification_channels_full", max_count=MAX_NOTIFICATION_CHANNELS)
     provider = _provider(payload.provider)
-    try:
-        config, destination_label = validate_channel_config(provider, payload.config)
-    except NotificationConfigurationError as exc:
-        raise HttpError(400, str(exc)) from exc
+    config, destination_label = validate_channel_config(provider, payload.config)
     channel = NotificationChannel(
         user=request.user,
-        name=_name(payload.name, label="알림 이름"),
+        name=_name(payload.name),
         provider=provider,
         enabled=payload.enabled,
         destination_label=destination_label,
@@ -198,24 +194,21 @@ def update_notification_channel(request, channel_id: int, payload: NotificationC
     require_csrf(request)
     values = payload.dict(exclude_unset=True)
     if any(value is None for value in values.values()):
-        raise HttpError(400, "알림 값이 올바르지 않습니다")
+        raise ApiError(400, "invalid_request")
     channel = user_channel(request, channel_id)
     fields = ["updated_at"]
     if "name" in values:
-        channel.name = _name(values["name"], label="알림 이름")
+        channel.name = _name(values["name"])
         fields.append("name")
     if "enabled" in values:
         channel.enabled = values["enabled"]
         fields.append("enabled")
     if "clear_secrets" in values and "config" not in values:
-        raise HttpError(400, "알림 연결 정보가 올바르지 않습니다")
+        raise ApiError(400, "invalid_request")
     if "config" in values:
-        try:
-            config, channel.destination_label = edited_channel_config(
-                channel, values["config"], clear=values.get("clear_secrets", []),
-            )
-        except NotificationConfigurationError as exc:
-            raise HttpError(400, str(exc)) from exc
+        config, channel.destination_label = edited_channel_config(
+            channel, values["config"], clear=values.get("clear_secrets", []),
+        )
         if config != channel.get_config():
             # A test of the old connection says nothing about the new one.
             channel.last_tested_at = channel.last_test_success = None
@@ -245,7 +238,7 @@ def test_notification_channel(request, channel_id: int):
     except Exception:
         allowed = True
     if not allowed:
-        raise HttpError(429, "테스트 알림은 잠시 후 다시 보내 주세요")
+        raise ApiError(429, "notification_test_cooldown")
 
     success, error = send_test_notification(channel)
     channel.last_tested_at = timezone.now()
@@ -253,7 +246,7 @@ def test_notification_channel(request, channel_id: int):
     channel.last_error = "" if success else (error or "알림을 전송하지 못했습니다")[:255]
     channel.save(update_fields=["last_tested_at", "last_test_success", "last_error"])
     if not success:
-        raise HttpError(502, channel.last_error)
+        raise ApiError(502, "notification_test_failed")
     return channel_payload(channel)
 
 
@@ -272,7 +265,7 @@ def update_notification_settings(request, payload: NotificationSettingsPatchIn):
     require_csrf(request)
     values = payload.dict(exclude_unset=True)
     if any(value is None for value in values.values()):
-        raise HttpError(400, "알림 설정 값이 올바르지 않습니다")
+        raise ApiError(400, "invalid_request")
     if "lead_minutes" in values:
         _lead_minutes(values["lead_minutes"])
     excluded_ids = values.pop("excluded_media_ids", None)
