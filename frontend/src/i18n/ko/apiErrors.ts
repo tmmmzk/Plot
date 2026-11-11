@@ -3,6 +3,8 @@
 export const apiErrors = {
   contract_mismatch: "새 버전이 배포되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.",
   csrf_failed: "보안 인증에 실패했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요",
+  // A value the screens never send, so there is nothing more specific to tell.
+  invalid_request: "요청 내용을 확인해 주세요",
 
   // Sign-up and sign-in.
   registration_closed: "현재는 새 계정을 만들 수 없습니다",
@@ -97,5 +99,53 @@ export const apiErrors = {
   backup_file_unreadable: "백업 파일을 읽지 못했습니다",
   backup_file_not_json: "올바른 JSON 백업 파일이 아닙니다",
   backup_file_unsupported: "지원하지 않는 백업 파일입니다",
-  backup_file_invalid: "백업 파일의 내용이 올바르지 않습니다"
+  backup_file_invalid: "백업 파일의 내용이 올바르지 않습니다",
+
+  // Searching and loading from providers.
+  search_rate_limited: "검색 요청이 많습니다. {seconds}초 후 다시 시도해 주세요.",
+  provider_item_unavailable: "제공처에서 이 작품을 찾을 수 없습니다",
+  work_detail_load_failed: "작품 상세 정보를 불러오지 못했습니다",
+  work_structure_load_failed: "작품 구성 정보를 불러오지 못했습니다",
+  credits_load_failed: "출연 목록을 불러오지 못했습니다",
+  credits_page_unavailable: "출연 목록을 이어서 불러올 수 없습니다",
+  cast_load_failed: "출연진을 불러오지 못했습니다",
+  character_not_found: "캐릭터 상세 정보를 찾지 못했습니다",
+  character_load_failed: "캐릭터 상세 정보를 불러오지 못했습니다",
+  rating_load_failed: "평점을 불러오지 못했습니다",
+  rating_not_found: "이 평점 사이트에 작품의 평점이 없습니다",
+  anilist_outage: "서비스 안정성 문제로 API가 일시 중단되었습니다. 복구 후 다시 시도해 주세요.",
+  series_info_load_failed: "작품의 시리즈 정보를 불러오지 못했습니다",
+  season_info_load_failed: "시즌 정보를 불러오지 못했습니다",
+  season_not_found: "시즌을 찾지 못했습니다",
+
+  // Library, records and refreshing a work.
+  already_in_library: "이미 라이브러리에 있는 작품입니다",
+  work_changed_add_again: "작품 정보가 변경되었습니다. 다시 추가해 주세요",
+  work_changed_refresh: "작품 정보가 이미 변경되었습니다. 다시 새로고침해 주세요",
+  work_refresh_unsupported: "이 작품은 제공처에서 정보를 새로 받아올 수 없습니다",
+  work_refresh_provider_off: "제공처가 꺼져 있어 작품 정보를 새로 받아올 수 없습니다",
+  work_refresh_not_found: "제공처에서 작품 정보를 찾지 못했습니다",
+  work_refresh_failed: "작품 정보를 새로 받아오지 못했습니다",
+  work_structure_refresh_failed: "작품 구조 정보를 새로 받아오지 못했습니다",
+  tv_season_required: "TV 시청 기록은 시즌을 선택해서 추가해 주세요",
+  total_too_large: "전체 분량은 {max_value} 이하로 입력해 주세요",
+  notes_too_long: "메모는 {max_length}자 이하로 입력해 주세요",
+  dates_out_of_order: "시작 날짜는 종료 날짜보다 늦을 수 없습니다",
+  date_in_future: "아직 오지 않은 날짜는 기록할 수 없습니다",
+  time_in_future: "아직 오지 않은 시각은 기록할 수 없습니다",
+
+  // Calendar and release schedules.
+  calendar_subscription_missing: "구독 주소가 없습니다",
+  release_refresh_failed: "공개 일정을 불러오지 못했습니다",
+
+  // Uploaded images, and clearing caches.
+  image_too_large: "이미지는 {max_mb}MB 이하여야 합니다",
+  image_unreadable: "이미지를 읽지 못했습니다",
+  image_empty: "빈 이미지 파일은 사용할 수 없습니다",
+  image_type_unsupported: "PNG, JPEG, WebP 이미지만 사용할 수 있습니다",
+  image_dimensions_too_large: "이미지 크기가 너무 큽니다",
+  image_unprocessable: "이미지를 처리하지 못했습니다",
+  search_cache_clear_limited: "검색 캐시는 60초에 한 번만 삭제할 수 있습니다",
+  search_cache_clear_failed: "검색 캐시를 삭제하지 못했습니다",
+  image_cache_clear_failed: "이미지 캐시를 삭제하지 못했습니다"
 } as const;

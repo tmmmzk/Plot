@@ -5,8 +5,8 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from django.utils import timezone
-from ninja.errors import HttpError
 
+from apps.core.api_errors import ApiError
 from .models import MAX_NOTES_LENGTH, MAX_PROGRESS, TrackingEntry, latest_day_on_earth, latest_watch_time
 
 MAX_REPEATS = 10_000
@@ -41,7 +41,7 @@ def first_int(*values) -> int | None:
 def validate_status(status: str) -> str:
     allowed = {choice for choice, _ in TrackingEntry.Status.choices}
     if status not in allowed:
-        raise HttpError(400, "Invalid tracking status")
+        raise ApiError(400, "invalid_request")
     return status
 
 
@@ -49,13 +49,13 @@ def normalize_score(score: float | None) -> Decimal | None:
     if score is None:
         return None
     if not math.isfinite(score) or score < 0 or score > 10:
-        raise HttpError(400, "Score must be between 0 and 10")
+        raise ApiError(400, "invalid_request")
     return Decimal(str(score)).quantize(Decimal("0.1"))
 
 
 def normalize_progress(progress: float | Decimal, total: int | None) -> Decimal:
     if not math.isfinite(float(progress)):
-        raise HttpError(400, "Progress must be a finite number")
+        raise ApiError(400, "invalid_request")
     # Clamp before rounding: quantizing a huge value to one decimal needs more digits than the
     # Decimal context has and raises InvalidOperation.
     value = min(max(Decimal(str(progress)), Decimal("0")), Decimal(MAX_PROGRESS))
@@ -68,26 +68,26 @@ def normalize_total(total: int | None) -> int | None:
     if total is None:
         return None
     if total < 0 or total > MAX_PROGRESS:
-        raise HttpError(400, f"Total must be between 0 and {MAX_PROGRESS}")
+        raise ApiError(400, "total_too_large", max_value=MAX_PROGRESS)
     return total
 
 
 def normalize_notes(notes: str) -> str:
     if len(notes) > MAX_NOTES_LENGTH:
-        raise HttpError(400, f"Notes cannot exceed {MAX_NOTES_LENGTH} characters")
+        raise ApiError(400, "notes_too_long", max_length=MAX_NOTES_LENGTH)
     return notes
 
 
 def validate_date_range(started_on: date | None, finished_on: date | None) -> None:
     if started_on and finished_on and started_on > finished_on:
-        raise HttpError(400, "Start date cannot be after finish date")
+        raise ApiError(400, "dates_out_of_order")
     if any(day and day > latest_day_on_earth() for day in (started_on, finished_on)):
-        raise HttpError(400, "아직 오지 않은 날짜는 기록할 수 없습니다")
+        raise ApiError(400, "date_in_future")
 
 
 def validate_watched_at(watched_at: datetime) -> None:
     if watched_at > latest_watch_time():
-        raise HttpError(400, "아직 오지 않은 시각은 기록할 수 없습니다")
+        raise ApiError(400, "time_in_future")
 
 
 def fill_started_on(entry: TrackingEntry, day: date | None, preferences) -> None:

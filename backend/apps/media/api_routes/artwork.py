@@ -1,13 +1,14 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from ninja import File, UploadedFile
-from ninja.errors import HttpError
 
+from apps.core.api_errors import ApiError
 from apps.core.csrf import require_csrf
 from apps.media.contract import catalog_auth
 from apps.media.api_schemas import ArtworkFocusIn, ItemChangeOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_sources import CUSTOM_ARTWORK_KINDS, ImageSourceError
+from apps.media.image_errors import custom_image_error
 from apps.media.image_focus import validate_focus_coordinate
 from apps.media.image_storage import prune_custom_artwork, store_custom_artwork
 from apps.media.models import UserMediaArtwork
@@ -19,7 +20,7 @@ from .items import lock_item_entry
 
 def validate_artwork_kind(kind: str) -> str:
     if kind not in CUSTOM_ARTWORK_KINDS:
-        raise HttpError(400, "포스터 또는 배경 이미지만 변경할 수 있습니다")
+        raise ApiError(400, "invalid_request")
     return kind
 
 
@@ -41,24 +42,17 @@ def upload_item_artwork(request, media_id: int, kind: str, file: File[UploadedFi
     entry = lock_item_entry(request.user, media_id)
     maximum_bytes = 15_728_640
     if file.size and file.size > maximum_bytes:
-        raise HttpError(400, "이미지는 15MB 이하여야 합니다")
+        raise ApiError(400, "image_too_large", max_mb=15)
     try:
         content = file.read(maximum_bytes + 1)
     except OSError as exc:
-        raise HttpError(400, "이미지를 읽지 못했습니다") from exc
+        raise ApiError(400, "image_unreadable") from exc
     if len(content) > maximum_bytes:
-        raise HttpError(400, "이미지는 15MB 이하여야 합니다")
+        raise ApiError(400, "image_too_large", max_mb=15)
     try:
         revision, point_color = store_custom_artwork(request.user.id, entry.media_id, kind, content)
     except ImageSourceError as exc:
-        messages = {
-            "Image is empty": "빈 이미지 파일은 사용할 수 없습니다",
-            "Image must be 15 MB or smaller": "이미지는 15MB 이하여야 합니다",
-            "Image must be a PNG, JPEG, or WebP file": "PNG, JPEG, WebP 이미지만 사용할 수 있습니다",
-            "Image dimensions are too large": "이미지 크기가 너무 큽니다",
-            "Image could not be decoded": "이미지를 처리하지 못했습니다",
-        }
-        raise HttpError(400, messages.get(str(exc), "이미지를 처리하지 못했습니다")) from exc
+        raise custom_image_error(exc) from exc
 
     artwork, _ = UserMediaArtwork.objects.select_for_update().get_or_create(
         user=request.user,

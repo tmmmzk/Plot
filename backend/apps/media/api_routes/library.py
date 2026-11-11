@@ -2,8 +2,8 @@ from typing import Any
 
 import httpx
 from django.db import transaction
-from ninja.errors import HttpError
 
+from apps.core.api_errors import ApiError
 from apps.media.contract import catalog_auth
 from apps.media.api_schemas import AddLibraryOut, LibraryRecordOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
@@ -58,17 +58,17 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
         if initial_tv_structure is not None:
             current_media = MediaItem.objects.select_for_update().filter(**identity).first()
             if current_media is not None and structure_revision(current_media) != observed_revision:
-                raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
+                raise ApiError(409, "work_changed_add_again")
         media = upsert_media_from_add_payload(seed, trusted_detail=trusted_detail, observed_updated_at=observed_media_updated_at)
         if initial_tv_structure is not None:
             media = MediaItem.objects.select_for_update().get(pk=media.pk)
             if structure_revision(media) != observed_revision:
-                raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
+                raise ApiError(409, "work_changed_add_again")
             store_structure_snapshot(media, initial_tv_structure)
         is_tv = media.media_type == MediaItem.MediaType.TV
         if is_tv and series_entry(request.user, media) is not None:
             # A TV work keeps one series record; watching it again goes by season.
-            raise HttpError(409, "이미 라이브러리에 있는 작품입니다")
+            raise ApiError(409, "already_in_library")
         entry = create_tracking_entry(request.user, media, record)
         sync_entry_total(entry)
         if is_tv:

@@ -474,7 +474,7 @@ class ItemRefreshApiTests(TestCase):
         self.provider.save(update_fields=["enabled"])
         response = self.refresh_request()
         self.assertEqual(response.status_code, 400)
-        self.assertIn("제공처가 꺼져", response.json()["detail"])
+        self.assertEqual(response.json()["code"], "work_refresh_provider_off")
 
     @patch("apps.providers.search.fetch_provider_detail")
     @patch("apps.media.library_service.fetch_provider_detail")

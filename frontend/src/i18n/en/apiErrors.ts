@@ -3,6 +3,7 @@ import type { Messages } from "../ko";
 export const apiErrors: Messages["apiErrors"] = {
   contract_mismatch: "A new version has been released. Refresh the page and try again.",
   csrf_failed: "Security check failed. Refresh the page and try again.",
+  invalid_request: "Please check your request",
 
   registration_closed: "New accounts cannot be created right now",
   login_failed: "Incorrect email or password",
@@ -87,5 +88,49 @@ export const apiErrors: Messages["apiErrors"] = {
   backup_file_unreadable: "Could not read the backup file",
   backup_file_not_json: "This is not a valid JSON backup file",
   backup_file_unsupported: "This backup file is not supported",
-  backup_file_invalid: "The backup file contents are not valid"
+  backup_file_invalid: "The backup file contents are not valid",
+
+  search_rate_limited: "Too many searches. Please try again in {seconds} seconds.",
+  provider_item_unavailable: "This title is not available from the provider",
+  work_detail_load_failed: "Could not load the title details",
+  work_structure_load_failed: "Could not load the title's structure",
+  credits_load_failed: "Could not load the credits list",
+  credits_page_unavailable: "Could not continue loading the credits list",
+  cast_load_failed: "Could not load the cast",
+  character_not_found: "Character details not found",
+  character_load_failed: "Could not load the character details",
+  rating_load_failed: "Could not load the rating",
+  rating_not_found: "This rating site has no rating for the title",
+  anilist_outage: "The API is temporarily suspended due to service stability issues. Please try again after it recovers.",
+  series_info_load_failed: "Could not load the title's series information",
+  season_info_load_failed: "Could not load season information",
+  season_not_found: "Season not found",
+
+  already_in_library: "This title is already in your library",
+  work_changed_add_again: "The title information has changed. Please add it again.",
+  work_changed_refresh: "The title information has already changed. Please refresh again.",
+  work_refresh_unsupported: "This title's information cannot be refreshed from the provider",
+  work_refresh_provider_off: "The provider is turned off, so the title information cannot be refreshed",
+  work_refresh_not_found: "The provider has no information for this title",
+  work_refresh_failed: "Could not refresh the title information",
+  work_structure_refresh_failed: "Could not refresh the title's structure information",
+  tv_season_required: "Choose a season to add a TV viewing record",
+  total_too_large: "Enter a total of {max_value} or less",
+  notes_too_long: "Notes must be {max_length} characters or fewer",
+  dates_out_of_order: "The start date cannot be after the finish date",
+  date_in_future: "A date that has not come yet cannot be recorded",
+  time_in_future: "A time that has not come yet cannot be recorded",
+
+  calendar_subscription_missing: "There is no subscription address",
+  release_refresh_failed: "Could not load release schedules",
+
+  image_too_large: "The image must be {max_mb} MB or smaller",
+  image_unreadable: "Could not read the image",
+  image_empty: "An empty image file cannot be used",
+  image_type_unsupported: "Only PNG, JPEG, and WebP images can be used",
+  image_dimensions_too_large: "The image is too large",
+  image_unprocessable: "Could not process the image",
+  search_cache_clear_limited: "The search cache can be cleared only once every 60 seconds",
+  search_cache_clear_failed: "Could not clear the search cache",
+  image_cache_clear_failed: "Could not clear the image cache"
 };

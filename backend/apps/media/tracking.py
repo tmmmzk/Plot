@@ -8,8 +8,8 @@ HTTP routes serialize the returned records and do not orchestrate synchronizatio
 """
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from ninja.errors import HttpError
 
+from apps.core.api_errors import ApiError
 from apps.core.models import get_user_preferences
 
 from . import tv_records
@@ -42,7 +42,7 @@ def create_library_tracking(user, entry_id: int, payload: TrackingEntryCreateIn)
     """Another playthrough after this record; for TV, the season's next one."""
     source_entry = lock_tracking_entry(user, entry_id)
     if tv_records.is_tv_series(source_entry):
-        raise HttpError(400, "TV 시청 기록은 시즌을 선택해서 추가해 주세요")
+        raise ApiError(400, "tv_season_required")
     if source_entry.kind == TrackingEntry.Kind.TV_SEASON:
         return tv_records.create_season_playthrough(source_entry, payload)
     return create_tracking_entry(user, source_entry.media, payload)
@@ -50,7 +50,7 @@ def create_library_tracking(user, entry_id: int, payload: TrackingEntryCreateIn)
 
 def adjust_library_progress(user, entry_id: int, payload: ProgressAdjustmentIn):
     if payload.delta not in {-1, 1}:
-        raise HttpError(400, "Progress delta must be either -1 or 1")
+        raise ApiError(400, "invalid_request")
     current = get_object_or_404(
         TrackingEntry.objects.select_related("media"),
         id=entry_id,
@@ -120,7 +120,7 @@ def _update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
     payload_data = payload.dict(exclude_unset=True)
     for field in ("progress", "started_on_unknown", "finished_on_unknown", "notes"):
         if field in payload_data and payload_data[field] is None:
-            raise HttpError(400, f"{field} cannot be null")
+            raise ApiError(400, "invalid_request")
     if entry.counts_seasons:
         # Counted from the seasons and the provider.
         payload_data.pop("progress", None)

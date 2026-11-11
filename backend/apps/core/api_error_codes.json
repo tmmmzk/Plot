@@ -3,6 +3,8 @@
   "admin_grant_owner_only": [],
   "admin_password_incorrect": [],
   "admin_required": [],
+  "already_in_library": [],
+  "anilist_outage": [],
   "auth_poster_media_type_invalid": [],
   "auth_poster_path_invalid": [],
   "auth_poster_save_failed": [],
@@ -17,15 +19,33 @@
   ],
   "backup_file_unreadable": [],
   "backup_file_unsupported": [],
+  "calendar_subscription_missing": [],
   "cannot_change_own_account": [],
+  "cast_load_failed": [],
+  "character_load_failed": [],
+  "character_not_found": [],
   "code_already_used": [],
   "contract_mismatch": [],
   "credentials_invalid": [],
+  "credits_load_failed": [],
+  "credits_page_unavailable": [],
   "csrf_failed": [],
   "current_password_incorrect": [],
   "current_password_required": [],
+  "date_in_future": [],
+  "dates_out_of_order": [],
   "email_change_reauth_required": [],
   "email_taken": [],
+  "image_cache_clear_failed": [],
+  "image_dimensions_too_large": [],
+  "image_empty": [],
+  "image_too_large": [
+    "max_mb"
+  ],
+  "image_type_unsupported": [],
+  "image_unprocessable": [],
+  "image_unreadable": [],
+  "invalid_request": [],
   "login_challenge_expired": [],
   "login_challenge_invalid": [],
   "login_failed": [],
@@ -33,6 +53,9 @@
     "max_length"
   ],
   "no_passkey_for_reauth": [],
+  "notes_too_long": [
+    "max_length"
+  ],
   "owner_account_protected": [],
   "passkey_account_inactive": [],
   "passkey_already_registered": [],
@@ -61,13 +84,26 @@
     "min_length"
   ],
   "password_too_similar": [],
+  "provider_item_unavailable": [],
+  "rating_load_failed": [],
+  "rating_not_found": [],
   "reauth_required": [],
   "registration_closed": [],
+  "release_refresh_failed": [],
   "role_change_owner_only": [],
   "role_invalid": [],
+  "search_cache_clear_failed": [],
+  "search_cache_clear_limited": [],
   "search_query_length": [
     "max_length"
   ],
+  "search_rate_limited": [
+    "seconds"
+  ],
+  "season_info_load_failed": [],
+  "season_not_found": [],
+  "series_info_load_failed": [],
+  "time_in_future": [],
   "tmdb_credentials_missing": [],
   "tmdb_provider_disabled": [],
   "tmdb_ranking_failed": [],
@@ -79,6 +115,10 @@
   ],
   "too_many_login_attempts": [],
   "too_many_poster_searches": [],
+  "total_too_large": [
+    "max_value"
+  ],
+  "tv_season_required": [],
   "two_factor_already_enabled": [],
   "two_factor_code_incorrect": [],
   "two_factor_code_invalid": [],
@@ -93,5 +133,14 @@
   "username_taken": [],
   "username_too_long": [
     "max_length"
-  ]
+  ],
+  "work_changed_add_again": [],
+  "work_changed_refresh": [],
+  "work_detail_load_failed": [],
+  "work_refresh_failed": [],
+  "work_refresh_not_found": [],
+  "work_refresh_provider_off": [],
+  "work_refresh_unsupported": [],
+  "work_structure_load_failed": [],
+  "work_structure_refresh_failed": []
 }
