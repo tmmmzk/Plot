@@ -132,5 +132,10 @@ export const apiErrors: Messages["apiErrors"] = {
   image_unprocessable: "Could not process the image",
   search_cache_clear_limited: "The search cache can be cleared only once every 60 seconds",
   search_cache_clear_failed: "Could not clear the search cache",
-  image_cache_clear_failed: "Could not clear the image cache"
+  image_cache_clear_failed: "Could not clear the image cache",
+
+  list_title_required: "Enter a list title",
+  list_items_full: "A list can hold up to {max_count} titles",
+  list_items_changed: "The order includes a title that is not in the list",
+  library_work_not_found: "Could not find the title in your library"
 };

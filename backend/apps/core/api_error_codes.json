@@ -46,6 +46,12 @@
   "image_unprocessable": [],
   "image_unreadable": [],
   "invalid_request": [],
+  "library_work_not_found": [],
+  "list_items_changed": [],
+  "list_items_full": [
+    "max_count"
+  ],
+  "list_title_required": [],
   "login_challenge_expired": [],
   "login_challenge_invalid": [],
   "login_failed": [],

@@ -5,9 +5,9 @@ from django.db.models import Count, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import File, UploadedFile
-from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.core.api_errors import ApiError
 from apps.core.csrf import require_csrf
 from apps.core.home_sections import remove_list_section
 from apps.media.contract import catalog_auth
@@ -36,6 +36,7 @@ from ..image_sources import (
     list_cover_image_url,
     media_image_url,
 )
+from ..image_errors import custom_image_error
 from ..image_focus import validate_focus_coordinate
 from ..image_storage import prune_list_cover, store_list_cover
 from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
@@ -199,11 +200,11 @@ def _validated_metadata(payload: MediaListWriteIn) -> tuple[str, str]:
     title = payload.title.strip()
     description = payload.description.strip()
     if not title:
-        raise HttpError(400, "리스트 제목을 입력해 주세요")
+        raise ApiError(400, "list_title_required")
     if len(title) > 160:
-        raise HttpError(400, "리스트 제목은 160자까지 입력할 수 있습니다")
+        raise ApiError(400, "invalid_request")
     if len(description) > 10_000:
-        raise HttpError(400, "리스트 설명은 10,000자까지 입력할 수 있습니다")
+        raise ApiError(400, "invalid_request")
     return title, description
 
 
@@ -211,12 +212,12 @@ def _validated_rules(rules: dict) -> dict:
     try:
         return validate_rules(rules)
     except SmartListRuleError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise ApiError(400, "invalid_request") from exc
 
 
 def _require_manual(media_list: MediaList) -> None:
     if media_list.kind == MediaList.Kind.SMART:
-        raise HttpError(400, "스마트 리스트의 작품은 조건으로만 정해집니다")
+        raise ApiError(400, "invalid_request")
 
 
 def _touch(media_list: MediaList) -> None:
@@ -230,7 +231,7 @@ def _add_media(media_list: MediaList, media: MediaItem) -> None:
         return
     item_count = media_list.items.count()
     if item_count >= MAX_LIST_ITEMS:
-        raise HttpError(400, f"리스트에는 작품을 최대 {MAX_LIST_ITEMS}개까지 넣을 수 있습니다")
+        raise ApiError(400, "list_items_full", max_count=MAX_LIST_ITEMS)
     MediaListItem.objects.create(media_list=media_list, media=media, position=item_count)
     _touch(media_list)
 
@@ -287,7 +288,7 @@ def enable_list_sharing(request, list_id: int):
     require_csrf(request)
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
     if media_list.kind == MediaList.Kind.SMART:
-        raise HttpError(400, "스마트 리스트는 아직 공유할 수 없습니다")
+        raise ApiError(400, "invalid_request")
     if media_list.share_token is None:
         media_list.share_token = uuid.uuid4()
         media_list.save(update_fields=["share_token"])
@@ -325,7 +326,7 @@ def update_media_list(request, list_id: int, payload: MediaListWriteIn):
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
     title, description = _validated_metadata(payload)
     if payload.kind is not None and payload.kind != media_list.kind:
-        raise HttpError(400, "리스트 종류는 바꿀 수 없습니다")
+        raise ApiError(400, "invalid_request")
     media_list.title = title
     media_list.description = description
     media_list.updated_at = timezone.now()
@@ -342,7 +343,7 @@ def update_smart_list_rules(request, list_id: int, payload: SmartListRulesIn):
     """
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
     if media_list.kind != MediaList.Kind.SMART:
-        raise HttpError(400, "일반 리스트에는 조건을 저장할 수 없습니다")
+        raise ApiError(400, "invalid_request")
     media_list.rules = _validated_rules({**media_list.rules, **payload.rules})
     media_list.updated_at = timezone.now()
     media_list.save(update_fields=["rules", "updated_at"])
@@ -373,10 +374,10 @@ def save_media_list_items(request, list_id: int, payload: MediaListItemsIn):
         or len(media_ids) != len(set(media_ids))
         or any(isinstance(media_id, bool) or media_id < 1 for media_id in media_ids)
     ):
-        raise HttpError(400, "작품 순서가 올바르지 않습니다")
+        raise ApiError(400, "invalid_request")
     current_ids = set(media_list.items.values_list("media_id", flat=True))
     if not set(media_ids).issubset(current_ids):
-        raise HttpError(400, "리스트에 없는 작품이 포함되어 있습니다")
+        raise ApiError(400, "list_items_changed")
     media_list.items.all().delete()
     MediaListItem.objects.bulk_create(
         MediaListItem(media_list=media_list, media_id=media_id, position=index)
@@ -401,7 +402,7 @@ def add_library_media_to_list(request, list_id: int, media_id: int):
         .first()
     )
     if entry is None:
-        raise HttpError(404, "라이브러리에서 작품을 찾지 못했습니다")
+        raise ApiError(404, "library_work_not_found")
     _add_media(media_list, entry.media)
     return _fresh_payload(request.user, media_list.id)
 
@@ -429,24 +430,17 @@ def upload_media_list_cover(request, list_id: int, file: File[UploadedFile]):
     focus_x = validate_focus_coordinate(request.POST.get("focus_x", 0.5), "가로")
     focus_y = validate_focus_coordinate(request.POST.get("focus_y", 0.5), "세로")
     if file.size and file.size > MAX_COVER_BYTES:
-        raise HttpError(400, "이미지는 15MB 이하여야 합니다")
+        raise ApiError(400, "image_too_large", max_mb=15)
     try:
         content = file.read(MAX_COVER_BYTES + 1)
     except OSError as exc:
-        raise HttpError(400, "이미지를 읽지 못했습니다") from exc
+        raise ApiError(400, "image_unreadable") from exc
     if len(content) > MAX_COVER_BYTES:
-        raise HttpError(400, "이미지는 15MB 이하여야 합니다")
+        raise ApiError(400, "image_too_large", max_mb=15)
     try:
         media_list.cover_revision = store_list_cover(request.user.id, media_list.id, content)
     except ImageSourceError as exc:
-        messages = {
-            "Image is empty": "빈 이미지 파일은 사용할 수 없습니다",
-            "Image must be 15 MB or smaller": "이미지는 15MB 이하여야 합니다",
-            "Image must be a PNG, JPEG, or WebP file": "PNG, JPEG, WebP 이미지만 사용할 수 있습니다",
-            "Image dimensions are too large": "이미지 크기가 너무 큽니다",
-            "Image could not be decoded": "이미지를 처리하지 못했습니다",
-        }
-        raise HttpError(400, messages.get(str(exc), "이미지를 처리하지 못했습니다")) from exc
+        raise custom_image_error(exc) from exc
     media_list.updated_at = timezone.now()
     media_list.cover_focus_x = focus_x
     media_list.cover_focus_y = focus_y

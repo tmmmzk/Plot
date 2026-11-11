@@ -147,5 +147,11 @@ export const apiErrors = {
   image_unprocessable: "이미지를 처리하지 못했습니다",
   search_cache_clear_limited: "검색 캐시는 60초에 한 번만 삭제할 수 있습니다",
   search_cache_clear_failed: "검색 캐시를 삭제하지 못했습니다",
-  image_cache_clear_failed: "이미지 캐시를 삭제하지 못했습니다"
+  image_cache_clear_failed: "이미지 캐시를 삭제하지 못했습니다",
+
+  // Lists.
+  list_title_required: "리스트 제목을 입력해 주세요",
+  list_items_full: "리스트에는 작품을 최대 {max_count}개까지 넣을 수 있습니다",
+  list_items_changed: "리스트에 없는 작품이 포함되어 있습니다",
+  library_work_not_found: "라이브러리에서 작품을 찾지 못했습니다"
 } as const;
