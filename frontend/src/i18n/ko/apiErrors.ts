@@ -90,5 +90,12 @@ export const apiErrors = {
   passkey_registration_failed: "패스키 등록을 확인하지 못했습니다",
   passkey_already_registered: "이미 등록된 패스키입니다",
   passkey_not_found: "패스키를 찾을 수 없습니다",
-  passkey_login_expired: "패스키 로그인 시간이 만료되었습니다. 다시 시도해 주세요"
+  passkey_login_expired: "패스키 로그인 시간이 만료되었습니다. 다시 시도해 주세요",
+
+  // Backup files: the file itself, and anything wrong inside it.
+  backup_file_too_large: "백업 파일은 {max_mb}MB 이하여야 합니다",
+  backup_file_unreadable: "백업 파일을 읽지 못했습니다",
+  backup_file_not_json: "올바른 JSON 백업 파일이 아닙니다",
+  backup_file_unsupported: "지원하지 않는 백업 파일입니다",
+  backup_file_invalid: "백업 파일의 내용이 올바르지 않습니다"
 } as const;

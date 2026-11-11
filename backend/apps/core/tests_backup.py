@@ -9,13 +9,13 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from plot.test_client import CatalogClient as Client
 from django.utils import timezone
-from ninja.errors import HttpError
 
 from apps.media.models import EpisodeWatch, MediaExternalId, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
 from apps.media.tv_records import create_season_tracking
 from apps.media.test_support import OLD_TV_CASES, kept_values, stored_details
 from apps.media.tracking_schemas import TrackingEntryCreateIn
 
+from .api_errors import ApiError
 from .data_transfer import export_user_data, import_user_data
 from .data_transfer_validation import validate_backup_document
 from .models import get_user_preferences
@@ -131,7 +131,7 @@ class BackupFileApiTests(SettingsApiTestCase):
             with self.subTest(name=name):
                 response = self.upload(content)
                 self.assertEqual(response.status_code, 400)
-                self.assertEqual(response.json()["detail"], "올바른 JSON 백업 파일이 아닙니다")
+                self.assertEqual(response.json()["code"], "backup_file_not_json")
 
     def test_a_file_of_another_format_is_refused(self):
         document = {"format": "other", "version": 1, "preferences": {}, "media": [], "trackings": []}
@@ -158,7 +158,7 @@ class BackupRestoreTests(SettingsApiTestCase):
             ],
             "trackings": [],
         }
-        with self.assertRaisesMessage(HttpError, "작품 참조가 중복되었습니다"):
+        with self.assertRaisesMessage(ApiError, "backup_file_invalid"):
             validate_backup_document(duplicate)
 
         invalid_date = {
@@ -173,7 +173,7 @@ class BackupRestoreTests(SettingsApiTestCase):
                 "started_on": "2026-02-30",
             }],
         }
-        with self.assertRaisesMessage(HttpError, "시작 날짜 값이 올바르지 않습니다"):
+        with self.assertRaisesMessage(ApiError, "backup_file_invalid"):
             validate_backup_document(invalid_date)
 
     def backup_with_tracking(self, **tracking):
@@ -230,7 +230,7 @@ class BackupRestoreTests(SettingsApiTestCase):
         validate_backup_document(self.backup_with_tracking(events=[created, scored]))
         # A change holding a structure could not be given as the change's before and after values.
         for value in ({"score": 8}, [8]):
-            with self.subTest(value=value), self.assertRaisesMessage(HttpError, "활동 기록의 변경 값이 올바르지 않습니다"):
+            with self.subTest(value=value), self.assertRaisesMessage(ApiError, "backup_file_invalid"):
                 validate_backup_document(self.backup_with_tracking(events=[{"kind": "score_changed", "payload": {"from": 7, "to": value}}]))
 
     def test_restored_activity_events_keep_the_shape_the_app_saves(self):
@@ -274,7 +274,7 @@ class BackupRestoreTests(SettingsApiTestCase):
         )
         for value in ([8], {"score": 8}, float("nan")):
             event = {"kind": "score_changed", "payload": {"from": 7, "to": value}}
-            with self.subTest(value=value), self.assertRaisesMessage(HttpError, "활동 기록의 변경 값이 올바르지 않습니다"):
+            with self.subTest(value=value), self.assertRaisesMessage(ApiError, "backup_file_invalid"):
                 validate_backup_document(self.backup_with_tracking(events=[event]))
 
     def test_backup_records_restore_any_repeat_count_the_database_holds(self):
@@ -294,7 +294,7 @@ class BackupRestoreTests(SettingsApiTestCase):
         self.assertEqual(MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="75").title, "밤의 항구")
 
     def test_backup_tracking_values_the_app_refuses_are_refused(self):
-        for tracking, message in [
+        for tracking, _reason in [
             ({"score": 99}, "평점 값이 올바르지 않습니다"),
             ({"started_on": "2026-09-28", "finished_on": "2026-09-01"}, "시작 날짜와 종료 날짜 값이 올바르지 않습니다"),
             ({"total": 10_000_001}, "전체 분량 값이 올바르지 않습니다"),
@@ -309,7 +309,7 @@ class BackupRestoreTests(SettingsApiTestCase):
                 "시청 시각 값이 올바르지 않습니다",
             ),
         ]:
-            with self.subTest(fields=sorted(tracking)), self.assertRaisesMessage(HttpError, message):
+            with self.subTest(fields=sorted(tracking)), self.assertRaisesMessage(ApiError, "backup_file_invalid"):
                 validate_backup_document(self.backup_with_tracking(**tracking))
 
     def restored(self, **tracking):
@@ -536,7 +536,7 @@ class BackupRestoreTests(SettingsApiTestCase):
             sorted(TrackingEvent.objects.filter(entry__user=restored_user).values_list("payload__source", "origin")),
             [("metadata_sync", "provider"), ("patch", "season"), ("patch", "user")],
         )
-        with self.assertRaisesMessage(HttpError, "활동 기록의 출처가 올바르지 않습니다"):
+        with self.assertRaisesMessage(ApiError, "backup_file_invalid"):
             validate_backup_document(self.backup_with_tracking(events=[{"kind": "created", "payload": {}, "origin": "admin"}]))
 
     def test_each_backup_version_tells_who_made_an_event_its_own_way(self):
@@ -547,10 +547,10 @@ class BackupRestoreTests(SettingsApiTestCase):
                 self.assertEqual(self.restored_events({**self.backup_with_tracking(events=[legacy]), "version": version}), ["provider"])
         # Version 3 says it on each event, and a file of it that does not is not one.
         self.assertEqual(self.restored_events({**self.backup_with_tracking(events=[{**legacy, "origin": "user"}]), "version": 3}), ["user"])
-        with self.assertRaisesMessage(HttpError, "활동 기록의 출처가 올바르지 않습니다"):
+        with self.assertRaisesMessage(ApiError, "backup_file_invalid"):
             validate_backup_document({**self.backup_with_tracking(events=[legacy]), "version": 3})
         # A version this importer does not know is refused, as older importers refuse 3.
-        with self.assertRaisesMessage(HttpError, "지원하지 않는 백업 파일입니다"):
+        with self.assertRaisesMessage(ApiError, "backup_file_unsupported"):
             validate_backup_document({**self.backup_with_tracking(), "version": 4})
 
     def restored_events(self, document):

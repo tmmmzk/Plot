@@ -10,6 +10,13 @@
   "auth_poster_title_invalid": [],
   "auth_poster_work_invalid": [],
   "auth_poster_year_invalid": [],
+  "backup_file_invalid": [],
+  "backup_file_not_json": [],
+  "backup_file_too_large": [
+    "max_mb"
+  ],
+  "backup_file_unreadable": [],
+  "backup_file_unsupported": [],
   "cannot_change_own_account": [],
   "code_already_used": [],
   "contract_mismatch": [],

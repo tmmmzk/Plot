@@ -5,8 +5,8 @@ from typing import Any, Callable
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from ninja.errors import HttpError
 
+from .api_errors import ApiError
 from apps.media.models import (
     EpisodeWatch, MediaExternalId, MediaItem, MediaList,
     TrackingEntry, TrackingEvent, is_slug_collision,
@@ -83,7 +83,7 @@ def import_user_data(
         if field in preferences_data:
             value = backup_string(preferences_data[field], field, maximum=20, required=True)
             if value not in allowed:
-                raise HttpError(400, f"{field} 값이 올바르지 않습니다")
+                raise ApiError(400, "backup_file_invalid")
             preference_updates[field] = value
     for field in boolean_fields:
         if field in preferences_data:
@@ -107,18 +107,18 @@ def import_user_data(
         item = backup_mapping(raw_media, "작품")
         ref = backup_string(item.get("ref"), "작품 참조", maximum=80, required=True)
         if ref in refs:
-            raise HttpError(400, "작품 참조가 중복되었습니다")
+            raise ApiError(400, "backup_file_invalid")
         refs.add(ref)
         media_type = backup_string(item.get("media_type"), "작품 종류", maximum=20, required=True)
         if media_type not in {value for value, _ in MediaItem.MediaType.choices}:
-            raise HttpError(400, "작품 종류가 올바르지 않습니다")
+            raise ApiError(400, "backup_file_invalid")
         title = backup_string(item.get("title"), "작품 제목", maximum=255, required=True)
         slug = backup_string(item.get("slug"), "작품 주소", maximum=280)
         provider = backup_string(item.get("primary_provider"), "제공자", maximum=80)
         provider_id = backup_string(item.get("primary_provider_id"), "제공자 ID", maximum=120)
         metadata = item.get("metadata", {})
         if not isinstance(metadata, dict):
-            raise HttpError(400, "작품 부가 정보가 올바르지 않습니다")
+            raise ApiError(400, "backup_file_invalid")
 
         media = None
         if provider and provider_id:
@@ -158,7 +158,7 @@ def import_user_data(
         try:
             media.full_clean(exclude=None if media.slug else {"slug"}, validate_unique=False, validate_constraints=False)
         except ValidationError as exc:
-            raise HttpError(400, "작품 데이터가 올바르지 않습니다") from exc
+            raise ApiError(400, "backup_file_invalid") from exc
         _store_new_work(media)
         _save_original_timestamps(
             media,
@@ -176,7 +176,7 @@ def import_user_data(
             external_provider_id = backup_string(external.get("provider_id"), "외부 제공자 ID", maximum=120, required=True)
             external_type = backup_string(external.get("media_type"), "외부 작품 종류", maximum=20, required=True)
             if external_type not in {value for value, _ in MediaItem.MediaType.choices}:
-                raise HttpError(400, "외부 작품 종류가 올바르지 않습니다")
+                raise ApiError(400, "backup_file_invalid")
             # Another work's own ID stays with it; claim_primary() moves it when that work is restored.
             MediaExternalId.objects.get_or_create(
                 provider=external_provider,
@@ -195,11 +195,11 @@ def import_user_data(
         media_ref = backup_string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
         media = media_by_ref.get(media_ref)
         if media is None:
-            raise HttpError(400, "기록이 존재하지 않는 작품을 참조합니다")
+            raise ApiError(400, "backup_file_invalid")
         season_number, playthrough = backup_tracking_key(item)
         tracking_key = (media.pk, season_number, playthrough)
         if tracking_key in tracking_keys:
-            raise HttpError(400, "같은 작품과 회차 기록이 중복되었습니다")
+            raise ApiError(400, "backup_file_invalid")
         tracking_keys.add(tracking_key)
         records.append((item, media, season_number, playthrough))
     records = _fitting_records(records)
@@ -234,7 +234,7 @@ def import_user_data(
         try:
             entry.full_clean(validate_unique=False, validate_constraints=False)
         except ValidationError as exc:
-            raise HttpError(400, "기록 데이터가 올바르지 않습니다") from exc
+            raise ApiError(400, "backup_file_invalid") from exc
         entry.save()
         if is_tv and season_number is None:
             series_by_media[media.pk] = entry
@@ -259,7 +259,7 @@ def import_user_data(
             watched_at_unknown = backup_boolean(watch.get("watched_at_unknown", False), "시청 날짜 상태")
             watched_at = backup_datetime(watch.get("watched_at"), "시청 시각")
             if watched_at_unknown == (watched_at is not None):
-                raise HttpError(400, "에피소드 시청 날짜 상태가 올바르지 않습니다")
+                raise ApiError(400, "backup_file_invalid")
             episode_watch = EpisodeWatch.objects.create(
                 entry=entry,
                 episode_number=backup_integer(watch.get("episode_number"), "에피소드 번호", minimum=1),
@@ -293,9 +293,9 @@ def import_user_data(
             media_ref = backup_string(list_item.get("media_ref"), "리스트 작품 참조", maximum=80, required=True)
             media = media_by_ref.get(media_ref)
             if media is None:
-                raise HttpError(400, "리스트가 존재하지 않는 작품을 참조합니다")
+                raise ApiError(400, "backup_file_invalid")
             if media.id in list_media_ids:
-                raise HttpError(400, "리스트 작품이 올바르지 않거나 중복되었습니다")
+                raise ApiError(400, "backup_file_invalid")
             list_media.append(media)
             list_media_ids.add(media.id)
         media_list = (

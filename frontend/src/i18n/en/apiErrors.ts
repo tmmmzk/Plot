@@ -81,5 +81,11 @@ export const apiErrors: Messages["apiErrors"] = {
   passkey_registration_failed: "Could not verify the passkey registration",
   passkey_already_registered: "This passkey is already registered",
   passkey_not_found: "Passkey not found",
-  passkey_login_expired: "Passkey sign-in timed out. Please try again."
+  passkey_login_expired: "Passkey sign-in timed out. Please try again.",
+
+  backup_file_too_large: "The backup file must be {max_mb} MB or smaller",
+  backup_file_unreadable: "Could not read the backup file",
+  backup_file_not_json: "This is not a valid JSON backup file",
+  backup_file_unsupported: "This backup file is not supported",
+  backup_file_invalid: "The backup file contents are not valid"
 };
