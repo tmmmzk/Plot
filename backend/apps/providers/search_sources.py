@@ -1,6 +1,6 @@
 """Search categories map to provider-native types; saved media keeps its identity."""
 
-from ninja.errors import HttpError
+from apps.core.api_errors import ApiError
 from .classification import classify
 
 
@@ -31,14 +31,14 @@ DEFAULT_SEARCH_SOURCES = {
 
 def validate_search_sources(value) -> dict[str, list[str]]:
     if not isinstance(value, dict):
-        raise HttpError(400, "검색 소스 설정이 올바르지 않습니다")
+        raise ApiError(400, "invalid_request")
     for category, sources in value.items():
         if category not in SEARCH_SOURCES or not isinstance(sources, list):
-            raise HttpError(400, "검색 카테고리가 올바르지 않습니다")
+            raise ApiError(400, "invalid_request")
         if any(not isinstance(source, str) or source not in SEARCH_SOURCES[category] for source in sources):
-            raise HttpError(400, "이 카테고리에서 사용할 수 없는 검색 소스입니다")
+            raise ApiError(400, "invalid_request")
         if len(sources) != len(set(sources)):
-            raise HttpError(400, "검색 소스가 중복되었습니다")
+            raise ApiError(400, "invalid_request")
     return {category: list(sources) for category, sources in value.items()}
 
 
