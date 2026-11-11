@@ -191,5 +191,23 @@ export const apiErrors = {
   notification_smtp_port_invalid: "SMTP 포트가 올바르지 않습니다",
   notification_smtp_credentials_incomplete: "SMTP 사용자 이름과 비밀번호를 함께 입력해 주세요",
   notification_from_email_invalid: "보내는 이메일 주소가 올바르지 않습니다",
-  notification_to_email_invalid: "받는 이메일 주소가 올바르지 않습니다"
+  notification_to_email_invalid: "받는 이메일 주소가 올바르지 않습니다",
+
+  // Email address, on sign-up and in account settings.
+  email_required: "이메일을 입력해 주세요",
+  email_too_long: "이메일은 {max_length}자 이하로 입력해 주세요",
+  email_invalid: "올바른 이메일 주소를 입력하세요.",
+
+  // Profile picture, home background and home sections.
+  avatar_too_large: "프로필 이미지는 {max_mb}MB 이하여야 합니다",
+  avatar_unreadable: "프로필 이미지를 읽지 못했습니다",
+  avatar_empty: "빈 프로필 이미지는 사용할 수 없습니다",
+  avatar_type_unsupported: "프로필 이미지는 PNG, JPEG, WebP만 사용할 수 있습니다",
+  avatar_dimensions_too_large: "프로필 이미지 크기가 너무 큽니다",
+  avatar_unprocessable: "프로필 이미지를 처리하지 못했습니다",
+  background_too_large: "배경 이미지는 {max_mb}MB 이하여야 합니다",
+  background_unreadable: "배경 이미지를 읽지 못했습니다",
+  background_unprocessable: "배경 이미지를 처리하지 못했습니다",
+  background_save_failed: "배경 이미지를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요",
+  home_section_list_missing: "홈 화면에 추가한 리스트를 찾을 수 없습니다"
 } as const;

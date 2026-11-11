@@ -173,5 +173,21 @@ export const apiErrors: Messages["apiErrors"] = {
   notification_smtp_port_invalid: "The SMTP port is not valid",
   notification_smtp_credentials_incomplete: "Enter both the SMTP username and password",
   notification_from_email_invalid: "The sender email address is not valid",
-  notification_to_email_invalid: "The recipient email address is not valid"
+  notification_to_email_invalid: "The recipient email address is not valid",
+
+  email_required: "Enter an email address",
+  email_too_long: "Email must be {max_length} characters or fewer",
+  email_invalid: "Enter a valid email address.",
+
+  avatar_too_large: "The profile picture must be {max_mb} MB or smaller",
+  avatar_unreadable: "Could not read the profile picture",
+  avatar_empty: "An empty profile picture cannot be used",
+  avatar_type_unsupported: "Profile pictures can only be PNG, JPEG, or WebP",
+  avatar_dimensions_too_large: "The profile picture is too large",
+  avatar_unprocessable: "Could not process the profile picture",
+  background_too_large: "The background image must be {max_mb} MB or smaller",
+  background_unreadable: "Could not read the background image",
+  background_unprocessable: "Could not process the background image",
+  background_save_failed: "Could not save the background image. Please try again shortly.",
+  home_section_list_missing: "A list on your home screen could not be found"
 };

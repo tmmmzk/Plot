@@ -12,6 +12,20 @@
   "auth_poster_title_invalid": [],
   "auth_poster_work_invalid": [],
   "auth_poster_year_invalid": [],
+  "avatar_dimensions_too_large": [],
+  "avatar_empty": [],
+  "avatar_too_large": [
+    "max_mb"
+  ],
+  "avatar_type_unsupported": [],
+  "avatar_unprocessable": [],
+  "avatar_unreadable": [],
+  "background_save_failed": [],
+  "background_too_large": [
+    "max_mb"
+  ],
+  "background_unprocessable": [],
+  "background_unreadable": [],
   "backup_file_invalid": [],
   "backup_file_not_json": [],
   "backup_file_too_large": [
@@ -35,7 +49,13 @@
   "date_in_future": [],
   "dates_out_of_order": [],
   "email_change_reauth_required": [],
+  "email_invalid": [],
+  "email_required": [],
   "email_taken": [],
+  "email_too_long": [
+    "max_length"
+  ],
+  "home_section_list_missing": [],
   "image_cache_clear_failed": [],
   "image_dimensions_too_large": [],
   "image_empty": [],

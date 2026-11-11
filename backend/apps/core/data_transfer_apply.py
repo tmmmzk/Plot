@@ -5,6 +5,7 @@ from typing import Any, Callable
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from ninja.errors import HttpError
 
 from .api_errors import ApiError
 from apps.media.models import (
@@ -26,6 +27,15 @@ from .data_transfer_validation import (
 )
 from .home_sections import restored_home_sections
 from .models import UserPreferences, get_user_preferences
+
+
+def _backup_checked(rule, *args):
+    """Run a rule meant for the app's own screens on a backup's value, whose failure is the file's."""
+    try:
+        return rule(*args)
+    except HttpError as exc:
+        raise ApiError(400, "backup_file_invalid") from exc
+
 
 def _save_original_timestamps(instance, *, created_at=None, updated_at=None) -> None:
     values = {}
@@ -89,10 +99,10 @@ def import_user_data(
         if field in preferences_data:
             preference_updates[field] = backup_boolean(preferences_data[field], field)
     if "search_sources" in preferences_data:
-        preference_updates["search_sources"] = validate_search_sources(preferences_data["search_sources"])
+        preference_updates["search_sources"] = _backup_checked(validate_search_sources, preferences_data["search_sources"])
     if "avatar_data_url" in preferences_data:
-        preference_updates["avatar_data_url"] = validate_avatar(
-            backup_string(preferences_data["avatar_data_url"], "프로필 사진", maximum=15_000_000)
+        preference_updates["avatar_data_url"] = _backup_checked(
+            validate_avatar, backup_string(preferences_data["avatar_data_url"], "프로필 사진", maximum=15_000_000)
         )
     for field, value in preference_updates.items():
         setattr(preferences, field, value)
@@ -325,8 +335,8 @@ def import_user_data(
 
     # List sections name lists by backup ID, so they are read once the lists exist.
     if "home_sections" in preferences_data:
-        preferences.home_sections = validate_home_sections(
-            restored_home_sections(preferences_data["home_sections"], user)
+        preferences.home_sections = _backup_checked(
+            validate_home_sections, restored_home_sections(preferences_data["home_sections"], user)
         )
         preferences.save(update_fields=["home_sections", "updated_at"])
 
