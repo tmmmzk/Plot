@@ -2,12 +2,16 @@
 
 import json
 import os
+from importlib import import_module
 from pathlib import Path
 
-from django.test import SimpleTestCase
+from django.apps import apps as global_apps
+from django.contrib.auth import get_user_model
+from django.test import Client, SimpleTestCase, TestCase
 from ninja.errors import HttpError
 
 from .api_errors import ApiError, api_error_codes, collect_api_error_codes
+from .models import PasskeyCredential
 
 CODES_PATH = Path(__file__).with_name("api_error_codes.json")
 
@@ -57,3 +61,39 @@ class ApiErrorSourceRuleTests(SimpleTestCase):
     def test_is_an_http_error_so_existing_pass_through_rules_keep_it(self):
         # Rate limits and failed login counts let HttpError through and swallow or count the rest.
         self.assertIsInstance(ApiError(429, "too_many_requests"), HttpError)
+
+
+class NinjaRefusalTests(TestCase):
+    """Refusals ninja raises itself are named by code, as Plot's own are."""
+
+    def test_a_body_that_does_not_fit_its_schema_is_an_invalid_request(self):
+        user = get_user_model().objects.create_user("schema-user", password="unused-password-1")
+        client = Client()
+        client.force_login(user)
+        response = client.post("/api/notifications/channels", data="[]", content_type="application/json", HTTP_X_CSRFTOKEN="x")
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["code"], "invalid_request")
+
+    def test_a_missing_csrf_token_is_named_as_plots_own_check(self):
+        user = get_user_model().objects.create_user("csrf-user", password="unused-password-1")
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(user)
+        response = client.post("/api/notifications/channels", data="{}", content_type="application/json")
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["code"], "csrf_failed")
+
+
+class UnnamedPasskeyMigrationTests(TestCase):
+    def test_the_saved_default_name_is_dropped_and_others_kept(self):
+        user = get_user_model().objects.create_user("passkey-user", password="unused-password-1")
+        default = PasskeyCredential.objects.create(user=user, credential_id=b"a", public_key=b"k", name="내 패스키")
+        named = PasskeyCredential.objects.create(user=user, credential_id=b"b", public_key=b"k", name="노트북")
+
+        import_module("apps.core.migrations.0019_passkey_name_blank").unname_default_passkeys(global_apps, None)
+
+        self.assertEqual(
+            dict(PasskeyCredential.objects.values_list("id", "name")),
+            {default.id: "", named.id: "노트북"},
+        )

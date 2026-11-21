@@ -150,7 +150,7 @@ class PasskeyCredential(models.Model):
     credential_id = models.BinaryField(unique=True, editable=False)
     public_key = models.BinaryField(editable=False)
     sign_count = models.BigIntegerField(default=0)
-    name = models.CharField(max_length=80)
+    name = models.CharField(max_length=80, blank=True)
     transports = models.JSONField(default=list, blank=True)
     device_type = models.CharField(max_length=32, blank=True)
     backed_up = models.BooleanField(default=False)

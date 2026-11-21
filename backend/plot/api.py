@@ -14,6 +14,7 @@ from apps.providers.api import router as providers_router
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
 from ninja import NinjaAPI, Schema
+from ninja.errors import HttpError, ValidationError
 
 api = NinjaAPI(title="Plot API", version="0.1.0")
 
@@ -28,6 +29,25 @@ def api_error(request, exc):
     if exc.field:
         body["field"] = exc.field
     return JsonResponse(body, status=exc.status_code)
+
+
+# What ninja itself says when its own session check finds no CSRF token.
+NINJA_CSRF_FAILURE = "CSRF check Failed"
+
+
+@api.exception_handler(ValidationError)
+def request_invalid(request, exc):
+    """A body or query that does not fit its schema, which the screens do not send; worded like `invalid_request`."""
+    return api_error(request, ApiError(422, "invalid_request"))
+
+
+@api.exception_handler(HttpError)
+def http_error(request, exc):
+    """Refusals ninja raises itself rather than through ApiError. Its CSRF check is named as Plot's own is; the
+    others (only sign-in, which has a handler of its own) keep ninja's body."""
+    if exc.status_code == 403 and str(exc) == NINJA_CSRF_FAILURE:
+        return api_error(request, ApiError(403, "csrf_failed"))
+    return JsonResponse({"detail": str(exc)}, status=exc.status_code)
 
 
 api.add_router("", core_router)

@@ -67,6 +67,10 @@ const genreLabels = (t: Translate): Record<string, string> => ({
 export function getGenreLabel(t: Translate, genre: string) { return genreLabels(t)[genre] ?? genre; }
 const providerNames = (t: Translate): Record<string, string> => ({ tmdb: t("media.providers.tmdb"), anilist: t("media.providers.anilist"), igdb: t("media.providers.igdb"), "kakao-books": t("media.providers.kakaoBooks"), yes24: t("media.providers.yes24"), "naver-books": t("media.providers.naverBooks"), "open-library": t("media.providers.openLibrary"), "national-library-korea": t("media.providers.nationalLibraryKorea"), myanimelist: t("media.providers.myanimelist") });
 export function getProviderName(t: Translate, provider: string) { return providerNames(t)[provider] ?? provider; }
+// A provider's name as the server lists it, in the screen's language where the dictionary names it.
+export function providerDisplayName(t: Translate, provider: { provider_key: string; display_name: string }) {
+  return providerNames(t)[provider.provider_key] ?? provider.display_name;
+}
 // One work at its provider, for list keys and for finding it among other results.
 export function workKey(work: Pick<ItemSummary, "source" | "media_type">) { return `${work.source.provider}:${work.media_type}:${work.source.id}`; }
 export function emptyContributors(availability: CatalogContributors["people"]["availability"]): CatalogContributors {

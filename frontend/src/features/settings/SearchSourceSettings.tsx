@@ -6,7 +6,7 @@ import { updatePreferences } from "../../api/auth";
 import { useToast } from "../../components/feedback/Toast";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { Description, LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
-import { getCategoryLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, providerDisplayName } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaCategory } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -57,7 +57,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
                 {category.sources.map((source) => (
                   <div className={settingsStyles.searchSourceRow} key={source.provider_key}>
                     <div className={settingsStyles.searchSourceCopy}>
-                      <strong>{source.display_name}</strong>
+                      <strong>{providerDisplayName(t, source)}</strong>
                       {sourceDescriptions(t)[category.media_type]?.[source.provider_key] && (
                         <span>{sourceDescriptions(t)[category.media_type]?.[source.provider_key]}</span>
                       )}
@@ -66,7 +66,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
                     <Switch
                       checked={selected.includes(source.provider_key)}
                       disabled={mutation.isPending || (!source.available && !selected.includes(source.provider_key))}
-                      label={t("settings.searchSources.enabledLabel", { category: label, source: source.display_name })}
+                      label={t("settings.searchSources.enabledLabel", { category: label, source: providerDisplayName(t, source) })}
                       onChange={(event) => mutation.mutate({
                         category: category.media_type,
                         sources: event.target.checked

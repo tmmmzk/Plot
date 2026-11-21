@@ -173,7 +173,7 @@ def _normalize(provider: str, config: dict[str, Any]) -> tuple[dict[str, Any], s
         if len(webhook_token) < 20:
             raise ApiError(400, "notification_webhook_invalid", service="Discord")
         normalized = {"webhook_url": f"https://discord.com/api/webhooks/{webhook_id}/{webhook_token}"}
-        return normalized, f"Discord 웹훅 · …{webhook_id[-4:]}"
+        return normalized, f"Discord · …{webhook_id[-4:]}"
 
     if provider == Provider.TELEGRAM:
         bot_token = _text(config, "bot_token", 200)
@@ -249,7 +249,8 @@ def _normalize(provider: str, config: dict[str, Any]) -> tuple[dict[str, Any], s
         token = _text(config, "token", 255)
         if not PUSHBULLET_TOKEN.fullmatch(token):
             raise ApiError(400, "notification_pushbullet_token_invalid")
-        return {"token": token}, "Pushbullet · 모든 기기"
+        # A Pushbullet token reaches every device of its account; the screen says so in its language.
+        return {"token": token}, "Pushbullet"
 
     if provider == Provider.APPRISE:
         service_url = _text(config, "service_url", 4_096)

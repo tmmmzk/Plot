@@ -402,7 +402,8 @@ def register_passkey(request, payload: PasskeyRegistrationIn):
     pending = get_timed_session_value(request, PASSKEY_REGISTRATION_SESSION_KEY, consume=True)
     if pending is None:
         raise ApiError(400, "passkey_registration_expired")
-    name = payload.name.strip() or "내 패스키"
+    # An unnamed passkey keeps no name; the screen names it in its language.
+    name = payload.name.strip()
     if len(name) > 80:
         raise ApiError(400, "passkey_name_too_long", max_length=80)
     try:
