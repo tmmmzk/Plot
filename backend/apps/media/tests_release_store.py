@@ -192,3 +192,47 @@ class EpisodeRowMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class ReleaseNameMigrationTests(TransactionTestCase):
+    def test_saved_release_names_become_fields_and_an_unread_one_stays(self):
+        previous = ("media", "0071_unique_release_episode")
+        current = ("media", "0072_release_event_type_fields")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        try:
+            old_apps = executor.loader.project_state([previous]).apps
+            media = old_apps.get_model("media", "MediaItem").objects.create(
+                title="Named release", slug="named-release", media_type="movie",
+            )
+            day = {"precision": "date", "release_date": date(2027, 2, 12), "airs_at": datetime(2027, 2, 12, tzinfo=UTC)}
+            labels = {
+                "country": "한국 극장 개봉", "book": "출간", "platforms": "출시 · PC, PS5, Switch 외",
+                "unread": "특별 상영", "episode": "에피소드 제목",
+            }
+            ids = {
+                key: old_apps.get_model("media", "ReleaseEvent").objects.create(
+                    media=media, source="tmdb", source_event_id=key, label=label,
+                    kind="episode" if key == "episode" else "release",
+                    episode_number=1 if key == "episode" else None, **day,
+                ).id
+                for key, label in labels.items()
+            }
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            Event = executor.loader.project_state([current]).apps.get_model("media", "ReleaseEvent")
+            saved = {
+                key: Event.objects.values_list("label", "release_type", "region", "platforms").get(id=pk)
+                for key, pk in ids.items()
+            }
+            self.assertEqual(saved, {
+                "country": ("", "theatrical", "KR", []),
+                "book": ("", "", "", []),
+                "platforms": ("", "", "", ["PC", "PS5", "Switch"]),
+                "unread": ("특별 상영", "", "", []),
+                # An episode's label is its own title.
+                "episode": ("에피소드 제목", "", "", []),
+            })
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
