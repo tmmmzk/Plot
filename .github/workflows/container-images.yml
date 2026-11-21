@@ -114,7 +114,7 @@ jobs:
                 backend/*) backend=true ;;
                 frontend/*) frontend=true ;;
                 e2e/*) e2e=true ;;
-                docker-compose*.yml|docker-compose*.yaml|.github/workflows/container-images.yml|.github/scripts/*)
+                docker-compose*.yml|docker-compose*.yaml|.github/workflows/container-images.yml)
                   backend=true
                   frontend=true
                   ;;
@@ -585,18 +585,8 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - name: Check out release history
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          fetch-depth: 0
-
-      - name: Generate release notes
-        shell: bash
-        run: |
-          python .github/scripts/generate-release-notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
-          cat "$RUNNER_TEMP/release-notes.md" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Create release
+      # A draft with empty notes: the notes are written on the release page, then the release is published there.
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -609,5 +599,6 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --draft \
+            --notes "" \
             --title "Plot ${VERSION}"
