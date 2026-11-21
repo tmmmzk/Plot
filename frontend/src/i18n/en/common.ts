@@ -188,9 +188,9 @@ export const common: Messages["common"] = {
     connectionFailed: "Could not connect to the server. Please try again shortly."
   },
   searchProblems: {
-    late: "응답이 늦어 이번 검색 결과에서 빠졌습니다",
-    searchUnreadable: "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요.",
-    responseUnreadable: "공급자 응답을 읽지 못했습니다. 다시 시도해 주세요.",
-    disabled: "공급자가 비활성화되어 있습니다."
+    late: "Took too long to respond and was excluded from these search results",
+    searchUnreadable: "Could not read the search response. Please try again.",
+    responseUnreadable: "Could not read the response. Please try again.",
+    disabled: "Provider is disabled"
   }
 };

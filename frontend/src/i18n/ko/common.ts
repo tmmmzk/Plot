@@ -191,9 +191,9 @@ export const common = {
   },
   // A problem Plot itself names in search and Discover results, after the provider's name.
   searchProblems: {
-    late: "응답이 늦어 이번 검색 결과에서 빠졌습니다",
-    searchUnreadable: "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요.",
-    responseUnreadable: "공급자 응답을 읽지 못했습니다. 다시 시도해 주세요.",
-    disabled: "공급자가 비활성화되어 있습니다."
+    late: "응답이 늦어 이번 검색 결과에서 제외되었습니다",
+    searchUnreadable: "검색 응답을 읽지 못했습니다. 다시 시도해 주세요.",
+    responseUnreadable: "응답을 읽지 못했습니다. 다시 시도해 주세요.",
+    disabled: "제공자가 비활성화되어 있습니다"
   }
 } as const;
