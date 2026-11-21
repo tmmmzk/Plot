@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faMinus, faPlus, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useId, useRef, useState } from "react";
 import Cropper, { type Area, type MediaSize, type Point, type Size } from "react-easy-crop";
@@ -37,8 +38,8 @@ export function ArtworkCropStage({
   onCancel,
   onProcessingChange,
   onSave,
-  saveLabel = "자르고 저장",
-  savingLabel = "저장 중",
+  saveLabel,
+  savingLabel,
   saving
 }: {
   error?: string;
@@ -51,6 +52,9 @@ export function ArtworkCropStage({
   savingLabel?: string;
   saving: boolean;
 }) {
+  const t = useT();
+  if (saveLabel === undefined) saveLabel = t("common.artworkCropStage.cropAndSave");
+  if (savingLabel === undefined) savingLabel = t("common.artworkCropStage.saving");
   const config = artworkConfig[kind];
   const imageUrl = useObjectUrl(file);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -122,7 +126,7 @@ export function ArtworkCropStage({
       );
       await onSave(await cropImageFile({
         area: croppedArea,
-        errorMessage: "이미지를 처리할 수 없습니다",
+        errorMessage: t("common.artworkCropStage.cannotProcessImage"),
         file,
         height: croppedArea.height * outputScale,
         image,
@@ -130,7 +134,7 @@ export function ArtworkCropStage({
         width: croppedArea.width * outputScale
       }));
     } catch (failure) {
-      setCropError(failure instanceof Error ? failure.message : "이미지를 처리하지 못했습니다");
+      setCropError(failure instanceof Error ? failure.message : t("common.artworkCropStage.imageProcessingFailed"));
     } finally {
       setProcessing(false);
       onProcessingChange?.(false);
@@ -147,7 +151,7 @@ export function ArtworkCropStage({
         className={cx(artworkStyles.cropViewport, artworkStyles[`is-${kind}`], interacting && artworkStyles.isDragging, busy && artworkStyles.isBusy)}
         ref={viewportRef}
       >
-        {!imageLoaded && !cropError && <LoadingSpinner className={artworkStyles.cropSpinner} inverse label="이미지를 불러오는 중입니다" />}
+        {!imageLoaded && !cropError && <LoadingSpinner className={artworkStyles.cropSpinner} inverse label={t("common.artworkCropStage.loadingImage")} />}
         {imageUrl && (
           <Cropper
             aspect={config.aspect}
@@ -159,7 +163,7 @@ export function ArtworkCropStage({
             cropSize={cropWindow}
             cropperProps={{
               "aria-disabled": busy || undefined,
-              "aria-label": `${config.label} 저장 영역. 이미지를 드래그하거나 방향키로 위치를 조정할 수 있습니다.`,
+              "aria-label": t("common.artworkCropStage.cropArea", { label: t(config.label) }),
               autoFocus: true,
               tabIndex: busy ? -1 : 0
             }}
@@ -167,7 +171,7 @@ export function ArtworkCropStage({
             image={imageUrl}
             keyboardStep={4}
             maxZoom={maximumZoom}
-            mediaProps={{ alt: "", onError: () => setCropError("이미지를 읽지 못했습니다") }}
+            mediaProps={{ alt: "", onError: () => setCropError(t("common.artworkCropStage.imageReadFailed")) }}
             minZoom={minimumZoom}
             onCropChange={(nextCrop) => { if (!busy) setCrop(nextCrop); }}
             onCropComplete={(_, nextArea) => setCroppedArea(nextArea)}
@@ -188,11 +192,11 @@ export function ArtworkCropStage({
         )}
       </div>
       <div className={artworkStyles.cropZoom}>
-        <span id={zoomLabelId}>확대</span>
+        <span id={zoomLabelId}>{t("common.artworkCropStage.zoomLabel")}</span>
         <IconButton
           className={artworkStyles.zoomButton}
           disabled={!imageLoaded || busy || zoom <= minimumZoom}
-          label="축소"
+          label={t("common.artworkCropStage.zoomOut")}
           onClick={() => setZoom((current) => clamp(current - zoomStep, minimumZoom, maximumZoom))}
         >
           <FontAwesomeIcon icon={faMinus} />
@@ -212,7 +216,7 @@ export function ArtworkCropStage({
         <IconButton
           className={artworkStyles.zoomButton}
           disabled={!imageLoaded || busy || zoom >= maximumZoom}
-          label="확대"
+          label={t("common.artworkCropStage.zoomIn")}
           onClick={() => setZoom((current) => clamp(current + zoomStep, minimumZoom, maximumZoom))}
         >
           <FontAwesomeIcon icon={faPlus} />
@@ -223,10 +227,9 @@ export function ArtworkCropStage({
       <div className={artworkStyles.cropActions}>
         <ActionButton disabled={!imageLoaded || busy || !cropChanged} onClick={resetCrop} size="compact">
           <FontAwesomeIcon icon={faRotateLeft} />
-          조정 초기화
-        </ActionButton>
+          {t("common.artworkCropStage.resetAdjustments")}</ActionButton>
         <div className={artworkStyles.commitActions}>
-          <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
+          <ActionButton disabled={busy} onClick={onCancel}>{t("common.artworkCropStage.cancel")}</ActionButton>
           <ActionButton
             disabled={!imageLoaded || !croppedArea}
             loading={busy}

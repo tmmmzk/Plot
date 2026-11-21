@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -19,6 +20,7 @@ import { type ListItemOpeners, openListItem } from "../lists/openListItem";
  * It shares the list screen's cache, so record and list changes reach it the way they reach that screen.
  */
 export function HomeListSection({ className, onOpenCatalog, onOpenWork, ref, section }: ListItemOpeners & { className?: string; ref?: Ref<HTMLElement>; section: ListHomeSection }) {
+  const t = useT();
   const listQuery = useQuery({
     queryKey: queryKeys.lists.detail(section.list_id),
     queryFn: ({ signal }) => getMediaList(section.list_id, signal)
@@ -38,7 +40,7 @@ export function HomeListSection({ className, onOpenCatalog, onOpenWork, ref, sec
   if (listQuery.isError) {
     return (
       <PosterShelfFrame className={className} ref={ref}>
-        <h2>리스트</h2>
+        <h2>{t("lists.view.title")}</h2>
         <Notice state="error">{listQuery.error.message}</Notice>
       </PosterShelfFrame>
     );
@@ -51,7 +53,7 @@ export function HomeListSection({ className, onOpenCatalog, onOpenWork, ref, sec
   return (
     <PosterShelfFrame className={className} ref={ref}>
       {!items.length && heading}
-      {!items.length && <Notice>항목이 없습니다</Notice>}
+      {!items.length && <Notice>{t("home.list.empty")}</Notice>}
       {!!items.length && (
         <DragScrollRail heading={heading} itemCount={items.length} label={list.title} variant="poster">
           {items.map((item) => (

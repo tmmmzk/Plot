@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 from ninja.errors import HttpError
+from apps.core.api_errors import ApiError
 
 
 def enforce_search_rate_limit(user_id: int) -> None:
@@ -17,7 +18,7 @@ def enforce_search_rate_limit(user_id: int) -> None:
             return
         requests = cache.incr(key)
         if requests > settings.PLOT_SEARCH_REQUESTS_PER_MINUTE:
-            raise HttpError(429, f"검색 요청이 많습니다. {60 - now % 60}초 후 다시 시도해 주세요.")
+            raise ApiError(429, "search_rate_limited", seconds=60 - now % 60)
     except HttpError:
         raise
     except Exception:

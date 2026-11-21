@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -56,7 +58,7 @@ describe("검색 화면", () => {
   test("제목 아래 → 검색 범위만, 결과 수는 없음", async () => {
     vi.mocked(searchMedia).mockResolvedValue(answer([volume("2")], 2, 5, true));
     show(2);
-    expect(await screen.findByText("만화 검색")).toBeInTheDocument();
+    expect(await screen.findByText(t("library.search.subtitle", { scope: ko.media.categories.manga }))).toBeInTheDocument();
     expect(screen.queryByText(/개 결과|페이지 ·/)).not.toBeInTheDocument();
   });
 
@@ -69,9 +71,9 @@ describe("검색 화면", () => {
 
   describe("결과 없음", () => {
     test.each([
-      ["다음 페이지 있음", answer([], 2, 5, true), 2, "다음 페이지를 확인해 주세요"],
-      ["첫 페이지", answer([], 1, 0, false), 1, "검색 결과가 없습니다"],
-      ["끝을 지난 페이지", answer([], 10, 3, false), 10, "이전 페이지로 돌아갈 수 있습니다"]
+      ["다음 페이지 있음", answer([], 2, 5, true), 2, ko.library.search.noPageMatches],
+      ["첫 페이지", answer([], 1, 0, false), 1, ko.lists.items.noResults],
+      ["끝을 지난 페이지", answer([], 10, 3, false), 10, ko.library.search.emptyPage]
     ])("%s → 그에 맞는 안내", async (_, response, page, notice) => {
       vi.mocked(searchMedia).mockResolvedValue(response);
       show(page);
@@ -83,15 +85,15 @@ describe("검색 화면", () => {
     test("모두 실패 → 다시 시도만, 결과 없음/다음 페이지 안내 없음", async () => {
       vi.mocked(searchMedia).mockResolvedValue(answer([], 1, null, false, failing));
       show();
-      expect(await screen.findByRole("button", { name: "다시 시도" })).toBeInTheDocument();
-      expect(screen.queryByText(/검색 결과가 없습니다|일치하는 결과|다음 페이지를 확인/)).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "다음" })).not.toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: ko.app.retry })).toBeInTheDocument();
+      expect(screen.queryByText(new RegExp([ko.lists.items.noResults, ko.library.search.noPageMatches].join("|")))).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: ko.common.pagination.next })).not.toBeInTheDocument();
     });
 
     test("다시 시도 → 다시 검색", async () => {
       vi.mocked(searchMedia).mockResolvedValue(answer([], 1, null, false, failing));
       show();
-      await userEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
+      await userEvent.click(await screen.findByRole("button", { name: ko.app.retry }));
       expect(searchMedia).toHaveBeenCalledTimes(2);
     });
 
@@ -99,8 +101,8 @@ describe("검색 화면", () => {
       vi.mocked(searchMedia).mockResolvedValue(answer([volume("1")], 2, null, true, failing));
       show(2);
       expect(await screen.findByText("책 1")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "다음" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: ko.common.pagination.next })).toBeEnabled();
+      expect(screen.getByRole("button", { name: ko.app.retry })).toBeInTheDocument();
     });
 
     test("요청 실패 → 오류와 다시 시도, 이전 페이지로", async () => {
@@ -108,7 +110,7 @@ describe("검색 화면", () => {
       show(3);
       expect(await screen.findByText("검색 실패")).toBeInTheDocument();
       expect(cards()).toHaveLength(0);
-      await userEvent.click(screen.getByRole("button", { name: "이전" }));
+      await userEvent.click(screen.getByRole("button", { name: ko.common.pagination.previous }));
       expect(onPageChange).toHaveBeenCalledExactlyOnceWith(2);
     });
   });

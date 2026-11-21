@@ -1,3 +1,4 @@
+import { type Translate } from "../../i18n";
 import { getStatusLabel, mediaCategories, statusOrder, workKey } from "../../lib/mediaDefinitions";
 import type { LibraryItem, LibraryRecord } from "../../types/library";
 import type { MediaList, MediaListItem } from "../../types/lists";
@@ -41,12 +42,12 @@ function titleMatcher(query: string) {
 }
 
 /** The library split by status or by type, in the order the library screens use, leaving out empty groups. */
-export function libraryShelfGroups(library: LibraryRecord[], grouping: ShelfGrouping, sort: ShelfSort, query: string): ShelfGroup[] {
+export function libraryShelfGroups(t: Translate, library: LibraryRecord[], grouping: ShelfGrouping, sort: ShelfSort, query: string): ShelfGroup[] {
   const matches = titleMatcher(query);
   const rows = sortLibrary(latestLibraryRecords(library), sort).filter((row) => matches(row.item));
   const groups = grouping === "status"
-    ? statusOrder.map((status) => ({ key: status, label: getStatusLabel(status), rows: rows.filter((row) => row.status === status) }))
-    : mediaCategories.map((type) => ({ key: type.value, label: type.label, rows: rows.filter((row) => row.item.classification.effective === type.value) }));
+    ? statusOrder.map((status) => ({ key: status, label: getStatusLabel(t, status), rows: rows.filter((row) => row.status === status) }))
+    : mediaCategories(t).map((type) => ({ key: type.value, label: type.label, rows: rows.filter((row) => row.item.classification.effective === type.value) }));
   return groups.filter((group) => group.rows.length).map(({ key, label, rows: groupRows }) => ({ key, label, works: groupRows.map((row) => boardWorkFromLibrary(row.item)) }));
 }
 

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faPenToSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useState } from "react";
 
@@ -19,6 +20,7 @@ import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 
 export default function NotificationSettings() {
+  const t = useT();
   const [creating, setCreating] = useState(false);
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
   const [provider, setProvider] = useState<NotificationProvider>("discord");
@@ -37,7 +39,7 @@ export default function NotificationSettings() {
   };
   const submitChannel = (event: FormEvent) => {
     event.preventDefault();
-    if (channelDraftIsComplete(provider, channelForm)) createMutation.mutate(channelPayload(provider, channelForm));
+    if (channelDraftIsComplete(provider, channelForm)) createMutation.mutate(channelPayload(t, provider, channelForm));
   };
   const openCreate = () => {
     createMutation.reset();
@@ -53,12 +55,12 @@ export default function NotificationSettings() {
 
   return <div className={cx(settingsStyles.tabPanel, notificationStyles.settings)}>
     <SettingsSection
-      headingActions={<ActionButton variant="primary" onClick={openCreate} size="compact"><FontAwesomeIcon icon={faPlus} />알림 추가</ActionButton>}
-      title="알림"
+      headingActions={<ActionButton variant="primary" onClick={openCreate} size="compact"><FontAwesomeIcon icon={faPlus} />{t("settings.notifications.add")}</ActionButton>}
+      title={t("settings.tabs.notifications")}
     >
       {channelsQuery.isLoading && <NotificationChannelsSkeleton />}
       {channelsQuery.error && <Notice state="error">{channelsQuery.error.message}</Notice>}
-      {channelsQuery.data?.length === 0 && <div className={notificationStyles.empty}><strong>등록된 알림이 없습니다.</strong></div>}
+      {channelsQuery.data?.length === 0 && <div className={notificationStyles.empty}><strong>{t("settings.notifications.empty")}</strong></div>}
       {!!channelsQuery.data?.length && <ul className={notificationStyles.channelList}>
         {channelsQuery.data.map((channel) => <NotificationChannelListItem
           channel={channel}
@@ -103,6 +105,7 @@ function NotificationChannelListItem({ channel, onEnabledChange, onManage }: {
   onEnabledChange: (enabled: boolean) => void;
   onManage: () => void;
 }) {
+  const t = useT();
   return <li className={cx(notificationStyles.channelRow, channel.enabled ? "" : notificationStyles.isInactive)}>
     <div className={notificationStyles.channelIdentity}>
       <div className={notificationStyles.channelTitle}>
@@ -111,10 +114,9 @@ function NotificationChannelListItem({ channel, onEnabledChange, onManage }: {
       </div>
     </div>
     <div className={notificationStyles.channelActions}>
-      <ActionButton aria-label={`${channel.name} 관리`} onClick={onManage} size="compact" type="button" variant="raised">
-        <FontAwesomeIcon icon={faPenToSquare} />관리
-      </ActionButton>
-      <Switch checked={channel.enabled} label={`${channel.name} 사용`} onChange={(event) => onEnabledChange(event.target.checked)} />
+      <ActionButton aria-label={t("settings.notifications.manageLabel", { name: channel.name })} onClick={onManage} size="compact" type="button" variant="raised">
+        <FontAwesomeIcon icon={faPenToSquare} />{t("settings.notifications.manage")}</ActionButton>
+      <Switch checked={channel.enabled} label={t("settings.notifications.enabledLabel", { name: channel.name })} onChange={(event) => onEnabledChange(event.target.checked)} />
     </div>
   </li>;
 }
@@ -125,37 +127,38 @@ function NotificationKinds({ mediaOptions, onChange, settings }: {
   /** Missing while loading; the sections keep their place with placeholders. */
   settings?: Settings;
 }) {
+  const t = useT();
   const placeholder = <SkeletonBlock className={notificationStyles.kindSkeleton} />;
   return <>
-    <SettingsSection className={notificationStyles.kinds} title="알림 종류">
+    <SettingsSection className={notificationStyles.kinds} title={t("settings.notifications.kinds")}>
       <SettingsRows>
-        <SettingsRow description="공개 일정마다 미리 알립니다." label="일정 알림">
+        <SettingsRow description={t("settings.notifications.releaseDescription")} label={t("settings.notifications.release")}>
           {settings ? <div className={notificationStyles.kindControls}>
-            <Select aria-label="일정 알림 시각" disabled={!settings.release_enabled} onChange={(event) => onChange({ lead_minutes: Number(event.target.value) })} value={settings.lead_minutes}>
-              {leadOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            <Select aria-label={t("settings.notifications.releaseTime")} disabled={!settings.release_enabled} onChange={(event) => onChange({ lead_minutes: Number(event.target.value) })} value={settings.lead_minutes}>
+              {leadOptions.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
             </Select>
-            <Switch checked={settings.release_enabled} label="일정 알림 사용" onChange={(event) => onChange({ release_enabled: event.target.checked })} />
+            <Switch checked={settings.release_enabled} label={t("settings.notifications.releaseEnabled")} onChange={(event) => onChange({ release_enabled: event.target.checked })} />
           </div> : placeholder}
         </SettingsRow>
-        <SettingsRow description="그날 일정을 모아 한 번에 알립니다." label="하루 요약">
+        <SettingsRow description={t("settings.notifications.digestDescription")} label={t("settings.notifications.digest")}>
           {settings ? <div className={notificationStyles.kindControls}>
-            <TextInput aria-label="하루 요약 시각" disabled={!settings.digest_enabled} onChange={(event) => { if (event.target.value) onChange({ digest_time: event.target.value }); }} type="time" value={settings.digest_time} />
-            <Switch checked={settings.digest_enabled} label="하루 요약 사용" onChange={(event) => onChange({ digest_enabled: event.target.checked })} />
+            <TextInput aria-label={t("settings.notifications.digestTime")} disabled={!settings.digest_enabled} onChange={(event) => { if (event.target.value) onChange({ digest_time: event.target.value }); }} type="time" value={settings.digest_time} />
+            <Switch checked={settings.digest_enabled} label={t("settings.notifications.digestEnabled")} onChange={(event) => onChange({ digest_enabled: event.target.checked })} />
           </div> : placeholder}
         </SettingsRow>
       </SettingsRows>
     </SettingsSection>
-    <SettingsSection title="제외 작품">
+    <SettingsSection title={t("settings.notifications.excluded")}>
       {settings ? <TokenSelect
-        ariaLabel="제외 작품 추가"
-        emptyLabel="더 추가할 작품이 없습니다"
-        missingLabel={(mediaId) => `작품 ${mediaId}`}
+        ariaLabel={t("settings.notifications.addExcluded")}
+        emptyLabel={t("settings.notifications.noMoreWorks")}
+        missingLabel={(mediaId) => t("settings.notifications.missingWork", { mediaId })}
         options={mediaOptions.map(({ item }) => ({
           label: item.title,
           value: item.id,
-          detail: categoryLabels[item.classification.effective as NotificationMediaType]
+          detail: categoryLabels(t)[item.classification.effective as NotificationMediaType]
         }))}
-        placeholder="작품 추가…"
+        placeholder={t("settings.notifications.addWork")}
         values={settings.excluded_media_ids}
         onChange={(excludedMediaIds) => onChange({ excluded_media_ids: excludedMediaIds })}
       /> : <SkeletonBlock className={notificationStyles.exclusionSkeleton} />}

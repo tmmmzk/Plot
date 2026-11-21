@@ -1,3 +1,4 @@
+import { ko } from "../../frontend/src/i18n/ko";
 import { expect, test } from "./fixtures";
 import { works } from "./data";
 
@@ -12,16 +13,16 @@ test("watching an episode updates the work and home screens that were already lo
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
 
   // A season's card opens that season.
-  await page.getByRole("region", { name: "진행 중" }).getByRole("button", { name: new RegExp(`^${works.seasons}: 시즌 1`) }).click();
+  await page.getByRole("region", { name: ko.media.statuses.inProgress }).getByRole("button", { name: new RegExp(`^${works.seasons}: 시즌 1`) }).click();
   await expect(page.getByRole("heading", { name: works.seasons, level: 1 })).toBeVisible();
   const watched = page.waitForResponse((response) =>
     response.request().method() === "POST" && response.url().includes("/episode-watches"));
-  await page.getByRole("button", { name: "에피소드 4 에피소드 추적" }).click();
+  await page.getByRole("button", { name: ko.detail.structure.trackEpisode.replace("{title}", String("에피소드 4")) }).click();
   // The tracking dialog adds a watch at the current time unless another is picked.
-  const tracking = page.getByRole("dialog", { name: "에피소드 추적" });
-  await tracking.getByRole("button", { name: "기록 추가" }).click();
+  const tracking = page.getByRole("dialog", { name: ko.tracking.watch.title });
+  await tracking.getByRole("button", { name: ko.detail.records.add }).click();
   expect((await watched).status()).toBe(200);
-  await expect(tracking.getByText("시청 1회")).toBeVisible();
+  await expect(tracking.getByText(ko.tracking.watch.count.replace("{count}", "1"))).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(tracking).toBeHidden();
 
@@ -40,18 +41,18 @@ for (const season of [1, 2]) {
     await expect(heading).toBeVisible();
     await page.goto(seasonPath);
     await expect(heading).toBeVisible();
-    await expect(page.getByRole("button", { name: /^시즌 선택:/ })).toHaveText(`시즌 ${season}`);
-    await expect(page.getByRole("heading", { name: "에피소드", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp("^" + ko.detail.season.selection.replace("{label}", "").trimEnd()) })).toHaveText(ko.media.seasons.number.replace("{number}", String(season)));
+    await expect(page.getByRole("heading", { name: ko.media.formats.episode, exact: true })).toBeVisible();
     // This reload checks URL restoration, independently of the cache flow above.
     await page.reload();
     await expect(heading).toBeVisible();
-    await expect(page.getByRole("button", { name: /^시즌 선택:/ })).toHaveText(`시즌 ${season}`);
+    await expect(page.getByRole("button", { name: new RegExp("^" + ko.detail.season.selection.replace("{label}", "").trimEnd()) })).toHaveText(ko.media.seasons.number.replace("{number}", String(season)));
     await page.goBack();
     await expect(page).toHaveURL(workPath);
-    await expect(page.getByRole("region", { name: "시즌", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: ko.media.formats.season, exact: true })).toBeVisible();
     await page.goForward();
     await expect(heading).toBeVisible();
-    await expect(page.getByRole("button", { name: /^시즌 선택:/ })).toHaveText(`시즌 ${season}`);
+    await expect(page.getByRole("button", { name: new RegExp("^" + ko.detail.season.selection.replace("{label}", "").trimEnd()) })).toHaveText(ko.media.seasons.number.replace("{number}", String(season)));
     await page.goBack();
     await expect(page.getByRole("heading", { name: works.seasons, level: 1 })).toBeVisible();
   });
@@ -67,34 +68,34 @@ test("an old season record link opens the season page at its canonical address",
 test("switching seasons changes the episodes and URL, and browser history keeps the selection @mobile", async ({ page, api }) => {
   const entry = await api.entry(works.seasons);
   const path = `/tv/${encodeURIComponent(entry.item.slug)}/season/`;
-  const selector = page.getByRole("button", { name: /^시즌 선택:/ });
+  const selector = page.getByRole("button", { name: new RegExp("^" + ko.detail.season.selection.replace("{label}", "").trimEnd()) });
   const selectSeason = async (number: number) => {
     await selector.click();
-    await page.getByRole("dialog", { name: "시즌 선택" }).getByRole("button", { name: `시즌 ${number}`, exact: true }).click();
+    await page.getByRole("dialog", { name: ko.detail.season.select }).getByRole("button", { name: ko.media.seasons.number.replace("{number}", String(number)), exact: true }).click();
   };
-  const lastEpisode = page.getByRole("button", { name: "에피소드 10 에피소드 추적" });
+  const lastEpisode = page.getByRole("button", { name: ko.detail.structure.trackEpisode.replace("{title}", String("에피소드 10")) });
   await page.goto(`${path}1`);
-  await expect(selector).toHaveText("시즌 1");
+  await expect(selector).toHaveText(ko.media.seasons.number.replace("{number}", String("1")));
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
 
   await selectSeason(2);
   await expect(page).toHaveURL(`${path}2`);
-  await expect(selector).toHaveText("시즌 2");
+  await expect(selector).toHaveText(ko.media.seasons.number.replace("{number}", String("2")));
   await expect(lastEpisode).toBeVisible();
 
   await selectSeason(1);
   await expect(page).toHaveURL(`${path}1`);
-  await expect(selector).toHaveText("시즌 1");
+  await expect(selector).toHaveText(ko.media.seasons.number.replace("{number}", String("1")));
   await expect(lastEpisode).toHaveCount(0);
   await page.goBack();
-  await expect(selector).toHaveText("시즌 2");
+  await expect(selector).toHaveText(ko.media.seasons.number.replace("{number}", String("2")));
   await expect(lastEpisode).toBeVisible();
   await page.goForward();
-  await expect(selector).toHaveText("시즌 1");
+  await expect(selector).toHaveText(ko.media.seasons.number.replace("{number}", String("1")));
   await selectSeason(2);
-  await expect(selector).toHaveText("시즌 2");
+  await expect(selector).toHaveText(ko.media.seasons.number.replace("{number}", String("2")));
   await selectSeason(1);
-  await expect(selector).toHaveText("시즌 1");
+  await expect(selector).toHaveText(ko.media.seasons.number.replace("{number}", String("1")));
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
 
@@ -104,14 +105,14 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto(`/tv/${encodeURIComponent(entry.item.slug)}/season/1`);
     await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
-    const trigger = page.getByRole("button", { name: "시즌 선택: 시즌 1" });
+    const trigger = page.getByRole("button", { name: ko.detail.season.selection.replace("{label}", ko.media.seasons.number.replace("{number}", "1")) });
     await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(trigger).toHaveCSS("border-top-width", "0px");
     await expect(trigger).toHaveCSS("box-shadow", "none");
     await trigger.click();
-    const menu = page.getByRole("dialog", { name: "시즌 선택" });
+    const menu = page.getByRole("dialog", { name: ko.detail.season.select });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("button", { name: "시즌 1", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(menu.getByRole("button", { name: ko.media.seasons.number.replace("{number}", String("1")), exact: true })).toHaveAttribute("aria-current", "page");
     const contrasts = await menu.evaluate((panel) => {
       const luminance = (color: string) => {
         const [red, green, blue] = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map((channel) => {

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faSliders } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -89,6 +90,7 @@ export function HomeScreen({
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { over, screenRef, sectionRef } = useSectionsOverBackground();
   const overArtwork = useOverArtwork();
@@ -137,8 +139,8 @@ export function HomeScreen({
   return (
     <PageScreen className={cx(libraryStyles.emptyStateScreen, homeStyles.screen, overArtwork && homeStyles.overArtwork)} ref={screenRef}>
       <PageHeading
-        actions={<PageHeadingAction label="홈 구성 편집" onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></PageHeadingAction>}
-        title="홈"
+        actions={<PageHeadingAction label={t("home.screen.edit")} onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title={t("home.screen.edit")}><FontAwesomeIcon icon={faSliders} /></PageHeadingAction>}
+        title={t("app.nav.home")}
       />
       {!library.length && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
       {/* A list can hold works outside the library, so its section shows even when the library is empty. */}
@@ -154,7 +156,7 @@ export function HomeScreen({
       ) : (
         <PosterShelf
           className={sectionClassName(section.key)}
-          emptyLabel="항목이 없습니다"
+          emptyLabel={t("home.list.empty")}
           items={(sectionItems.get(section.key) ?? []).slice(0, section.limit)}
           key={section.key}
           preferences={preferences}
@@ -162,11 +164,11 @@ export function HomeScreen({
           ref={sectionRef(section.key)}
           showNextRelease={section.key === "in_progress" || section.key === "planned"}
           showStatusSummary={!(["in_progress", "planned", "completed"] as HomeSectionKey[]).includes(section.key)}
-          title={getHomeSectionLabel(section.key)}
+          title={getHomeSectionLabel(t, section.key)}
           onOpenDetail={onOpenDetail}
         />
       ))}
-      <Suspense fallback={<LoadingState label="홈 구성 화면을 불러오는 중입니다" />}>
+      <Suspense fallback={<LoadingState label={t("home.screen.loadingLayout")} />}>
         <DialogPresence>{customizing && (
           <HomeLayoutDialog
             backgroundUrl={preferences.home_background_url}

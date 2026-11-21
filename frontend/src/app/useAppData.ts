@@ -1,3 +1,4 @@
+import { useT } from "../i18n";
 import { useMemo } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
@@ -17,6 +18,7 @@ export function useAppBootstrap() {
 }
 
 export function useAuthenticatedAppData(initialData: AppBootstrap) {
+  const t = useT();
   const userQuery = useQuery({
     queryKey: queryKeys.app.user,
     queryFn: getMe,
@@ -36,8 +38,8 @@ export function useAuthenticatedAppData(initialData: AppBootstrap) {
     predicate: (query) => query.state.fetchStatus === "fetching" && query.state.dataUpdatedAt > 0
   });
   const libraryModel = useMemo(
-    () => buildAppLibraryModel(libraryQuery.data ?? []),
-    [libraryQuery.data]
+    () => buildAppLibraryModel(t, libraryQuery.data ?? []),
+    [t, libraryQuery.data]
   );
 
   return {

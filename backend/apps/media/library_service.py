@@ -4,8 +4,8 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from ninja.errors import HttpError
 
+from apps.core.api_errors import ApiError
 from apps.media.contributors import contributors_collected, ingest_contributors, migrate_contributors, set_contributors
 from apps.media.credits import credits_collected, ingest_credits, set_credits
 from apps.media.details import ingest_details, migrate_details, set_details
@@ -39,32 +39,32 @@ def normalize_optional_image_url(value: str, label: str) -> str:
         proxy_path = is_proxy_image_url(original)
         source = unwrap_proxy_image_url(original)
     except ImageSourceError as exc:
-        raise HttpError(400, f"Invalid {label.lower()}") from exc
+        raise ApiError(400, "invalid_request") from exc
     if proxy_path and not source:
-        raise HttpError(400, f"Invalid {label.lower()}")
+        raise ApiError(400, "invalid_request")
     source = normalize_optional_url(source, label)
     if not source:
         return ""
     try:
         return normalize_remote_image_url(source)
     except ImageSourceError as exc:
-        raise HttpError(400, f"Invalid {label.lower()}") from exc
+        raise ApiError(400, "invalid_request") from exc
 
 
 def validate_add_payload(payload: MediaSeed) -> tuple[ProviderConfig, dict[str, Any]]:
     if payload.media_type not in MediaItem.MediaType.values:
-        raise HttpError(400, "Invalid media type")
+        raise ApiError(400, "invalid_request")
     provider = ProviderConfig.objects.filter(provider_key=payload.provider_key, enabled=True).first()
     if not provider or payload.media_type not in provider.media_types:
-        raise HttpError(400, "Provider does not support this media type")
+        raise ApiError(400, "provider_item_unavailable")
     provider_id = payload.provider_id.strip()
     title = payload.title.strip()
     if not provider_id or len(provider_id) > MAX_PROVIDER_ID_LENGTH:
-        raise HttpError(400, "Invalid provider item ID")
+        raise ApiError(400, "invalid_request")
     if not title or len(title) > 255:
-        raise HttpError(400, "Invalid media title")
+        raise ApiError(400, "invalid_request")
     if payload.year is not None and not 1 <= payload.year <= 9999:
-        raise HttpError(400, "Invalid release year")
+        raise ApiError(400, "invalid_request")
     poster_url = normalize_optional_image_url(payload.poster_url, "Poster URL")
     external_url = normalize_optional_url(payload.external_url, "External URL")
     return provider, {

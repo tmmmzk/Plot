@@ -11,11 +11,13 @@ class PasswordLengthValidator:
             raise ValidationError(
                 f"최소 {self.min_length}자 이상이어야 합니다.",
                 code="password_too_short",
+                params={"min_length": self.min_length},
             )
         if len(password) > self.max_length:
             raise ValidationError(
                 f"최대 {self.max_length}자 이하여야 합니다.",
                 code="password_too_long",
+                params={"max_length": self.max_length},
             )
 
     def get_help_text(self) -> str:

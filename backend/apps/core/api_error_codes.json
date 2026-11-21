@@ -1,0 +1,216 @@
+{
+  "admin_change_owner_only": [],
+  "admin_grant_owner_only": [],
+  "admin_password_incorrect": [],
+  "admin_required": [],
+  "already_in_library": [],
+  "anilist_outage": [],
+  "auth_poster_media_type_invalid": [],
+  "auth_poster_path_invalid": [],
+  "auth_poster_save_failed": [],
+  "auth_poster_search_media_type_invalid": [],
+  "auth_poster_title_invalid": [],
+  "auth_poster_work_invalid": [],
+  "auth_poster_year_invalid": [],
+  "avatar_dimensions_too_large": [],
+  "avatar_empty": [],
+  "avatar_too_large": [
+    "max_mb"
+  ],
+  "avatar_type_unsupported": [],
+  "avatar_unprocessable": [],
+  "avatar_unreadable": [],
+  "background_save_failed": [],
+  "background_too_large": [
+    "max_mb"
+  ],
+  "background_unprocessable": [],
+  "background_unreadable": [],
+  "backup_file_invalid": [],
+  "backup_file_not_json": [],
+  "backup_file_too_large": [
+    "max_mb"
+  ],
+  "backup_file_unreadable": [],
+  "backup_file_unsupported": [],
+  "calendar_subscription_missing": [],
+  "cannot_change_own_account": [],
+  "cast_load_failed": [],
+  "character_load_failed": [],
+  "character_not_found": [],
+  "code_already_used": [],
+  "contract_mismatch": [],
+  "credentials_invalid": [],
+  "credits_load_failed": [],
+  "credits_page_unavailable": [],
+  "csrf_failed": [],
+  "current_password_incorrect": [],
+  "current_password_required": [],
+  "date_in_future": [],
+  "dates_out_of_order": [],
+  "email_change_reauth_required": [],
+  "email_invalid": [],
+  "email_required": [],
+  "email_taken": [],
+  "email_too_long": [
+    "max_length"
+  ],
+  "home_section_list_missing": [],
+  "image_cache_clear_failed": [],
+  "image_dimensions_too_large": [],
+  "image_empty": [],
+  "image_too_large": [
+    "max_mb"
+  ],
+  "image_type_unsupported": [],
+  "image_unprocessable": [],
+  "image_unreadable": [],
+  "invalid_request": [],
+  "library_work_not_found": [],
+  "list_items_changed": [],
+  "list_items_full": [
+    "max_count"
+  ],
+  "list_title_required": [],
+  "login_challenge_expired": [],
+  "login_challenge_invalid": [],
+  "login_failed": [],
+  "login_identifier_too_long": [
+    "max_length"
+  ],
+  "no_passkey_for_reauth": [],
+  "notes_too_long": [
+    "max_length"
+  ],
+  "notification_apprise_api_key_invalid": [],
+  "notification_apprise_url_invalid": [],
+  "notification_bark_key_invalid": [],
+  "notification_chanify_token_invalid": [],
+  "notification_channels_full": [
+    "max_count"
+  ],
+  "notification_excluded_full": [
+    "max_count"
+  ],
+  "notification_excluded_not_in_library": [],
+  "notification_from_email_invalid": [],
+  "notification_gotify_token_invalid": [],
+  "notification_home_assistant_target_invalid": [],
+  "notification_home_assistant_token_invalid": [],
+  "notification_ifttt_event_invalid": [],
+  "notification_ifttt_key_invalid": [],
+  "notification_matrix_room_invalid": [],
+  "notification_matrix_token_invalid": [],
+  "notification_name_length": [],
+  "notification_not_found": [],
+  "notification_ntfy_topic_invalid": [],
+  "notification_pushbullet_token_invalid": [],
+  "notification_pushover_token_invalid": [],
+  "notification_pushover_user_invalid": [],
+  "notification_server_invalid": [
+    "service"
+  ],
+  "notification_smtp_credentials_incomplete": [],
+  "notification_smtp_host_invalid": [],
+  "notification_smtp_port_invalid": [],
+  "notification_synology_token_invalid": [],
+  "notification_telegram_chat_invalid": [],
+  "notification_telegram_token_invalid": [],
+  "notification_test_cooldown": [],
+  "notification_test_failed": [
+    "reason"
+  ],
+  "notification_to_email_invalid": [],
+  "notification_webex_room_invalid": [],
+  "notification_webex_token_invalid": [],
+  "notification_webhook_invalid": [
+    "service"
+  ],
+  "owner_account_protected": [],
+  "passkey_account_inactive": [],
+  "passkey_already_registered": [],
+  "passkey_challenge_expired": [],
+  "passkey_challenge_invalid": [],
+  "passkey_domain_misconfigured": [],
+  "passkey_id_invalid": [],
+  "passkey_login_expired": [],
+  "passkey_name_too_long": [
+    "max_length"
+  ],
+  "passkey_not_allowed": [],
+  "passkey_not_found": [],
+  "passkey_registration_expired": [],
+  "passkey_registration_failed": [],
+  "passkey_response_invalid": [],
+  "passkey_verification_failed": [],
+  "password_and_code_required": [],
+  "password_entirely_numeric": [],
+  "password_rejected": [],
+  "password_too_common": [],
+  "password_too_long": [
+    "max_length"
+  ],
+  "password_too_short": [
+    "min_length"
+  ],
+  "password_too_similar": [],
+  "provider_item_unavailable": [],
+  "rating_load_failed": [],
+  "rating_not_found": [],
+  "reauth_required": [],
+  "registration_closed": [],
+  "release_refresh_failed": [],
+  "role_change_owner_only": [],
+  "role_invalid": [],
+  "search_cache_clear_failed": [],
+  "search_cache_clear_limited": [],
+  "search_query_length": [
+    "max_length"
+  ],
+  "search_rate_limited": [
+    "seconds"
+  ],
+  "season_info_load_failed": [],
+  "season_not_found": [],
+  "series_info_load_failed": [],
+  "time_in_future": [],
+  "tmdb_credentials_missing": [],
+  "tmdb_provider_disabled": [],
+  "tmdb_ranking_failed": [],
+  "tmdb_search_failed": [],
+  "tmdb_timeout": [],
+  "too_many_attempts": [],
+  "too_many_auth_posters": [
+    "max_count"
+  ],
+  "too_many_login_attempts": [],
+  "too_many_poster_searches": [],
+  "total_too_large": [
+    "max_value"
+  ],
+  "tv_season_required": [],
+  "two_factor_already_enabled": [],
+  "two_factor_code_incorrect": [],
+  "two_factor_code_invalid": [],
+  "two_factor_setup_expired": [],
+  "unknown_passkey": [],
+  "user_not_found": [],
+  "user_update_empty": [],
+  "username_invalid": [],
+  "username_or_email_required": [],
+  "username_or_email_taken": [],
+  "username_required": [],
+  "username_taken": [],
+  "username_too_long": [
+    "max_length"
+  ],
+  "work_changed_add_again": [],
+  "work_changed_refresh": [],
+  "work_detail_load_failed": [],
+  "work_refresh_failed": [],
+  "work_refresh_not_found": [],
+  "work_refresh_provider_off": [],
+  "work_refresh_unsupported": [],
+  "work_structure_load_failed": [],
+  "work_structure_refresh_failed": []
+}

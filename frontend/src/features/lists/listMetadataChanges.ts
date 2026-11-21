@@ -1,3 +1,4 @@
+import type { Translate } from "../../i18n";
 import type { ArtworkFocus } from "../../lib/artwork";
 import type { MediaList } from "../../types/lists";
 
@@ -9,7 +10,7 @@ export type ListCoverUpdate =
 
 type ListMetadataField = "title" | "description" | "cover";
 
-const fieldLabels: Record<ListMetadataField, string> = { title: "제목", description: "설명", cover: "표지" };
+const fieldLabels = (t: Translate): Record<ListMetadataField, string> => ({ title: t("lists.metadata.title"), description: t("lists.metadata.description"), cover: t("lists.metadata.cover") });
 
 /**
  * Fields that closing the dialog would lose. A new list compares against empty fields, so an
@@ -28,11 +29,11 @@ export function unsavedListMetadataFields(
   return fields;
 }
 
-export function listMetadataFieldNames(fields: ListMetadataField[]) {
-  return fields.map((field) => fieldLabels[field]).join("·");
+export function listMetadataFieldNames(t: Translate, fields: ListMetadataField[]) {
+  return fields.map((field) => fieldLabels(t)[field]).join("·");
 }
 
-export function describeUnsavedListMetadata(fields: ListMetadataField[], creating: boolean) {
-  if (creating) return "작성한 리스트 정보는 저장되지 않습니다.";
-  return `${listMetadataFieldNames(fields)} 변경은 저장되지 않습니다.`;
+export function describeUnsavedListMetadata(t: Translate, fields: ListMetadataField[], creating: boolean) {
+  if (creating) return t("lists.metadata.unsavedNew");
+  return t("lists.metadata.unsaved", { fields: listMetadataFieldNames(t, fields) });
 }

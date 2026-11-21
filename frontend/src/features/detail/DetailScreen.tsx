@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useState } from "react";
 
 import { summaryToSearchResult } from "../../lib/mediaDefinitions";
@@ -17,14 +18,15 @@ export function DetailScreen({ onOpenCatalog, onRemoved, onOpenSeason, preferenc
   preferences: UserPreferences;
   work: LibraryItem;
 }) {
+  const t = useT();
   const [activityOpen, setActivityOpen] = useState(false);
   const data = useLibraryDetailData(work, undefined, activityOpen);
   const { baseQuery, eventsQuery, groupQuery, itemQuery, structure, trackingsQuery } = data;
   const item = itemQuery.data;
   if (itemQuery.error || !item) {
-    return <PageScreen><Notice state="error">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice></PageScreen>;
+    return <PageScreen><Notice state="error">{itemQuery.error?.message ?? t("detail.loading.failed")}</Notice></PageScreen>;
   }
-  const model = createLibraryDetailModel({ item, records: trackingsQuery.data ?? [], events: eventsQuery.data ?? [], structure });
+  const model = createLibraryDetailModel(t, { item, records: trackingsQuery.data ?? [], events: eventsQuery.data ?? [], structure });
   return (
     <LibraryDetailContent
       activityOpen={activityOpen} onActivityOpenChange={setActivityOpen}

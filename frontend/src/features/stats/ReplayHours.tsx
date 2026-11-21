@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Bars } from "./ReplayChart";
@@ -59,6 +60,7 @@ function SunPath({ active, drawing, hours, peak, width }: {
   peak: number;
   width: number;
 }) {
+  const t = useT();
   const id = useId().replace(/:/g, "");
   const { height, x, y } = drawing;
   const swell = useSwell(active);
@@ -77,7 +79,7 @@ function SunPath({ active, drawing, hours, peak, width }: {
   const peakHour = peak + 0.5;
   return (
     <div className={styles.sun}>
-      <svg aria-label={`가장 많이 기록한 시간 ${peak}시, ${hours[peak]}일`} height={height} role="img" viewBox={`0 0 ${width} ${height}`}>
+      <svg aria-label={t("stats.recordingHours.peakLabel", { peak, days: hours[peak] })} height={height} role="img" viewBox={`0 0 ${width} ${height}`}>
         <defs>
           <linearGradient gradientUnits="userSpaceOnUse" id={`${id}ground`} x1={x(0)} x2={x(24)}>
             <stop offset="0" stopColor="var(--sun-ground)" stopOpacity="0" />
@@ -151,14 +153,15 @@ function SunPath({ active, drawing, hours, peak, width }: {
  * swells the path at its hour.
  */
 export function RecordingHours({ hours, peak }: { hours: number[]; peak: number }) {
+  const t = useT();
   const [active, setActive] = useState<number | null>(null);
   const [ref, width] = useWidth(600);
   const drawing = useMemo(() => sunDrawing(width), [width]);
   // The same bars while the pointer moves, so hovering redraws only the path.
-  const bars = useMemo(() => hours.map((value, hour) => ({ label: `${hour}시`, value, highlight: hour === peak })), [hours, peak]);
+  const bars = useMemo(() => hours.map((value, hour) => ({ label: t("stats.recordingHours.hour", { hour }), value, highlight: hour === peak })), [t, hours, peak]);
   return (
     <figure className={styles.hours}>
-      <figcaption className={styles.lead}>주로 {hourName(peak)}대에 기록했어요</figcaption>
+      <figcaption className={styles.lead}>{t("stats.recordingHours.lead", { hour: hourName(t, peak) })}</figcaption>
       {/* The path lies behind the chart's stretch above the bars, so pointing at the path points at its hour's bar. */}
       <div className={styles.sunChart} ref={ref}>
         <SunPath active={active} drawing={drawing} hours={hours} peak={peak} width={width} />
@@ -167,7 +170,7 @@ export function RecordingHours({ hours, peak }: { hours: number[]; peak: number 
           height={64}
           onActiveChange={setActive}
           reach={drawing.height}
-          unit="일"
+          unit={t("lists.rules.dayUnit")}
         />
       </div>
     </figure>

@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
@@ -24,7 +25,7 @@ test("공유 목록 → 검색 제외/리퍼러 차단 태그와 탭 제목을 �
   const view = render(<QueryClientProvider client={new QueryClient()}><SharedListScreen token="test-share" /></QueryClientProvider>);
   expect(document.head.querySelector('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
   expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow, noarchive");
-  await screen.findByText("아직 추가한 작품이 없습니다.");
+  await screen.findByText(ko.lists.view.noItems);
   expect(document.title).toBe("주말에 볼 것 - Plot");
   view.unmount();
   expect(document.head.querySelector('meta[name="referrer"]')).toBeNull();

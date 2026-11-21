@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { getPreferences, importUserData, updatePreferences } from "../src/api/auth";
 import { SetupScreen } from "../src/features/setup/SetupScreen";
+import { ko } from "../src/i18n/ko";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import { useTheme } from "../src/lib/theme";
 import type { UserPreferences } from "../src/types/preferences";
@@ -33,7 +34,7 @@ function start(isStaff = true) {
   );
 }
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
-const next = () => press("다음");
+const next = () => press(ko.setup.next);
 const lastSave = () => vi.mocked(updatePreferences).mock.lastCall?.[0];
 const chooseBackup = (name: string) => userEvent.upload(document.querySelector<HTMLInputElement>("input[type=file]")!, new File(["{}"], name, { type: "application/json" }));
 // From the welcome step through basics and providers to the backup step.
@@ -42,13 +43,13 @@ async function toBackup(isStaff = true) {
   await next();
   await next();
   if (isStaff) await next();
-  await screen.findByRole("button", { name: "이전" });
+  await screen.findByRole("button", { name: ko.setup.previous });
 }
 
 describe("처음 설정", () => {
   test("건너뛰기 → 완료만 저장하고 홈으로", async () => {
     start();
-    await press("건너뛰기");
+    await press(ko.setup.skip);
     await waitFor(() => expect(onFinish).toHaveBeenCalledOnce());
     expect(updatePreferences).toHaveBeenCalledOnce();
     expect(lastSave()).toEqual({ setup_completed: true });
@@ -57,7 +58,7 @@ describe("처음 설정", () => {
   test("테마 고르기 → 바로 미리보기, 다음 단계에서 저장", async () => {
     start();
     await next();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: /테마/ }), "dark");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: new RegExp(ko.setup.theme) }), "dark");
     expect(vi.mocked(useTheme).mock.lastCall?.[0]).toBe("dark");
     await next();
     await waitFor(() => expect(lastSave()).toMatchObject({ theme: "dark" }));
@@ -66,18 +67,18 @@ describe("처음 설정", () => {
   test("백업 없이 끝까지 → 완료 저장 뒤 시작하기", async () => {
     await toBackup();
     await next();
-    await screen.findByRole("button", { name: "시작하기" });
+    await screen.findByRole("button", { name: ko.setup.start });
     expect(lastSave()).toMatchObject({ setup_completed: true });
     expect(onFinish).not.toHaveBeenCalled();
-    await press("시작하기");
+    await press(ko.setup.start);
     expect(onFinish).toHaveBeenCalledOnce();
   });
 
   test("일반 사용자 → 제공자 단계 없음", async () => {
     await toBackup(false);
-    expect(screen.queryByText("제공자 설정")).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.setup.titles.providers)).not.toBeInTheDocument();
     await next();
-    expect(await screen.findByRole("button", { name: "시작하기" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: ko.setup.start })).toBeInTheDocument();
   });
 
   test("완료 저장 실패 → 완료 화면 대신 오류", async () => {
@@ -88,7 +89,7 @@ describe("처음 설정", () => {
     await toBackup();
     await next();
     expect(await screen.findByText("저장 실패")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "시작하기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ko.setup.start })).not.toBeInTheDocument();
   });
 });
 
@@ -96,14 +97,14 @@ describe("백업 불러오기", () => {
   test("파일만 고름 → 불러오기 전엔 다음 꺼짐", async () => {
     await toBackup();
     await chooseBackup("backup.json");
-    expect(screen.getByRole("button", { name: "다음" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: ko.setup.next })).toBeDisabled();
   });
 
   test("불러오기 성공 → 다음으로 완료", async () => {
     await toBackup();
     await chooseBackup("backup.json");
-    await press("불러오기");
-    await waitFor(() => expect(screen.getByRole("button", { name: "다음" })).toBeEnabled());
+    await press(ko.setup.backup.import);
+    await waitFor(() => expect(screen.getByRole("button", { name: ko.setup.next })).toBeEnabled());
     await next();
     await waitFor(() => expect(lastSave()).toMatchObject({ setup_completed: true }));
   });
@@ -112,10 +113,10 @@ describe("백업 불러오기", () => {
     vi.mocked(importUserData).mockRejectedValue(new Error("잘못된 백업"));
     await toBackup();
     await chooseBackup("bad.json");
-    await press("불러오기");
+    await press(ko.setup.backup.import);
     expect(await screen.findByText("잘못된 백업")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "다음" })).toBeDisabled();
-    await press("선택 취소");
-    expect(screen.getByRole("button", { name: "다음" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: ko.setup.next })).toBeDisabled();
+    await press(ko.setup.backup.cancelFile);
+    expect(screen.getByRole("button", { name: ko.setup.next })).toBeEnabled();
   });
 });

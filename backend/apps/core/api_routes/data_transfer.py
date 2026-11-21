@@ -4,9 +4,9 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.http import HttpResponse
 from django.utils import timezone
 from ninja import File, UploadedFile
-from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from ..api_errors import ApiError
 from ..csrf import require_csrf
 from ..home_sections import validate_home_sections
 from ..api_schemas import DataImportOut
@@ -49,21 +49,21 @@ def _has_nul(value) -> bool:
 def import_data(request, file: File[UploadedFile]):
     require_csrf(request)
     if file.size and file.size > DATA_IMPORT_MAX_BYTES:
-        raise HttpError(400, "백업 파일은 25MB 이하여야 합니다")
+        raise ApiError(400, "backup_file_too_large", max_mb=DATA_IMPORT_MAX_BYTES // (1024 * 1024))
     try:
         content = file.read(DATA_IMPORT_MAX_BYTES + 1)
     except OSError as exc:
-        raise HttpError(400, "백업 파일을 읽지 못했습니다") from exc
+        raise ApiError(400, "backup_file_unreadable") from exc
     if len(content) > DATA_IMPORT_MAX_BYTES:
-        raise HttpError(400, "백업 파일은 25MB 이하여야 합니다")
+        raise ApiError(400, "backup_file_too_large", max_mb=DATA_IMPORT_MAX_BYTES // (1024 * 1024))
     try:
         # Standard JSON only: NaN and Infinity cannot be stored. An integer too long to read or nesting too deep
         # to follow is refused too.
         payload = json.loads(content.decode("utf-8"), parse_constant=_refuse_constant)
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
-        raise HttpError(400, "올바른 JSON 백업 파일이 아닙니다") from exc
+        raise ApiError(400, "backup_file_not_json") from exc
     if _has_nul(payload):
-        raise HttpError(400, "올바른 JSON 백업 파일이 아닙니다")
+        raise ApiError(400, "backup_file_not_json")
     return import_user_data(
         request.user,
         payload,

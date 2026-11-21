@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { apiFetch } from "./client";
 
 type CalendarSubscription = {
@@ -28,7 +29,7 @@ export async function downloadCalendarMonth(start: string, end: string): Promise
     credentials: "include"
   });
   if (!response.ok) {
-    let detail = "캘린더 파일을 다운로드하지 못했습니다";
+    let detail = t("common.calendarSubscription.downloadFailed");
     try {
       const body = await response.json() as { detail?: string };
       if (body.detail) detail = body.detail;

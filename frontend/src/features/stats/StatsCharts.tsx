@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ReactNode } from "react";
 
@@ -39,16 +40,17 @@ export default function StatsCharts({
   scoreDistribution,
   statusSeries
 }: StatsChartsProps) {
+  const t = useT();
   return (
     <>
       <div className={statsStyles.donutGrid}>
-        <StatsPanel title="미디어 비율"><DonutChart data={mediaRatio} series={mediaSeries} /></StatsPanel>
-        <StatsPanel title="진행 상황"><DonutChart data={progressRatio} series={statusSeries} /></StatsPanel>
+        <StatsPanel title={t("stats.charts.mediaRatio")}><DonutChart data={mediaRatio} series={mediaSeries} /></StatsPanel>
+        <StatsPanel title={t("stats.charts.progress")}><DonutChart data={progressRatio} series={statusSeries} /></StatsPanel>
       </div>
 
       <div className={statsStyles.barGrid}>
-        <StatsPanel title="미디어 타입"><StackedBarChart data={mediaStatus} series={statusSeries} xKey="name" /></StatsPanel>
-        <StatsPanel title="점수 분포"><StackedBarChart data={scoreDistribution} series={mediaSeries} xKey="score" /></StatsPanel>
+        <StatsPanel title={t("stats.charts.mediaType")}><StackedBarChart data={mediaStatus} series={statusSeries} xKey="name" /></StatsPanel>
+        <StatsPanel title={t("stats.charts.scores")}><StackedBarChart data={scoreDistribution} series={mediaSeries} xKey="score" /></StatsPanel>
       </div>
     </>
   );
@@ -59,8 +61,9 @@ function StatsPanel({ children, title }: { children: ReactNode; title: string })
 }
 
 function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[] }) {
+  const t = useT();
   if (!data.length) {
-    return <Notice>표시할 데이터가 없어요</Notice>;
+    return <Notice>{t("stats.charts.empty")}</Notice>;
   }
   const colors = Object.fromEntries(series.map((item) => [item.key, item.color]));
   return (
@@ -80,8 +83,9 @@ function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[
 
 /** Bars along `xKey`, each stacking the series' values; the legend shows a series only when there are several. */
 function StackedBarChart({ data, series, xKey }: { data: ChartRow[]; series: ChartSeries[]; xKey: string }) {
+  const t = useT();
   if (!hasChartData(data)) {
-    return <Notice>표시할 데이터가 없어요</Notice>;
+    return <Notice>{t("stats.charts.empty")}</Notice>;
   }
   return (
     <div className={statsStyles.barChart}>

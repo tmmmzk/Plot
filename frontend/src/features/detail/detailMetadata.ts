@@ -1,3 +1,4 @@
+import { type Translate } from "../../i18n";
 import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, PartialDate, ScreenDetails, SearchResult, StoredMediaType } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -7,10 +8,10 @@ import { catalogCategory, getCategoryLabel, getReleaseStatusLabel, getSeasonLabe
 // People who made the work, as the library's creator filter counts them; translators and the like are not.
 const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
 
-const personRoleLabels: Record<PersonContribution["roles"][number], string> = {
-  director: "감독", screenplay: "각본", writer: "글", original_creator: "원작", creator: "기획", author: "저",
-  artist: "그림", editor: "엮음", creative_other: "제작", translator: "번역", supervisor: "감수", other: "기타"
-};
+const personRoleLabels = (t: Translate): Record<PersonContribution["roles"][number], string> => ({
+  director: t("detail.metadata.director"), screenplay: t("detail.metadata.screenplay"), writer: t("detail.metadata.writer"), original_creator: t("detail.metadata.original"), creator: t("detail.metadata.creator"), author: t("detail.metadata.authorRole"),
+  artist: t("detail.metadata.artist"), editor: t("detail.metadata.editor"), creative_other: t("detail.metadata.production"), translator: t("detail.metadata.translator"), supervisor: t("detail.metadata.supervisor"), other: t("detail.metadata.other")
+});
 
 function peopleWith(contributors: CatalogContributors, roles: string[]) {
   return contributors.people.items.filter((item) => item.roles.some((role) => roles.includes(role))).map((item) => item.person.name).join(", ");
@@ -21,12 +22,12 @@ function companiesWith(contributors: CatalogContributors, roles: CompanyContribu
 }
 
 // "후지모토 타츠키 (글·그림)"; a plain author or a name without a role needs no label.
-function bookCreators(contributors: CatalogContributors) {
+function bookCreators(t: Translate, contributors: CatalogContributors) {
   return contributors.people.items
     .filter((item) => !item.roles.length || item.roles.some((role) => creativeRoles.has(role)))
     .map((item) => {
       const roles = item.roles.filter((role) => creativeRoles.has(role));
-      return roles.length && roles.join() !== "author" ? `${item.person.name} (${roles.map((role) => personRoleLabels[role]).join("·")})` : item.person.name;
+      return roles.length && roles.join() !== "author" ? `${item.person.name} (${roles.map((role) => personRoleLabels(t)[role]).join("·")})` : item.person.name;
     })
     .join(", ");
 }
@@ -40,27 +41,27 @@ function otherContributors(contributors: CatalogContributors) {
 }
 
 // One episode's runtime says little about the others, so it is kept for the stats but not shown.
-function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] {
+function runtimeRow(t: Translate, screen: ScreenDetails | null | undefined): [string, string] {
   const runtime = screen?.runtime;
-  if (!runtime || runtime.basis === "sample") return ["러닝타임", ""];
-  return ["러닝타임", `${runtime.scope === "episode" ? "회당 " : ""}${runtime.minutes}분`];
+  if (!runtime || runtime.basis === "sample") return [t("detail.metadata.runtime"), ""];
+  return [t("detail.metadata.runtime"), runtime.scope === "episode" ? t("detail.metadata.episodeRuntime", { minutes: runtime.minutes }) : t("detail.metadata.runtimeValue", { minutes: runtime.minutes })];
 }
 
-export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
-  return getDetailRows({ catalog: result.catalog, classification: { effective: catalogCategory(result) }, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
+export function getCatalogDetailRows(t: Translate, result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
+  return getDetailRows(t, { catalog: result.catalog, classification: { effective: catalogCategory(result) }, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
 }
 
 function releaseDate(date: PartialDate | null | undefined, year: number | null, preferences: UserPreferences) {
   return formatPartialDate(date, preferences) || (year ? `${year}` : "");
 }
 
-function ratingRow(overview: Overview | null | undefined, include: boolean): [string, string] {
+function ratingRow(t: Translate, overview: Overview | null | undefined, include: boolean): [string, string] {
   const rating = include ? overview?.rating : null;
-  return ["평균 점수", rating ? formatAverageScore(rating.value, rating.scale) : ""];
+  return [t("detail.metadata.averageScore"), rating ? formatAverageScore(rating.value, rating.scale) : ""];
 }
 
-function formatRow(value: string | null | undefined): [string, string] {
-  return ["형식", value ? mediaFormatLabels[value] ?? value : ""];
+function formatRow(t: Translate, value: string | null | undefined): [string, string] {
+  return [t("detail.metadata.format"), value ? mediaFormatLabels(t)[value] ?? value : ""];
 }
 
 export type DetailRowsSource = {
@@ -68,53 +69,53 @@ export type DetailRowsSource = {
   classification: Pick<LibraryClassification, "effective">; title?: string;
 };
 
-export function getDetailRows(item: DetailRowsSource, preferences: UserPreferences, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
-  const common: Array<[string, string]> = [["카테고리", getCategoryLabel(item.classification.effective)]];
+export function getDetailRows(t: Translate, item: DetailRowsSource, preferences: UserPreferences, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
+  const common: Array<[string, string]> = [[t("detail.metadata.category"), getCategoryLabel(t, item.classification.effective)]];
   const { contributors, overview, screen, game, publication } = item.catalog;
   if (["book", "manga"].includes(item.media_type)) {
     const edition = publication?.edition;
     const rows: Array<[string, string]> = [
-      ["저자", bookCreators(contributors)], ["번역", peopleWith(contributors, ["translator"])], ["감수", peopleWith(contributors, ["supervisor"])],
-      ["기타 참여", otherContributors(contributors)],
-      [item.media_type === "book" ? "최초 출간" : "출간 시작", formatPartialDate(publication?.first_published_at, preferences)],
-      ["출간 종료", formatPartialDate(publication?.last_published_at, preferences)],
-      [edition?.published_at?.basis === "scheduled" ? "출간 예정" : item.provider === "open-library" ? "판본 출간일" : "출간일", formatPartialDate(edition?.published_at, preferences)],
-      ["출간 연도", !publication?.first_published_at && !edition?.published_at && item.release_year != null ? String(item.release_year) : ""],
-      ["판본 제목", edition?.title && edition.title !== item.title ? edition.title : ""], ["판본 부제", edition?.subtitle ?? ""],
-      ["출판사", edition?.publishers?.join(", ") ?? ""], ["언어", edition?.languages?.map(formatLanguage).join(", ") ?? ""],
-      ["ISBN", edition?.isbns?.join(", ") ?? ""], ["페이지", formatPublicationQuantity(edition?.pages ?? publication?.estimated_pages)],
-      ["챕터", formatPublicationQuantity(publication?.chapters)], ["권수", formatPublicationQuantity(publication?.volumes)],
-      ["매체", edition?.format ?? ""], ["제본", edition?.binding ?? ""], ["물리 사양", edition?.physical_description ?? ""],
-      ["판사항", edition?.statement ?? ""], ["권차", edition?.volume_label ?? ""], ["총서", edition?.series_title ?? ""],
-      ["판매 상태", edition?.availability ?? ""], ["주제어", publication?.subjects?.join(", ") ?? ""]
+      [t("detail.metadata.author"), bookCreators(t, contributors)], [t("detail.metadata.translator"), peopleWith(contributors, ["translator"])], [t("detail.metadata.supervisor"), peopleWith(contributors, ["supervisor"])],
+      [t("detail.metadata.otherContributors"), otherContributors(contributors)],
+      [item.media_type === "book" ? t("detail.metadata.firstPublished") : t("detail.metadata.publicationStart"), formatPartialDate(publication?.first_published_at, preferences)],
+      [t("detail.metadata.publicationEnd"), formatPartialDate(publication?.last_published_at, preferences)],
+      [edition?.published_at?.basis === "scheduled" ? t("detail.metadata.publicationScheduled") : item.provider === "open-library" ? t("detail.metadata.editionPublished") : t("detail.metadata.published"), formatPartialDate(edition?.published_at, preferences)],
+      [t("detail.metadata.publicationYear"), !publication?.first_published_at && !edition?.published_at && item.release_year != null ? String(item.release_year) : ""],
+      [t("detail.metadata.editionTitle"), edition?.title && edition.title !== item.title ? edition.title : ""], [t("detail.metadata.editionSubtitle"), edition?.subtitle ?? ""],
+      [t("detail.metadata.publisher"), edition?.publishers?.join(", ") ?? ""], [t("detail.metadata.language"), edition?.languages?.map(formatLanguage).join(", ") ?? ""],
+      ["ISBN", edition?.isbns?.join(", ") ?? ""], [t("detail.metadata.pages"), formatPublicationQuantity(edition?.pages ?? publication?.estimated_pages)],
+      [t("detail.metadata.chapters"), formatPublicationQuantity(publication?.chapters)], [t("detail.metadata.volumes"), formatPublicationQuantity(publication?.volumes)],
+      [t("detail.metadata.medium"), edition?.format ?? ""], [t("detail.metadata.binding"), edition?.binding ?? ""], [t("detail.metadata.physicalDescription"), edition?.physical_description ?? ""],
+      [t("detail.metadata.statement"), edition?.statement ?? ""], [t("detail.metadata.volumeLabel"), edition?.volume_label ?? ""], [t("detail.metadata.series"), edition?.series_title ?? ""],
+      [t("detail.metadata.availability"), edition?.availability ?? ""], [t("detail.metadata.subjects"), publication?.subjects?.join(", ") ?? ""]
     ];
     if (item.media_type === "manga") rows.push(
-      ["연재 상태", getReleaseStatusLabel(publication?.status, "serial")], formatRow(publication?.work_format), ratingRow(overview, includeAverageScore)
+      [t("detail.metadata.serialStatus"), getReleaseStatusLabel(t, publication?.status, "serial")], formatRow(t, publication?.work_format), ratingRow(t, overview, includeAverageScore)
     );
     return [...common, ...rows].filter(([, value]) => value);
   }
   let rows: Array<[string, string]>;
   if (item.media_type === "game") rows = [
-    ["출시일", releaseDate(game?.released_at, item.release_year, preferences)], ["출시 상태", getReleaseStatusLabel(game?.status, "game")], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
-    ["배급사", companiesWith(contributors, ["publisher"])], ["기타 참여사", companiesWith(contributors, ["other"])], formatRow(game?.game_type), ratingRow(overview, includeAverageScore)
+    [t("detail.metadata.released"), releaseDate(game?.released_at, item.release_year, preferences)], [t("detail.metadata.releaseStatus"), getReleaseStatusLabel(t, game?.status, "game")], [t("detail.metadata.platforms"), game?.platforms.join(", ") ?? ""], [t("detail.metadata.edition"), game?.version_title ?? ""], [t("detail.metadata.developer"), companiesWith(contributors, ["developer"])],
+    [t("detail.metadata.distributor"), companiesWith(contributors, ["publisher"])], [t("detail.metadata.otherCompanies"), companiesWith(contributors, ["other"])], formatRow(t, game?.game_type), ratingRow(t, overview, includeAverageScore)
   ];
   else if (item.media_type === "movie") rows = [
-    ["개봉일", releaseDate(screen?.released_at, item.release_year, preferences)], ["감독", peopleWith(contributors, ["director"])],
-    ["각본", peopleWith(contributors, ["screenplay", "writer"])], ["원작", peopleWith(contributors, ["original_creator"])], ["상태", getReleaseStatusLabel(screen?.status, "movie")],
-    runtimeRow(screen), ["제작사", companiesWith(contributors, ["production"])], ["언어", formatLanguage(screen?.original_language ?? "")],
-    ratingRow(overview, includeAverageScore)
+    [t("detail.metadata.premiere"), releaseDate(screen?.released_at, item.release_year, preferences)], [t("detail.metadata.director"), peopleWith(contributors, ["director"])],
+    [t("detail.metadata.screenplay"), peopleWith(contributors, ["screenplay", "writer"])], [t("detail.metadata.original"), peopleWith(contributors, ["original_creator"])], [t("detail.metadata.status"), getReleaseStatusLabel(t, screen?.status, "movie")],
+    runtimeRow(t, screen), [t("detail.metadata.productionCompanies"), companiesWith(contributors, ["production"])], [t("detail.metadata.language"), formatLanguage(screen?.original_language ?? "")],
+    ratingRow(t, overview, includeAverageScore)
   ];
   else {
     const season = screen?.broadcast_season;
     const source = overview?.source_material;
     rows = [
-      ["방영 시작일", releaseDate(screen?.released_at, item.release_year, preferences)], ["방영 종료일", formatPartialDate(screen?.ended_at, preferences)],
-      ["시즌", season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : ""],
-      ["방영 상태", getReleaseStatusLabel(screen?.status, "broadcast")], formatRow(screen?.format), ["원작", source ? sourceLabels[source] ?? source : ""],
-      ["에피소드", screen?.episode_count != null ? `${screen.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
-      runtimeRow(screen), ["스튜디오", companiesWith(contributors, ["animation_studio"])],
-      ["제작사", companiesWith(contributors, ["production"])], ["방송사", companiesWith(contributors, ["network"])], ["기획", peopleWith(contributors, ["creator"])],
-      ["언어", formatLanguage(screen?.original_language ?? "")], ratingRow(overview, includeAverageScore)
+      [t("detail.metadata.broadcastStart"), releaseDate(screen?.released_at, item.release_year, preferences)], [t("detail.metadata.broadcastEnd"), formatPartialDate(screen?.ended_at, preferences)],
+      [t("media.formats.season"), season ? `${season.year ?? ""} ${getSeasonLabel(t, season.quarter)}`.trim() : ""],
+      [t("detail.metadata.broadcastStatus"), getReleaseStatusLabel(t, screen?.status, "broadcast")], formatRow(t, screen?.format), [t("detail.metadata.original"), source ? sourceLabels(t)[source] ?? source : ""],
+      [t("media.formats.episode"), screen?.episode_count != null ? `${screen.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
+      runtimeRow(t, screen), [t("detail.metadata.studios"), companiesWith(contributors, ["animation_studio"])],
+      [t("detail.metadata.productionCompanies"), companiesWith(contributors, ["production"])], [t("detail.metadata.networks"), companiesWith(contributors, ["network"])], [t("detail.metadata.creator"), peopleWith(contributors, ["creator"])],
+      [t("detail.metadata.language"), formatLanguage(screen?.original_language ?? "")], ratingRow(t, overview, includeAverageScore)
     ];
   }
   return [...common, ...rows].filter(([, value]) => value);

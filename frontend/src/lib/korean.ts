@@ -10,7 +10,9 @@ const rieulLetters = /[lr178]$/i;
  * A word with the particle its last sound takes: 을 or 를, 이 or 가, 은 or 는, 과 or 와, 으로 or 로 (로 after ㄹ too).
  * Names come from users and providers, so a word ending in Latin letters or digits is read as Korean reads them.
  */
-export function withParticle(word: string, particle: keyof typeof pairs) {
+export type Particle = keyof typeof pairs;
+
+export function withParticle(word: string, particle: Particle) {
   const last = word.trim().slice(-1);
   const code = last.charCodeAt(0) - 0xac00;
   const hangul = code >= 0 && code < 11172;

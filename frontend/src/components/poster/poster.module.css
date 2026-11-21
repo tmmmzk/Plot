@@ -63,13 +63,13 @@
     gap: 4px;
   }
 
+  /* A block, not a flex box, so a line too long for the card ends in an ellipsis instead of being cut at both ends.
+     The full row's width, since a box fitted to its words can come up a fraction short and Chrome then hides its icons for the ellipsis. */
   .summary {
-    display: inline-flex;
+    display: block;
+    width: 100%;
     min-width: 0;
     padding: 0;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
     overflow: hidden;
     border: 0;
     background: transparent;
@@ -77,15 +77,13 @@
     font-size: 12px;
     font-weight: 500;
     line-height: 1.3;
+    text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   /* A summary that is only words, under a card that has no status or progress to show. */
   .summary.textOnly {
-    display: block;
-    width: 100%;
-    text-align: center;
     line-height: 1.6;
   }
 
@@ -290,8 +288,10 @@
     will-change: transform;
   }
 
+  /* Centred on the words, as the summary's flex row once did; the base baseline offset sits icons too high here. */
   .summary svg {
     width: 11px;
+    vertical-align: middle;
   }
 
   .statusMetadata {
@@ -400,9 +400,12 @@
     justify-content: center;
   }
 
+  /* A block with the pill's height as its line, so a long schedule ends in an ellipsis. */
   .statusMetadata.nextRelease time {
+    display: block;
     max-width: 100%;
     margin-left: 0;
+    line-height: 27px;
   }
 
   /* What a loading card or shelf holds in place of its words. */

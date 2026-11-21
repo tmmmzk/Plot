@@ -16,8 +16,9 @@ def make_image_bytes(image_format: str = "PNG", size: tuple[int, int] = (480, 32
 
 
 def refused_field(response) -> tuple[int, str]:
-    """The status of a refused request and the one field it names."""
-    return response.status_code, response.json()["detail"][0]["loc"][-1]
+    """The status of a refused request and the one field it names, as a coded error or a field message."""
+    body = response.json()
+    return response.status_code, body["field"] if "code" in body else body["detail"][0]["loc"][-1]
 
 
 class SettingsApiTestCase(TestCase):

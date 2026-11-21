@@ -18,6 +18,8 @@ class RegisterIn(Schema):
     username: str
     email: str = ""
     password: str
+    # The language the sign-up screen showed, so the new account starts in it.
+    language: str = ""
 
 
 class LoginIn(Schema):
@@ -60,6 +62,7 @@ class PreferencesOut(Schema):
     time_format: str
     week_starts_on: str
     locale: str
+    language: str
     set_finished_on_complete: bool
     set_started_on_progress: bool
     complete_all_tv_seasons: bool
@@ -81,6 +84,7 @@ class PreferencesPatchIn(Schema):
     time_format: str | None = None
     week_starts_on: str | None = None
     locale: str | None = None
+    language: str | None = None
     set_finished_on_complete: bool | None = None
     set_started_on_progress: bool | None = None
     complete_all_tv_seasons: bool | None = None

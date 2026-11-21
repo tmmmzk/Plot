@@ -1,3 +1,4 @@
+import { useT, type Translate } from "../../i18n";
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo } from "react";
@@ -25,14 +26,15 @@ const statsMediaColors: Record<string, string> = {
   book: "#c7cccf"
 };
 
-const mediaSeries = mediaCategories.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
-const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statusChartColors[status] }));
+const mediaSeries = (t: Translate) => (mediaCategories(t).map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] })));
+const statusSeries = (t: Translate) => (statusOrder.map((status) => ({ key: status, label: statusLabels(t)[status], color: statusChartColors[status] })));
 
 export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
   entriesById: Map<number, LibraryRecord>;
   onOpenReplay: () => void;
   preferences: UserPreferences;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const summaryQuery = useQuery({ queryKey: queryKeys.stats.summary, queryFn: getStatsSummary });
   const replayYear = new Date().getFullYear();
@@ -41,7 +43,7 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
     void queryClient.prefetchQuery({ queryKey: queryKeys.stats.replay(replayYear), queryFn: () => getStatsReplay(replayYear) });
   };
   const summary = summaryQuery.data;
-  const charts = useMemo(() => summary && chartData(summary), [summary]);
+  const charts = useMemo(() => summary && chartData(t, summary), [t, summary]);
   // The server ranks the records by its scores; the library list has what each one shows.
   const ranking = useMemo(
     () => summary?.score_ranking.flatMap(({ id, score }) => {
@@ -53,24 +55,24 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
 
   return (
     <PageScreen className={statsStyles.page} utility>
-      <PageHeading title="통계" />
+      <PageHeading title={t("stats.screen.title")} />
       {/* Replay's way in: a long box over Plot's dithered colors turning into the panel color on the right, named as the
       Replay screen's title. */}
       <button className={statsStyles.replayBanner} onClick={onOpenReplay} onFocus={prefetchReplay} onPointerEnter={prefetchReplay} type="button">
         <DitherBackdrop colors={plotColors} fade="right" />
         <strong>{replayYear} Replay</strong>
         <span>
-          <span className={statsStyles.replayHint}>한 해의 기록 돌아보기</span>
+          <span className={statsStyles.replayHint}>{t("stats.screen.replayHint")}</span>
           <FontAwesomeIcon icon={faChevronRight} />
         </span>
       </button>
-      {summaryQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label="통계 불러오는 중" /></div>}
+      {summaryQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.screen.loading")} /></div>}
       {summaryQuery.error && <Notice state="error">{summaryQuery.error.message}</Notice>}
       {summary && charts && (
         <>
           <StatsSummaryCards locale={preferences.locale} summary={summary} />
-          <Suspense fallback={<div className={statsStyles.chartsLoading}><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
-            <StatsCharts {...charts} mediaSeries={mediaSeries} statusSeries={statusSeries} />
+          <Suspense fallback={<div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.screen.chartsLoading")} /></div>}>
+            <StatsCharts {...charts} mediaSeries={mediaSeries(t)} statusSeries={statusSeries(t)} />
           </Suspense>
           <ScoreRankingPanel entries={ranking} />
         </>
@@ -79,18 +81,18 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
   );
 }
 
-function chartData({ score_distribution: scores, status_counts: statuses }: StatsSummary) {
+function chartData(t: Translate, { score_distribution: scores, status_counts: statuses }: StatsSummary) {
   const count = <T extends { count: number }>(rows: T[], matches: (row: T) => boolean) => (
     rows.reduce((sum, row) => matches(row) ? sum + row.count : sum, 0)
   );
   return {
-    mediaRatio: mediaCategories
+    mediaRatio: mediaCategories(t)
       .map((type) => ({ key: type.value, name: type.label, value: count(statuses, (row) => row.category === type.value) }))
       .filter((entry) => entry.value > 0),
     progressRatio: statusOrder
-      .map((status) => ({ key: status, name: statusLabels[status], value: count(statuses, (row) => row.status === status) }))
+      .map((status) => ({ key: status, name: statusLabels(t)[status], value: count(statuses, (row) => row.status === status) }))
       .filter((entry) => entry.value > 0),
-    mediaStatus: mediaCategories.map((type) => ({
+    mediaStatus: mediaCategories(t).map((type) => ({
       name: type.label,
       ...Object.fromEntries(statusOrder.map((status) => [
         status, count(statuses, (row) => row.category === type.value && row.status === status)
@@ -98,7 +100,7 @@ function chartData({ score_distribution: scores, status_counts: statuses }: Stat
     })),
     scoreDistribution: Array.from({ length: 11 }, (_, score) => ({
       score: String(score),
-      ...Object.fromEntries(mediaCategories.map((type) => [
+      ...Object.fromEntries(mediaCategories(t).map((type) => [
         type.value, count(scores, (row) => row.category === type.value && row.score_point === score)
       ]))
     }))

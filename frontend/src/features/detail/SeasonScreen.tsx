@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useState } from "react";
 
 import { ActionButton, Notice, PageScreen } from "../../components/ui";
@@ -36,25 +37,28 @@ export function SeasonScreen({ target, ...props }: SeasonScreenProps) {
 }
 
 function SeasonListError({ message, onRetry }: { message?: string; onRetry: () => void }) {
+  const t = useT();
   return (
     <PageScreen>
-      <Notice state="error">{message || "시즌 정보를 불러오지 못했습니다"}</Notice>
-      <ActionButton onClick={onRetry} type="button">다시 시도</ActionButton>
+      <Notice state="error">{message || t("detail.season.failed")}</Notice>
+      <ActionButton onClick={onRetry} type="button">{t("detail.retry")}</ActionButton>
     </PageScreen>
   );
 }
 
 function SeasonNotFound() {
-  return <PageScreen><Notice state="error">해당 시즌 정보를 찾지 못했습니다.</Notice></PageScreen>;
+  const t = useT();
+  return <PageScreen><Notice state="error">{t("detail.season.notFound")}</Notice></PageScreen>;
 }
 
 function LibrarySeasonScreen({ onOpenCatalog, onOpenSeries, onRemoved, onSeasonChanged, preferences, season, work }: Omit<SeasonScreenProps, "target"> & { work: LibraryItem }) {
+  const t = useT();
   const [activityOpen, setActivityOpen] = useState(false);
   const data = useLibraryDetailData(work, season, activityOpen);
   const { baseQuery, eventsQuery, groupCreditsQuery, groupQuery, itemQuery, requestedQuery, selectedGroup, structure, trackingsQuery } = data;
   const item = itemQuery.data;
   if (itemQuery.error || !item) {
-    return <PageScreen><Notice state="error">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice></PageScreen>;
+    return <PageScreen><Notice state="error">{itemQuery.error?.message ?? t("detail.loading.failed")}</Notice></PageScreen>;
   }
   const current = seasonData(structure, requestedQuery, groupCreditsQuery, season);
   if (!structure && requestedQuery.isError && baseQuery.isError) {
@@ -85,15 +89,16 @@ function LibrarySeasonScreen({ onOpenCatalog, onOpenSeries, onRemoved, onSeasonC
 }
 
 function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onOpenSeries, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
+  const t = useT();
   const { baseQuery, detailQuery, groupCreditsQuery, requestedQuery, structure } = useCatalogDetailData(result, season);
   const current = seasonData(structure, requestedQuery, groupCreditsQuery, season);
-  const model = createCatalogSeasonModel({ detail: detailQuery.data, detailFailed: detailQuery.isError, library, preferences, result, seasonData: current });
+  const model = createCatalogSeasonModel(t, { detail: detailQuery.data, detailFailed: detailQuery.isError, library, preferences, result, seasonData: current });
   if (!structure && requestedQuery.isError && baseQuery.isError) {
     return <SeasonListError message={requestedQuery.error?.message} onRetry={() => { void baseQuery.refetch(); void requestedQuery.refetch(); }} />;
   }
   if (structure && !current.listed) return <SeasonNotFound />;
   return (
-    <CatalogDetailContent addLabel="시리즈 추가" artworkPointColor={model.pointColor} creditGroup={season}
+    <CatalogDetailContent addLabel={t("detail.season.addSeries")} artworkPointColor={model.pointColor} creditGroup={season}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season}
         workTitles={[result.title, model.enrichedResult.original_title]} />}
       error={detailQuery.error?.message} loading={detailQuery.isLoading ? seasonDetailLoading(model.loading) : model.loading}

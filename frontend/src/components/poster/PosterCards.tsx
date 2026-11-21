@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
@@ -15,7 +16,8 @@ import {
   getRowPoster,
   getRowProgressUnit,
   getRowSeasonLabel,
-  getTrackingNumber
+  getTrackingNumber,
+  playthroughLabel
 } from "../../lib/librarySelectors";
 import { getCategoryLabel, getStatusIcon, getStatusLabel, episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
@@ -80,6 +82,7 @@ export function PosterShelf({
   /** Shows each card's playthrough number in its summary line from the second on, when only each one's latest is listed. */
   showPlaythrough?: boolean;
 }) {
+  const t = useT();
   const showStandaloneTitle = Boolean(title) && (!items.length || layout === "grid");
   return (
     <section className={cx(posterStyles.shelf, className)} ref={ref}>
@@ -89,7 +92,7 @@ export function PosterShelf({
         layout === "grid"
           ? <PosterGrid items={items} preferences={preferences} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showPlaythrough={showPlaythrough} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
           : (
-              <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || "작품 목록"}>
+              <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || t("common.posterCards.workList")}>
                 {items.map((item) => (
                   <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showPlaythrough={showPlaythrough} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
                 ))}
@@ -159,6 +162,7 @@ export function PosterButton({
   pressed?: boolean;
   selected?: boolean;
 }) {
+  const t = useT();
   const content = <>
     <span className={posterStyles.artwork}>
       {posterUrl ? <PosterImage key={posterUrl} url={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
@@ -170,7 +174,7 @@ export function PosterButton({
   const className = cx(posterStyles.card, selected && posterStyles.selected);
   if (href) return <a aria-label={label ?? title} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
   return (
-    <button aria-pressed={pressed} disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className={className} onClick={onOpen} type="button">
+    <button aria-pressed={pressed} disabled={disabled} aria-label={label ?? t("common.posterCards.openDetail", { title })} className={className} onClick={onOpen} type="button">
       {content}
     </button>
   );
@@ -202,6 +206,7 @@ function PosterCard({
   showStatusSummary: boolean;
   trackingNumber?: number;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const progress = getProgressPercent(item);
   const posterDate = getPosterDate(item, preferences);
@@ -213,8 +218,8 @@ function PosterCard({
   const trackingPlaythrough = getTrackingNumber(item);
   const playthrough = showPlaythrough && trackingPlaythrough > 1 ? trackingPlaythrough : null;
   const summaryText = [
-    playthrough && `${playthrough}회차`,
-    getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress, includeStatus: showStatusSummary })
+    playthrough && playthroughLabel(t, item.item.media_type, playthrough),
+    getPosterSummaryText(t, item, trackingNumber, { includeScore: !showQuickProgress, includeStatus: showStatusSummary })
   ].filter(Boolean).join(" · ");
   const nextRelease = getNextRelease(item);
   const nextReleaseSchedule = showNextRelease && nextRelease
@@ -225,16 +230,16 @@ function PosterCard({
   const nextReleaseSeason = nextRelease?.season_number ?? null;
   const otherSeason = item.scope.season_number !== null && nextReleaseSeason !== null && nextReleaseSeason !== item.scope.season_number;
   const nextReleaseText = showNextRelease && nextRelease
-    ? `${otherSeason ? `${seasonNumberLabel(nextReleaseSeason)} ` : ""}에피소드 ${episodeNumbersLabel(nextRelease.episode_numbers)}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
+    ? t("common.posterCards.nextEpisode", { season: otherSeason ? `${seasonNumberLabel(t, nextReleaseSeason)} ` : "", episodes: episodeNumbersLabel(nextRelease.episode_numbers), schedule: nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : "" })
     : "";
   const { title } = item.item;
-  const season = getRowSeasonLabel(item);
+  const season = getRowSeasonLabel(t, item);
   const controlName = season ? `${title} ${season}` : title;
   const description = [season, summaryText].filter(Boolean).join(" · ");
   return (
     <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)}>
-      <PosterButton badge={season} title={title} posterUrl={getRowPoster(item)} placeholder={getCategoryLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
-        label={`${title}${description ? `: ${description}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
+      <PosterButton badge={season} title={title} posterUrl={getRowPoster(item)} placeholder={getCategoryLabel(t, item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
+        label={t("common.posterCards.accessibleTitle", { title, description: description ? `: ${description}` : "", nextRelease: nextReleaseText ? t("common.posterCards.nextSchedule", { nextReleaseText }) : "" })}
       >
           {nextReleaseText ? (
             <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease)}>
@@ -247,7 +252,7 @@ function PosterCard({
           ) : (showStatusIcon || showDateMetadata && posterDate) && (
             <span className={posterStyles.statusMetadata}>
               {showStatusIcon && (
-                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${item.status}`])} title={getStatusLabel(item.status)}>
+                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${item.status}`])} title={getStatusLabel(t, item.status)}>
                   <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon(item.status)} />
                 </span>
               )}
@@ -262,7 +267,7 @@ function PosterCard({
       </PosterButton>
       {(showQuickProgress || summaryText) && (
         <div
-          aria-label={showQuickProgress ? `${controlName} 진행량 빠른 변경` : undefined}
+          aria-label={showQuickProgress ? t("common.posterCards.quickProgress", { controlName }) : undefined}
           className={cx(posterStyles.metaRow, showQuickProgress ? posterStyles.hasQuickProgress : "")}
           role={showQuickProgress ? "group" : undefined}
         >
@@ -270,9 +275,9 @@ function PosterCard({
             <IconButton
               className={posterStyles.quickProgress}
               disabled={progressMutation.isPending || item.progress.value <= 0}
-              label={`${controlName} 진행량 1 감소`}
+              label={t("common.posterCards.decreaseProgress", { controlName })}
               loading={progressMutation.isPending && progressMutation.variables === -1}
-              loadingLabel={`${controlName} 진행량 1 감소`}
+              loadingLabel={t("common.posterCards.decreaseProgress", { controlName })}
               onClick={() => progressMutation.mutate(-1)}
             >
               −
@@ -289,9 +294,9 @@ function PosterCard({
             <IconButton
               className={posterStyles.quickProgress}
               disabled={progressMutation.isPending || (item.progress.total !== null && item.progress.value >= item.progress.total)}
-              label={`${controlName} 진행량 1 증가`}
+              label={t("common.posterCards.increaseProgress", { controlName })}
               loading={progressMutation.isPending && progressMutation.variables === 1}
-              loadingLabel={`${controlName} 진행량 1 증가`}
+              loadingLabel={t("common.posterCards.increaseProgress", { controlName })}
               onClick={() => progressMutation.mutate(1)}
             >
               +
@@ -299,7 +304,7 @@ function PosterCard({
           )}
         </div>
       )}
-      {progressMutation.error && <span className={posterStyles.quickProgressError} role="alert">변경 실패</span>}
+      {progressMutation.error && <span className={posterStyles.quickProgressError} role="alert">{t("common.posterCards.changeFailed")}</span>}
     </article>
   );
 }
@@ -320,7 +325,8 @@ function PosterTrackingSummary({ item, playthrough, showStatus = true, trackingN
   showStatus?: boolean;
   trackingNumber?: number;
 }) {
-  const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: false, includeStatus: showStatus });
+  const t = useT();
+  const summaryText = getPosterSummaryText(t, item, trackingNumber, { includeScore: false, includeStatus: showStatus });
   return (
     <>
       {playthrough && <><FontAwesomeIcon icon={faRotateRight} /> {playthrough}{(summaryText || item.last_score !== null) && " · "}</>}
@@ -331,10 +337,11 @@ function PosterTrackingSummary({ item, playthrough, showStatus = true, trackingN
 }
 
 function PosterProgressValue({ item }: { item: LibraryRecord }) {
+  const t = useT();
   const { value, total } = item.progress;
   return (
     <span className={posterStyles.progressValue}>
-      <span>{getRowProgressUnit(item)}</span>
+      <span>{getRowProgressUnit(t, item)}</span>
       <NumberFlow
         format={{ maximumFractionDigits: item.item.media_type === "game" ? 1 : 0, useGrouping: false }}
         isolate

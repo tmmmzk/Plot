@@ -1,8 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from ninja.errors import HttpError
 
+from .api_errors import ApiError
 from apps.media.image_sources import home_background_image_url
 from apps.providers.search_sources import resolved_search_sources
 
@@ -29,6 +29,7 @@ def preferences_payload(preferences: UserPreferences) -> dict:
         "time_format": preferences.time_format,
         "week_starts_on": preferences.week_starts_on,
         "locale": preferences.locale,
+        "language": preferences.language,
         "set_finished_on_complete": preferences.set_finished_on_complete,
         "set_started_on_progress": preferences.set_started_on_progress,
         "complete_all_tv_seasons": preferences.complete_all_tv_seasons,
@@ -47,15 +48,15 @@ def normalize_email(value: str | None, *, required: bool = True) -> str:
     email = (value or "").strip().lower()
     if not email:
         if required:
-            raise HttpError(400, "이메일을 입력해 주세요")
+            raise ApiError(400, "email_required", field="email")
         return ""
     max_length = User._meta.get_field("email").max_length or 254
     if len(email) > max_length:
-        raise HttpError(400, f"이메일은 {max_length}자 이하로 입력해 주세요")
+        raise ApiError(400, "email_too_long", field="email", max_length=max_length)
     try:
         validate_email(email)
     except ValidationError as exc:
-        raise HttpError(400, " ".join(exc.messages)) from exc
+        raise ApiError(400, "email_invalid", field="email") from exc
     return email
 
 

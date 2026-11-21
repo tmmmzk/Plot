@@ -14,8 +14,8 @@ import httpx
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ninja.errors import HttpError
 
+from apps.core.api_errors import ApiError
 from apps.core.models import get_user_preferences
 from apps.providers.types import ProviderSearchError
 
@@ -349,14 +349,14 @@ def create_season_tracking(user, entry_id: int, season_number: int, payload: Tra
         kind=TrackingEntry.Kind.TV_SERIES,
     )
     if season_number < 0:
-        raise HttpError(400, "Invalid season number")
+        raise ApiError(400, "invalid_request")
     try:
         groups = fetch_season_groups(series.media)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
-        raise HttpError(502, "시즌 정보를 불러오지 못했습니다") from exc
+        raise ApiError(502, "season_info_load_failed") from exc
     group = next((group for group in groups if first_int(group.get("number")) == season_number), None)
     if group is None:
-        raise HttpError(404, "시즌을 찾지 못했습니다")
+        raise ApiError(404, "season_not_found")
     with transaction.atomic():
         series = lock_tracking_entry(user, entry_id, kind=TrackingEntry.Kind.TV_SERIES)
         season = create_season_entry(series, group, payload, source="season_tracking_created")
@@ -384,10 +384,10 @@ def record_episode_watch(
         kind=TrackingEntry.Kind.TV_SERIES,
     )
     if season_number < 0 or episode_number < 1:
-        raise HttpError(400, "Invalid episode number")
+        raise ApiError(400, "invalid_request")
     provider_episode_id = provider_episode_id.strip()
     if len(provider_episode_id) > 120:
-        raise HttpError(400, "Episode provider ID is too long")
+        raise ApiError(400, "invalid_request")
     refresh_season_groups(series.media)
     with transaction.atomic():
         series = lock_tracking_entry(user, entry_id, kind=TrackingEntry.Kind.TV_SERIES)

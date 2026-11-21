@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faChevronLeft, faChevronRight, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -87,8 +88,18 @@ export function MediaHero({
   scoreSummary?: ReactNode;
   title: string;
 }) {
+  const t = useT();
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [synopsisRef, synopsisClipped] = useClipped<HTMLParagraphElement>(description, 3);
+  // The synopsis fades out under the whole read-more button, however long its label is in the language shown.
+  const [readMoreButton, setReadMoreButton] = useState<HTMLButtonElement | null>(null);
+  const [readMoreWidth, setReadMoreWidth] = useState(0);
+  useEffect(() => {
+    if (!readMoreButton || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setReadMoreWidth(readMoreButton.offsetWidth));
+    observer.observe(readMoreButton);
+    return () => observer.disconnect();
+  }, [readMoreButton]);
   // A colour still on its way (null or undefined), such as a season's when moving to it, keeps the last one shown, so
   // the badges move from one colour to the next rather than through grey. "" is a colour known to be missing.
   const [shownPointColor, setShownPointColor] = useState(artworkPointColor ?? "");
@@ -102,7 +113,7 @@ export function MediaHero({
     `${artworkFocusCoordinate(backdrop.focusX) * 100}%`,
     `${artworkFocusCoordinate(backdrop.focusY) * 100}%`
   ].join(" ");
-  const genreNames = genres.map(getGenreLabel);
+  const genreNames = genres.map((value) => getGenreLabel(t, value));
   const visibleGenres = genreNames.slice(0, 5);
   const hiddenGenreCount = genreNames.length - visibleGenres.length;
   return (
@@ -115,19 +126,19 @@ export function MediaHero({
       <div className={heroStyles.content}>
         {loading?.poster ? <HeroPosterSkeleton /> : posterUrl ? (
           <button
-            aria-label={`${title} 이미지 크게 보기`}
+            aria-label={t("detail.hero.enlargeImage", { title })}
             data-hero-poster="" className={cx(heroStyles.poster, galleryStyles.trigger)}
             onClick={() => setGalleryOpen(true)}
             type="button"
           >
-            <img alt={`${title} 포스터`} src={posterUrl} />
-            <span className={galleryStyles.triggerHint}><FontAwesomeIcon icon={faMagnifyingGlass} />크게 보기</span>
+            <img alt={t("detail.hero.poster", { title })} src={posterUrl} />
+            <span className={galleryStyles.triggerHint}><FontAwesomeIcon icon={faMagnifyingGlass} />{t("detail.hero.enlarge")}</span>
           </button>
-        ) : <div data-hero-poster="" className={heroStyles.poster}><span>이미지 없음</span></div>}
+        ) : <div data-hero-poster="" className={heroStyles.poster}><span>{t("common.artworkOption.noImage")}</span></div>}
         <div className={heroStyles.copy}>
           <div className={heroStyles.heading}>
             <div className={heroStyles.headingRow}>
-              <h1>{onOpenTitle ? <ActionButton className={heroStyles.titleButton} onClick={onOpenTitle} title="시리즈 보기" variant="text">{title}</ActionButton> : title}</h1>
+              <h1>{onOpenTitle ? <ActionButton className={heroStyles.titleButton} onClick={onOpenTitle} title={t("detail.hero.openSeries")} variant="text">{title}</ActionButton> : title}</h1>
               {headingContent && <div className={heroStyles.headingContent}>{headingContent}</div>}
             </div>
             {originalTitle ? <p className={heroStyles.originalTitle}>{originalTitle}</p> : loading?.originalTitle && <OriginalTitleSkeleton />}
@@ -140,7 +151,7 @@ export function MediaHero({
                   {(triggerProps) => (
                     <button
                       {...triggerProps}
-                      aria-label={`장르 ${hiddenGenreCount}개 더 보기: ${genreNames.slice(5).join(", ")}`}
+                      aria-label={t("detail.hero.moreGenres", { count: hiddenGenreCount, genres: genreNames.slice(5).join(", ") })}
                       className={cx(heroStyles.genreBadge, heroStyles.genreOverflow)}
                       type="button"
                     >+{hiddenGenreCount}</button>
@@ -150,9 +161,9 @@ export function MediaHero({
             </div>
           )}
           {loading?.synopsis ? <SynopsisSkeleton /> : (
-            <div className={heroStyles.synopsis}>
+            <div className={heroStyles.synopsis} style={readMoreWidth ? { "--read-more-space": `${readMoreWidth}px` } as CSSProperties : undefined}>
               <p className={cx(heroStyles.synopsisPreview, synopsisClipped && heroStyles.isClipped)} ref={synopsisRef}>{description}</p>
-              {synopsisClipped && <ActionButton className={heroStyles.readMoreButton} onClick={onReadMore} variant="text">더보기</ActionButton>}
+              {synopsisClipped && <ActionButton className={heroStyles.readMoreButton} onClick={onReadMore} ref={setReadMoreButton} variant="text">{t("detail.hero.readMore")}</ActionButton>}
             </div>
           )}
           {(scoreSummary || actions) && (
@@ -186,10 +197,11 @@ function MediaGalleryDialog({
   posterUrl: string;
   title: string;
 }) {
+  const t = useT();
   const slides = useMemo(() => [
-    posterUrl ? { alt: `${title} 포스터`, label: "포스터", url: posterUrl } : null,
-    backdropUrl ? { alt: `${title} 배너 이미지`, label: "배너 이미지", url: backdropUrl } : null
-  ].filter((slide): slide is { alt: string; label: string; url: string } => Boolean(slide)), [backdropUrl, posterUrl, title]);
+    posterUrl ? { alt: t("detail.hero.poster", { title }), label: t("common.artwork.poster"), url: posterUrl } : null,
+    backdropUrl ? { alt: t("detail.hero.banner", { title }), label: t("detail.hero.bannerLabel"), url: backdropUrl } : null
+  ].filter((slide): slide is { alt: string; label: string; url: string } => Boolean(slide)), [backdropUrl, posterUrl, title, t]);
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartXRef = useRef<number | null>(null);
   const hasMultipleSlides = slides.length > 1;
@@ -212,7 +224,7 @@ function MediaGalleryDialog({
   if (!activeSlide) return null;
 
   return (
-    <DialogFrame title={`${title} 이미지`} variant="media" onClose={onClose}>
+    <DialogFrame title={t("detail.hero.images", { title })} variant="media" onClose={onClose}>
       <div
         className={galleryStyles.viewport}
         onTouchEnd={(event) => {
@@ -227,10 +239,10 @@ function MediaGalleryDialog({
         <img alt={activeSlide.alt} src={activeSlide.url} />
         {hasMultipleSlides && (
           <>
-            <IconButton className={cx(galleryStyles.arrow, galleryStyles.isPrevious)} label="이전 이미지" onClick={() => move(-1)}>
+            <IconButton className={cx(galleryStyles.arrow, galleryStyles.isPrevious)} label={t("detail.hero.previousImage")} onClick={() => move(-1)}>
               <FontAwesomeIcon icon={faChevronLeft} />
             </IconButton>
-            <IconButton className={cx(galleryStyles.arrow, galleryStyles.isNext)} label="다음 이미지" onClick={() => move(1)}>
+            <IconButton className={cx(galleryStyles.arrow, galleryStyles.isNext)} label={t("detail.hero.nextImage")} onClick={() => move(1)}>
               <FontAwesomeIcon icon={faChevronRight} />
             </IconButton>
           </>
@@ -239,10 +251,10 @@ function MediaGalleryDialog({
       <div className={galleryStyles.meta} aria-live="polite">
         <strong>{activeSlide.label}</strong>
         {hasMultipleSlides && (
-          <div className={galleryStyles.pagination} aria-label="이미지 선택">
+          <div className={galleryStyles.pagination} aria-label={t("detail.hero.selectImage")}>
             {slides.map((slide, index) => (
               <button
-                aria-label={`${slide.label} 보기`}
+                aria-label={t("detail.hero.viewImage", { label: slide.label })}
                 aria-pressed={activeIndex === index}
                 key={slide.label}
                 onClick={() => setActiveIndex(index)}
@@ -267,12 +279,13 @@ export function hasGameTimeToBeat(game: GameDetails | null | undefined) {
 
 
 export function GameTimeToBeatSection({ game }: { game: GameDetails | null | undefined }) {
+  const t = useT();
   const times = game?.time_to_beat;
   if (!times) return null;
   const metrics: Array<readonly [string, number | null]> = [
-    ["빠른 클리어", secondsToHours(times.hastily_seconds)],
-    ["일반 플레이", secondsToHours(times.normally_seconds)],
-    ["100% 완료", secondsToHours(times.completely_seconds)]
+    [t("detail.gameTime.hastily"), secondsToHours(times.hastily_seconds)],
+    [t("detail.gameTime.normally"), secondsToHours(times.normally_seconds)],
+    [t("detail.gameTime.completely"), secondsToHours(times.completely_seconds)]
   ];
   const availableMetrics = metrics.filter((metric): metric is readonly [string, number] => metric[1] !== null);
   if (!availableMetrics.length) return null;
@@ -280,16 +293,16 @@ export function GameTimeToBeatSection({ game }: { game: GameDetails | null | und
   return (
     <DetailSection className={detailStyles.timeToBeatSection}>
       <div className={detailStyles.sectionHeading}>
-        <h2>예상 플레이타임</h2>
+        <h2>{t("detail.gameTime.heading")}</h2>
         <span className={detailStyles.timeToBeatSource}>
-          IGDB{times.sample_count !== null ? ` · ${times.sample_count.toLocaleString("ko-KR")}개 기록` : ""}
+          IGDB{times.sample_count !== null ? t("detail.gameTime.records", { count: times.sample_count.toLocaleString("ko-KR") }) : ""}
         </span>
       </div>
       <div className={cx(detailStyles.timeToBeatGrid, detailStyles[`metricCount${availableMetrics.length}`])}>
         {availableMetrics.map(([label, hours]) => (
           <article className={detailStyles.timeToBeatCard} key={label}>
             <span>{label}</span>
-            <p><strong>{formatHourValue(hours)}</strong><small>시간</small></p>
+            <p><strong>{formatHourValue(hours)}</strong><small>{t("media.progressUnits.hour")}</small></p>
           </article>
         ))}
       </div>
@@ -313,11 +326,12 @@ export function RelatedMediaRail({
   preferences: UserPreferences;
   related: RelatedMedia[];
 }) {
+  const t = useT();
   return (
     <div className={structureStyles.block}>
-      <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>추천 및 연관 작품</h2>} headingClassName={structureStyles.heading} itemCount={related.length} label="추천 및 연관 작품">
+      <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>{t("detail.structure.related")}</h2>} headingClassName={structureStyles.heading} itemCount={related.length} label={t("detail.structure.related")}>
         {related.map((item) => {
-          const meta = [getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ");
+          const meta = [getRelationLabel(t, item.relation), item.release_year].filter(Boolean).join(" · ");
           const external = preferences.related_link_behavior === "external";
           return (
             <PosterCardSlot inRail key={`${item.media_type}:${item.source.id}`}>
@@ -325,7 +339,7 @@ export function RelatedMediaRail({
                 href={external ? item.source.url || undefined : undefined}
                 label={meta ? `${item.title}: ${meta}` : item.title}
                 onOpen={() => onOpenRelated(item)}
-                placeholder={getCategoryLabel(item.classification.automatic).slice(0, 2)}
+                placeholder={getCategoryLabel(t, item.classification.automatic).slice(0, 2)}
                 posterUrl={item.images.poster.url}
                 title={item.title}
               />
@@ -346,6 +360,7 @@ export function HeroScoreSummary({
   children?: ReactNode;
   item: ProviderScoreWork & Pick<MediaItem, "catalog">;
 }) {
+  const t = useT();
   const rating = item.catalog.overview?.rating;
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
   // A work with rating sources keeps its card without an average, as before a work airs, for its spread and rankings.
@@ -353,7 +368,7 @@ export function HeroScoreSummary({
   // With no card the row would still take the footer's gap on a phone.
   if (!hasProviderCard && !children) return null;
   return (
-    <div aria-label="점수 및 기록" className={heroStyles.scores}>
+    <div aria-label={t("detail.hero.scores")} className={heroStyles.scores}>
       {hasProviderCard && <ProviderScoreCard item={item} score={communityScore} />}
       {children}
     </div>

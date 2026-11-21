@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -41,11 +42,11 @@ function show(dialog: ReactNode) {
 const edit = (record: TrackingRecord | null, item = book(), props: Partial<Parameters<typeof TrackingEditDialog>[0]> = {}) =>
   show(<TrackingEditDialog item={item} onClose={() => {}} onDeleted={() => {}} preferences={preferences} record={record} {...props} />);
 const typeScore = async (score: string) => {
-  await userEvent.clear(screen.getByLabelText("점수"));
-  await userEvent.type(screen.getByLabelText("점수"), score);
+  await userEvent.clear(screen.getByLabelText(ko.tracking.form.score));
+  await userEvent.type(screen.getByLabelText(ko.tracking.form.score), score);
 };
-const chooseCategory = (value: string) => userEvent.selectOptions(screen.getByLabelText("카테고리"), value);
-const save = () => userEvent.click(screen.getByRole("button", { name: "저장" }));
+const chooseCategory = (value: string) => userEvent.selectOptions(screen.getByLabelText(ko.detail.metadata.category), value);
+const save = () => userEvent.click(screen.getByRole("button", { name: ko.common.artworkFocusStage.save }));
 // The patch the last record save sent.
 const sentRecord = () => vi.mocked(updateTracking).mock.lastCall?.[1];
 
@@ -111,10 +112,10 @@ describe("기록 수정", () => {
       scope: workScope({ kind: "season_group", counts_seasons: true })
     });
     edit(series, tvSeries);
-    expect(screen.queryByLabelText("회차")).toBeNull();
-    expect(screen.queryByLabelText("시즌")).toBeNull();
-    expect(screen.getByLabelText("현재 진행량")).toHaveAttribute("readonly");
-    expect(screen.getByLabelText("전체 진행량")).toHaveAttribute("readonly");
+    expect(screen.queryByLabelText(ko.tracking.form.playthrough)).toBeNull();
+    expect(screen.queryByLabelText(ko.tracking.form.season)).toBeNull();
+    expect(screen.getByLabelText(ko.tracking.form.currentProgress)).toHaveAttribute("readonly");
+    expect(screen.getByLabelText(ko.tracking.form.totalProgress)).toHaveAttribute("readonly");
     await typeScore("8");
     await save();
     await waitFor(() => expect(updateTracking).toHaveBeenCalledOnce());
@@ -124,15 +125,15 @@ describe("기록 수정", () => {
 
   test("자기 진행도를 지키는 시리즈 → 진행을 고칠 수 있고 회차는 없음", () => {
     edit(trackingRecord({ progress: { value: 3, total: 20, unit: "episode" }, scope: workScope({ counts_seasons: false }) }), tvSeries);
-    expect(screen.queryByLabelText("회차")).toBeNull();
-    expect(screen.getByLabelText("현재 진행량")).not.toHaveAttribute("readonly");
+    expect(screen.queryByLabelText(ko.tracking.form.playthrough)).toBeNull();
+    expect(screen.getByLabelText(ko.tracking.form.currentProgress)).not.toHaveAttribute("readonly");
   });
 
   test.each([[0, "스페셜"], [2, "시즌 2"]])("시즌 %i 기록 → %s, 회차와 진행 표시", (season_number, label) => {
     edit(trackingRecord({ scope: workScope({ kind: "season", season_number, playthrough: 2, parent_id: 1 }) }), tvSeries);
-    expect(screen.getByLabelText("시즌")).toHaveValue(label);
-    expect(screen.getByLabelText("회차")).toHaveValue(2);
-    expect(screen.getByLabelText("현재 진행량")).not.toHaveAttribute("readonly");
+    expect(screen.getByLabelText(ko.tracking.form.season)).toHaveValue(label);
+    expect(screen.getByLabelText(ko.tracking.form.playthrough)).toHaveValue(2);
+    expect(screen.getByLabelText(ko.tracking.form.currentProgress)).not.toHaveAttribute("readonly");
   });
 });
 

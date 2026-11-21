@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 
@@ -34,6 +35,7 @@ export function PasswordField({
   onChange: (value: string) => void;
   value: string;
 }) {
+  const t = useT();
   const [visible, setVisible] = useState(false);
   return (
     <FormField className={className} label={label}>{(controlId) =>
@@ -55,9 +57,9 @@ export function PasswordField({
         <IconButton
           className={styles.endButton}
           disabled={disabled}
-          label={visible ? "비밀번호 숨기기" : "비밀번호 보기"}
+          label={visible ? t("common.passwordField.hidePassword") : t("common.passwordField.showPassword")}
           onClick={() => setVisible((current) => !current)}
-          title={visible ? "숨기기" : "보기"}
+          title={visible ? t("common.passwordField.hide") : t("common.passwordField.show")}
         >
           <FontAwesomeIcon icon={visible ? faEyeSlash : faEye} />
         </IconButton>

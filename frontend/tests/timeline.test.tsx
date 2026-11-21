@@ -1,3 +1,5 @@
+import { ko } from "../src/i18n/ko";
+import { t } from "../src/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -42,7 +44,7 @@ async function show(timeline: Timeline) {
       <TimelineScreen onOpenWork={onOpenWork} preferences={{ ...defaultPreferences, time_format: "24h" }} />
     </QueryClientProvider>
   );
-  return screen.findAllByRole("button", { name: /상세 보기$/ });
+  return screen.findAllByRole("button", { name: new RegExp(`${ko.common.posterCards.openDetail.replace("{title} ", "")}$`) });
 }
 
 beforeEach(() => {
@@ -55,7 +57,7 @@ describe("타임라인", () => {
   test("같은 시즌 연속 시청 → 한 줄로 묶음", async () => {
     const rows = await show(evening);
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
-      "밤의 항구, 노트를 수정했어요, 상세 보기", "밤의 항구, 시즌 1 1화부터 2화까지 봤어요, 상세 보기"
+      t("timeline.action.openDetail", { title: harbor.title, action: ko.tracking.event.notes }), t("timeline.action.openDetail", { title: harbor.title, action: t("timeline.action.episodeRange", { season: `${t("media.seasons.number", { number: 1 })} `, first: 1, last: 2 }) })
     ]);
   });
 
@@ -73,16 +75,16 @@ describe("타임라인", () => {
 
   test("달 머리 → 활동/작품/에피소드 수", async () => {
     await show(evening);
-    expect(screen.getByText("활동 2건 · 작품 1개 · 에피소드 2편")).toBeInTheDocument();
+    expect(screen.getByText([t("timeline.monthSummary.activities", { count: 2 }), t("timeline.monthSummary.works", { count: 1 }), t("timeline.monthSummary.episodes", { count: 2 })].join(" · "))).toBeInTheDocument();
   });
 
   test("끝낸 스페셜 → 시즌 0이 아니라 스페셜", async () => {
     const rows = await show({ items: [harbor], records: [finished(0)], months: month(1, 0) });
-    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["밤의 항구, 스페셜을 완료했어요, 상세 보기"]);
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([t("timeline.action.openDetail", { title: harbor.title, action: t("timeline.action.completedSeason", { name: ko.media.seasons.special }) })]);
   });
 
   test("끝낸 시즌 → 번호에 맞는 조사", async () => {
     const rows = await show({ items: [harbor], records: [finished(3), finished(2)], months: month(2, 0) });
-    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["밤의 항구, 시즌 3을 완료했어요, 상세 보기", "밤의 항구, 시즌 2를 완료했어요, 상세 보기"]);
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([t("timeline.action.openDetail", { title: harbor.title, action: t("timeline.action.completedSeason", { name: t("media.seasons.number", { number: 3 }) }) }), t("timeline.action.openDetail", { title: harbor.title, action: t("timeline.action.completedSeason", { name: t("media.seasons.number", { number: 2 }) }) })]);
   });
 });

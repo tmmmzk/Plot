@@ -129,14 +129,15 @@ class DiscoverApiTests(CatalogApiTestCase):
             poster_url="https://example.com/book.jpg",
             raw={"author": "Writer", "pages": 320},
         )
-        sections = [DiscoverSection(key="realtime", title="실시간 베스트셀러", items=[result])]
+        sections = [DiscoverSection(key="realtime", items=[result])]
         with patch("apps.providers.discover.discover_media_type", return_value=(sections, [])) as discover:
             response = self.client.get("/api/media/discover", {"media_type": "book"})
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["media_type"], "book")
-        self.assertEqual(payload["sections"][0]["key"], "realtime")
+        # The screen names a section by its key.
+        self.assertEqual(payload["sections"][0], {"key": "realtime", "items": payload["sections"][0]["items"]})
         # A result previews only its card; opening it fetches the details.
         self.assertEqual(payload["sections"][0]["items"][0]["preview"]["creators"], ["Writer"])
         self.assertNotIn("catalog", payload["sections"][0]["items"][0])
@@ -365,7 +366,7 @@ class CatalogRatingApiTests(CatalogApiTestCase):
         client.return_value = StubClient({"errors": [{"message": "This API has been temporarily disabled due to severe stability issues."}]})
         response = self.client.get("/api/media/catalog/rating", self.query)
         self.assertEqual(response.status_code, 502)
-        self.assertIn("일시 중단", response.json()["detail"])
+        self.assertEqual(response.json()["code"], "anilist_outage")
 
     @patch("apps.providers.http_client.client")
     def test_a_provider_without_ratings_has_none(self, fetch_rating):

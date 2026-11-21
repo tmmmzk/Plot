@@ -1,7 +1,7 @@
 from django.db import transaction
-from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from ..api_errors import ApiError
 from apps.providers.search_sources import validate_search_sources
 from ..api_common import preferences_payload
 from ..csrf import require_csrf
@@ -29,6 +29,7 @@ def update_preferences(request, payload: PreferencesPatchIn):
         "time_format": {value for value, _ in UserPreferences.TimeFormat.choices},
         "week_starts_on": {value for value, _ in UserPreferences.WeekStartsOn.choices},
         "locale": {value for value, _ in UserPreferences.Locale.choices},
+        "language": {value for value, _ in UserPreferences.Language.choices},
         "library_grouping": {value for value, _ in UserPreferences.LibraryGrouping.choices},
         "duplicate_display": {value for value, _ in UserPreferences.DuplicateDisplay.choices},
         "library_sort": {value for value, _ in UserPreferences.LibrarySort.choices},
@@ -36,7 +37,7 @@ def update_preferences(request, payload: PreferencesPatchIn):
     }
     for field, allowed in choices.items():
         if field in payload_data and payload_data[field] not in allowed:
-            raise HttpError(400, f"Invalid {field}")
+            raise ApiError(400, "invalid_request")
     if "home_sections" in payload_data:
         payload_data["home_sections"] = validate_home_sections(payload_data["home_sections"], request.user)
     if "search_sources" in payload_data:

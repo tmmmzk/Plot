@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -36,11 +38,11 @@ describe("리스트 정보의 저장하지 않은 변경", () => {
     expect(unsavedListMetadataFields(last, edited)).toEqual(fields);
   });
 
-  test.each<[Parameters<typeof describeUnsavedListMetadata>[0], boolean, string]>([
-    [["title"], true, "작성한 리스트 정보는 저장되지 않습니다."],
-    [["title", "cover"], false, "제목·표지 변경은 저장되지 않습니다."]
+  test.each<[Parameters<typeof describeUnsavedListMetadata>[1], boolean, string]>([
+    [["title"], true, ko.lists.metadata.unsavedNew],
+    [["title", "cover"], false, t("lists.metadata.unsaved", { fields: `${ko.lists.metadata.title}·${ko.lists.metadata.cover}` })]
   ])("안내 %j(새 리스트 %s) → %s", (fields, creating, text) => {
-    expect(describeUnsavedListMetadata(fields, creating)).toBe(text);
+    expect(describeUnsavedListMetadata(t, fields, creating)).toBe(text);
   });
 });
 
@@ -56,9 +58,9 @@ describe("기존 표지 위치 옮기기", () => {
     fireEvent.click(screen.getByRole("button", { name: /위치 조정/ }));
   }
   async function closingQuestion() {
-    await userEvent.click(screen.getAllByRole("button", { name: "닫기" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: ko.common.dialogFrame.close })[0]);
     const question = document.querySelector<HTMLElement>("[role=alertdialog]");
-    return question ? within(question).getByText(/저장되지 않습니다/).textContent : null;
+    return question ? within(question).getByText(t("lists.metadata.unsaved", { fields: ko.lists.metadata.cover })).textContent : null;
   }
 
   test("제자리 → 묻지 않음", async () => {
@@ -71,7 +73,7 @@ describe("기존 표지 위치 옮기기", () => {
   test("옮김 → 표지 변경 확인", async () => {
     adjust();
     fireEvent.click(screen.getByRole("button", { name: "왼쪽으로" }));
-    expect(await closingQuestion()).toBe("표지 변경은 저장되지 않습니다.");
+    expect(await closingQuestion()).toBe(t("lists.metadata.unsaved", { fields: ko.lists.metadata.cover }));
   });
 
   test("옮긴 뒤 위치 조정 취소 → 묻지 않음", async () => {

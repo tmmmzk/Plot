@@ -1,10 +1,11 @@
+import { useT } from "../../i18n";
 import type { ReactNode } from "react";
 
 import { ActionButton, FormError } from "../ui";
 import styles from "./dialog.module.css";
 
 export function DestructiveActionConfirm({
-  cancelLabel = "취소",
+  cancelLabel,
   confirmLabel,
   confirmVariant = "danger",
   description,
@@ -27,6 +28,8 @@ export function DestructiveActionConfirm({
   onConfirm: () => void;
   subject?: ReactNode;
 }) {
+  const t = useT();
+  if (cancelLabel === undefined) cancelLabel = t("common.destructiveActionConfirm.cancel");
   return (
     <div className={styles.question}>
       <div className={styles.questionBody}>
@@ -36,7 +39,7 @@ export function DestructiveActionConfirm({
       <FormError className={styles.questionError} message={error} />
       <div className={styles.questionActions}>
         <ActionButton className={styles.questionButton} data-dialog-close={!onCancel || undefined} data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">{cancelLabel}</ActionButton>
-        <ActionButton className={styles.questionButton} variant={confirmVariant} loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">
+        <ActionButton className={styles.questionButton} variant={confirmVariant} loading={loading} loadingLabel={loadingLabel ?? t("common.destructiveActionConfirm.loading", { confirmLabel })} onClick={onConfirm} size="large">
           {confirmLabel}
         </ActionButton>
       </div>

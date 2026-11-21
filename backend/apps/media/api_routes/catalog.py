@@ -1,5 +1,4 @@
 import httpx
-from ninja.errors import HttpError
 from pydantic import ValidationError
 from ninja.security import django_auth
 
@@ -8,6 +7,7 @@ import apps.providers.characters as providers_characters
 import apps.providers.ratings as provider_ratings
 import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
+from apps.core.api_errors import ApiError
 from apps.media.contract import catalog_auth
 from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page, credit_preview
 from apps.media.serializers import catalog_backdrop_url, catalog_facts, catalog_preview, catalog_result_payload
@@ -55,11 +55,11 @@ MAX_QUERY_LENGTH = 200
 def search(request, query: str, media_type: str | None = None, page: int = 1):
     query = normalize_search_query(query)
     if not query or len(query) > MAX_QUERY_LENGTH:
-        raise HttpError(400, f"Query must be between 1 and {MAX_QUERY_LENGTH} characters")
+        raise ApiError(400, "search_query_length", max_length=MAX_QUERY_LENGTH)
     if media_type is not None and media_type not in MediaItem.MediaType.values:
-        raise HttpError(400, "Invalid media type")
+        raise ApiError(400, "invalid_request")
     if page < 1 or page > 10000:
-        raise HttpError(400, "페이지는 1~10000 범위여야 합니다.")
+        raise ApiError(400, "invalid_request")
     enforce_search_rate_limit(request.user.id)
     sources = get_user_preferences(request.user).search_sources
     namespace = search_cache_namespace(request.user.id)
@@ -88,11 +88,11 @@ def clear_search_cache(request):
         if request.user.is_staff:
             media_images.clear_proxy_image_cache()
     except SearchCacheRateLimitError as exc:
-        raise HttpError(429, "검색 캐시는 60초에 한 번만 삭제할 수 있습니다") from exc
+        raise ApiError(429, "search_cache_clear_limited") from exc
     except SearchCacheError as exc:
-        raise HttpError(503, "검색 캐시를 삭제하지 못했습니다") from exc
+        raise ApiError(503, "search_cache_clear_failed") from exc
     except ImageCacheError as exc:
-        raise HttpError(503, "이미지 캐시를 삭제하지 못했습니다") from exc
+        raise ApiError(503, "image_cache_clear_failed") from exc
     return {"ok": True}
 
 
@@ -100,26 +100,26 @@ def clear_search_cache(request):
 def character_detail(request, provider_key: str, entity_type: str, entity_id: str):
     expected_type = {"anilist": "character", "tmdb": "person"}.get(provider_key)
     if entity_type != expected_type or len(entity_id) > 120 or not entity_id.isascii() or not entity_id.isdigit() or int(entity_id) < 1:
-        raise HttpError(400, "Invalid entity reference")
+        raise ApiError(400, "invalid_request")
     try:
         detail = providers_characters.fetch_character_detail(provider_key, entity_id=entity_id)
     except CharacterDetailNotFound as exc:
-        raise HttpError(404, "캐릭터 상세 정보를 찾지 못했습니다") from exc
+        raise ApiError(404, "character_not_found") from exc
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
-        raise HttpError(502, "캐릭터 상세 정보를 불러오지 못했습니다") from exc
+        raise ApiError(502, "character_load_failed") from exc
     return public_image_payload(detail)
 
 
 def _catalog_provider_id(provider_key: str, provider_id: str, media_type: str) -> str:
     """Check a preview's work the way adding it does, so a previewed ID is the one it is saved under."""
     if media_type not in MediaItem.MediaType.values:
-        raise HttpError(400, "Invalid media type")
+        raise ApiError(400, "invalid_request")
     provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
     if not provider or media_type not in provider.media_types:
-        raise HttpError(404, "Provider item not found")
+        raise ApiError(404, "provider_item_unavailable")
     provider_id = provider_id.strip()
     if not provider_id or len(provider_id) > MAX_PROVIDER_ID_LENGTH:
-        raise HttpError(400, "Invalid provider item ID")
+        raise ApiError(400, "invalid_request")
     return provider_id
 
 
@@ -129,7 +129,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     try:
         raw = providers_search.fetch_provider_detail(provider_key, provider_id, media_type)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
-        raise HttpError(502, "작품 상세 정보를 불러오지 못했습니다") from exc
+        raise ApiError(502, "work_detail_load_failed") from exc
     saved = None
     if media_type in PUBLICATION_TYPES:
         saved = MediaItem.objects.filter(
@@ -178,11 +178,11 @@ def catalog_credit_page(provider_key: str, provider_id: str, media_type: str, co
             raw = providers_search.fetch_provider_detail(provider_key, provider_id, media_type)
             stored = provider_credits(provider_key, media_type, raw)
     except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
-        raise HttpError(502, "출연 목록을 불러오지 못했습니다") from exc
+        raise ApiError(502, "credits_load_failed") from exc
     try:
         return credit_page(provider_key, provider_id, media_type, stored, collection, cursor=cursor, query=query, group=group)
     except CreditPageError as exc:
-        raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
+        raise ApiError(400, "credits_page_unavailable") from exc
 
 
 @router.get("/catalog/credits/group", response=CatalogCreditsOut, auth=catalog_auth)
@@ -192,7 +192,7 @@ def catalog_group_credits(request, provider_key: str, provider_id: str, media_ty
     try:
         stored = providers_structure.fetch_group_credits(provider_key, provider_id, media_type, group[:40])
     except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
-        raise HttpError(502, "출연진을 불러오지 못했습니다") from exc
+        raise ApiError(502, "cast_load_failed") from exc
     return credit_preview(provider_key, media_type, stored)
 
 
@@ -212,11 +212,11 @@ def catalog_rating(request, source: str, provider_key: str, provider_id: str, me
     try:
         rating = provider_ratings.source_rating(source, provider_key, provider_id, media_type)
     except ProviderUnavailableError as exc:
-        raise HttpError(502, str(exc)) from exc
+        raise ApiError(502, "anilist_outage") from exc
     except (ProviderSearchError, httpx.HTTPError, ValidationError, ValueError, TypeError) as exc:
-        raise HttpError(502, "평점을 불러오지 못했습니다") from exc
+        raise ApiError(502, "rating_load_failed") from exc
     if rating is None:
-        raise HttpError(404, "이 평점 사이트에 작품의 평점이 없습니다")
+        raise ApiError(404, "rating_not_found")
     return rating
 
 
@@ -231,5 +231,5 @@ def catalog_structure(request, provider_key: str, provider_id: str, media_type: 
             group=group[:40],
         )
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
-        raise HttpError(502, "작품 구성 정보를 불러오지 못했습니다") from exc
+        raise ApiError(502, "work_structure_load_failed") from exc
     return public_structure_payload(structure)

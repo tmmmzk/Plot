@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
@@ -28,6 +29,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
   preferences: UserPreferences;
   source: CreditListSource;
 }) {
+  const t = useT();
   const [opening, setOpening] = useState<CreditDialogOpening | null>(null);
   const cards = creditCards(credits, preferences.show_voice_actor_info);
   const sourceKey = (source.kind === "library" ? `library:${source.mediaId}` : `catalog:${source.result.source.provider}:${source.result.source.id}:${source.result.media_type}`) + `:${source.group ?? ""}`;
@@ -37,7 +39,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
     {(["character", "person"] as const).map((kind) => {
       const group = cards.filter((card) => card.kind === kind);
       if (!group.length) return null;
-      const labels = characterSectionLabels(kind);
+      const labels = characterSectionLabels(t, kind);
       const collection = kind === "character" ? credits.characters : credits.performers;
       const more = hasMoreCredits(collection);
       const openList = () => setOpening({ kind, list: true });
@@ -45,14 +47,14 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
       const atAniList = work.provider === "anilist";
       const externalUrl = more && atAniList ? anilistCharactersUrl(work) : null;
       const opensList = more && !atAniList;
-      const count = creditCountLabel(collection);
+      const count = creditCountLabel(t, collection);
       return <DragScrollRail
         key={kind}
         actions={<>
           {count && <span className={detailStyles.sectionCount} data-testid={`credit-count-${kind}`}>{count}</span>}
           {externalUrl
-            ? <ActionLink className={detailStyles.listButton} href={externalUrl} size="compact">전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></ActionLink>
-            : opensList && <ActionButton aria-haspopup="dialog" className={cx(detailStyles.headingButton, detailStyles.listButton)} size="compact" onClick={openList}>전체 보기</ActionButton>}
+            ? <ActionLink className={detailStyles.listButton} href={externalUrl} size="compact">{t("detail.credits.viewAll")}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></ActionLink>
+            : opensList && <ActionButton aria-haspopup="dialog" className={cx(detailStyles.headingButton, detailStyles.listButton)} size="compact" onClick={openList}>{t("detail.credits.viewAll")}</ActionButton>}
         </>}
         className={characterStyles.rail}
         heading={<h2>{labels.heading}</h2>}
@@ -63,11 +65,11 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
         {group.map((card, index) => <CreditCardItem card={card} key={index} preferences={preferences} onOpen={(opened) => setOpening({ kind, list: false, card: opened })} />)}
         {externalUrl
           ? <a className={cx(characterStyles.item, characterStyles.moreItem)} href={externalUrl} rel="noreferrer" target="_blank">
-            <strong>전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></strong>
+            <strong>{t("detail.credits.viewAll")}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></strong>
             <span>AniList</span>
           </a>
           : opensList && <button aria-haspopup="dialog" className={cx(characterStyles.item, characterStyles.moreItem)} onClick={openList} type="button">
-            <strong>전체 보기</strong>
+            <strong>{t("detail.credits.viewAll")}</strong>
             {count && <span>{count}</span>}
           </button>}
       </DragScrollRail>;
@@ -78,7 +80,8 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
 
 // A work's or a season's cast while it is on its way.
 export function CharacterSectionSkeleton({ kind = "person" }: { kind?: CreditCard["kind"] }) {
-  const { heading } = characterSectionLabels(kind);
+  const t = useT();
+  const { heading } = characterSectionLabels(t, kind);
   return <DetailSection className={detailStyles.charactersSection}>
     <SkeletonRegion className={detailStyles.charactersSkeleton} sweep={false}>
       <DragScrollRailSkeleton className={characterStyles.rail} heading={<h2>{heading}</h2>} headingClassName={detailStyles.sectionHeading} locked>

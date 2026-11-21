@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState, type KeyboardEvent, type PointerEvent } from "react";
 
@@ -31,7 +32,7 @@ export function ArtworkFocusStage({
   onFocusChange,
   onSave,
   previewKind = "backdrop",
-  saveLabel = "저장"
+  saveLabel
 }: {
   busy: boolean;
   error?: string;
@@ -45,6 +46,8 @@ export function ArtworkFocusStage({
   previewKind?: "backdrop" | "listCover";
   saveLabel?: string;
 }) {
+  const t = useT();
+  if (saveLabel === undefined) saveLabel = t("common.artworkFocusStage.save");
   const [focus, setFocus] = useState(() => normalizedFocus(initialFocus));
   const fileUrl = useObjectUrl(file);
   const resolvedImageUrl = fileUrl || imageUrl;
@@ -101,7 +104,7 @@ export function ArtworkFocusStage({
     <div className={artworkStyles.focusStage}>
       <button
         aria-busy={!imageLoaded}
-        aria-label={`주요하게 보여질 부분을 선택하세요. 현재 가로 ${Math.round(focus.x * 100)}%, 세로 ${Math.round(focus.y * 100)}%`}
+        aria-label={t("common.artworkFocusStage.focusPosition", { x: Math.round(focus.x * 100), y: Math.round(focus.y * 100) })}
         className={artworkStyles.focusSelector}
         data-dialog-initial-focus
         disabled={busy}
@@ -111,11 +114,11 @@ export function ArtworkFocusStage({
         style={{ aspectRatio: String(sourceAspect) }}
         type="button"
       >
-        {!imageLoaded && !imageError && <LoadingSpinner className={artworkStyles.focusSpinner} inverse label="이미지를 불러오는 중입니다" />}
+        {!imageLoaded && !imageError && <LoadingSpinner className={artworkStyles.focusSpinner} inverse label={t("common.artworkFocusStage.loadingImage")} />}
         {resolvedImageUrl && (
           <img
             alt=""
-            onError={() => setImageError("이미지를 읽지 못했습니다")}
+            onError={() => setImageError(t("common.artworkFocusStage.imageReadFailed"))}
             onLoad={(event) => {
               const image = event.currentTarget;
               if (image.naturalWidth && image.naturalHeight) {
@@ -138,10 +141,10 @@ export function ArtworkFocusStage({
       <div aria-live="polite" className={cx(artworkStyles.focusPreviews, previewKind === "listCover" ? artworkStyles["is-listCover"] : "")}>
         {previewKind === "listCover" ? (
           <figure>
-            <figcaption><span>리스트 표지</span></figcaption>
+            <figcaption><span>{t("common.artworkFocusStage.listCover")}</span></figcaption>
             <div className={cx(artworkStyles.focusPreview, artworkStyles["is-listCover"])}>
               {resolvedImageUrl && (
-                <img alt="리스트 표지 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
+                <img alt={t("common.artworkFocusStage.listCoverPreview")} src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
               )}
             </div>
           </figure>
@@ -150,15 +153,15 @@ export function ArtworkFocusStage({
             <figcaption><span>PC</span></figcaption>
             <div className={cx(artworkStyles.focusPreview, artworkStyles["is-pc"])}>
               {resolvedImageUrl && (
-                <img alt="PC 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
+                <img alt={t("common.artworkFocusStage.desktopPreview")} src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
               )}
             </div>
           </figure>
           <figure>
-            <figcaption><span>모바일</span></figcaption>
+            <figcaption><span>{t("common.artworkFocusStage.mobile")}</span></figcaption>
             <div className={cx(artworkStyles.focusPreview, artworkStyles["is-mobile"])}>
               {resolvedImageUrl && (
-                <img alt="모바일 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
+                <img alt={t("common.artworkFocusStage.mobilePreview")} src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
               )}
             </div>
           </figure>
@@ -173,14 +176,13 @@ export function ArtworkFocusStage({
           size="compact"
         >
           <FontAwesomeIcon icon={faRotateLeft} />
-          가운데로
-        </ActionButton>
+          {t("common.artworkFocusStage.center")}</ActionButton>
         <div className={artworkStyles.commitActions}>
-          <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
+          <ActionButton disabled={busy} onClick={onCancel}>{t("common.artworkFocusStage.cancel")}</ActionButton>
           <ActionButton
             disabled={!imageLoaded || !!imageError}
             loading={busy}
-            loadingLabel="저장 중"
+            loadingLabel={t("common.artworkFocusStage.saving")}
             onClick={() => void onSave(focus)}
             variant="primary"
           >

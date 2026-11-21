@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useState } from "react";
 
 import { CopyButton } from "./CopyButton";
@@ -6,7 +7,7 @@ import { Notice } from "./Notice";
 import styles from "./copyable-link-field.module.css";
 
 export function CopyableLinkField({
-  copyErrorMessage = "자동으로 복사하지 못했습니다. 위 링크를 선택해 복사해 주세요.",
+  copyErrorMessage,
   disabled = false,
   label,
   onCopied,
@@ -18,6 +19,8 @@ export function CopyableLinkField({
   onCopied?: () => void;
   value: string;
 }) {
+  const t = useT();
+  if (copyErrorMessage === undefined) copyErrorMessage = t("common.copyableLinkField.copyFailed");
   const [copyError, setCopyError] = useState<{ value: string; message: string } | null>(null);
 
   return <>

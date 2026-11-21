@@ -25,55 +25,14 @@ from .catalog_settings import metadata_country, provider_language
 from .models import ProviderConfig
 from .registry import provider_definition
 
-DISCOVER_SECTIONS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
-    "movie": (
-        "tmdb",
-        (
-            ("trending", "이번 주 인기 영화"),
-            ("now_playing", "현재 상영 중"),
-            ("upcoming", "개봉 예정"),
-        ),
-    ),
-    "tv": (
-        "tmdb",
-        (
-            ("trending", "이번 주 인기 TV"),
-            ("on_the_air", "7일 내 방영 TV"),
-            ("popular", "인기 TV"),
-        ),
-    ),
-    "anime": (
-        "anilist",
-        (
-            ("trending", "트렌딩 애니메이션"),
-            ("airing", "현재 방영 중"),
-            ("upcoming", "방영 예정"),
-        ),
-    ),
-    "manga": (
-        "anilist",
-        (
-            ("trending", "트렌딩 만화"),
-            ("popular", "인기 만화"),
-            ("new", "최근 1년 신작 만화"),
-        ),
-    ),
-    "game": (
-        "igdb",
-        (
-            ("popular", "많이 본 게임"),
-            ("upcoming", "출시 예정 기대작"),
-            ("recent", "최근 6개월 출시작"),
-        ),
-    ),
-    "book": (
-        "yes24",
-        (
-            ("realtime", "실시간 베스트셀러"),
-            ("bestseller", "종합 베스트셀러"),
-            ("new", "주목할 신상품"),
-        ),
-    ),
+# Each type's sections in screen order; the screen names them by these keys.
+DISCOVER_SECTIONS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "movie": ("tmdb", ("trending", "now_playing", "upcoming")),
+    "tv": ("tmdb", ("trending", "on_the_air", "popular")),
+    "anime": ("anilist", ("trending", "airing", "upcoming")),
+    "manga": ("anilist", ("trending", "popular", "new")),
+    "game": ("igdb", ("popular", "upcoming", "recent")),
+    "book": ("yes24", ("realtime", "bestseller", "new")),
 }
 
 RETRYABLE_DISCOVER_STATUS_CODES = {429, 500, 502, 503, 504}
@@ -83,7 +42,6 @@ DISCOVER_STALE_RETRY_SECONDS = 60
 @dataclass
 class DiscoverSection:
     key: str
-    title: str
     items: list[ProviderSearchResult] = field(default_factory=list)
 
 
@@ -196,9 +154,9 @@ def discover_media_type(
                 section_key,
                 limit=limit,
             )
-            for section_key, _ in definitions
+            for section_key in definitions
         }
-        for section_key, title in definitions:
+        for section_key in definitions:
             try:
                 items = section_futures[section_key].result()
             except ProviderSearchError as exc:
@@ -208,7 +166,7 @@ def discover_media_type(
             except ValueError:
                 message = "공급자 응답을 읽지 못했습니다. 다시 시도해 주세요."
             else:
-                sections.append(DiscoverSection(key=section_key, title=title, items=items))
+                sections.append(DiscoverSection(key=section_key, items=items))
                 continue
             if message not in problem_messages:
                 problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, message))

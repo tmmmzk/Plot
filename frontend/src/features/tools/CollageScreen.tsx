@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, type DragStartEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
@@ -29,6 +30,7 @@ type RangeKey = Exclude<keyof typeof collageRanges, "grid">;
 const gridSizes = Array.from({ length: collageRanges.grid.max - collageRanges.grid.min + 1 }, (_, index) => collageRanges.grid.min + index);
 
 export function CollageScreen({ library, userId }: { library: LibraryRecord[]; userId: number }) {
+  const t = useT();
   const { showToast } = useToast();
   const [draft] = useState(() => loadCollageDraft(userId));
   const [settings, setSettings] = useState<CollageSettings>(draft.settings);
@@ -41,7 +43,7 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
   const visibleCells = useMemo(() => cells.slice(0, visible), [cells, visible]);
   const placedKeys = useMemo(() => new Set(cells.flatMap((cell) => cell ? [cell.key] : [])), [cells]);
   const layout = collageLayout(settings);
-  const records = useMemo(() => cellRecords(library), [library]);
+  const records = useMemo(() => cellRecords(t, library), [t, library]);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),
@@ -73,7 +75,7 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
     }
     const target = cells.findIndex((cell, index) => index < visible && !cell);
     if (target < 0) {
-      showToast("빈 칸이 없습니다. 판을 키우거나 작품을 빼 주세요.", "error");
+      showToast(t("tools.collage.noSpaceHint"), "error");
       return;
     }
     setCells((current) => placeWork(current, target, work));
@@ -82,8 +84,8 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
   const fill = (works: BoardWork[]) => {
     const { cells: next, added, leftOver } = fillCells(cells, visible, works);
     setCells(next);
-    if (!added) showToast(leftOver ? "빈 칸이 없습니다" : "새로 넣을 작품이 없습니다", "error");
-    else showToast(leftOver ? `${added + leftOver}개 중 ${added}개를 채웠습니다` : `${added}개를 채웠습니다`);
+    if (!added) showToast(leftOver ? t("tools.collage.noSpace") : t("tools.collage.nothingNew"), "error");
+    else showToast(leftOver ? t("tools.collage.partiallyFilled", { total: added + leftOver, added: added }) : t("tools.collage.filled", { added: added }));
   };
   const handleDragStart = ({ active }: DragStartEvent) => setDragging((active.data.current as DragData | undefined)?.work ?? null);
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -99,15 +101,15 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
   return (
     <PageScreen className={styles.collageScreen}>
       <PageHeading
-        actions={<ActionButton disabled={!placedKeys.size} onClick={() => setDialog({ kind: "export" })} variant="primary">이미지 만들기</ActionButton>}
-        title="콜라주"
+        actions={<ActionButton disabled={!placedKeys.size} onClick={() => setDialog({ kind: "export" })} variant="primary">{t("tools.collage.export")}</ActionButton>}
+        title={t("app.titles.collage")}
       />
       <DndContext sensors={sensors} onDragCancel={() => setDragging(null)} onDragEnd={handleDragEnd} onDragStart={handleDragStart}>
         <div className={styles.workspace}>
           <SegmentedControl<SidePanel>
-            ariaLabel="옆 칸에 보일 것"
+            ariaLabel={t("tools.collage.sidePanel")}
             className={styles.sideTabs}
-            options={[{ label: "작품", value: "works" }, { label: "설정", value: "settings" }]}
+            options={[{ label: t("tools.collage.works"), value: "works" }, { label: t("app.nav.settings"), value: "settings" }]}
             value={sidePanel}
             onChange={setSidePanel}
           />
@@ -125,25 +127,25 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
             records={records}
             settings={settings}
           />
-          <aside aria-label="콜라주 설정" className={cx(styles.settingsPanel, sidePanel !== "settings" && styles.sideHidden)}>
-            <SettingsGroup title="판">
+          <aside aria-label={t("tools.collage.settingsTitle")} className={cx(styles.settingsPanel, sidePanel !== "settings" && styles.sideHidden)}>
+            <SettingsGroup title={t("tools.collage.board")}>
               <div className={styles.sizeRow}>
-                {gridSelect("columns", "가로")}
-                {gridSelect("rows", "세로")}
+                {gridSelect("columns", t("tools.collage.columns"))}
+                {gridSelect("rows", t("tools.collage.rows"))}
               </div>
-              {slider("gap", "간격")}
-              {slider("padding", "여백")}
+              {slider("gap", t("tools.collage.gap"))}
+              {slider("padding", t("tools.collage.padding"))}
               <BackgroundPicker value={settings.background} onChange={(value) => update("background", value)} />
-              <ActionButton className={styles.clearBoard} disabled={!placedKeys.size} onClick={() => setDialog({ kind: "clear" })} size="compact">판 비우기</ActionButton>
+              <ActionButton className={styles.clearBoard} disabled={!placedKeys.size} onClick={() => setDialog({ kind: "clear" })} size="compact">{t("tools.collage.clear")}</ActionButton>
             </SettingsGroup>
-            <SettingsGroup title="포스터 아래">
-              <SegmentedControl<CollageTitles> ariaLabel="포스터 아래" options={[{ label: "숨기기", value: "none" }, { label: "제목", value: "title" }, { label: "제목+기록", value: "record" }]} value={settings.titles} onChange={(value) => update("titles", value)} />
-              {settings.titles === "record" && <Description>라이브러리에 있는 작품만 상태와 내 점수가 나옵니다.</Description>}
+            <SettingsGroup title={t("tools.collage.belowPoster")}>
+              <SegmentedControl<CollageTitles> ariaLabel={t("tools.collage.belowPoster")} options={[{ label: t("common.passwordField.hide"), value: "none" }, { label: t("tools.collage.heading"), value: "title" }, { label: t("tools.collage.titleAndRecord"), value: "record" }]} value={settings.titles} onChange={(value) => update("titles", value)} />
+              {settings.titles === "record" && <Description>{t("tools.collage.recordHint")}</Description>}
             </SettingsGroup>
-            <SettingsGroup title="제목">
-              <TextInput aria-label="제목" maxLength={60} placeholder="예: 올해의 애니" value={settings.heading} onChange={(event) => update("heading", event.target.value)} />
-              <FormFieldGroup label="정렬">
-                <SegmentedControl<HeadingAlign> ariaLabel="제목 정렬" options={[{ label: "왼쪽", value: "left" }, { label: "가운데", value: "center" }, { label: "오른쪽", value: "right" }]} value={settings.headingAlign} onChange={(value) => update("headingAlign", value)} />
+            <SettingsGroup title={t("tools.collage.heading")}>
+              <TextInput aria-label={t("tools.collage.heading")} maxLength={60} placeholder={t("tools.collage.headingPlaceholder")} value={settings.heading} onChange={(event) => update("heading", event.target.value)} />
+              <FormFieldGroup label={t("tools.collage.sort")}>
+                <SegmentedControl<HeadingAlign> ariaLabel={t("tools.collage.headingAlign")} options={[{ label: t("tools.collage.left"), value: "left" }, { label: t("tools.collage.center"), value: "center" }, { label: t("tools.collage.right"), value: "right" }]} value={settings.headingAlign} onChange={(value) => update("headingAlign", value)} />
               </FormFieldGroup>
             </SettingsGroup>
           </aside>
@@ -155,10 +157,10 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
       <DialogPresence>
         {dialog?.kind === "export" ? <CollageExportDialog cells={visibleCells} onClose={() => setDialog(null)} records={records} settings={settings} />
           : dialog?.kind === "clear" ? (
-            <DialogFrame onClose={() => setDialog(null)} size="compact" title="비우기">
+            <DialogFrame onClose={() => setDialog(null)} size="compact" title={t("tools.collage.empty")}>
               <DestructiveActionConfirm
-                confirmLabel="비우기"
-                description={`판에 담은 작품 ${placedKeys.size}개를 모두 뺍니다.`}
+                confirmLabel={t("tools.collage.empty")}
+                description={t("tools.collage.emptyDescription", { count: placedKeys.size })}
                 loading={false}
                 onConfirm={() => {
                   setCells(emptyCollageCells());

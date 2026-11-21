@@ -1,5 +1,7 @@
+import { setLanguage, t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { getCatalogDetail, getCatalogStructure } from "../src/api/catalog";
@@ -37,11 +39,11 @@ test("상세 응답 전 → 제목과 포스터는 바로 표시하고 추가는
   holdDetails();
   renderDetail(film);
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("멀리 간 항해");
-  expect(screen.getByRole("img", { name: "멀리 간 항해 포스터" })).toHaveAttribute("src", "/voyage.jpg");
-  expect(screen.getByRole("button", { name: "추가" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "리스트에 추가" })).toBeDisabled();
-  expect(screen.getByRole("heading", { level: 2, name: "출연진" })).toBeInTheDocument();
-  expect(screen.getByText("상세 정보를 불러오는 중입니다")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: t("detail.hero.poster", { title: "멀리 간 항해" }) })).toHaveAttribute("src", "/voyage.jpg");
+  expect(screen.getByRole("button", { name: ko.detail.catalog.add })).toBeDisabled();
+  expect(screen.getByRole("button", { name: ko.detail.catalog.addToList })).toBeDisabled();
+  expect(screen.getByRole("heading", { level: 2, name: ko.detail.credits.cast })).toBeInTheDocument();
+  expect(screen.getByText(ko.detail.loading.detail)).toBeInTheDocument();
 });
 
 test("상세 응답 도착 → 같은 화면에서 내용과 추가 버튼 활성화", async () => {
@@ -51,14 +53,14 @@ test("상세 응답 도착 → 같은 화면에서 내용과 추가 버튼 활�
   answer(catalogDetail({ catalog: { ...emptyCatalog, overview: { description: "폭풍을 건너는 이야기", genres: [], rating: null, source_material: null } } }));
   expect(await screen.findByText("폭풍을 건너는 이야기")).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 1 }).closest("header")).toBe(hero);
-  expect(screen.getByRole("button", { name: "추가" })).toBeEnabled();
-  expect(screen.queryByRole("heading", { level: 2, name: "출연진" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: ko.detail.catalog.add })).toBeEnabled();
+  expect(screen.queryByRole("heading", { level: 2, name: ko.detail.credits.cast })).not.toBeInTheDocument();
 });
 
 test("AniList 작품 → 캐릭터 자리", () => {
   holdDetails();
   renderDetail(searchResult({ media_type: "anime", source: { provider: "anilist", id: "2", url: "" } }));
-  expect(screen.getByRole("heading", { level: 2, name: "캐릭터" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 2, name: ko.detail.credits.characters })).toBeInTheDocument();
 });
 
 function renderBanner() {
@@ -94,6 +96,23 @@ test("배너 이미지 실패 → 스켈레톤 제거", () => {
 test("게임 → 출연진 자리 없음", () => {
   holdDetails();
   renderDetail(searchResult({ media_type: "game", source: { provider: "igdb", id: "3", url: "" } }));
-  expect(screen.queryByRole("heading", { level: 2, name: "출연진" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("heading", { level: 2, name: "캐릭터" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { level: 2, name: ko.detail.credits.cast })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { level: 2, name: ko.detail.credits.characters })).not.toBeInTheDocument();
+});
+
+test("언어 변경 → 작품 정보의 언어 이름도 갱신", async () => {
+  vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail({ catalog: {
+    ...emptyCatalog, screen: { runtime: null, original_language: "en", format: null, broadcast_season: null,
+      status: null, episode_count: null, released_at: null, ended_at: null }
+  } }));
+  renderDetail(film);
+  expect(await screen.findByText("영어")).toBeInTheDocument();
+  try {
+    act(() => setLanguage("en"));
+    expect(screen.getByText("English")).toBeInTheDocument();
+    act(() => setLanguage("ko"));
+    expect(screen.getByText("영어")).toBeInTheDocument();
+  } finally {
+    act(() => setLanguage("ko"));
+  }
 });

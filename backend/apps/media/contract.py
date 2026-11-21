@@ -2,7 +2,9 @@
 
 from ninja.security import SessionAuth
 
-CATALOG_CONTRACT = "credits-4,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-3,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-1"
+from apps.core.api_errors import ApiError
+
+CATALOG_CONTRACT = "credits-4,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-3,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-1,discover-1"
 
 
 # Every stored version this release reads; an older one is upgraded when the domain is next written.
@@ -21,16 +23,12 @@ def validate_contract_versions(metadata: dict) -> None:
         raise ValueError("Unsupported catalog domain version")
 
 
-class CatalogContractMismatch(Exception):
-    pass
-
-
 class CatalogContractAuth(SessionAuth):
     # Runs as auth so an old tab gets the refresh notice after login checks but before request validation.
     def authenticate(self, request, key):
         user = super().authenticate(request, key)
         if user is not None and request.headers.get("X-Plot-Catalog-Contract") != CATALOG_CONTRACT:
-            raise CatalogContractMismatch
+            raise ApiError(409, "contract_mismatch")
         return user
 
 

@@ -1,3 +1,4 @@
+import { useT } from "../../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 
@@ -11,7 +12,7 @@ import settingsStyles from "../settings.module.css";
 type ReauthMethod = "credentials" | "passkey";
 
 export function SecurityReauthDialog({
-  description = "민감한 정보를 변경하기 전에",
+  description,
   onAuthenticated,
   onClose,
   username
@@ -21,6 +22,7 @@ export function SecurityReauthDialog({
   onClose: () => void;
   username: string;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const securityQuery = useQuery({ queryKey: queryKeys.security, queryFn: getSecurityStatus });
   const [method, setMethod] = useState<ReauthMethod>("credentials");
@@ -49,25 +51,25 @@ export function SecurityReauthDialog({
   };
 
   return (
-    <DialogFrame className={settingsStyles.securityDialog} onClose={onClose} title="보안 인증">
+    <DialogFrame className={settingsStyles.securityDialog} onClose={onClose} title={t("settings.securityReauth.title")}>
       <div>
         {securityQuery.isPending ? (
-          <Notice state="loading">보안 설정을 불러오는 중입니다</Notice>
+          <Notice state="loading">{t("settings.securityReauth.loading")}</Notice>
         ) : securityQuery.error ? (
           <Notice state="error">{securityQuery.error.message}</Notice>
         ) : (
           <form className={settingsStyles.securityDialogForm} onSubmit={submit}>
             <p className={settingsStyles.securityDialogCopy}>
-              {description} {status?.totp_enabled ? "현재 비밀번호와 인증 앱 또는 복구 코드를 모두 입력해 주세요." : "현재 비밀번호를 입력해 주세요."}
-              {!!status?.passkeys.length && " 또는 등록된 패스키로 인증할 수 있습니다."}
+              {description ?? t("settings.securityReauth.beforeChange")} {status?.totp_enabled ? t("settings.securityReauth.credentialsWithCode") : t("settings.securityReauth.credentials")}
+              {!!status?.passkeys.length && t("settings.securityReauth.passkeyAlternative")}
             </p>
             {!!status?.passkeys.length && (
               <SegmentedControl
-                ariaLabel="인증 방법"
+                ariaLabel={t("settings.securityReauth.method")}
                 onChange={selectMethod}
                 options={[
-                  { label: status.totp_enabled ? "비밀번호 + 2FA" : "비밀번호", value: "credentials" },
-                  { label: "패스키", value: "passkey" }
+                  { label: status.totp_enabled ? t("settings.securityReauth.passwordWithCode") : t("settings.securityReauth.password"), value: "credentials" },
+                  { label: t("settings.securityReauth.passkey"), value: "passkey" }
                 ]}
                 value={method}
               />
@@ -75,22 +77,22 @@ export function SecurityReauthDialog({
             <div className={settingsStyles.securityReauthMethodStage}>
               <div aria-hidden={method !== "credentials"} className={settingsStyles.securityReauthMethodPane}>
                 <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={username} />
-                <PasswordField autoComplete="current-password" autoFocus disabled={method !== "credentials"} label="현재 비밀번호" name="password" onChange={setPassword} value={password} />
+                <PasswordField autoComplete="current-password" autoFocus disabled={method !== "credentials"} label={t("settings.securityReauth.currentPassword")} name="password" onChange={setPassword} value={password} />
                 {status?.totp_enabled && (
-                  <FormField label="인증 앱 또는 복구 코드">{(controlId) => <TextInput autoComplete="one-time-code" disabled={method !== "credentials"} id={controlId} name="one-time-code" onChange={(event) => setCode(event.target.value)} required value={code} />}</FormField>
+                  <FormField label={t("settings.securityReauth.code")}>{(controlId) => <TextInput autoComplete="one-time-code" disabled={method !== "credentials"} id={controlId} name="one-time-code" onChange={(event) => setCode(event.target.value)} required value={code} />}</FormField>
                 )}
               </div>
               {!!status?.passkeys.length && (
                 <div aria-hidden={method !== "passkey"} className={settingsStyles.securityReauthMethodPane}>
-                  <p className={settingsStyles.securityDialogCopy}>브라우저의 안내에 따라 등록된 패스키를 사용해 주세요.</p>
+                  <p className={settingsStyles.securityDialogCopy}>{t("settings.securityReauth.passkeyHint")}</p>
                 </div>
               )}
             </div>
             <FormError message={mutation.error?.message} />
             <div className={settingsStyles.securityDialogActions}>
-              <ActionButton data-dialog-close type="button">취소</ActionButton>
+              <ActionButton data-dialog-close type="button">{t("common.dialogConfirm.cancel")}</ActionButton>
               <ActionButton variant="primary" disabled={method === "credentials" && (!password || Boolean(status?.totp_enabled && !code))} loading={mutation.isPending} type="submit">
-                {mutation.isPending ? "확인하는 중" : method === "passkey" ? "패스키로 인증" : "계속"}
+                {mutation.isPending ? t("settings.securityReauth.confirming") : method === "passkey" ? t("settings.securityReauth.authenticatePasskey") : t("settings.securityReauth.continue")}
               </ActionButton>
             </div>
           </form>

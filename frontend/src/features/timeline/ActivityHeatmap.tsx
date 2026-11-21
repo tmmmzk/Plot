@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, useEffect, useMemo, useRef } from "react";
 
@@ -25,26 +26,27 @@ type ActivityCell = {
 };
 
 export default function ActivityHeatmap({ preferences }: { preferences: UserPreferences }) {
+  const t = useT();
   const activityQuery = useQuery({ queryKey: queryKeys.stats.activity, queryFn: getStatsActivity });
 
   return (
-    <section aria-label="활동 기록" className={styles.activitySection}>
+    <section aria-label={t("timeline.heatmap.title")} className={styles.activitySection}>
       {activityQuery.data && <ActivitySummary activity={activityQuery.data} preferences={preferences} />}
       <div className={styles.activityGraphPanel}>
         <header className={styles.activityGraphHeader}>
-          <h2>활동 기록</h2>
+          <h2>{t("timeline.heatmap.title")}</h2>
           {activityQuery.data && (
-            <span>{`${activityQuery.data.active_days.toLocaleString(preferences.locale)}일 활동`}</span>
+            <span>{t("timeline.heatmap.activeDays", { days: activityQuery.data.active_days.toLocaleString(preferences.locale) })}</span>
           )}
         </header>
         {activityQuery.isLoading && (
-          <div className={styles.activityLoading}><LoadingSpinner label="활동 기록 불러오는 중" /></div>
+          <div className={styles.activityLoading}><LoadingSpinner label={t("timeline.heatmap.loading")} /></div>
         )}
         {activityQuery.error && <Notice state="error">{activityQuery.error.message}</Notice>}
         {activityQuery.data && (
           <ActivityGraph
             activity={activityQuery.data}
-            label={`최근 1년 동안 활동 ${activityQuery.data.total_count}건을 표시한 그래프`}
+            label={t("timeline.heatmap.graphLabel", { count: activityQuery.data.total_count })}
             locale={preferences.locale}
             weekStartsOn={preferences.week_starts_on}
           />
@@ -55,20 +57,21 @@ export default function ActivityHeatmap({ preferences }: { preferences: UserPref
 }
 
 function ActivitySummary({ activity, preferences }: { activity: StatsActivity; preferences: UserPreferences }) {
+  const t = useT();
   return (
-    <dl aria-label="활동 요약" className={styles.activityMetrics}>
+    <dl aria-label={t("timeline.summary.label")} className={styles.activityMetrics}>
       <ActivityMetric
-        label="연속 기록"
-        unit="일"
+        label={t("timeline.summary.streak")}
+        unit={t("lists.rules.dayUnit")}
         value={activity.current_streak.toLocaleString(preferences.locale)}
       />
       <ActivityMetric
-        label="활동적인 요일"
+        label={t("timeline.summary.weekday")}
         value={activity.most_active_weekday === null ? "-" : formatWeekdayName(activity.most_active_weekday, preferences.locale)}
       />
       <ActivityMetric
-        label="최근 1년 활동"
-        unit="건"
+        label={t("timeline.summary.recentActivity")}
+        unit={t("timeline.units.activity")}
         value={activity.total_count.toLocaleString(preferences.locale)}
       />
     </dl>
@@ -104,6 +107,7 @@ export function ActivityGraph({
   weekStartsOn: UserPreferences["week_starts_on"];
   wholeRange?: boolean;
 }) {
+  const t = useT();
   const weeks = useMemo(
     () => buildWeeks(activity, weekStartsOn, wholeRange ? weeksCovering(activity.start_date, activity.end_date, weekStartsOn) : VISIBLE_WEEKS),
     [activity, weekStartsOn, wholeRange]
@@ -143,8 +147,8 @@ export function ActivityGraph({
               <div className={styles.activityWeek} key={weekIndex}>
                 {week.map((cell) => {
                   const label = cell.count
-                    ? `${dateFormatter.format(cell.date)} · 활동 ${cell.count}건`
-                    : `${dateFormatter.format(cell.date)} · 활동 없음`;
+                    ? t("timeline.graph.dayActivity", { count: cell.count, date: dateFormatter.format(cell.date) })
+                    : t("timeline.graph.dayEmpty", { date: dateFormatter.format(cell.date) });
                   const level = activityLevel(cell.count, activity.max_count);
                   return (
                     <span
@@ -162,11 +166,7 @@ export function ActivityGraph({
         </div>
       </div>
       <footer className={styles.activityFooter}>
-        <span className={styles.activityLegend}>
-          적음
-          {[0, 1, 2, 3, 4].map((level) => <i aria-hidden="true" className={cx(styles.activityCell, level > 0 && styles[`level${level}`])} data-activity-cell="" data-activity-level={level} key={level} />)}
-          많음
-        </span>
+        <span className={styles.activityLegend}>{t("timeline.graph.less")}{[0, 1, 2, 3, 4].map((level) => <i aria-hidden="true" className={cx(styles.activityCell, level > 0 && styles[`level${level}`])} data-activity-cell="" data-activity-level={level} key={level} />)}{t("timeline.graph.more")}</span>
       </footer>
     </>
   );

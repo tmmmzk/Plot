@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -27,6 +28,44 @@ afterEach(() => {
 });
 
 describe("API 오류", () => {
+  test("코드 오류 → 옛 페이지용 detail 대신 사전 문구", async () => {
+    server(() => json({ code: "unknown_passkey", params: {}, detail: "새로고침해 주세요" }, 401));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 401, code: "unknown_passkey", message: ko.apiErrors.unknown_passkey, outdated: false });
+  });
+
+  test("이 페이지가 모르는 코드 → 더 새 서버이므로 새로고침 안내", async () => {
+    server(() => json({ code: "from_a_newer_server", params: { name: "x" }, detail: "새로고침해 주세요" }, 400));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 400, code: "from_a_newer_server", message: ko.apiErrors.contract_mismatch, fields: undefined, outdated: true });
+  });
+
+  test("필드를 가리키는 코드 오류 → 그 입력칸만 사전 문구로 표시", async () => {
+    server(() => json({ code: "username_taken", params: {}, field: "username" }, 409));
+    const error = await rejection(apiFetch("/api/test"));
+    expect(error).toMatchObject({ code: "username_taken", fields: { username: [ko.apiErrors.username_taken] } });
+    expect(isFieldError(error, "username")).toBe(true);
+    expect(isFieldError(error, "email")).toBe(false);
+  });
+
+  test("params가 있는 코드 오류 → 문구에 값을 채움", async () => {
+    server(() => json({ code: "password_too_short", params: { min_length: 10 }, field: "new_password" }, 400));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ message: ko.apiErrors.password_too_short.replace("{min_length}", "10") });
+  });
+
+  test("코드 오류 → 2단계 인증 code 칸을 잘못된 입력으로 표시하지 않음", async () => {
+    server(() => json({ code: "unknown_passkey", params: {} }, 401));
+    expect(isFieldError(await rejection(apiFetch("/api/test")), "code")).toBe(false);
+  });
+
+  test("객체에 원래 있는 이름의 코드 → 사전 문구로 보지 않음", async () => {
+    server(() => json({ code: "toString", params: {} }, 400));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ code: "toString", message: ko.apiErrors.contract_mismatch, outdated: true });
+  });
+
+  test("코드 없는 detail → 서버 문구 그대로", async () => {
+    server(() => json({ detail: "작품을 찾을 수 없습니다" }, 404));
+    await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 404, code: undefined, message: "작품을 찾을 수 없습니다" });
+  });
+
   test("필드 검증 오류 → 메시지와 필드별 메시지", async () => {
     server(() => json({ detail: [{ loc: ["body", "email"], msg: "올바른 이메일을 입력해 주세요" }] }, 422));
     await expect(apiFetch("/api/test")).rejects.toMatchObject({ message: "올바른 이메일을 입력해 주세요", fields: { email: ["올바른 이메일을 입력해 주세요"] } });
@@ -40,8 +79,8 @@ describe("API 오류", () => {
   });
 
   test.each([
-    ["빈 400", new Response("", { status: 400 }), /요청 내용을 확인해 주세요/],
-    ["호스트 거부", new Response("<html>DisallowedHost: Invalid HTTP_HOST header</html>", { status: 400 }), /호스트 설정/]
+    ["빈 400", new Response("", { status: 400 }), ko.common.client.invalidRequest],
+    ["호스트 거부", new Response("<html>DisallowedHost: Invalid HTTP_HOST header</html>", { status: 400 }), ko.common.client.hostRejected]
   ])("%s → 그에 맞는 안내", async (_, response, message) => {
     server(() => response);
     await expect(apiFetch("/api/test")).rejects.toThrow(message);
@@ -54,7 +93,7 @@ describe("API 오류", () => {
 
   test("JSON이 아닌 성공 응답 → 응답 형식 오류", async () => {
     server(() => new Response("not-json", { status: 200 }));
-    await expect(apiFetch("/api/test")).rejects.toThrow(/응답 형식/);
+    await expect(apiFetch("/api/test")).rejects.toThrow(ko.common.client.invalidResponse);
   });
 });
 
@@ -68,9 +107,9 @@ describe("계약 표식", () => {
     expect(new Headers(fetch.mock.calls[0][1]?.headers).get("X-Plot-Catalog-Contract")).toBe(snapshot.info.version);
   });
 
-  test("계약 불일치 409 → 계약 오류", async () => {
-    server(() => json({ detail: message, code: "contract_mismatch" }, 409));
-    await expect(apiFetch("/api/media/library/1")).rejects.toMatchObject({ status: 409, code: "contract_mismatch", message });
+  test("계약 불일치 409 → 계약 오류, 문구는 서버 detail 대신 사전", async () => {
+    server(() => json({ code: "contract_mismatch", params: {}, detail: message }, 409));
+    await expect(apiFetch("/api/media/library/1")).rejects.toMatchObject({ status: 409, code: "contract_mismatch", message: ko.apiErrors.contract_mismatch, outdated: true });
   });
 
   test("다른 409 → 계약 오류 아님", async () => {

@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 
 import { settingsTabs, type SettingsTab } from "../../app/settingsTabs";
 import { LoadingState, PageHeading, PageScreen } from "../../components/ui";
+import { useT } from "../../i18n";
 import type { User } from "../../types/auth";
 import type { UserPreferences } from "../../types/preferences";
 import { AccountSettings } from "./AccountSettings";
@@ -27,6 +28,7 @@ export function SettingsScreen({
   preferences: UserPreferences;
   user: User;
 }) {
+  const t = useT();
   const visibleTabs = settingsTabs.filter((tab) => tab.group !== "server" || user.is_staff);
   const tabGroups = visibleTabs.reduce<Array<typeof visibleTabs>>((groups, tab) => {
     const lastGroup = groups[groups.length - 1];
@@ -37,9 +39,9 @@ export function SettingsScreen({
 
   return (
     <PageScreen className={settingsStyles.page} utility>
-      <PageHeading title="설정" />
+      <PageHeading title={t("settings.screen.title")} />
       <div className={settingsStyles.layout}>
-        <nav aria-label="설정 분류" className={settingsStyles.tabs}>
+        <nav aria-label={t("settings.screen.navigation")} className={settingsStyles.tabs}>
           {tabGroups.map((group) => (
             <div className={settingsStyles.tabGroup} key={group[0].group}>
               {group.map((tab) => (
@@ -49,7 +51,7 @@ export function SettingsScreen({
                   onClick={() => onTabChange(tab.key)}
                   type="button"
                 >
-                  {tab.label}
+                  {t(`settings.tabs.${tab.key}`)}
                 </button>
               ))}
             </div>
@@ -64,20 +66,20 @@ export function SettingsScreen({
             </div>
           )}
           {activeTab === "notifications" && (
-            <Suspense fallback={<LoadingState label="알림 설정을 불러오는 중입니다" />}>
+            <Suspense fallback={<LoadingState label={t("settings.screen.loadingNotifications")} />}>
               <NotificationSettingsPanel />
             </Suspense>
           )}
           {activeTab === "data" && <DataSettings isStaff={user.is_staff} />}
           {activeTab === "users" && user.is_staff && (
-            <Suspense fallback={<LoadingState label="사용자 관리 화면을 불러오는 중입니다" />}>
+            <Suspense fallback={<LoadingState label={t("settings.screen.loadingUsers")} />}>
               <AdminUsersPanel currentUser={user} />
             </Suspense>
           )}
           {activeTab === "providers" && user.is_staff && <ProviderSettings />}
           {activeTab === "login-screen" && user.is_staff && (
             <div className={settingsStyles.tabPanel}>
-              <Suspense fallback={<LoadingState label="로그인 화면 설정을 불러오는 중입니다" />}>
+              <Suspense fallback={<LoadingState label={t("settings.screen.loadingLoginScreen")} />}>
                 <AuthPosterSettingsPanel />
               </Suspense>
             </div>

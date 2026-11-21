@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { type ChangeEvent, type FormEvent } from "react";
 
@@ -6,6 +7,7 @@ import { ActionButton, FormError, FormField, SecretInput, Select, TextInput } fr
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { NotificationProvider } from "../../types/notifications";
 import {
+  connectionText,
   channelDraftIsComplete,
   channelDraftTouched,
   providerConnectionConfigurations,
@@ -30,6 +32,7 @@ export function ConnectionFields({ draft, provider, secrets, setDraft }: {
   };
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
+  const t = useT();
   const configuration = providerConnectionConfigurations[provider];
   const change = (key: string) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const value = event.target.value;
@@ -38,9 +41,9 @@ export function ConnectionFields({ draft, provider, secrets, setDraft }: {
   const rowClassName = (length: number) => cx(notificationStyles.connectionFields, length === 1 ? notificationStyles.singleField : length === 3 ? notificationStyles.threeFields : "");
   return <div className={notificationStyles.emailFields}>
     {configuration.rows.map((row, rowIndex) => <div className={rowClassName(row.length)} key={rowIndex}>
-      {row.map((field) => <FormField label={field.label} key={field.key}>{(controlId) => field.options
+      {row.map((field) => <FormField label={connectionText(t, field.label)} key={field.key}>{(controlId) => field.options
         ? <Select id={controlId} onChange={change(field.key)} value={draft[field.key]}>
-          {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {field.options.map(([value, label]) => <option key={value} value={value}>{connectionText(t, label)}</option>)}
         </Select>
         : field.type === "password" ? <SecretInput
           id={controlId}
@@ -48,9 +51,9 @@ export function ConnectionFields({ draft, provider, secrets, setDraft }: {
           // Only an optional secret can go; a needed one is replaced by typing a new one.
           onRemove={field.optional && secrets?.stored.includes(field.key) ? () => secrets.setCleared(field.key, true) : undefined}
           onRestore={secrets?.cleared.has(field.key) && !secrets.dropped.has(field.key) ? () => secrets.setCleared(field.key, false) : undefined}
-          placeholder={field.placeholder}
+          placeholder={field.placeholder === undefined ? undefined : connectionText(t, field.placeholder)}
           removed={secrets?.dropped.has(field.key) || secrets?.cleared.has(field.key)}
-          removedPlaceholder={secrets?.dropped.has(field.key) ? "주소가 변경되어 기존 값이 삭제됩니다" : undefined}
+          removedPlaceholder={secrets?.dropped.has(field.key) ? t("settings.notificationConnection.addressChanged") : undefined}
           stored={secrets?.kept.has(field.key)}
           value={draft[field.key]}
         /> : <TextInput
@@ -58,13 +61,13 @@ export function ConnectionFields({ draft, provider, secrets, setDraft }: {
           max={field.max}
           min={field.min}
           onChange={change(field.key)}
-          placeholder={field.placeholder}
+          placeholder={field.placeholder === undefined ? undefined : connectionText(t, field.placeholder)}
           type={field.type ?? "text"}
           value={draft[field.key]}
         />}</FormField>)}
     </div>)}
     <a className={settingsStyles.helpLink} href={configuration.setupUrl} rel="noreferrer" target="_blank">
-      설정 방법 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+      {t("settings.notificationConnection.setupHelp")}<FontAwesomeIcon icon={faArrowUpRightFromSquare} />
     </a>
   </div>;
 }
@@ -79,24 +82,24 @@ export function NotificationConnectionDialog({ draft, error, onChangeProvider, o
   provider: NotificationProvider;
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
+  const t = useT();
   return <DialogFrame
     className={notificationStyles.dialog}
     closeDisabled={pending}
     dirty={channelDraftTouched(provider, draft)}
-    discardDescription="입력한 연결 정보는 저장되지 않습니다."
+    discardDescription={t("settings.notificationConnection.discard")}
     onClose={onClose}
-    title="알림 추가"
+    title={t("settings.notificationConnection.title")}
   >
     <form className={notificationStyles.channelForm} onSubmit={onSubmit}>
-      <FormField label="전송 수단">{(controlId) => <Select id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
-        {providerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      <FormField label={t("settings.notificationConnection.provider")}>{(controlId) => <Select id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
+        {providerOptions.map(([value, label]) => <option key={value} value={value}>{connectionText(t, label)}</option>)}
       </Select>}</FormField>
       <ConnectionFields draft={draft} provider={provider} setDraft={setDraft} />
       <FormError message={error} />
       <div className={cx(notificationStyles.dialogActions, notificationStyles["is-end"])}>
-        <ActionButton variant="primary" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
-          <FontAwesomeIcon icon={faPlus} />추가
-        </ActionButton>
+        <ActionButton variant="primary" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel={t("settings.notificationConnection.adding")} type="submit">
+          <FontAwesomeIcon icon={faPlus} />{t("settings.notificationConnection.add")}</ActionButton>
       </div>
     </form>
   </DialogFrame>;

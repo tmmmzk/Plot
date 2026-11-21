@@ -1,3 +1,5 @@
+import { t } from "../src/i18n";
+import { ko } from "../src/i18n/ko";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { loadCollageDraft, saveCollageDraft } from "../src/features/tools/collageDraft";
@@ -49,7 +51,7 @@ describe("콜라주 판", () => {
       row(1, "anime", null, "2026-03-01T00:00:00Z"), row(2, "anime", 8, "2026-01-01T00:00:00Z"),
       row(3, "movie", 10, "2026-02-01T00:00:00Z"), row(4, "anime", 9.5, "2026-02-01T00:00:00Z")
     ];
-    const anime = (sort: "score" | "recent") => libraryShelfGroups(library, "type", sort, "").find((group) => group.key === "anime")?.works.map((item) => item.title);
+    const anime = (sort: "score" | "recent") => libraryShelfGroups(t, library, "type", sort, "").find((group) => group.key === "anime")?.works.map((item) => item.title);
     expect(anime("score")).toEqual(["작품 4", "작품 2", "작품 1"]);
     expect(anime("recent")).toEqual(["작품 1", "작품 4", "작품 2"]);
   });
@@ -64,7 +66,7 @@ describe("작품 목록", () => {
   const summary = (groups: ReturnType<typeof libraryShelfGroups>) => groups.map((group) => [group.label, group.works.map((item) => item.title)]);
 
   test("상태별 → 라이브러리 순서대로, 빈 상태는 뺌", () => {
-    expect(summary(libraryShelfGroups(library, "status", "score", ""))).toEqual([["진행 중", ["밤의 항구"]], ["완료", ["등대지기", "새벽 정류장"]]]);
+    expect(summary(libraryShelfGroups(t, library, "status", "score", ""))).toEqual([[ko.media.statuses.inProgress, ["밤의 항구"]], [ko.media.statuses.completed, ["등대지기", "새벽 정류장"]]]);
   });
 
   test("리스트 → 리스트 순서 그대로 한 묶음, 제목 검색도 적용", () => {
@@ -79,7 +81,7 @@ describe("작품 목록", () => {
   });
 
   test("종류별과 제목 검색", () => {
-    expect(summary(libraryShelfGroups(library, "type", "score", "항구"))).toEqual([["애니메이션", ["밤의 항구"]]]);
+    expect(summary(libraryShelfGroups(t, library, "type", "score", "항구"))).toEqual([[ko.media.categories.anime, ["밤의 항구"]]]);
   });
 
   test("여러 감상 기록이 있는 작품 → 최신 기록의 상태와 점수로 한 번만 표시", () => {
@@ -90,28 +92,28 @@ describe("작품 목록", () => {
       libraryRecord({ item, status: "completed", score: 9, updated_at: "2026-02-01T00:00:00Z" }),
       libraryRecord({ item: library[2].item, status: "in_progress", score: 7 })
     ];
-    expect(summary(libraryShelfGroups(rows, "status", "score", ""))).toEqual([
-      ["진행 중", ["등대지기", "새벽 정류장"]]
+    expect(summary(libraryShelfGroups(t, rows, "status", "score", ""))).toEqual([
+      [ko.media.statuses.inProgress, ["등대지기", "새벽 정류장"]]
     ]);
-    expect(libraryShelfGroups(rows, "type", "recent", "").flatMap((group) => group.works)).toHaveLength(2);
+    expect(libraryShelfGroups(t, rows, "type", "recent", "").flatMap((group) => group.works)).toHaveLength(2);
   });
 
   test("칸의 기록 → 라이브러리 카드 문구와 마지막 점수, 진행 중은 상태를 앞에, 같은 작품은 최근 기록", () => {
     const item = { id: 4, title: "겨울 정원", media_type: "anime" as const, source: { provider: "anilist", id: "4", url: "" } };
-    const records = cellRecords([
+    const records = cellRecords(t, [
       libraryRecord({ status: "completed", last_score: 6, updated_at: "2026-01-01T00:00:00Z", item }),
       libraryRecord({ status: "completed", last_score: 9, updated_at: "2026-05-01T00:00:00Z", item }),
       libraryRecord({ status: "planned", last_score: null, item: { ...item, id: 5, title: "가을 편지", source: { provider: "anilist", id: "5", url: "" } } }),
       libraryRecord({ status: "in_progress", progress: { value: 3, total: 12, unit: "episode" }, item: { ...item, id: 6, title: "봄 소풍", source: { provider: "anilist", id: "6", url: "" } } }),
       libraryRecord({ status: "in_progress", progress: { value: 0, total: 12, unit: "episode" }, item: { ...item, id: 7, title: "여름 바다", source: { provider: "anilist", id: "7", url: "" } } })
     ]);
-    expect(records.get("anilist:anime:4")).toEqual({ summary: "완료", score: 9 });
+    expect(records.get("anilist:anime:4")).toEqual({ summary: ko.media.statuses.completed, score: 9 });
     expect(records.get("anilist:anime:5")?.score).toBeNull();
     expect(records.get("anilist:anime:6")?.summary).toMatch(/^진행 중 · .*3/);
-    expect(records.get("anilist:anime:7")?.summary).toBe("진행 중");
+    expect(records.get("anilist:anime:7")?.summary).toBe(ko.media.statuses.inProgress);
 
     // A collage shows works, so a series gives its whole progress and names no season.
-    const series = cellRecords([libraryRecord({
+    const series = cellRecords(t, [libraryRecord({
       status: "in_progress", progress: { value: 10, total: 20, unit: "episode" },
       scope: workScope({ kind: "season_group", counts_seasons: true }),
       item: { ...item, id: 8, source: { provider: "anilist", id: "8", url: "" } }

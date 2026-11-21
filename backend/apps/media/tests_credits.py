@@ -477,7 +477,7 @@ class CreditPageTests(TestCase):
     def test_a_season_cast_that_fails_fails_alone(self, _season_credits):
         media = self.library_work("tmdb", "704", "tv", harbor_cast(3))
         response = self.client.get(f"/api/media/items/{media.pk}/credits/group", {"group": "1"})
-        self.assertEqual((response.status_code, response.json()["detail"]), (502, "출연진을 불러오지 못했습니다"))
+        self.assertEqual((response.status_code, response.json()["code"]), (502, "cast_load_failed"))
 
     def test_a_work_outside_the_users_library_has_no_list(self):
         media = self.library_work("tmdb", "701", "tv", harbor_cast(3))

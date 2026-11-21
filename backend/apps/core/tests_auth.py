@@ -105,7 +105,8 @@ class LoginThrottleTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         self.assertEqual(identifier_too_long.status_code, 400)
-        self.assertIn("254자 이하", identifier_too_long.json()["detail"])
+        self.assertEqual(identifier_too_long.json()["code"], "login_identifier_too_long")
+        self.assertEqual(identifier_too_long.json()["params"], {"max_length": 254})
 
         password_too_long = self.client.post(
             "/api/auth/login",
@@ -114,7 +115,8 @@ class LoginThrottleTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         self.assertEqual(password_too_long.status_code, 400)
-        self.assertIn("128자 이하", password_too_long.json()["detail"])
+        self.assertEqual(password_too_long.json()["code"], "password_too_long")
+        self.assertEqual(password_too_long.json()["params"], {"max_length": 128})
 
     def test_email_login_is_case_insensitive(self):
         response = self.login("Strong-pass-123")
@@ -290,7 +292,7 @@ class TwoFactorSignInApiTests(AccountSecurityApiTestCase):
         reused = self.sudo(current_password="Strong-pass-123", code=code)
 
         self.assertEqual(reused.status_code, 409)
-        self.assertIn("이미 사용한 인증 코드", reused.json()["detail"])
+        self.assertEqual(reused.json()["code"], "code_already_used")
 
     def test_a_recovery_code_works_once_in_place_of_a_code(self):
         self.enable_totp()
@@ -345,7 +347,7 @@ class TwoFactorSetupApiTests(AccountSecurityApiTestCase):
         for _ in range(6):
             reused = self.post("/api/auth/two-factor", {"code": self.confirmation_code})
             self.assertEqual(reused.status_code, 409)
-            self.assertIn("이미 사용한 인증 코드", reused.json()["detail"])
+            self.assertEqual(reused.json()["code"], "code_already_used")
 
         completed = self.post("/api/auth/two-factor", {"code": recovery_codes[0]})
 
@@ -433,6 +435,9 @@ class PasskeyApiTests(AccountSecurityApiTestCase):
 
         self.assertEqual(refused.status_code, 401)
         self.assertEqual(refused.json()["code"], "unknown_passkey")
+        self.assertEqual(refused.json()["params"], {})
+        # A page from before error codes, opened ahead of the release, is told to load the new page.
+        self.assertTrue(refused.json()["detail"])
 
 
 class TotpVerificationTests(TestCase):
@@ -495,6 +500,22 @@ class RegistrationAndLogoutTests(TestCase):
             "/api/auth/register", {"username": "duplicate-email", "email": "EXISTING@EXAMPLE.COM", "password": "Duplicate-pass-123"},
         )
         self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(duplicate.json()["code"], "email_taken")
+
+    def test_a_refused_name_or_password_names_its_first_reason_by_code(self):
+        for username, password, code, params in (
+            ("bad name!", "Refused-pass-123", "username_invalid", {}),
+            ("x" * 151, "Refused-pass-123", "username_too_long", {"max_length": 150}),
+            ("short-password", "Short-1", "password_too_short", {"min_length": 10}),
+            ("long-password", "a" * 129, "password_too_long", {"max_length": 128}),
+            # Common and all digits: the first validator's reason only.
+            ("digits-password", "1234567890", "password_too_common", {}),
+            ("numeric-password", "8301947265", "password_entirely_numeric", {}),
+        ):
+            with self.subTest(code=code):
+                refused = self.post("/api/auth/register", {"username": username, "email": f"{code}@example.com", "password": password})
+                self.assertEqual(refused.status_code, 400)
+                self.assertEqual((refused.json()["code"], refused.json()["params"]), (code, params))
 
     def test_a_new_account_keeps_its_email_tidied_and_has_setup_to_do(self):
         created = self.post(
@@ -503,6 +524,19 @@ class RegistrationAndLogoutTests(TestCase):
         self.assertEqual(created.status_code, 200)
         self.assertEqual(created.json()["email"], "new.user@example.com")
         self.assertFalse(get_user_preferences(get_user_model().objects.get(username="new-user")).setup_completed)
+
+    def test_a_new_account_starts_in_the_language_it_signed_up_in(self):
+        for username, language, expected in (("english-user", "en", "en"), ("unknown-language", "xx", "ko"), ("no-language", None, "ko")):
+            with self.subTest(language=language):
+                # Each sign-up comes from a new visitor, since signing up signs that visitor in.
+                self.client = Client(enforce_csrf_checks=True)
+                self.client.get("/api/auth/csrf")
+                self.csrf = self.client.cookies["csrftoken"].value
+                payload = {"username": username, "email": f"{username}@example.com", "password": "Language-pass-123"}
+                if language is not None:
+                    payload["language"] = language
+                self.assertEqual(self.post("/api/auth/register", payload).status_code, 200)
+                self.assertEqual(get_user_preferences(get_user_model().objects.get(username=username)).language, expected)
 
     def test_first_owner_starts_with_setup_incomplete(self):
         self.existing.delete()

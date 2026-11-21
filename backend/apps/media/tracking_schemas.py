@@ -3,8 +3,8 @@ from datetime import date
 from typing import Literal
 
 from ninja import Schema
-from ninja.errors import HttpError
 
+from apps.core.api_errors import ApiError
 from .models import TrackingEntry
 
 # A field named `date` would shadow the type inside its schema.
@@ -142,7 +142,7 @@ def _date_fields(name: str, value: RecordDateIn | None) -> dict:
         return {f"{name}_on": None, f"{name}_on_unknown": True}
     if value.date is not None and not value.unknown:
         return {f"{name}_on": value.date, f"{name}_on_unknown": False}
-    raise HttpError(400, "날짜는 날짜 하나 또는 모름 중 하나로 보내야 합니다")
+    raise ApiError(400, "invalid_request")
 
 
 def record_fields(payload: TrackingCreateIn | TrackingPatchIn) -> dict:
@@ -151,14 +151,14 @@ def record_fields(payload: TrackingCreateIn | TrackingPatchIn) -> dict:
     fields = {name: getattr(payload, name) for name in ("status", "score", "notes") if name in sent}
     if "progress" in sent:
         if payload.progress is None:
-            raise HttpError(400, "progress cannot be null")
+            raise ApiError(400, "invalid_request")
         fields.update({
             {"value": "progress", "total": "total"}[name]: getattr(payload.progress, name)
             for name in ("value", "total") if name in payload.progress.model_fields_set
         })
     if "dates" in sent:
         if payload.dates is None:
-            raise HttpError(400, "dates cannot be null")
+            raise ApiError(400, "invalid_request")
         for name in ("started", "finished"):
             if name in payload.dates.model_fields_set:
                 fields.update(_date_fields(name, getattr(payload.dates, name)))
@@ -168,7 +168,7 @@ def record_fields(payload: TrackingCreateIn | TrackingPatchIn) -> dict:
 def create_input(payload: TrackingCreateIn) -> TrackingEntryCreateIn:
     fields = record_fields(payload)
     if fields.get("progress", 0) is None:
-        raise HttpError(400, "progress cannot be null")
+        raise ApiError(400, "invalid_request")
     if isinstance(payload, AddLibraryItemIn) and "library_category_override" in payload.model_fields_set:
         fields["library_category_override"] = payload.library_category_override
     return TrackingEntryCreateIn(**fields)

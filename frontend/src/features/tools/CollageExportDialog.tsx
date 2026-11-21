@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useEffect, useState } from "react";
 
 import { DialogActions } from "../../components/dialog/DialogActions";
@@ -31,37 +32,38 @@ export function CollageExportDialog({ cells, onClose, records, settings }: {
   records: Map<string, CellRecord>;
   settings: CollageSettings;
 }) {
+  const t = useT();
   const [rendered, setRendered] = useState<Rendered | null>(null);
   // Library updates can change captions while this dialog is open. Never save the previous image during a redraw.
   const result = rendered?.cells === cells && rendered.records === records && rendered.settings === settings ? rendered.result : null;
   useEffect(() => {
     let cancelled = false;
     let url = "";
-    renderCollage(settings, cells, records)
+    renderCollage(settings, cells, records, { failed: t("tools.image.failed") })
       .then((blob) => {
         if (cancelled) return;
         url = URL.createObjectURL(blob);
         setRendered({ cells, records, settings, result: { blob, url } });
       })
       .catch((error: unknown) => {
-        if (!cancelled) setRendered({ cells, records, settings, result: { error: error instanceof Error ? error.message : "이미지를 만들지 못했습니다" } });
+        if (!cancelled) setRendered({ cells, records, settings, result: { error: error instanceof Error ? error.message : t("tools.export.failed") } });
       });
     return () => {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [cells, records, settings]);
+  }, [cells, records, settings, t]);
 
   return (
-    <DialogFrame className={styles.exportDialog} onClose={onClose} title="이미지 만들기">
+    <DialogFrame className={styles.exportDialog} onClose={onClose} title={t("tools.collage.export")}>
       <div className={styles.exportPreview}>
-        {!result ? <LoadingState label="이미지를 만드는 중입니다" />
+        {!result ? <LoadingState label={t("tools.export.loading")} />
           : "error" in result ? <Notice state="error">{result.error}</Notice>
-            : <img alt="만든 콜라주 이미지" src={result.url} />}
+            : <img alt={t("tools.export.preview")} src={result.url} />}
       </div>
       <DialogActions>
-        <ActionButton data-dialog-close>닫기</ActionButton>
-        <ActionButton disabled={!result || "error" in result} onClick={() => { if (result && "blob" in result) void saveImage(result.blob, imageFilename(new Date(), result.blob.type)); }} variant="primary">저장</ActionButton>
+        <ActionButton data-dialog-close>{t("common.dialogFrame.close")}</ActionButton>
+        <ActionButton disabled={!result || "error" in result} onClick={() => { if (result && "blob" in result) void saveImage(result.blob, imageFilename(new Date(), result.blob.type)); }} variant="primary">{t("common.artworkFocusStage.save")}</ActionButton>
       </DialogActions>
     </DialogFrame>
   );
