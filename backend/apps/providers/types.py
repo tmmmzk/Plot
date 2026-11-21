@@ -103,6 +103,9 @@ class ProviderSearchProblem:
     provider_key: str
     provider_name: str
     message: str
+    # Set for a problem Plot itself names, which the screen words in its language instead of the message; a
+    # provider's own error keeps only its message.
+    code: str = ""
 
 
 @dataclass

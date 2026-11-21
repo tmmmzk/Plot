@@ -186,5 +186,11 @@ export const common: Messages["common"] = {
     invalidResponse: "Invalid server response format",
     timeout: "The request timed out",
     connectionFailed: "Could not connect to the server. Please try again shortly."
+  },
+  searchProblems: {
+    late: "응답이 늦어 이번 검색 결과에서 빠졌습니다",
+    searchUnreadable: "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요.",
+    responseUnreadable: "공급자 응답을 읽지 못했습니다. 다시 시도해 주세요.",
+    disabled: "공급자가 비활성화되어 있습니다."
   }
 };

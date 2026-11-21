@@ -58,6 +58,13 @@ SEARCH_DEADLINE_GRACE_SECONDS = 1
 LATE_PROVIDER_MESSAGE = "응답이 늦어 이번 검색 결과에서 빠졌습니다"
 
 
+class ProviderLateError(ProviderSearchError):
+    """A provider that answered past the search's deadline, however its request failed."""
+
+    def __init__(self):
+        super().__init__(LATE_PROVIDER_MESSAGE)
+
+
 def search_enabled_providers(
     query: str,
     media_type: str | None = None,
@@ -140,7 +147,7 @@ def search_enabled_providers(
             results.pagination.extend(answer)
             continue
         if not answer.done():
-            problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, LATE_PROVIDER_MESSAGE))
+            problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, LATE_PROVIDER_MESSAGE, code="late"))
             continue
         try:
             provider_results = answer.result()
@@ -158,6 +165,7 @@ def search_enabled_providers(
                     provider_key=provider.provider_key,
                     provider_name=provider.display_name,
                     message=str(exc),
+                    code="late" if isinstance(exc, ProviderLateError) else "",
                 )
             )
         except httpx.HTTPError as exc:
@@ -169,7 +177,10 @@ def search_enabled_providers(
                 )
             )
         except json.JSONDecodeError:
-            problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요."))
+            problems.append(ProviderSearchProblem(
+                provider.provider_key, provider.display_name, "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요.",
+                code="search_unreadable",
+            ))
 
     return results, problems, results.has_more
 
@@ -183,7 +194,7 @@ def _search_in_thread(
     except (ProviderSearchError, httpx.HTTPError) as exc:
         # Adapters word a timed-out request in their own ways; past the deadline it is simply late.
         if time.monotonic() >= deadline:
-            raise ProviderSearchError(LATE_PROVIDER_MESSAGE) from exc
+            raise ProviderLateError from exc
         raise
     finally:
         # A database connection this thread happened to open is its own; the request's stays open.
