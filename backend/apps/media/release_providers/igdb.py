@@ -14,7 +14,7 @@ from apps.providers.types import ProviderSearchError
 from ..models import MediaItem, ReleaseEvent
 from ..release_dates import date_only_datetime, date_only_fields
 from ..release_store import persist_release_definitions
-from ..release_types import IGDB_SOURCE, ReleaseDefinition, ReleaseScheduleError, ReleaseSyncResult
+from ..release_types import IGDB_SOURCE, ReleaseDefinition, ReleaseScheduleError, ReleaseSyncResult, release_name_fields
 from .values import positive_int
 
 IGDB_RELEASE_PAGE_SIZE = 500
@@ -112,16 +112,13 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                     and str((row.get("platform") or {}).get("name") or "").strip()
                 }
             )
-            label = "출시"
-            if platforms:
-                visible = ", ".join(platforms[:3])
-                label = f"출시 · {visible}{' 외' if len(platforms) > 3 else ''}"
             definitions.append({
                 "source_event_id": f"game:{provider_id}:{release_date.isoformat()}",
                 "kind": ReleaseEvent.Kind.RELEASE,
                 "season_number": None,
                 "episode_number": None,
-                "label": label[:160],
+                **release_name_fields(),
+                "platforms": platforms,
                 **date_only_fields(release_date),
             })
         saved, removed = persist_release_definitions(

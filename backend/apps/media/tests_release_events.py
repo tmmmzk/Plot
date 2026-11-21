@@ -1,8 +1,10 @@
 """How a saved release event is named wherever Plot shows it."""
 
+from importlib import import_module
+
 from django.test import SimpleTestCase
 
-from .models import ReleaseEvent
+from .models import MediaItem, ReleaseEvent
 from .release_events import release_descriptor
 
 
@@ -35,6 +37,39 @@ class ReleaseDescriptorTests(SimpleTestCase):
                 self.assertEqual(release_descriptor(events, compact=True), compact)
                 self.assertEqual(release_descriptor(events), full)
 
-    def test_a_release_goes_by_its_label(self):
-        self.assertEqual(release_descriptor([ReleaseEvent(kind=ReleaseEvent.Kind.RELEASE, label="한국 극장 개봉")]), "한국 극장 개봉")
-        self.assertEqual(release_descriptor([ReleaseEvent(kind=ReleaseEvent.Kind.RELEASE, label="")]), "공개")
+    def test_a_release_is_named_by_its_fields(self):
+        def release(media_type="movie", **fields):
+            return [ReleaseEvent(kind=ReleaseEvent.Kind.RELEASE, media=MediaItem(media_type=media_type), **fields)]
+
+        for events, name in (
+            (release(), "개봉"),
+            (release("game"), "출시"),
+            (release("podcast"), "공개"),
+            (release(release_type=ReleaseEvent.ReleaseType.THEATRICAL, region="KR"), "한국 극장 개봉"),
+            (release(release_type=ReleaseEvent.ReleaseType.DIGITAL), "디지털 공개"),
+            (release("game", platforms=["PC", "Switch"]), "출시 · PC, Switch"),
+            (release("game", platforms=["PC", "PS5", "Switch", "Xbox"]), "출시 · PC, PS5, Switch 외"),
+            # Saved before the fields, in a form the migration could not read back.
+            (release(label="특별 상영"), "특별 상영"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(release_descriptor(events), name)
+
+
+class ReleaseNameMigrationTests(SimpleTestCase):
+    """0072 reads the Korean names releases were saved with back into the fields that name them now."""
+
+    def test_saved_names_read_back_into_fields(self):
+        read_back = import_module("apps.media.migrations.0072_release_event_type_fields").read_back
+        for label, fields in (
+            ("한국 극장 개봉", {"release_type": "theatrical", "region": "KR", "platforms": []}),
+            ("디지털 공개", {"release_type": "digital", "region": "", "platforms": []}),
+            ("개봉", {"release_type": "", "region": "", "platforms": []}),
+            ("출시", {"release_type": "", "region": "", "platforms": []}),
+            ("출시 · PC, Switch", {"release_type": "", "region": "", "platforms": ["PC", "Switch"]}),
+            ("출시 · PC, PS5, Switch 외", {"release_type": "", "region": "", "platforms": ["PC", "PS5", "Switch"]}),
+            ("방영 시작", {"release_type": "", "region": "", "platforms": []}),
+            ("특별 상영", None),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(read_back(label), fields)

@@ -2,9 +2,15 @@ import { ko } from "../src/i18n/ko";
 import { t } from "../src/i18n";
 import { describe, expect, test } from "vitest";
 
-import { eventDescriptor } from "../src/features/calendar/CalendarScreen";
+import { eventDescriptor, releaseName } from "../src/features/calendar/CalendarScreen";
+import { storedMediaType } from "../src/lib/mediaDefinitions";
+import type { StoredMediaType } from "../src/types/media";
 
-const episode = (season_number: number | null, episode_numbers = [3]) => ({ kind: "episode", label: "", season_number, episode_numbers }) as const;
+const unnamed = { label: "", release_type: "", region: "", platforms: [] as string[] } as const;
+const episode = (season_number: number | null, episode_numbers = [3]) =>
+  ({ kind: "episode", ...unnamed, item: { media_type: storedMediaType("anime") }, season_number, episode_numbers }) as const;
+const release = (media_type: string, fields: Partial<{ label: string; release_type: "" | "theatrical" | "digital"; region: string; platforms: string[] }> = {}) =>
+  ({ kind: "release", ...unnamed, item: { media_type: media_type as StoredMediaType }, season_number: null, episode_numbers: [] as number[], ...fields }) as const;
 
 describe("캘린더 일정 이름", () => {
   test.each([
@@ -24,5 +30,35 @@ describe("캘린더 일정 이름", () => {
   ])("함께 공개된 회차: 시즌 %s %j → 칸은 %s, 목록은 %s", (season, numbers, compact, full) => {
     expect(eventDescriptor(t, episode(season, numbers), true)).toBe(compact);
     expect(eventDescriptor(t, episode(season, numbers))).toBe(full);
+  });
+});
+
+describe("공개 일정 이름", () => {
+  const names = ko.calendar.release;
+
+  test.each([
+    ["movie", names.byMediaType.movie],
+    ["game", names.byMediaType.game],
+    ["book", names.byMediaType.book],
+    ["podcast", ko.calendar.event.release]
+  ])("종류 없음 → 작품 종류(%s)로 %s", (mediaType, name) => {
+    expect(eventDescriptor(t, release(mediaType))).toBe(name);
+  });
+
+  test("TMDB 종류와 나라 → 나라 붙은 종류", () => {
+    expect(releaseName(t, release("movie", { release_type: "theatrical", region: "KR" })))
+      .toBe(t("calendar.release.withCountry", { country: names.countries.KR, release: names.types.theatrical }));
+    expect(releaseName(t, release("movie", { release_type: "digital", region: "" }))).toBe(names.types.digital);
+  });
+
+  test("플랫폼 3개까지는 모두, 넘으면 앞 3개와 '외'", () => {
+    expect(releaseName(t, release("game", { platforms: ["PC", "Switch"] })))
+      .toBe(t("calendar.release.withPlatforms", { release: names.byMediaType.game, platforms: "PC, Switch" }));
+    expect(releaseName(t, release("game", { platforms: ["PC", "PS5", "Switch", "Xbox"] })))
+      .toBe(t("calendar.release.withMorePlatforms", { release: names.byMediaType.game, platforms: "PC, PS5, Switch" }));
+  });
+
+  test("필드 전에 저장돼 읽어 내지 못한 이름 → 그대로", () => {
+    expect(releaseName(t, release("movie", { label: "특별 상영" }))).toBe("특별 상영");
   });
 });

@@ -18,6 +18,7 @@ from .tracking_schemas import LibraryCategory
 # A release event's kind and precision, as the model stores them.
 ReleaseKind = Literal[tuple(ReleaseEvent.Kind.values)]
 ReleasePrecision = Literal[tuple(ReleaseEvent.Precision.values)]
+ReleaseType = Literal[tuple(ReleaseEvent.ReleaseType.values)]
 
 
 class SourceOut(Schema):
@@ -496,7 +497,13 @@ class ReleaseEventOut(Schema):
     # Episodes released together come as one event: its first episode, and all of them in order.
     episode_number: int | None
     episode_numbers: list[int]
+    # An episode's own title. A release has one only when it was saved before it was named by the fields below.
     label: str
+    # A release's name, worded by the screen: TMDB's kind of release ("" names it by its work's kind), the
+    # country it is dated for, and the platforms a game comes out on.
+    release_type: ReleaseType
+    region: str
+    platforms: list[str]
     precision: ReleasePrecision
     airs_at: datetime
     release_date: date | None = None

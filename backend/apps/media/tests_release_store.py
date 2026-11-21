@@ -179,6 +179,8 @@ class EpisodeRowMigrationTests(TransactionTestCase):
         try:
             executor = MigrationExecutor(connection)
             executor.migrate([current])
+            # The model as of this migration; later ones add columns this database does not have yet.
+            ReleaseEvent = executor.loader.project_state([current]).apps.get_model("media", "ReleaseEvent")
             self.assertEqual(set(ReleaseEvent.objects.values_list("id", flat=True)), {latest.id, other.id})
             self.assertFalse(ReleaseEvent.objects.filter(id=older.id).exists())
             self.assertEqual(
