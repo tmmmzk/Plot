@@ -55,7 +55,9 @@ export type SearchResult = Omit<ItemSummary, "images"> & {
   progress_unit: ProgressUnit;
 };
 export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "catalog"> & CatalogFacts;
-type SearchProblem = { provider_key: string; provider_name: string; message: string };
+/** The problems Plot itself names in search and Discover results; the screen words these instead of the message. */
+export type SearchProblemCode = "late" | "search_unreadable" | "response_unreadable" | "disabled";
+export type SearchProblem = { provider_key: string; provider_name: string; message: string; code: SearchProblemCode | "" };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; items: SearchResult[] };
 export type DiscoverResponse = { media_type: MediaCategory; sections: DiscoverSection[]; problems: SearchProblem[] };

@@ -344,6 +344,9 @@ class SearchProblemOut(Schema):
     provider_key: str
     provider_name: str
     message: str
+    # Set when Plot names the problem (`late`, `search_unreadable`, `response_unreadable`, `disabled`); the screen
+    # words it instead of the message, which stays for a provider's own error.
+    code: str = ""
 
 
 class SearchPaginationOut(Schema):

@@ -7,6 +7,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from icalendar import Calendar, Event
 
+from apps.core.messages import message, user_language
+
 from .categories import effective_category
 from .models import ReleaseEvent
 from .release_dates import release_day
@@ -36,25 +38,26 @@ def _event_uid(event: ReleaseEvent) -> str:
     return f"{sha256(identity.encode('utf-8')).hexdigest()}@plot.calendar"
 
 
-def _summary(batch: list[ReleaseEvent]) -> str:
-    return f"{batch[0].media.title} · {release_descriptor(batch, compact=True)}"
+def _summary(batch: list[ReleaseEvent], language: str) -> str:
+    return f"{batch[0].media.title} · {release_descriptor(batch, language=language, compact=True)}"
 
 
-def _description(batch: list[ReleaseEvent]) -> str:
+def _description(batch: list[ReleaseEvent], language: str) -> str:
     # A release's label is already its summary; an episode's is the episode's own title, one line per episode.
     details = [event.label for event in batch if event.label and event.kind == ReleaseEvent.Kind.EPISODE]
-    details.append(f"제공자: {batch[0].source}")
+    details.append(message(language, "calendar.provider", source=batch[0].source))
     return "\n".join(details)
 
 
 def calendar_bytes(user, start: date, end: date, zone_name: str, request=None) -> bytes:
     validate_range(start, end)
     zone = valid_zone(zone_name)
+    language = user_language(user)
     calendar = Calendar()
     calendar.add("prodid", "-//Plot//Release Calendar//KO")
     calendar.add("version", "2.0")
     calendar.add("calscale", "GREGORIAN")
-    calendar.add("x-wr-calname", "Plot 작품 일정")
+    calendar.add("x-wr-calname", message(language, "calendar.name"))
     entries = latest_schedule_entries(user)
     # Episodes released together are one calendar event, known by the first of them.
     for batch in release_batches(events_for_range(entries, start, end, zone)):
@@ -69,8 +72,8 @@ def calendar_bytes(user, start: date, end: date, zone_name: str, request=None) -
             event.add("dtend", day + timedelta(days=1))
         else:
             event.add("dtstart", item.airs_at.astimezone(UTC))
-        event.add("summary", _summary(batch))
-        event.add("description", _description(batch))
+        event.add("summary", _summary(batch, language))
+        event.add("description", _description(batch, language))
         if request is not None:
             event.add("url", request.build_absolute_uri(
                 f"/{effective_category(item.media, entries[item.media_id].library_category)}/{quote(item.media.slug, safe='')}"

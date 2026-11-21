@@ -186,5 +186,11 @@ export const common: Messages["common"] = {
     invalidResponse: "Invalid server response format",
     timeout: "The request timed out",
     connectionFailed: "Could not connect to the server. Please try again shortly."
+  },
+  searchProblems: {
+    late: "Took too long to respond and was excluded from these search results",
+    searchUnreadable: "Could not read the search response. Please try again.",
+    responseUnreadable: "Could not read the response. Please try again.",
+    disabled: "Provider is disabled"
   }
 };

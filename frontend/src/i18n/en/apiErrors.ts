@@ -37,8 +37,8 @@ export const apiErrors: Messages["apiErrors"] = {
   too_many_attempts: "Too many attempts. Please try again shortly.",
   no_passkey_for_reauth: "No passkey is available to confirm it's you",
 
-  two_factor_already_enabled: "Two-step verification is already set up",
-  two_factor_setup_expired: "Two-step verification setup timed out. Please start again.",
+  two_factor_already_enabled: "Two-factor authentication is already set up",
+  two_factor_setup_expired: "Two-factor authentication setup timed out. Please start again.",
   two_factor_code_invalid: "Incorrect verification code",
 
   admin_required: "Admin access is required",
@@ -145,7 +145,13 @@ export const apiErrors: Messages["apiErrors"] = {
   notification_excluded_full: "You can exclude up to {max_count} titles",
   notification_excluded_not_in_library: "Only titles in your library can be excluded",
   notification_test_cooldown: "Please wait a moment before sending another test notification",
-  notification_test_failed: "{reason}",
+  notification_test_failed: "Could not send notification",
+  notification_test_connection_invalid: "Invalid notification connection details",
+  notification_test_connection_unreadable: "Could not load notification connection details",
+  notification_test_discord_rejected: "Discord rejected the notification",
+  notification_test_slack_rejected: "Slack rejected the notification",
+  notification_test_ntfy_rejected: "ntfy rejected the notification",
+  notification_test_provider_rejected: "The notification provider rejected the delivery",
 
   notification_webhook_invalid: "Invalid {service} webhook URL",
   notification_server_invalid: "Invalid {service} server URL",

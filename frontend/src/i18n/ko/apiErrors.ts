@@ -2,7 +2,7 @@
  * A test keeps these the same as the codes the backend raises. */
 export const apiErrors = {
   contract_mismatch: "새 버전이 배포되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.",
-  csrf_failed: "보안 인증에 실패했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요",
+  csrf_failed: "보안 인증에 실패했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.",
   // A value the screens never send, so there is nothing more specific to tell.
   invalid_request: "요청 내용을 확인해 주세요",
 
@@ -10,8 +10,8 @@ export const apiErrors = {
   registration_closed: "현재는 새 계정을 만들 수 없습니다",
   login_failed: "이메일 또는 비밀번호가 올바르지 않습니다",
   login_identifier_too_long: "로그인 식별자는 {max_length}자 이하로 입력해 주세요",
-  too_many_login_attempts: "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요",
-  login_challenge_expired: "로그인 인증 시간이 만료되었습니다. 다시 로그인해 주세요",
+  too_many_login_attempts: "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+  login_challenge_expired: "로그인 인증 시간이 만료되었습니다. 다시 로그인해 주세요.",
   login_challenge_invalid: "로그인 정보를 확인할 수 없습니다",
   two_factor_code_incorrect: "인증 코드 또는 복구 코드가 올바르지 않습니다",
   code_already_used: "이미 사용한 인증 코드입니다. 새 코드가 생성되면 다시 시도해 주세요.",
@@ -39,12 +39,12 @@ export const apiErrors = {
   current_password_required: "현재 비밀번호를 입력해 주세요",
   password_and_code_required: "현재 비밀번호와 2단계 인증 코드를 모두 입력해 주세요",
   credentials_invalid: "인증 정보가 올바르지 않습니다",
-  too_many_attempts: "확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요",
+  too_many_attempts: "확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
   no_passkey_for_reauth: "보안 인증에 사용할 패스키가 없습니다",
 
   // Two-step verification setup.
   two_factor_already_enabled: "2단계 인증이 이미 설정되어 있습니다",
-  two_factor_setup_expired: "2단계 인증 설정 시간이 만료되었습니다. 다시 시작해 주세요",
+  two_factor_setup_expired: "2단계 인증 설정 시간이 만료되었습니다. 다시 시작해 주세요.",
   two_factor_code_invalid: "인증 코드가 올바르지 않습니다",
 
   // Managing users, for admins.
@@ -62,10 +62,10 @@ export const apiErrors = {
   // Sign-in screen posters, for admins.
   tmdb_provider_disabled: "TMDB 제공자를 먼저 활성화해 주세요",
   tmdb_credentials_missing: "TMDB API 키 또는 액세스 토큰을 먼저 설정해 주세요",
-  too_many_poster_searches: "포스터 검색 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요",
+  too_many_poster_searches: "포스터 검색 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
   search_query_length: "검색어는 1자 이상 {max_length}자 이하로 입력해 주세요",
   auth_poster_search_media_type_invalid: "영화 또는 TV만 검색할 수 있습니다",
-  tmdb_timeout: "TMDB 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요",
+  tmdb_timeout: "TMDB 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.",
   tmdb_search_failed: "TMDB 검색 서버에 연결하지 못했습니다",
   tmdb_ranking_failed: "TMDB 인기 순위를 불러오지 못했습니다",
   too_many_auth_posters: "로그인 포스터는 최대 {max_count}장까지 선택할 수 있습니다",
@@ -74,7 +74,7 @@ export const apiErrors = {
   auth_poster_title_invalid: "포스터 제목이 올바르지 않습니다",
   auth_poster_year_invalid: "포스터 연도가 올바르지 않습니다",
   auth_poster_path_invalid: "TMDB 포스터 경로가 올바르지 않습니다",
-  auth_poster_save_failed: "TMDB 포스터를 서버에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요",
+  auth_poster_save_failed: "TMDB 포스터를 서버에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
 
   // Passkeys.
   unknown_passkey: "등록된 패스키를 찾을 수 없습니다",
@@ -83,16 +83,16 @@ export const apiErrors = {
   passkey_domain_misconfigured: "패스키 도메인 설정이 올바르지 않습니다",
   passkey_response_invalid: "패스키 응답이 올바르지 않습니다",
   passkey_id_invalid: "패스키 식별자가 올바르지 않습니다",
-  passkey_challenge_expired: "패스키 인증 시간이 만료되었습니다. 다시 시도해 주세요",
+  passkey_challenge_expired: "패스키 인증 시간이 만료되었습니다. 다시 시도해 주세요.",
   passkey_challenge_invalid: "패스키 인증 정보가 올바르지 않습니다",
   passkey_not_allowed: "이 작업에 사용할 수 없는 패스키입니다",
   passkey_verification_failed: "패스키를 확인하지 못했습니다",
-  passkey_registration_expired: "패스키 등록 시간이 만료되었습니다. 다시 시도해 주세요",
+  passkey_registration_expired: "패스키 등록 시간이 만료되었습니다. 다시 시도해 주세요.",
   passkey_name_too_long: "패스키 이름은 {max_length}자 이하로 입력해 주세요",
   passkey_registration_failed: "패스키 등록을 확인하지 못했습니다",
   passkey_already_registered: "이미 등록된 패스키입니다",
   passkey_not_found: "패스키를 찾을 수 없습니다",
-  passkey_login_expired: "패스키 로그인 시간이 만료되었습니다. 다시 시도해 주세요",
+  passkey_login_expired: "패스키 로그인 시간이 만료되었습니다. 다시 시도해 주세요.",
 
   // Backup files: the file itself, and anything wrong inside it.
   backup_file_too_large: "백업 파일은 {max_mb}MB 이하여야 합니다",
@@ -164,8 +164,14 @@ export const apiErrors = {
   notification_excluded_full: "제외 작품은 최대 {max_count}개까지 설정할 수 있습니다",
   notification_excluded_not_in_library: "라이브러리에 있는 작품만 제외할 수 있습니다",
   notification_test_cooldown: "테스트 알림은 잠시 후 다시 보내 주세요",
-  // `reason` is the sender's own message, still worded by the server.
-  notification_test_failed: "{reason}",
+  // Why the test notification was not sent, one code for each reason.
+  notification_test_failed: "알림을 전송하지 못했습니다",
+  notification_test_connection_invalid: "알림 연결 정보가 올바르지 않습니다",
+  notification_test_connection_unreadable: "알림 연결 정보를 불러오지 못했습니다",
+  notification_test_discord_rejected: "Discord가 알림 전송을 거부했습니다",
+  notification_test_slack_rejected: "Slack이 알림 전송을 거부했습니다",
+  notification_test_ntfy_rejected: "ntfy가 알림 전송을 거부했습니다",
+  notification_test_provider_rejected: "알림 제공자가 전송을 거부했습니다",
 
   // Notification connection details, by service.
   notification_webhook_invalid: "{service} 웹훅 주소가 올바르지 않습니다",

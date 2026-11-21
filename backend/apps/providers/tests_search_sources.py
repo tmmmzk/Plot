@@ -212,7 +212,7 @@ class SearchSourceTests(TestCase):
         finally:
             released.set()
         self.assertEqual([item.provider_key for item in results.results], ["yes24"])
-        self.assertEqual([(problem.provider_key, problem.message) for problem in problems], [("anilist", LATE_PROVIDER_MESSAGE)])
+        self.assertEqual([(problem.provider_key, problem.message, problem.code) for problem in problems], [("anilist", LATE_PROVIDER_MESSAGE, "late")])
 
     @patch("apps.providers.search.missing_required_credentials", return_value="")
     @patch("apps.providers.search.search_provider_cached")
@@ -242,4 +242,4 @@ class SearchSourceTests(TestCase):
         search.side_effect = cut_off
         results, problems, _ = search_enabled_providers("test", "manga", search_sources=self.manga_sources())
         self.assertEqual([item.provider_key for item in results.results], ["yes24"])
-        self.assertEqual([(problem.provider_key, problem.message) for problem in problems], [("anilist", LATE_PROVIDER_MESSAGE)])
+        self.assertEqual([(problem.provider_key, problem.message, problem.code) for problem in problems], [("anilist", LATE_PROVIDER_MESSAGE, "late")])

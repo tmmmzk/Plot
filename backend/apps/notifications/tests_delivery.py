@@ -8,6 +8,8 @@ from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from apps.core.messages import MESSAGES
+from apps.core.models import UserPreferences, get_user_preferences
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import date_only_fields
 from apps.media.releases import latest_schedule_entries
@@ -15,6 +17,7 @@ from apps.media.releases import latest_schedule_entries
 from . import delivery as delivery_module
 from .delivery import dispatch_due_release_notifications
 from .models import DigestNotificationDelivery, NotificationChannel, NotificationSettings, ReleaseNotificationDelivery
+from .sender import SEND_FAILED
 from .test_support import NotificationTestCase
 
 
@@ -189,7 +192,7 @@ class DeliveryTests(NotificationTestCase):
         send.assert_not_called()
 
     @override_settings(PLOT_NOTIFICATION_RETRY_SECONDS=30, PLOT_NOTIFICATION_MAX_ATTEMPTS=3)
-    @patch("apps.notifications.delivery.send_notification", return_value=(False, "전송 실패"))
+    @patch("apps.notifications.delivery.send_notification", return_value=(False, SEND_FAILED))
     def test_failed_delivery_retries_after_delay(self, send):
         channel = self.create_discord_channel(lead_minutes=30)
 
@@ -218,6 +221,37 @@ class DeliveryTests(NotificationTestCase):
             send.call_args.kwargs["body"],
             "**Notification Anime**의 시즌 2 에피소드 3이 오늘 23:56에 방영될 예정이에요.",
         )
+
+    @patch.dict(MESSAGES["en"], {
+        "notification.episode.title": "Airing soon - {title}",
+        "notification.episode.body": "{descriptor} of {title} airs {schedule}.",
+        "notification.schedule.today": "today",
+        "notification.schedule.atTime": "{day} at {time}",
+        "release.descriptor.season": "Season {number}",
+        "release.descriptor.seasonEpisodes": "{season} Episode {numbers}",
+    })
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_an_english_reader_gets_the_message_in_english(self, send):
+        preferences = get_user_preferences(self.user)
+        preferences.language = UserPreferences.Language.ENGLISH
+        preferences.save(update_fields=["language"])
+        self.create_discord_channel(lead_minutes=30)
+        self.event.season_number = 2
+        self.event.episode_number = 3
+        self.event.save(update_fields=["season_number", "episode_number"])
+
+        dispatch_due_release_notifications(now=self.now)
+
+        self.assertEqual(send.call_args.kwargs["title"], "Airing soon - Notification Anime")
+        self.assertEqual(send.call_args.kwargs["body"], "Season 2 Episode 3 of Notification Anime airs today at 23:56.")
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(False, "notification.failure.discordRejected"))
+    def test_a_failed_delivery_keeps_its_reason_in_the_readers_words(self, send):
+        self.create_discord_channel(lead_minutes=30)
+
+        dispatch_due_release_notifications(now=self.now)
+
+        self.assertEqual(ReleaseNotificationDelivery.objects.get().error, MESSAGES["ko"]["notification.failure.discordRejected"])
 
     def add_episode(self, episode_number):
         return ReleaseEvent.objects.create(
@@ -352,7 +386,7 @@ class DeliveryTests(NotificationTestCase):
 
         # Neither a new delivery nor a retry of a failed one goes out after midnight.
         after_midnight = dispatch_due_release_notifications(now=midnight + timedelta(minutes=5))
-        send.return_value = (False, "전송 실패")
+        send.return_value = (False, SEND_FAILED)
         failed = dispatch_due_release_notifications(now=midnight - timedelta(minutes=4))
         retry = dispatch_due_release_notifications(now=midnight + timedelta(minutes=5))
 
@@ -418,7 +452,7 @@ class DeliveryTests(NotificationTestCase):
         send.assert_not_called()
 
     @override_settings(PLOT_NOTIFICATION_RETRY_SECONDS=30, PLOT_NOTIFICATION_MAX_ATTEMPTS=3)
-    @patch("apps.notifications.delivery.send_notification", return_value=(False, "전송 실패"))
+    @patch("apps.notifications.delivery.send_notification", return_value=(False, SEND_FAILED))
     def test_a_failed_delivery_is_retried_only_within_the_grace(self, send):
         self.create_discord_channel(lead_minutes=30)
         first = dispatch_due_release_notifications(now=self.now)

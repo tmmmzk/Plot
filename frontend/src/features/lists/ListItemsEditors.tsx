@@ -26,6 +26,7 @@ import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
 import { DialogActions } from "../../components/dialog/DialogActions";
+import { searchProblemsText } from "../../lib/searchProblems";
 
 export function AddListItemsDialog({
   current,
@@ -96,7 +97,7 @@ export function AddListItemsDialog({
           {catalogQuery.error && <Notice state="error">{catalogQuery.error.message}</Notice>}
           {!searchTerm && <Notice>{t("lists.items.searchHint")}</Notice>}
           {!catalogQuery.isLoading && searchTerm && !catalogQuery.error && !results.length && <Notice>{t("lists.items.noResults")}</Notice>}
-          {!!catalogQuery.data?.problems.length && <Notice state="warning">{catalogQuery.data.problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>}
+          {!!catalogQuery.data?.problems.length && <Notice state="warning">{searchProblemsText(t, catalogQuery.data.problems)}</Notice>}
           {catalogQuery.isLoading ? <PosterGridSkeleton className={styles.pickerScroll} count={6} showAction slotClassName={styles.pickerSlot} /> : (
             <PosterGridFrame className={styles.pickerScroll}>
               {results.map((result) => {
