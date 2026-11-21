@@ -164,8 +164,14 @@ export const apiErrors = {
   notification_excluded_full: "제외 작품은 최대 {max_count}개까지 설정할 수 있습니다",
   notification_excluded_not_in_library: "라이브러리에 있는 작품만 제외할 수 있습니다",
   notification_test_cooldown: "테스트 알림은 잠시 후 다시 보내 주세요",
-  // `reason` is the sender's own message, still worded by the server.
-  notification_test_failed: "{reason}",
+  // Why the test notification was not sent, one code for each reason.
+  notification_test_failed: "알림을 전송하지 못했습니다",
+  notification_test_connection_invalid: "알림 연결 정보가 올바르지 않습니다",
+  notification_test_connection_unreadable: "알림 연결 정보를 불러오지 못했습니다",
+  notification_test_discord_rejected: "Discord가 알림 전송을 거부했습니다",
+  notification_test_slack_rejected: "Slack이 알림 전송을 거부했습니다",
+  notification_test_ntfy_rejected: "ntfy가 알림 전송을 거부했습니다",
+  notification_test_provider_rejected: "알림 제공자가 전송을 거부했습니다",
 
   // Notification connection details, by service.
   notification_webhook_invalid: "{service} 웹훅 주소가 올바르지 않습니다",

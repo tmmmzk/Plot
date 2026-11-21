@@ -5,11 +5,21 @@ import logging
 import httpx
 
 from apps.core.api_errors import ApiError
+from apps.core.messages import message
 
 from .config import build_apprise_url, channel_config
 from .models import NotificationChannel
 
 logger = logging.getLogger(__name__)
+
+# A send that fails gives the key of its reason in apps.core.messages, worded in the user's language where it is kept.
+CONNECTION_INVALID = "notification.failure.connectionInvalid"
+SEND_FAILED = "notification.failure.sendFailed"
+
+
+def failure_text(language: str, failure: str) -> str:
+    """A failed send's reason as kept with its channel or delivery."""
+    return message(language, failure or SEND_FAILED)[:255]
 
 
 def send_notification(
@@ -27,10 +37,10 @@ def send_notification(
         return send_apprise_url(target_url, title=title, body=body)
     except ApiError:
         # A saved connection that no longer passes its own checks; the checks name the field when it is edited.
-        return False, "알림 연결 정보가 올바르지 않습니다"
+        return False, CONNECTION_INVALID
     except Exception:
         logger.exception("Notification delivery failed for channel %s", channel.pk)
-        return False, "알림을 전송하지 못했습니다"
+        return False, SEND_FAILED
 
 
 def send_discord_webhook(
@@ -55,7 +65,7 @@ def send_discord_webhook(
     )
     if 200 <= response.status_code < 300:
         return True, ""
-    return False, "Discord가 알림 전송을 거부했습니다"
+    return False, "notification.failure.discordRejected"
 
 
 def _slack_markdown(value: str) -> str:
@@ -94,7 +104,7 @@ def send_slack_webhook(
     )
     if 200 <= response.status_code < 300:
         return True, ""
-    return False, "Slack이 알림 전송을 거부했습니다"
+    return False, "notification.failure.slackRejected"
 
 
 def send_ntfy_notification(
@@ -117,7 +127,7 @@ def send_ntfy_notification(
     response = httpx.post(config["server_url"], json=payload, headers=headers, timeout=10.0)
     if 200 <= response.status_code < 300:
         return True, ""
-    return False, "ntfy가 알림 전송을 거부했습니다"
+    return False, "notification.failure.ntfyRejected"
 
 
 # The providers in config.DIRECT_PROVIDERS, each with its own sender.
@@ -133,15 +143,15 @@ def send_apprise_url(target_url: str, *, title: str, body: str) -> tuple[bool, s
 
     client = apprise.Apprise()
     if not client.add(target_url):
-        return False, "알림 연결 정보를 불러오지 못했습니다"
+        return False, "notification.failure.connectionUnreadable"
     if client.notify(title=title, body=body, body_format=apprise.NotifyFormat.MARKDOWN):
         return True, ""
-    return False, "알림 제공자가 전송을 거부했습니다"
+    return False, "notification.failure.providerRejected"
 
 
-def send_test_notification(channel: NotificationChannel) -> tuple[bool, str]:
+def send_test_notification(channel: NotificationChannel, *, language: str) -> tuple[bool, str]:
     return send_notification(
         channel,
-        title="Plot 알림 테스트",
-        body="이 메시지가 보이면 알림이 정상적으로 연결되었습니다.",
+        title=message(language, "notification.test.title"),
+        body=message(language, "notification.test.body"),
     )

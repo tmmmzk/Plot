@@ -13,6 +13,9 @@ from django.test import TestCase, TransactionTestCase, override_settings, skipUn
 from django.utils import timezone
 from icalendar import Calendar
 
+from apps.core.messages import MESSAGES
+from apps.core.models import UserPreferences, get_user_preferences
+
 from .icalendar_service import calendar_bytes
 from .models import CalendarSubscription, MediaItem, ReleaseEvent, TrackingEntry
 from .release_dates import date_only_fields
@@ -49,6 +52,17 @@ class ICalendarTests(TestCase):
         self.assertIn("/anime/%EB%8B%AC%EB%A0%A5-%EC%9E%91%ED%92%88", str(events[0]["URL"]))
         self.assertEqual(self.parsed(self.other)[1], [])
         self.assertIn(b"BEGIN:VCALENDAR", contents)
+
+    @patch.dict(MESSAGES["en"], {"calendar.name": "Plot schedule", "calendar.provider": "Provider: {source}"})
+    def test_an_english_reader_gets_the_feed_in_english(self):
+        preferences = get_user_preferences(self.user)
+        preferences.language = UserPreferences.Language.ENGLISH
+        preferences.save(update_fields=["language"])
+
+        contents, events = self.parsed()
+
+        self.assertEqual(str(Calendar.from_ical(contents)["X-WR-CALNAME"]), "Plot schedule")
+        self.assertEqual(str(events[0]["DESCRIPTION"]), "제목,;\\\n줄바꿈\nProvider: anilist")
 
     def test_episodes_released_together_are_one_event_known_by_the_first(self):
         uid = str(self.parsed()[1][0]["UID"])

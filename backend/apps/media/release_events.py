@@ -5,27 +5,37 @@ from zoneinfo import ZoneInfo
 
 from django.db.models import F, Q
 
+from apps.core.messages import DEFAULT_LANGUAGE, message
+
 from .models import ReleaseEvent
 from .release_dates import release_day
-from .tv_tracking import season_label
 
 
-def release_descriptor(batch: list[ReleaseEvent], *, compact: bool = False) -> str:
+def release_descriptor(batch: list[ReleaseEvent], *, language: str = DEFAULT_LANGUAGE, compact: bool = False) -> str:
     """A batch's name next to its work's title, as the calendar screen writes it: its episodes as a range when they
     run on, each listed when they skip."""
     event = batch[0]
     if event.kind != ReleaseEvent.Kind.EPISODE:
-        return event.label or "공개"
+        return event.label or message(language, "release.descriptor.release")
     numbers = batch_episode_numbers(batch)
     if not numbers:
-        return event.label or "에피소드"
+        return event.label or message(language, "release.descriptor.episode")
     if compact:
         if event.season_number is None:
             return f"EP {episode_numbers_label(numbers)}"
         episodes = episode_numbers_label(numbers, lambda number: f"E{number:02d}")
-        return f"스페셜 {episodes}" if event.season_number == 0 else f"S{event.season_number:02d}{episodes}"
-    season = f"{season_label(event.season_number)} " if event.season_number is not None else ""
-    return f"{season}에피소드 {episode_numbers_label(numbers)}"
+        if event.season_number == 0:
+            return message(language, "release.descriptor.specialEpisodes", episodes=episodes)
+        return f"S{event.season_number:02d}{episodes}"
+    numbers_label = episode_numbers_label(numbers)
+    if event.season_number is None:
+        return message(language, "release.descriptor.episodes", numbers=numbers_label)
+    season = (
+        message(language, "release.descriptor.special")
+        if event.season_number == 0
+        else message(language, "release.descriptor.season", number=event.season_number)
+    )
+    return message(language, "release.descriptor.seasonEpisodes", season=season, numbers=numbers_label)
 
 
 def episode_numbers_label(numbers: list[int], format=str) -> str:

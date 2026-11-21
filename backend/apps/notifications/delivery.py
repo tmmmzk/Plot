@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
-from apps.core.korean import josa
+from apps.core.messages import DEFAULT_LANGUAGE, message, user_language
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import release_day
 from apps.media.release_events import release_batches, release_descriptor
@@ -20,7 +20,7 @@ from .models import (
     NotificationSettings,
     ReleaseNotificationDelivery,
 )
-from .sender import send_notification
+from .sender import failure_text, send_notification
 
 DIGEST_ITEM_LIMIT = 30
 # A release known only by its day is announced on the morning of that day.
@@ -42,42 +42,48 @@ class DispatchResult:
         )
 
 
-def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
+def _event_schedule_phrase(event: ReleaseEvent, *, today, language: str) -> str:
     local_airtime = timezone.localtime(event.airs_at)
     event_date = release_day(event) or local_airtime.date()
+    relative = event_date in {today, today + timedelta(days=1)}
     if event_date == today:
-        date_label = "오늘"
+        day = message(language, "notification.schedule.today")
     elif event_date == today + timedelta(days=1):
-        date_label = "내일"
+        day = message(language, "notification.schedule.tomorrow")
     else:
-        date_label = f"{event_date.month}월 {event_date.day}일"
+        day = message(language, "notification.schedule.date", month=event_date.month, day=event_date.day)
     if event.precision == ReleaseEvent.Precision.DATETIME:
-        return f"{date_label} {local_airtime:%H:%M}에"
-    if date_label in {"오늘", "내일"}:
-        return date_label
-    return f"{date_label}에"
+        return message(language, "notification.schedule.atTime", day=day, time=f"{local_airtime:%H:%M}")
+    if relative:
+        return day
+    return message(language, "notification.schedule.onDay", day=day)
 
 
-def release_notification_message(batch: list[ReleaseEvent], *, now=None) -> tuple[str, str]:
+def release_notification_message(
+    batch: list[ReleaseEvent], *, language: str = DEFAULT_LANGUAGE, now=None,
+) -> tuple[str, str]:
     """One message for events released together, naming every one of them."""
     event = batch[0]
-    descriptor = release_descriptor(batch)
-    schedule = _event_schedule_phrase(event, today=timezone.localdate(now))
-    if event.kind == ReleaseEvent.Kind.EPISODE:
-        title = f"🔔 방영 예정 알림 - {event.media.title}"
-        body = f"**{event.media.title}**의 {josa(descriptor, '이')} {schedule} 방영될 예정이에요."
-    else:
-        title = f"🔔 공개 예정 알림 - {event.media.title}"
-        body = f"**{event.media.title}**의 {descriptor} 일정은 {schedule} 예정되어 있어요."
-    return title, body
+    params = {
+        "title": event.media.title,
+        "descriptor": release_descriptor(batch, language=language),
+        "schedule": _event_schedule_phrase(event, today=timezone.localdate(now), language=language),
+    }
+    kind = "episode" if event.kind == ReleaseEvent.Kind.EPISODE else "release"
+    return (
+        message(language, f"notification.{kind}.title", **params),
+        message(language, f"notification.{kind}.body", **params),
+    )
 
 
 def digest_notification_message(
     delivery: DigestNotificationDelivery,
     events: list[ReleaseEvent],
+    *,
+    language: str = DEFAULT_LANGUAGE,
 ) -> tuple[str, str]:
     target_date = delivery.target_date
-    title = f"🔔 일정 요약 - {target_date:%Y-%m-%d}"
+    title = message(language, "notification.digest.title", date=f"{target_date:%Y-%m-%d}")
     lines: list[str] = []
     # Episodes released together share a line.
     batches = release_batches(events)
@@ -86,10 +92,10 @@ def digest_notification_message(
         prefix = ""
         if event.precision == ReleaseEvent.Precision.DATETIME:
             prefix = f"{timezone.localtime(event.airs_at):%H:%M} · "
-        lines.append(f"• {prefix}{event.media.title} · {release_descriptor(batch)}")
+        lines.append(f"• {prefix}{event.media.title} · {release_descriptor(batch, language=language)}")
     remaining = len(batches) - len(lines)
     if remaining > 0:
-        lines.append(f"• 그 외 {remaining}개 일정")
+        lines.append(f"• {message(language, 'notification.digest.more', count=remaining)}")
     return title, "\n".join(lines)
 
 
@@ -177,12 +183,14 @@ def dispatch_due_release_notifications(*, now=None) -> DispatchResult:
         entries = _notified_entries(notification_settings, latest_schedule_entries(notification_settings.user))
         if not entries:
             continue
+        language = user_language(notification_settings.user)
         for channel in notification_settings.user.enabled_channels:
             if notification_settings.release_enabled:
                 total += _dispatch_before(
                     notification_settings,
                     channel,
                     entries,
+                    language=language,
                     now=now,
                     grace=grace,
                     retry_delay=retry_delay,
@@ -194,6 +202,7 @@ def dispatch_due_release_notifications(*, now=None) -> DispatchResult:
                     notification_settings,
                     channel,
                     entries,
+                    language=language,
                     now=now,
                     grace=grace,
                     retry_delay=retry_delay,
@@ -208,6 +217,7 @@ def _dispatch_before(
     channel: NotificationChannel,
     entries: dict[int, TrackingEntry],
     *,
+    language: str,
     now,
     grace,
     retry_delay,
@@ -251,7 +261,7 @@ def _dispatch_before(
         if not claimed:
             continue
 
-        title, body = release_notification_message(claimed, now=now)
+        title, body = release_notification_message(claimed, language=language, now=now)
         success, error = send_notification(
             channel,
             title=title,
@@ -271,7 +281,7 @@ def _dispatch_before(
         else:
             deliveries.update(
                 status=ReleaseNotificationDelivery.Status.FAILED,
-                error=(error or "알림을 전송하지 못했습니다")[:255],
+                error=failure_text(language, error),
             )
             failed_count += 1
 
@@ -365,6 +375,7 @@ def _dispatch_digest(
     channel: NotificationChannel,
     entries: dict[int, TrackingEntry],
     *,
+    language: str,
     now,
     grace,
     retry_delay,
@@ -416,7 +427,7 @@ def _dispatch_digest(
         return DispatchResult(discovered_count=int(created))
 
     delivery.refresh_from_db()
-    title, body = digest_notification_message(delivery, events)
+    title, body = digest_notification_message(delivery, events, language=language)
     success, error = send_notification(channel, title=title, body=body)
     if success:
         DigestNotificationDelivery.objects.filter(pk=delivery.pk).update(
@@ -427,6 +438,6 @@ def _dispatch_digest(
         return DispatchResult(discovered_count=int(created), sent_count=1)
     DigestNotificationDelivery.objects.filter(pk=delivery.pk).update(
         status=DigestNotificationDelivery.Status.FAILED,
-        error=(error or "알림을 전송하지 못했습니다")[:255],
+        error=failure_text(language, error),
     )
     return DispatchResult(discovered_count=int(created), failed_count=1)

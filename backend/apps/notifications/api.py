@@ -11,6 +11,7 @@ from ninja.security import django_auth
 
 from apps.core.api_errors import ApiError
 from apps.core.csrf import require_csrf
+from apps.core.messages import user_language
 from apps.media.models import TrackingEntry
 
 from .config import (
@@ -19,7 +20,7 @@ from .config import (
     validate_channel_config,
 )
 from .models import NotificationChannel, NotificationSettings
-from .sender import send_test_notification
+from .sender import failure_text, send_test_notification
 
 router = Router(tags=["notifications"])
 MAX_NOTIFICATION_CHANNELS = 10
@@ -240,15 +241,32 @@ def test_notification_channel(request, channel_id: int):
     if not allowed:
         raise ApiError(429, "notification_test_cooldown")
 
-    success, error = send_test_notification(channel)
+    language = user_language(request.user)
+    success, failure = send_test_notification(channel, language=language)
     channel.last_tested_at = timezone.now()
     channel.last_test_success = success
-    channel.last_error = "" if success else (error or "알림을 전송하지 못했습니다")[:255]
+    channel.last_error = "" if success else failure_text(language, failure)
     channel.save(update_fields=["last_tested_at", "last_test_success", "last_error"])
     if not success:
-        # The sender's reason is still server wording until send results are stored as codes (plan step 2, sender.py).
-        raise ApiError(502, "notification_test_failed", reason=channel.last_error)
+        raise_test_failure(failure)
     return channel_payload(channel)
+
+
+def raise_test_failure(failure: str):
+    """The test's failed send as a refusal the screen words, one code for each reason the sender gives."""
+    if failure == "notification.failure.connectionInvalid":
+        raise ApiError(502, "notification_test_connection_invalid")
+    if failure == "notification.failure.connectionUnreadable":
+        raise ApiError(502, "notification_test_connection_unreadable")
+    if failure == "notification.failure.discordRejected":
+        raise ApiError(502, "notification_test_discord_rejected")
+    if failure == "notification.failure.slackRejected":
+        raise ApiError(502, "notification_test_slack_rejected")
+    if failure == "notification.failure.ntfyRejected":
+        raise ApiError(502, "notification_test_ntfy_rejected")
+    if failure == "notification.failure.providerRejected":
+        raise ApiError(502, "notification_test_provider_rejected")
+    raise ApiError(502, "notification_test_failed")
 
 
 def user_settings(user) -> NotificationSettings:
