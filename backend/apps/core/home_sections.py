@@ -7,8 +7,8 @@ backup, renumbered, so those rules live here with the validation.
 
 from typing import Any, Literal, get_args
 
-from ninja.errors import HttpError
 
+from .api_errors import ApiError
 from apps.media.models import MediaList
 
 from .data_transfer_validation import backup_uuid
@@ -30,24 +30,24 @@ def _is_list_section(section: Any) -> bool:
 def validate_home_sections(value: Any, user) -> list[dict[str, int | str]]:
     """Check sections a user sends. Their lists are locked so a list deleted meanwhile cannot stay on the home."""
     if not isinstance(value, list) or len(value) > MAX_HOME_SECTIONS:
-        raise HttpError(400, "Invalid home sections")
+        raise ApiError(400, "invalid_request")
     sections: list[dict[str, int | str]] = []
     seen: set[str] = set()
     list_ids: set[int] = set()
     for item in value:
         if not isinstance(item, dict):
-            raise HttpError(400, "Invalid home section")
+            raise ApiError(400, "invalid_request")
         key = str(item.get("key") or "")
         try:
             limit = int(item.get("limit", 12))
         except (TypeError, ValueError) as exc:
-            raise HttpError(400, "Invalid home section limit") from exc
+            raise ApiError(400, "invalid_request") from exc
         if not 1 <= limit <= 30:
-            raise HttpError(400, "Home section limit must be between 1 and 30")
+            raise ApiError(400, "invalid_request")
         if key == LIST_SECTION_KEY:
             list_id = item.get("list_id")
             if not isinstance(list_id, int) or isinstance(list_id, bool):
-                raise HttpError(400, "Invalid home section list")
+                raise ApiError(400, "invalid_request")
             identity = f"{LIST_SECTION_KEY}:{list_id}"
             section: dict[str, int | str] = {"key": key, "list_id": list_id, "limit": limit}
             list_ids.add(list_id)
@@ -55,9 +55,9 @@ def validate_home_sections(value: Any, user) -> list[dict[str, int | str]]:
             identity = key
             section = {"key": key, "limit": limit}
         else:
-            raise HttpError(400, "Invalid or duplicate home section")
+            raise ApiError(400, "invalid_request")
         if identity in seen:
-            raise HttpError(400, "Invalid or duplicate home section")
+            raise ApiError(400, "invalid_request")
         seen.add(identity)
         sections.append(section)
     if list_ids:
@@ -65,7 +65,7 @@ def validate_home_sections(value: Any, user) -> list[dict[str, int | str]]:
             MediaList.objects.select_for_update().filter(user=user, id__in=list_ids).values_list("id", flat=True)
         )
         if owned != list_ids:
-            raise HttpError(400, "Unknown home section list")
+            raise ApiError(400, "home_section_list_missing")
     return sections
 
 
@@ -114,6 +114,6 @@ def restored_home_sections(value: Any, user) -> Any:
             continue
         list_id = list_ids.get(backup_ids[index])
         if list_id is None:
-            raise HttpError(400, "홈 섹션이 존재하지 않는 리스트를 참조합니다")
+            raise ApiError(400, "backup_file_invalid")
         restored.append({"key": LIST_SECTION_KEY, "list_id": list_id, "limit": item.get("limit", 12)})
     return restored

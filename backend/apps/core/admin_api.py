@@ -304,7 +304,7 @@ def search_auth_posters(request, query: str, media_type: str | None = None):
             cache_namespace="auth-posters",
         )
     except ProviderSearchError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise ApiError(400, "invalid_request") from exc
     except httpx.TimeoutException as exc:
         logger.warning("TMDB authentication poster search timed out actor_id=%s", request.user.id)
         raise ApiError(504, "tmdb_timeout") from exc
@@ -326,7 +326,7 @@ def rank_auth_posters(request):
             limit=MAX_AUTH_POSTERS,
         )
     except ProviderSearchError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise ApiError(400, "invalid_request") from exc
     except httpx.TimeoutException as exc:
         logger.warning("TMDB authentication poster ranking timed out actor_id=%s", request.user.id)
         raise ApiError(504, "tmdb_timeout") from exc

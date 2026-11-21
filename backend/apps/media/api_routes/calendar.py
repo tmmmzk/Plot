@@ -3,10 +3,10 @@ from datetime import date
 
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
-from ninja.errors import HttpError
 
 from ninja.security import django_auth
 
+from apps.core.api_errors import ApiError
 from apps.media.icalendar_service import calendar_bytes
 from apps.media.models import CalendarSubscription
 
@@ -42,7 +42,7 @@ def rotate_calendar_subscription(request):
     with transaction.atomic():
         subscription = CalendarSubscription.objects.select_for_update().filter(user=request.user).first()
         if subscription is None:
-            raise HttpError(404, "구독 주소가 없습니다")
+            raise ApiError(404, "calendar_subscription_missing")
         subscription.token = uuid.uuid4()
         subscription.save(update_fields=["token"])
     return _private_json(_subscription_payload(request, subscription))
@@ -61,7 +61,7 @@ def export_release_calendar(request, start: date, end: date, tz: str):
     try:
         contents = calendar_bytes(request.user, start, end, tz, request=request)
     except ValueError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise ApiError(400, "invalid_request") from exc
     response = HttpResponse(contents, content_type="text/calendar; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="plot-{start:%Y-%m}.ics"'
     response["Cache-Control"] = "no-store"

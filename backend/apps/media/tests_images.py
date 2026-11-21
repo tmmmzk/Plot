@@ -577,7 +577,7 @@ class HomeBackgroundApiTests(ImageApiTestCase):
     def test_an_unreadable_image_is_refused(self):
         response = self.upload(b"not-an-image", name="broken.png")
         self.assertEqual(response.status_code, 400)
-        self.assertIn("처리하지 못했습니다", response.json()["detail"])
+        self.assertEqual(response.json()["code"], "background_unprocessable")
 
     def test_an_upload_needs_csrf_and_a_supported_format(self):
         self.assertEqual(self.upload(make_image_bytes((64, 32)), HTTP_X_CSRFTOKEN="").status_code, 403)

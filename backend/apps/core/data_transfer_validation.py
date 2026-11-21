@@ -11,6 +11,7 @@ from django.utils.dateparse import parse_date, parse_datetime
 from ninja.errors import HttpError
 from pydantic import ValidationError
 
+from .api_errors import ApiError
 from apps.media.contributors import migrate_contributors
 from apps.media.details import migrate_details
 from apps.media.credits import migrate_credits
@@ -63,7 +64,7 @@ class BackupDocument:
 
 def backup_mapping(value: Any, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
-        raise HttpError(400, f"{label} 형식이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     return value
 
 def backup_list_kind_and_rules(item: dict[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -71,53 +72,53 @@ def backup_list_kind_and_rules(item: dict[str, Any]) -> tuple[str, dict[str, Any
     if kind == "manual":
         return kind, {}
     if kind != "smart":
-        raise HttpError(400, "리스트 종류가 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     try:
         return kind, validate_rules(item.get("rules"))
     except SmartListRuleError as exc:
-        raise HttpError(400, f"스마트 리스트 조건이 올바르지 않습니다: {exc}") from exc
+        raise ApiError(400, "backup_file_invalid") from exc
 
 
 def backup_list(value: Any, label: str, *, maximum: int) -> list[Any]:
     if not isinstance(value, list) or len(value) > maximum:
-        raise HttpError(400, f"{label} 형식이나 개수가 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     return value
 
 def backup_string(value: Any, label: str, *, maximum: int, required: bool = False) -> str:
     if value is None:
         value = ""
     if not isinstance(value, str):
-        raise HttpError(400, f"{label} 형식이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     value = value.strip() if required else value
     if (required and not value) or len(value) > maximum:
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     return value
 
 def backup_integer(value: Any, label: str, *, minimum: int = 0, optional: bool = False) -> int | None:
     if value is None and optional:
         return None
     if isinstance(value, bool) or not isinstance(value, int):
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     if not minimum <= value <= MAX_STORED_INTEGER:
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     return value
 
 def backup_decimal(value: Any, label: str, *, optional: bool = False) -> Decimal | None:
     if value is None and optional:
         return None
     if isinstance(value, bool):
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     try:
         parsed = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError) as exc:
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다") from exc
+        raise ApiError(400, "backup_file_invalid") from exc
     if not parsed.is_finite() or parsed < 0:
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     return parsed
 
 def backup_boolean(value: Any, label: str) -> bool:
     if not isinstance(value, bool):
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     return value
 
 def backup_date(value: Any, label: str):
@@ -128,7 +129,7 @@ def backup_date(value: Any, label: str):
     except (TypeError, ValueError):
         parsed = None
     if parsed is None:
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     return parsed
 
 def backup_datetime(value: Any, label: str):
@@ -139,7 +140,7 @@ def backup_datetime(value: Any, label: str):
     except (TypeError, ValueError):
         parsed = None
     if parsed is None:
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     if timezone.is_naive(parsed):
         parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
     return parsed
@@ -148,11 +149,11 @@ def backup_uuid(value: Any, label: str) -> uuid.UUID | None:
     if value is None or value == "":
         return None
     if not isinstance(value, str):
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     try:
         return uuid.UUID(value)
     except (ValueError, AttributeError) as exc:
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다") from exc
+        raise ApiError(400, "backup_file_invalid") from exc
 
 
 def _checked(label: str, rule, *args):
@@ -160,7 +161,7 @@ def _checked(label: str, rule, *args):
     try:
         return rule(*args)
     except HttpError as exc:
-        raise HttpError(400, f"{label} 값이 올바르지 않습니다") from exc
+        raise ApiError(400, "backup_file_invalid") from exc
 
 
 def backup_tracking_key(item: dict[str, Any]) -> tuple[int | None, int]:
@@ -182,7 +183,7 @@ def backup_tracking_values(item: dict[str, Any], *, counts_its_own_total: bool =
     """
     status = backup_string(item.get("status"), "상태", maximum=20, required=True)
     if status not in TrackingEntry.Status.values:
-        raise HttpError(400, "기록 상태가 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     total = _checked("전체 분량", normalize_total, backup_integer(item.get("total"), "전체 분량", minimum=0, optional=True))
     score = backup_decimal(item.get("score"), "평점", optional=True)
     # Kept only as data: nothing reads it any more, so any count the database holds restores.
@@ -229,12 +230,12 @@ def backup_event(event: Any, version: int) -> tuple[str, dict[str, Any], str | N
     payload = dict(backup_mapping(event.get("payload", {}), "활동 기록 내용"))
     kind = backup_string(event.get("kind"), "활동 종류", maximum=80, required=True)
     if kind != "created" and not all(_plain(payload.get(key)) for key in ("from", "to")):
-        raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     if kind == "progress_changed":
         payload.update({key: progress_change_value(payload[key]) for key in ("from", "to") if key in payload})
     origin = event.get("origin")
     if (origin is not None or version >= 3) and origin not in TrackingEvent.Origin.values:
-        raise HttpError(400, "활동 기록의 출처가 올바르지 않습니다")
+        raise ApiError(400, "backup_file_invalid")
     return kind, payload, origin
 
 
@@ -256,7 +257,7 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         or type(version) is not int
         or version not in SUPPORTED_BACKUP_VERSIONS
     ):
-        raise HttpError(400, "지원하지 않는 백업 파일입니다")
+        raise ApiError(400, "backup_file_unsupported")
 
     media = backup_list(root.get("media"), "작품 데이터", maximum=MAX_MEDIA_ITEMS)
     trackings = backup_list(root.get("trackings"), "기록 데이터", maximum=MAX_TRACKING_ENTRIES)
@@ -269,7 +270,7 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         item = backup_mapping(raw_media, "작품")
         ref = backup_string(item.get("ref"), "작품 참조", maximum=80, required=True)
         if ref in media_refs:
-            raise HttpError(400, "작품 참조가 중복되었습니다")
+            raise ApiError(400, "backup_file_invalid")
         media_refs.add(ref)
         backup_datetime(item.get("created_at"), "작품 생성 시각")
         backup_datetime(item.get("updated_at"), "작품 수정 시각")
@@ -283,7 +284,7 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             original_title, metadata = migrate_titles(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), original_title, metadata)
             release_year, metadata = migrate_publication(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), str(item.get("primary_provider_id") or ""), item.get("release_year"), metadata)
         except (ValueError, ValidationError) as exc:
-            raise HttpError(400, "지원하지 않는 작품 데이터 계약이거나 작품 정보가 올바르지 않습니다") from exc
+            raise ApiError(400, "backup_file_invalid") from exc
         # An older backup's flat fields are facts now, and its rollback copies have no reader; nothing reads
         # either after the conversions above.
         previous_slugs = backup_previous_slugs(item, metadata)
@@ -295,11 +296,11 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         item = backup_mapping(raw_tracking, "기록")
         media_ref = backup_string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
         if media_ref not in media_refs:
-            raise HttpError(400, "기록이 존재하지 않는 작품을 참조합니다")
+            raise ApiError(400, "backup_file_invalid")
         season, playthrough = backup_tracking_key(item)
         key = (media_ref, season, playthrough)
         if key in tracking_keys:
-            raise HttpError(400, "같은 작품과 회차 기록이 중복되었습니다")
+            raise ApiError(400, "backup_file_invalid")
         tracking_keys.add(key)
         backup_tracking_values(item)
         backup_datetime(item.get("created_at"), "기록 생성 시각")
@@ -311,7 +312,7 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             watched_at_unknown = backup_boolean(watch.get("watched_at_unknown", False), "시청 날짜 상태")
             watched_at = backup_datetime(watch.get("watched_at"), "시청 시각")
             if watched_at_unknown == (watched_at is not None):
-                raise HttpError(400, "에피소드 시청 날짜 상태가 올바르지 않습니다")
+                raise ApiError(400, "backup_file_invalid")
             if watched_at is not None:
                 _checked("시청 시각", validate_watched_at, watched_at)
             backup_datetime(watch.get("created_at"), "시청 기록 생성 시각")
@@ -331,9 +332,9 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             list_item = backup_mapping(raw_list_item, "리스트 작품")
             media_ref = backup_string(list_item.get("media_ref"), "리스트 작품 참조", maximum=80, required=True)
             if media_ref not in media_refs:
-                raise HttpError(400, "리스트가 존재하지 않는 작품을 참조합니다")
+                raise ApiError(400, "backup_file_invalid")
             if media_ref in seen:
-                raise HttpError(400, "리스트 작품이 올바르지 않거나 중복되었습니다")
+                raise ApiError(400, "backup_file_invalid")
             seen.add(media_ref)
 
     return BackupDocument(BackupFormatVersion(DATA_EXPORT_FORMAT, version), preferences, converted_media, trackings, media_lists)

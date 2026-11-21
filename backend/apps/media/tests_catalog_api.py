@@ -366,7 +366,7 @@ class CatalogRatingApiTests(CatalogApiTestCase):
         client.return_value = StubClient({"errors": [{"message": "This API has been temporarily disabled due to severe stability issues."}]})
         response = self.client.get("/api/media/catalog/rating", self.query)
         self.assertEqual(response.status_code, 502)
-        self.assertIn("일시 중단", response.json()["detail"])
+        self.assertEqual(response.json()["code"], "anilist_outage")
 
     @patch("apps.providers.http_client.client")
     def test_a_provider_without_ratings_has_none(self, fetch_rating):

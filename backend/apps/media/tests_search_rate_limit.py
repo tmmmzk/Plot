@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.conf import settings
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
-from ninja.errors import HttpError
+from apps.core.api_errors import ApiError
 
 from .rate_limits import enforce_search_rate_limit
 
@@ -25,7 +25,7 @@ class SearchRateLimitTests(SimpleTestCase):
         with self.at(600):
             enforce_search_rate_limit(1)
             enforce_search_rate_limit(1)
-            with self.assertRaises(HttpError) as error:
+            with self.assertRaises(ApiError) as error:
                 enforce_search_rate_limit(1)
             self.assertEqual(error.exception.status_code, 429)
             enforce_search_rate_limit(2)
@@ -36,9 +36,9 @@ class SearchRateLimitTests(SimpleTestCase):
             enforce_search_rate_limit(1)
         with self.at(659):
             for _ in range(3):
-                with self.assertRaises(HttpError) as error:
+                with self.assertRaises(ApiError) as error:
                     enforce_search_rate_limit(1)
-                self.assertIn("1초 후", str(error.exception))
+                self.assertEqual((error.exception.code, error.exception.params), ("search_rate_limited", {"seconds": 1}))
         with self.at(660):
             enforce_search_rate_limit(1)
 
@@ -51,7 +51,7 @@ class SearchRateLimitTests(SimpleTestCase):
     def test_missing_ttl_cannot_block_future_windows(self):
         cache.set("media-search-rate:v2:1:10", 273, timeout=None)
         with self.at(659):
-            with self.assertRaises(HttpError):
+            with self.assertRaises(ApiError):
                 enforce_search_rate_limit(1)
         with self.at(660):
             enforce_search_rate_limit(1)
@@ -67,7 +67,7 @@ class SearchRateLimitTests(SimpleTestCase):
             try:
                 enforce_search_rate_limit(1)
                 return True
-            except HttpError:
+            except ApiError:
                 return False
         with self.at(600), ThreadPoolExecutor(max_workers=8) as pool:
             self.assertEqual(sum(pool.map(attempt, range(50))), 30)

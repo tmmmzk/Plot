@@ -2,9 +2,9 @@ import json
 from typing import Any
 
 from ninja import Router, Schema
-from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.core.api_errors import ApiError
 from apps.providers.credentials import missing_required_credentials
 
 from .models import CatalogSettings, MetadataCountry, MetadataLanguage, ProviderConfig
@@ -50,7 +50,7 @@ class SearchCategorySourcesOut(Schema):
 
 def require_staff(request) -> None:
     if not request.user.is_staff:
-        raise HttpError(403, "Staff access required")
+        raise ApiError(403, "admin_required")
 
 
 def provider_payload(provider: ProviderConfig) -> dict:
@@ -68,16 +68,16 @@ def get_provider(provider_key: str) -> ProviderConfig:
     try:
         return ProviderConfig.objects.get(provider_key=provider_key)
     except ProviderConfig.DoesNotExist as exc:
-        raise HttpError(404, "Provider not found") from exc
+        raise ApiError(404, "invalid_request") from exc
 
 
 def validate_config(value: dict[str, Any], label: str) -> dict[str, Any]:
     try:
         size = len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
     except (TypeError, ValueError) as exc:
-        raise HttpError(400, f"Invalid {label}") from exc
+        raise ApiError(400, "invalid_request") from exc
     if size > MAX_PROVIDER_CONFIG_BYTES:
-        raise HttpError(400, f"{label.capitalize()} is too large")
+        raise ApiError(400, "invalid_request")
     return value
 
 
