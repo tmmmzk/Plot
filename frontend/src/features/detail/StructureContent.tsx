@@ -8,7 +8,7 @@ import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { OverflowText } from "../../components/ui";
 import { calendarDate, formatPartialDate, normalizeCommunityScore } from "../../lib/format";
 import { cx } from "../../lib/cx";
-import { getStatusIcon, getStatusLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { episodeTitle, getStatusIcon, getStatusLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { daysUntilText } from "../../lib/nextRelease";
 import type { MediaStructure, StructureItem } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -59,13 +59,14 @@ export function StructureItemRow({ item, preferences, children, actions }: {
   actions?: ReactNode;
 }) {
   const t = useT();
+  const title = item.title || t("detail.structure.untitled");
   const metadata = [structureItemLabel(t, item), item.released_at ? formatPartialDate(item.released_at, preferences) : "", item.duration_minutes ? t("detail.structure.minutes", { minutes: item.duration_minutes }) : ""].filter(Boolean).join(" · ");
   return (
     <article className={structureStyles.item}>
       {item.image_url && <img alt="" loading="lazy" src={item.image_url} />}
       <span className={structureStyles.number}>{item.number ?? "-"}</span>
       <div>
-        <OverflowText as="strong" tooltip={item.title}>{item.title}</OverflowText>
+        <OverflowText as="strong" tooltip={title}>{title}</OverflowText>
         <OverflowText tooltip={metadata}>{metadata}</OverflowText>
         {item.description && <p>{item.description}</p>}
         {children}
@@ -73,7 +74,7 @@ export function StructureItemRow({ item, preferences, children, actions }: {
       {(actions || item.external_url) && (
         <div className={structureStyles.itemActions}>
           {actions}
-          {item.external_url && <a aria-label={t("detail.structure.openOriginal", { title: item.title })} className={structureStyles.iconButton} href={item.external_url} rel="noreferrer" target="_blank" title={t("detail.structure.original")}><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
+          {item.external_url && <a aria-label={t("detail.structure.openOriginal", { title })} className={structureStyles.iconButton} href={item.external_url} rel="noreferrer" target="_blank" title={t("detail.structure.original")}><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
         </div>
       )}
     </article>
@@ -128,6 +129,7 @@ export function EpisodeRow({ item, preferences, onOpen, openDisabled, watchCount
   watchCount?: number;
 }) {
   const t = useT();
+  const title = episodeTitle(t, item);
   const score = item.rating ? normalizeCommunityScore(item.rating.value, item.rating.scale)?.toFixed(1) : undefined;
   const content = <>
     <div className={structureStyles.episodeMedia}>
@@ -138,7 +140,7 @@ export function EpisodeRow({ item, preferences, onOpen, openDisabled, watchCount
     </div>
     <div className={structureStyles.episodeCopy}>
       {item.number !== null && <span className={structureStyles.episodeNumber}>{t("detail.structure.episode", { number: item.number })}</span>}
-      <OverflowText as="strong" className={structureStyles.episodeTitle} focusParent tooltip={item.title}>{item.title}</OverflowText>
+      <OverflowText as="strong" className={structureStyles.episodeTitle} focusParent tooltip={title}>{title}</OverflowText>
       {/* When and how long, then the score apart at the end, as a score reads elsewhere: a quiet star and its number. */}
       {(item.released_at || !!item.duration_minutes || score) && (
         <div className={structureStyles.episodeFacts}>
@@ -152,7 +154,7 @@ export function EpisodeRow({ item, preferences, onOpen, openDisabled, watchCount
   </>;
   if (onOpen) {
     return (
-      <button aria-haspopup="dialog" aria-label={t("detail.structure.trackEpisode", { title: item.title })} className={structureStyles.episode} disabled={openDisabled} onClick={onOpen} type="button">
+      <button aria-haspopup="dialog" aria-label={t("detail.structure.trackEpisode", { title })} className={structureStyles.episode} disabled={openDisabled} onClick={onOpen} type="button">
         {content}
       </button>
     );

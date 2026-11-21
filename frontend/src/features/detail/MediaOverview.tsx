@@ -332,16 +332,17 @@ export function RelatedMediaRail({
       <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>{t("detail.structure.related")}</h2>} headingClassName={structureStyles.heading} itemCount={related.length} label={t("detail.structure.related")}>
         {related.map((item) => {
           const meta = [getRelationLabel(t, item.relation), item.release_year].filter(Boolean).join(" · ");
+          const title = item.title || t("detail.structure.untitled");
           const external = preferences.related_link_behavior === "external";
           return (
             <PosterCardSlot inRail key={`${item.media_type}:${item.source.id}`}>
               <PosterButton
                 href={external ? item.source.url || undefined : undefined}
-                label={meta ? `${item.title}: ${meta}` : item.title}
+                label={meta ? `${title}: ${meta}` : title}
                 onOpen={() => onOpenRelated(item)}
                 placeholder={getCategoryLabel(t, item.classification.automatic).slice(0, 2)}
                 posterUrl={item.images.poster.url}
-                title={item.title}
+                title={title}
               />
               <PosterMetaRow><PosterSummary textOnly tooltip={meta}>{meta}</PosterSummary></PosterMetaRow>
             </PosterCardSlot>

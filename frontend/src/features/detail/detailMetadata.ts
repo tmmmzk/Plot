@@ -47,6 +47,12 @@ function runtimeRow(t: Translate, screen: ScreenDetails | null | undefined): [st
   return [t("detail.metadata.runtime"), runtime.scope === "episode" ? t("detail.metadata.episodeRuntime", { minutes: runtime.minutes }) : t("detail.metadata.runtimeValue", { minutes: runtime.minutes })];
 }
 
+// An edition's medium: Plot's own keys in the screen's language, a provider's own word as it wrote it.
+function editionMedium(t: Translate, format: string | null | undefined) {
+  if (format === "ebook" || format === "print") return t(`detail.metadata.mediums.${format}`);
+  return format ?? "";
+}
+
 export function getCatalogDetailRows(t: Translate, result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
   return getDetailRows(t, { catalog: result.catalog, classification: { effective: catalogCategory(result) }, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences, { includeAverageScore: false });
 }
@@ -85,7 +91,7 @@ export function getDetailRows(t: Translate, item: DetailRowsSource, preferences:
       [t("detail.metadata.publisher"), edition?.publishers?.join(", ") ?? ""], [t("detail.metadata.language"), edition?.languages?.map(formatLanguage).join(", ") ?? ""],
       ["ISBN", edition?.isbns?.join(", ") ?? ""], [t("detail.metadata.pages"), formatPublicationQuantity(edition?.pages ?? publication?.estimated_pages)],
       [t("detail.metadata.chapters"), formatPublicationQuantity(publication?.chapters)], [t("detail.metadata.volumes"), formatPublicationQuantity(publication?.volumes)],
-      [t("detail.metadata.medium"), edition?.format ?? ""], [t("detail.metadata.binding"), edition?.binding ?? ""], [t("detail.metadata.physicalDescription"), edition?.physical_description ?? ""],
+      [t("detail.metadata.medium"), editionMedium(t, edition?.format)], [t("detail.metadata.binding"), edition?.binding ?? ""], [t("detail.metadata.physicalDescription"), edition?.physical_description ?? ""],
       [t("detail.metadata.statement"), edition?.statement ?? ""], [t("detail.metadata.volumeLabel"), edition?.volume_label ?? ""], [t("detail.metadata.series"), edition?.series_title ?? ""],
       [t("detail.metadata.availability"), edition?.availability ?? ""], [t("detail.metadata.subjects"), publication?.subjects?.join(", ") ?? ""]
     ];

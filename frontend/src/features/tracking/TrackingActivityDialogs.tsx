@@ -1,6 +1,7 @@
 import { type Translate, useT } from "../../i18n";
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";
 import { playthroughArgs, playthroughLabel, sortEpisodeWatches } from "../../lib/librarySelectors";
+import { episodeTitle } from "../../lib/mediaDefinitions";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowUpRightFromSquare, faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
@@ -40,6 +41,7 @@ export function EpisodeWatchDialog({
   watches: EpisodeWatch[];
 }) {
   const t = useT();
+  const title = episodeTitle(t, episode);
   const queryClient = useQueryClient();
   const [watchedAt, setWatchedAt] = useState(() => dateTimeLocalValue(new Date()));
   const [deletingWatch, setDeletingWatch] = useState<EpisodeWatch | null>(null);
@@ -71,7 +73,7 @@ export function EpisodeWatchDialog({
     <DialogFrame
       question={deletingWatch ? {
         confirmLabel: t("tracking.watch.delete"),
-        subject: episode.title,
+        subject: title,
         description: t("tracking.watch.deleteDescription", { time: formatEpisodeWatchTime(t, deletingWatch, preferences) }),
         error: deleteMutation.error?.message,
         loading: deleteMutation.isPending,
@@ -86,13 +88,13 @@ export function EpisodeWatchDialog({
       <div className={activityStyles.mediaSummary}>
         {episode.image_url ? <img alt="" src={episode.image_url} /> : <span className={activityStyles.imagePlaceholder}>E{episode.number}</span>}
         <div>
-          <OverflowText as="strong" tooltip={episode.title}>{episode.title}</OverflowText>
+          <OverflowText as="strong" tooltip={title}>{title}</OverflowText>
           <span>{t("tracking.watch.episode", { season: seasonNumber, episode: episode.number ?? "" })}</span>
           <em>{t("tracking.watch.count", { count: watches.length })}</em>
         </div>
         {/* The episode card opens this dialog, so the provider's page is reached from here. */}
         {episode.external_url && (
-          <a aria-label={t("detail.structure.openOriginal", { title: episode.title })} className={activityStyles.externalLink} href={episode.external_url} rel="noreferrer" target="_blank" title={t("detail.structure.original")}>
+          <a aria-label={t("detail.structure.openOriginal", { title })} className={activityStyles.externalLink} href={episode.external_url} rel="noreferrer" target="_blank" title={t("detail.structure.original")}>
             <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
           </a>
         )}

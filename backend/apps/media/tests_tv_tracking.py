@@ -7,16 +7,18 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import SimpleTestCase, TransactionTestCase
 from django.utils import timezone
 from plot.test_client import CatalogClient as Client
 
 from apps.core.data_transfer import export_user_data, import_user_data
 from apps.core.models import get_user_preferences
 from apps.providers.models import ProviderConfig
+from apps.providers.structure import empty_structure
 from apps.providers.types import ProviderSearchError
 
 from .episode_watches import fill_completed_episode_watches
+from .image_storage import public_structure_payload
 from .activity import user_events
 from .models import MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from .structures import store_structure_snapshot, structure_revision
@@ -868,8 +870,8 @@ class SeasonTitleTests(TvApiTestCase):
                 store_structure_snapshot(tv, self.structure(group))
 
                 record.refresh_from_db()
-                # A season without a title is named by its number, as when it was added.
-                self.assertEqual(record.season_title, "시즌 1")
+                # A season without a title keeps none; the screen names it by its number.
+                self.assertEqual(record.season_title, group["title"])
 
     def test_a_structure_fetched_again_brings_a_season_the_poster_it_has_since(self):
         tv = self.make_tv("poster-later")
@@ -896,7 +898,7 @@ class SeasonTitleTests(TvApiTestCase):
         store_structure_snapshot(tv, self.structure(season(0, 2, title="", poster_url=poster)))
 
         record.refresh_from_db()
-        self.assertEqual((record.season_title, record.season_poster_url), ("스페셜", poster))
+        self.assertEqual((record.season_title, record.season_poster_url), ("", poster))
 
     def test_a_single_seasons_structure_leaves_the_titles_alone(self):
         tv = self.make_tv("89")
@@ -1013,3 +1015,24 @@ class OneSeriesMigrationTests(TransactionTestCase):
         stray = TrackingEntry.objects.get(pk=self.stray_id)
         self.assertEqual(stray.parent_entry.media.slug, "stray-season")
         self.assertEqual(TrackingEntry.objects.filter(kind="tv_series", media__slug="stray-season").count(), 1)
+
+
+class SavedStructureNameTests(SimpleTestCase):
+    def test_names_made_up_before_v17_go_out_unnamed(self):
+        structure = {
+            **empty_structure("tmdb", "series"),
+            "selected_group": "9",
+            "groups": [season(1, 8), season(2, 8, title="Second Act")],
+            "items": [
+                {"id": "a", "number": 3, "title": "에피소드 3"},
+                {"id": "b", "number": 4, "title": "The Return"},
+                {"id": "c", "number": None, "title": "에피소드"},
+            ],
+            "related": [{"title": "제목 없음"}, {"title": "Sequel"}],
+        }
+
+        payload = public_structure_payload(structure)
+
+        self.assertEqual([group["title"] for group in payload["groups"]], ["", "Second Act"])
+        self.assertEqual([item["title"] for item in payload["items"]], ["", "The Return", ""])
+        self.assertEqual([item["title"] for item in payload["related"]], ["", "Sequel"])

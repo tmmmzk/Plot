@@ -78,7 +78,7 @@ def _follow_seasons(media: MediaItem, structure: dict[str, Any]) -> None:
     the one it has since. Without one the record keeps what it holds."""
     for group in season_groups(structure, specials=True):
         number = first_int(group.get("number"))
-        title = season_group_title(group, number)
+        title = season_group_title(group)
         seasons = TrackingEntry.objects.filter(media=media, season_number=number)
         seasons.exclude(season_title=title).update(season_title=title)
         if poster := str(group.get("poster_url") or ""):
