@@ -12,6 +12,7 @@
   "auth_poster_title_invalid": [],
   "auth_poster_work_invalid": [],
   "auth_poster_year_invalid": [],
+  "authentication_required": [],
   "avatar_dimensions_too_large": [],
   "avatar_empty": [],
   "avatar_too_large": [

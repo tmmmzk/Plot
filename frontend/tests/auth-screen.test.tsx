@@ -8,14 +8,14 @@ import { getAuthPosterManifest } from "../src/api/admin";
 import { completeTwoFactorLogin, login, loginWithPasskey, logout, register } from "../src/api/auth";
 import { SidebarProfile } from "../src/components/layout/AppChrome";
 import { AuthScreen } from "../src/features/auth/AuthScreen";
-import { completeAuthTransition } from "../src/lib/authSession";
+import { completeAuthTransition, forgetSessionEnded, sessionEnded } from "../src/lib/authSession";
 import { ko } from "../src/i18n/ko";
 import type { User } from "../src/types/auth";
 
 vi.mock("../src/api/auth");
 vi.mock("../src/api/admin", () => ({ getAuthPosterManifest: vi.fn() }));
 // Starting a new document is the session module's own test; here it is only where each screen goes.
-vi.mock("../src/lib/authSession", () => ({ completeAuthTransition: vi.fn() }));
+vi.mock("../src/lib/authSession", () => ({ completeAuthTransition: vi.fn(), sessionEnded: vi.fn(() => false), forgetSessionEnded: vi.fn() }));
 
 const user: User = { id: 2, username: "새 사용자", email: "new@example.test", is_staff: false, is_superuser: false };
 
@@ -39,6 +39,34 @@ describe("로그인 화면", () => {
     show(<AuthScreen />);
     await signIn();
     await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
+  });
+
+  test("세션이 끝난 화면 위의 로그인 → 이유 안내, 로그인하면 보던 화면으로", async () => {
+    vi.mocked(sessionEnded).mockReturnValueOnce(true);
+    vi.mocked(login).mockResolvedValue(user);
+    window.history.replaceState({}, "", "/library/5?sort=title");
+    try {
+      show(<AuthScreen />);
+      expect(screen.getByText(ko.apiErrors.authentication_required)).toBeInTheDocument();
+      expect(forgetSessionEnded).toHaveBeenCalled();
+      await signIn();
+      await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/library/5?sort=title"));
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  test("로그인 주소에서 로그인 → 홈으로, 안내 없음", async () => {
+    vi.mocked(login).mockResolvedValue(user);
+    window.history.replaceState({}, "", "/login");
+    try {
+      show(<AuthScreen />);
+      expect(screen.queryByText(ko.apiErrors.authentication_required)).not.toBeInTheDocument();
+      await signIn();
+      await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/"));
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 
   test("2단계 인증 필요 → 이동하지 않고 인증 코드 요청", async () => {

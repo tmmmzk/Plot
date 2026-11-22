@@ -46,6 +46,7 @@
 - 프론트 `client.ts`는 `code`를 사전에서 찾는다. 같은 릴리스의 코드와 사전은 테스트로 맞추므로, 모르는 코드는 더 새 서버에서 온 것이다. 그때는 `contract_mismatch`와 같은 새로고침 안내를 보여 주고, 첫 화면 오류의 다시 시도 버튼도 새로고침으로 바꾼다.
 - 백엔드 소스의 `ApiError` 코드 목록을 프론트 사전과 비교하는 일관성 테스트를 둔다. 스마트 리스트 계약(`smart_list_contract.json`)처럼 백엔드가 목록을 쓰고 프론트 테스트가 읽는다.
 - ninja 검증 오류(422)는 `invalid_request`로, ninja가 직접 만드는 "CSRF check Failed"(403)는 Plot의 검사와 같은 `csrf_failed`로 보낸다(`plot/api.py`의 처리기). 상태 코드는 그대로 둔다.
+- 세션 없이 보낸 요청의 401("Unauthorized")은 `authentication_required`로 보낸다. 화면은 이 코드를 받으면 같은 페이지를 다시 불러와 로그인 화면에 이유를 보이고, 로그인하면 보던 주소로 돌아간다(`lib/authSession.ts`).
 - 코드 오류는 모두 같은 `detail`("새 버전이 배포되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.")을 함께 보낸다. 배포 전에 열어 둔 탭의 옛 `client.ts`는 `detail`만 읽으므로, 그 탭에는 새 페이지를 불러오라는 말만 한다. 코드를 읽는 페이지는 이 값을 보지 않는다.
 - 알림 전송 실패 이유(`sender.py`의 "Discord가 알림 전송을 거부했습니다" 등)는 서버 사전의 키로 돌려준다. 테스트 알림은 이유마다 코드(`notification_test_discord_rejected` 등)를 보내고 화면이 문구를 붙인다. 채널의 `last_error`와 전송 기록의 `error`는 화면에 보이지 않으므로 모델은 바꾸지 않고, 받는 사용자의 언어로 쓴 문장을 그대로 저장한다.
 - 검색·둘러보기 응답의 `problems`는 Plot이 이름 붙인 문제(늦은 응답 `late`, 응답을 읽지 못함 `search_unreadable`·`response_unreadable`, 꺼진 제공자 `disabled`)에만 `code`를 붙이고 화면이 문구를 붙인다. 제공자 어댑터가 낸 오류와 네트워크 오류는 제공자 쪽 사정을 그대로 전하는 글이라 `message`를 그대로 보여 준다.
@@ -67,7 +68,6 @@
 ### 남긴 것
 
 - 제공자 어댑터 오류(검색·둘러보기 `problems[].message`)와 네트워크 오류: 제공자 쪽 사정을 그대로 전하는 글이다. Plot이 이름 붙인 문제만 `code`가 있다.
-- 세션이 끝난 뒤의 401("Unauthorized"): 시작할 때는 로그인 화면으로 넘어가고, 쓰는 도중에만 ninja 문구가 보인다. 옮길 한국어 원문이 없어 새 문구가 필요하므로 문구 작업과 함께 정한다.
 - 백업 검증의 항목 이름(`data_transfer_*`), 스마트 리스트 조건 오류, 일정 새로고침 오류(`ReleaseScheduleError`): 모두 `backup_file_invalid`·`invalid_request`·`release_refresh_failed`로 바뀌어 화면에 나오지 않고 로그에만 남는다.
 - 공급자 데이터를 읽는 한국어(원칙 절)와 관리 명령 출력.
 

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { ApiError, apiFetch, isFieldError } from "../src/api/client";
+import { setSignedIn } from "../src/lib/authSession";
 
 // The server's contract snapshot; the client's marker is generated from it.
 const snapshot: { info: { version: string } } = JSON.parse(readFileSync(join(import.meta.dirname, "../../backend/apps/media/catalog_contract.openapi.json"), "utf8"));
@@ -49,6 +50,23 @@ describe("API 오류", () => {
   test("params가 있는 코드 오류 → 문구에 값을 채움", async () => {
     server(() => json({ code: "password_too_short", params: { min_length: 10 }, field: "new_password" }, 400));
     await expect(apiFetch("/api/test")).rejects.toMatchObject({ message: ko.apiErrors.password_too_short.replace("{min_length}", "10") });
+  });
+
+  test("로그인한 화면에서 세션이 끝남 → 로그인 화면으로 새로고침, 로그인 거절 401 → 그대로", async () => {
+    const location = { reload: vi.fn() };
+    vi.stubGlobal("location", location);
+    setSignedIn(true);
+    try {
+      server(() => json({ code: "login_failed", params: {} }, 401));
+      await expect(apiFetch("/api/test")).rejects.toMatchObject({ code: "login_failed" });
+      expect(location.reload).not.toHaveBeenCalled();
+      server(() => json({ code: "authentication_required", params: {} }, 401));
+      await expect(apiFetch("/api/test")).rejects.toMatchObject({ status: 401, code: "authentication_required", message: ko.apiErrors.authentication_required });
+      expect(location.reload).toHaveBeenCalledOnce();
+    } finally {
+      setSignedIn(false);
+      sessionStorage.clear();
+    }
   });
 
   test("코드 오류 → 2단계 인증 code 칸을 잘못된 입력으로 표시하지 않음", async () => {

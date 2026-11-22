@@ -75,6 +75,12 @@ class NinjaRefusalTests(TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()["code"], "invalid_request")
 
+    def test_a_request_without_a_session_asks_to_sign_in(self):
+        # A plain session check and the catalog's own, which also checks the page's release.
+        for response in (Client().get("/api/auth/me"), Client().get("/api/media/library")):
+            self.assertEqual(response.status_code, 401)
+            self.assertEqual(response.json()["code"], "authentication_required")
+
     def test_a_missing_csrf_token_is_named_as_plots_own_check(self):
         user = get_user_model().objects.create_user("csrf-user", password="unused-password-1")
         client = Client(enforce_csrf_checks=True)

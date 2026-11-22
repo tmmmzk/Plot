@@ -35,6 +35,37 @@ describe("로그인/로그아웃 뒤", () => {
   });
 });
 
+describe("쓰는 도중 끝난 세션", () => {
+  // Each test starts from a newly loaded page, as the reload it asks for would give.
+  const freshModule = async () => {
+    vi.resetModules();
+    return import("../src/lib/authSession");
+  };
+
+  test("로그인한 화면 → 탭에 남긴 작업을 지우고 이유를 남겨 새로고침, 여러 번 와도 한 번", async () => {
+    const session = await freshModule();
+    sessionStorage.setItem("plot-collage-draft", "{}");
+    session.setSignedIn(true);
+    session.endSession();
+    session.endSession();
+    expect(location.reload).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem("plot-collage-draft")).toBeNull();
+    expect(session.sessionEnded()).toBe(true);
+    session.forgetSessionEnded();
+    expect(session.sessionEnded()).toBe(false);
+  });
+
+  test("로그인 화면이나 처음 불러오는 중 → 그대로", async () => {
+    const session = await freshModule();
+    session.endSession();
+    session.setSignedIn(true);
+    session.setSignedIn(false);
+    session.endSession();
+    expect(location.reload).not.toHaveBeenCalled();
+    expect(session.sessionEnded()).toBe(false);
+  });
+});
+
 describe("다른 탭과 되살린 문서", () => {
   // Listeners stay on the shared window for the file, so each test installs them once at most.
   installAuthSessionSync();

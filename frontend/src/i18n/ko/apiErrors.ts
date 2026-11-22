@@ -7,6 +7,8 @@ export const apiErrors = {
   invalid_request: "요청 내용을 확인해 주세요",
 
   // Sign-up and sign-in.
+  // A request sent after the session ended; the screen goes to sign-in and shows this there.
+  authentication_required: "로그인이 만료되었습니다. 다시 로그인해 주세요.",
   registration_closed: "현재는 새 계정을 만들 수 없습니다",
   login_failed: "이메일 또는 비밀번호가 올바르지 않습니다",
   login_identifier_too_long: "로그인 식별자는 {max_length}자 이하로 입력해 주세요",
