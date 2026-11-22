@@ -8,29 +8,29 @@ export const calendar: Messages["calendar"] = {
   },
   release: {
     types: {
-      premiere: "프리미어",
-      limited: "제한 상영",
-      theatrical: "극장 개봉",
-      digital: "디지털 공개",
-      physical: "패키지 출시",
-      tv: "TV 공개"
+      premiere: "Premiere",
+      limited: "Limited release",
+      theatrical: "Theatrical release",
+      digital: "Digital release",
+      physical: "Physical release",
+      tv: "TV release"
     },
     byMediaType: {
-      movie: "개봉",
-      tv: "공개",
-      anime: "방영 시작",
-      manga: "출간",
-      game: "출시",
-      book: "출간"
+      movie: "Release",
+      tv: "Release",
+      anime: "Premiere",
+      manga: "Publication",
+      game: "Release",
+      book: "Publication"
     },
     countries: {
-      KR: "한국",
-      US: "미국",
-      JP: "일본"
+      KR: "South Korea",
+      US: "United States",
+      JP: "Japan"
     },
-    withCountry: "{country} {release}",
+    withCountry: "{release} · {country}",
     withPlatforms: "{release} · {platforms}",
-    withMorePlatforms: "{release} · {platforms} 외"
+    withMorePlatforms: "{release} · {platforms}, and more"
   },
   screen: {
     refreshed: "Refreshed schedules for {count} titles",

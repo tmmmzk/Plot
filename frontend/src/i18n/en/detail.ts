@@ -50,8 +50,8 @@ export const detail: Messages["detail"] = {
     volumes: "Volumes",
     medium: "Medium",
     mediums: {
-      ebook: "전자책",
-      print: "종이책"
+      ebook: "E-book",
+      print: "Print"
     },
     binding: "Binding",
     physicalDescription: "Physical details",
@@ -87,8 +87,8 @@ export const detail: Messages["detail"] = {
     refreshing: "Refreshing structure",
     empty: "Nothing released yet",
     episode: "Episode {number}",
-    unnamedEpisode: "에피소드",
-    untitled: "제목 없음",
+    unnamedEpisode: "Episode",
+    untitled: "Untitled",
     episodeCount: "{count} episodes",
     noRecords: "No records",
     pages: "{count} pages",
