@@ -4,6 +4,7 @@ import { ApiError } from "../api/client";
 import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { LoadingState } from "../components/ui";
+import { setSignedIn } from "../lib/authSession";
 import { findCatalogEntry } from "../lib/librarySelectors";
 import { catalogCategory } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
@@ -47,6 +48,12 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   } = useAuthenticatedAppData(initialData);
   const { navigate, screen } = useScreenNavigation();
   const detailEntry = findDetailEntry(screen, libraryModel);
+
+  // From here a request refused for having no session means the session ended, and sign-in takes over.
+  useEffect(() => {
+    setSignedIn(true);
+    return () => setSignedIn(false);
+  }, []);
   const catalogResult = screen.kind === "catalog" ? screen.result
     : screen.kind === "season" && screen.target.kind === "catalog" ? screen.target.result : undefined;
   const catalogEntry = catalogResult ? findCatalogEntry(catalogResult, libraryModel.library) : undefined;

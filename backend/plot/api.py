@@ -14,7 +14,7 @@ from apps.providers.api import router as providers_router
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
 from ninja import NinjaAPI, Schema
-from ninja.errors import HttpError, ValidationError
+from ninja.errors import AuthenticationError, HttpError, ValidationError
 
 api = NinjaAPI(title="Plot API", version="0.1.0")
 
@@ -43,8 +43,12 @@ def request_invalid(request, exc):
 
 @api.exception_handler(HttpError)
 def http_error(request, exc):
-    """Refusals ninja raises itself rather than through ApiError. Its CSRF check is named as Plot's own is; the
-    others (only sign-in, which has a handler of its own) keep ninja's body."""
+    """Refusals ninja raises itself rather than through ApiError. A request without a signed-in session, such as
+    one sent after the session ended, is named so the screen can take the user to sign in; the sign-in requests'
+    own 401s are ApiErrors with codes of their own. Its CSRF check is named as Plot's own is; anything else keeps
+    ninja's body."""
+    if isinstance(exc, AuthenticationError):
+        return api_error(request, ApiError(401, "authentication_required"))
     if exc.status_code == 403 and str(exc) == NINJA_CSRF_FAILURE:
         return api_error(request, ApiError(403, "csrf_failed"))
     return JsonResponse({"detail": str(exc)}, status=exc.status_code)

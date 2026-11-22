@@ -1,4 +1,5 @@
 import { apiErrorMessage, t } from "../i18n";
+import { endSession } from "../lib/authSession";
 import { CATALOG_CONTRACT } from "../types/catalog.generated";
 
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -149,6 +150,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
       const error = new ApiError(message, response.status, field ? { [field]: [message] } : parsedError.fields);
       error.code = code;
       error.outdated = outdated;
+      // Sign-in's own refusals have codes of their own, so this is only a session that ended while in use.
+      if (code === "authentication_required") endSession();
       throw error;
     }
 

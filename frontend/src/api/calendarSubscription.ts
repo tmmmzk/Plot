@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { endSession } from "../lib/authSession";
 import { apiFetch } from "./client";
 
 type CalendarSubscription = {
@@ -28,6 +29,8 @@ export async function downloadCalendarMonth(start: string, end: string): Promise
   const response = await fetch(`/api/media/calendar/export.ics?${new URLSearchParams({ start, end, tz })}`, {
     credentials: "include"
   });
+  // Read past apiFetch for the file, so a session that ended is noticed here as there.
+  if (response.status === 401) endSession();
   if (!response.ok) {
     let detail = t("common.calendarSubscription.downloadFailed");
     try {
