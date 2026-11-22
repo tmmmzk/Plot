@@ -4,6 +4,34 @@ export const calendar = {
     special: "스페셜 {episodes}",
     episodes: "{season}에피소드 {episodes}"
   },
+  // A release's own name: TMDB's kind of release, or else the work's kind; with the country it is dated for,
+  // or the platforms a game comes out on.
+  release: {
+    types: {
+      premiere: "프리미어",
+      limited: "제한 상영",
+      theatrical: "극장 개봉",
+      digital: "디지털 공개",
+      physical: "패키지 출시",
+      tv: "TV 공개"
+    },
+    byMediaType: {
+      movie: "개봉",
+      tv: "공개",
+      anime: "방영 시작",
+      manga: "출간",
+      game: "출시",
+      book: "출간"
+    },
+    countries: {
+      KR: "한국",
+      US: "미국",
+      JP: "일본"
+    },
+    withCountry: "{country} {release}",
+    withPlatforms: "{release} · {platforms}",
+    withMorePlatforms: "{release} · {platforms} 외"
+  },
   screen: {
     refreshed: "작품 {count}개의 일정을 새로고침했습니다",
     nothingToRefresh: "새로고침할 일정이 없습니다",

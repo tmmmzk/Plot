@@ -8,12 +8,22 @@ from django.utils import timezone
 
 from apps.providers.http_client import client
 from apps.providers.catalog_settings import metadata_country, tmdb_locale
-from apps.providers.models import MetadataCountry, ProviderConfig
+from apps.providers.models import ProviderConfig
 from ..models import MediaItem, ReleaseEvent
 from ..release_dates import date_only_fields
 from ..release_store import persist_release_definitions
-from ..release_types import ReleaseDefinition, TMDB_SOURCE, ReleaseScheduleError, ReleaseSyncResult
+from ..release_types import ReleaseDefinition, TMDB_SOURCE, ReleaseScheduleError, ReleaseSyncResult, release_name_fields
 from .values import date_from_iso_value, positive_int
+
+# TMDB's release types by number.
+TMDB_RELEASE_TYPES = {
+    1: ReleaseEvent.ReleaseType.PREMIERE,
+    2: ReleaseEvent.ReleaseType.LIMITED,
+    3: ReleaseEvent.ReleaseType.THEATRICAL,
+    4: ReleaseEvent.ReleaseType.DIGITAL,
+    5: ReleaseEvent.ReleaseType.PHYSICAL,
+    6: ReleaseEvent.ReleaseType.TV,
+}
 
 class _RejectedCredentials(Exception):
     pass
@@ -140,24 +150,16 @@ def _tmdb_movie_events(item: MediaItem, detail: dict[str, Any], region: str) -> 
         selected = (0, fallback)
 
     release_type, release_date = selected
-    release_labels = {
-        1: "프리미어",
-        2: "제한 상영",
-        3: "극장 개봉",
-        4: "디지털 공개",
-        5: "패키지 출시",
-        6: "TV 공개",
-    }
-    label = release_labels.get(release_type, "개봉")
-    if country_releases:
-        label = f"{MetadataCountry(region).label} {label}"
     return [
         {
             "source_event_id": f"movie:{item.primary_provider_id}:release",
             "kind": ReleaseEvent.Kind.RELEASE,
             "season_number": None,
             "episode_number": None,
-            "label": label,
+            **release_name_fields(),
+            # The fallback date has no kind of release; a film without one opens.
+            "release_type": TMDB_RELEASE_TYPES.get(release_type, ReleaseEvent.ReleaseType.NONE),
+            "region": region if country_releases else "",
             **date_only_fields(release_date),
         }
     ]

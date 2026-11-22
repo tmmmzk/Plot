@@ -5,7 +5,7 @@ from django.utils import timezone
 from ..models import MediaItem, ReleaseEvent
 from ..release_dates import exact_release_date, date_only_fields
 from ..release_store import persist_release_definitions
-from ..release_types import METADATA_SOURCE, ReleaseDefinition, ReleaseSyncResult
+from ..release_types import METADATA_SOURCE, ReleaseDefinition, ReleaseSyncResult, release_name_fields
 
 SCHEDULE_MEDIA_TYPES = {
     MediaItem.MediaType.MOVIE, MediaItem.MediaType.TV, MediaItem.MediaType.ANIME,
@@ -16,14 +16,6 @@ def sync_metadata_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     refreshed_at = timezone.now()
     event_count = 0
     removed_event_count = 0
-    label_by_type = {
-        MediaItem.MediaType.MOVIE: "개봉",
-        MediaItem.MediaType.TV: "공개",
-        MediaItem.MediaType.ANIME: "방영 시작",
-        MediaItem.MediaType.MANGA: "출간",
-        MediaItem.MediaType.GAME: "출시",
-        MediaItem.MediaType.BOOK: "출간",
-    }
     unique_media = {
         item.id: item
         for item in media
@@ -39,7 +31,8 @@ def sync_metadata_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                 "kind": ReleaseEvent.Kind.RELEASE,
                 "season_number": None,
                 "episode_number": None,
-                "label": label_by_type.get(item.media_type, "공개"),
+                # Named by its work's kind where it is read.
+                **release_name_fields(),
                 **date_only_fields(release_date),
             })
         saved, removed = persist_release_definitions(item, source, definitions, refreshed_at)

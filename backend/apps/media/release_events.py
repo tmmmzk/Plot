@@ -5,10 +5,34 @@ from zoneinfo import ZoneInfo
 
 from django.db.models import F, Q
 
-from apps.core.messages import DEFAULT_LANGUAGE, message
+from apps.core.messages import DEFAULT_LANGUAGE, MESSAGES, message
 
 from .models import ReleaseEvent
 from .release_dates import release_day
+
+# A game's platforms named in full up to this many; more are summed up. The frontend's releaseName matches.
+PLATFORMS_SHOWN = 3
+
+
+def release_name(event: ReleaseEvent, language: str = DEFAULT_LANGUAGE) -> str:
+    """A release's name, as the calendar screen writes it: TMDB's kind of release or else its work's kind, with the
+    country it is dated for or the platforms a game comes out on. One saved before these fields keeps its old name."""
+    if event.label:
+        return event.label
+    known = MESSAGES[DEFAULT_LANGUAGE]
+    if event.release_type:
+        name = message(language, f"release.type.{event.release_type}")
+    elif f"release.byMediaType.{event.media.media_type}" in known:
+        name = message(language, f"release.byMediaType.{event.media.media_type}")
+    else:
+        name = message(language, "release.descriptor.release")
+    if f"release.country.{event.region}" in known:
+        name = message(language, "release.withCountry", country=message(language, f"release.country.{event.region}"), release=name)
+    if event.platforms:
+        platforms = ", ".join(event.platforms[:PLATFORMS_SHOWN])
+        key = "release.withMorePlatforms" if len(event.platforms) > PLATFORMS_SHOWN else "release.withPlatforms"
+        name = message(language, key, release=name, platforms=platforms)
+    return name
 
 
 def release_descriptor(batch: list[ReleaseEvent], *, language: str = DEFAULT_LANGUAGE, compact: bool = False) -> str:
@@ -16,7 +40,7 @@ def release_descriptor(batch: list[ReleaseEvent], *, language: str = DEFAULT_LAN
     run on, each listed when they skip."""
     event = batch[0]
     if event.kind != ReleaseEvent.Kind.EPISODE:
-        return event.label or message(language, "release.descriptor.release")
+        return release_name(event, language)
     numbers = batch_episode_numbers(batch)
     if not numbers:
         return event.label or message(language, "release.descriptor.episode")

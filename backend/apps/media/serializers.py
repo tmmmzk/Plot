@@ -421,6 +421,9 @@ def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=ART
         "season_number": event.season_number,
         "episode_number": event.episode_number,
         "label": event.label,
+        "release_type": event.release_type,
+        "region": event.region,
+        "platforms": event.platforms,
         "precision": event.precision,
         "airs_at": event.airs_at,
     }

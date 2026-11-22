@@ -14,6 +14,7 @@ from apps.providers.models import CatalogSettings, MetadataCountry, MetadataLang
 from .models import MediaItem, ReleaseEvent, ReleaseScheduleSync, TrackingEntry
 from .publication import set_publication
 from .release_dates import date_only_fields
+from .release_events import release_name
 from .release_types import ReleaseScheduleError
 from .releases import (
     fetch_anilist_airing_schedules,
@@ -197,7 +198,11 @@ class TmdbScheduleSyncTests(ReleaseSyncTestCase):
         event = ReleaseEvent.objects.get(media=movie)
         self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
         self.assertIsNone(event.episode_number)
-        self.assertEqual(event.label, "한국 극장 개봉")
+        self.assertEqual(
+            (event.label, event.release_type, event.region, event.platforms),
+            ("", ReleaseEvent.ReleaseType.THEATRICAL, "KR", []),
+        )
+        self.assertEqual(release_name(event), "한국 극장 개봉")
         self.assertEqual(event.precision, ReleaseEvent.Precision.DATE)
         self.assertEqual(timezone.localtime(event.airs_at).date(), date(2027, 2, 12))
         self.assertEqual(result.event_count, 1)
@@ -235,7 +240,7 @@ class TmdbScheduleSyncTests(ReleaseSyncTestCase):
 
         event = ReleaseEvent.objects.get(media=movie)
         self.assertEqual(get.call_args.kwargs["params"]["language"], "en-US")
-        self.assertEqual(event.label, "일본 극장 개봉")
+        self.assertEqual((event.release_type, event.region), (ReleaseEvent.ReleaseType.THEATRICAL, "JP"))
         self.assertEqual(timezone.localtime(event.airs_at).date(), date(2027, 3, 5))
 
     @patch("apps.media.release_providers.tmdb.client")
@@ -369,8 +374,8 @@ class IgdbScheduleSyncTests(ReleaseSyncTestCase):
 
         event = ReleaseEvent.objects.get(media=game)
         self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
-        self.assertIn("PC", event.label)
-        self.assertIn("PlayStation 5", event.label)
+        self.assertEqual((event.label, event.platforms), ("", ["PC", "PlayStation 5"]))
+        self.assertEqual(release_name(event), "출시 · PC, PlayStation 5")
         self.assertEqual(result.event_count, 1)
 
     @patch("apps.media.release_providers.igdb.client")
@@ -450,7 +455,8 @@ class MetadataScheduleSyncTests(ReleaseSyncTestCase):
         result = sync_metadata_release_events([book])
 
         event = ReleaseEvent.objects.get(media=book)
-        self.assertEqual(event.label, "출간")
+        self.assertEqual((event.label, event.release_type, event.region), ("", "", ""))
+        self.assertEqual(release_name(event), "출간")
         self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
         self.assertIn(book.id, latest_schedule_entries(self.user))
         self.assertEqual(result.event_count, 1)

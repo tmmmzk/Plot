@@ -354,13 +354,32 @@ class ReleaseEvent(models.Model):
         DATETIME = "datetime", "Date and time"
         DATE = "date", "Date only"
 
+    class ReleaseType(models.TextChoices):
+        """TMDB's kinds of a film's release. A release without one is named by its work's kind (a film opens,
+        a game launches)."""
+
+        NONE = "", "By media type"
+        PREMIERE = "premiere", "Premiere"
+        LIMITED = "limited", "Limited theatrical"
+        THEATRICAL = "theatrical", "Theatrical"
+        DIGITAL = "digital", "Digital"
+        PHYSICAL = "physical", "Physical"
+        TV = "tv", "TV"
+
     media = models.ForeignKey(MediaItem, related_name="release_events", on_delete=models.CASCADE)
     source = models.SlugField(max_length=80)
     source_event_id = models.CharField(max_length=120)
     kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.EPISODE)
     season_number = models.PositiveIntegerField(null=True, blank=True)
     episode_number = models.PositiveIntegerField(null=True, blank=True)
+    # An episode's own title from its provider. A release is named from the fields below in the reader's
+    # language; one saved before those fields that could not be read back keeps its old Korean name here.
     label = models.CharField(max_length=160, blank=True)
+    release_type = models.CharField(max_length=20, choices=ReleaseType.choices, blank=True, default="")
+    # The country a release is dated for (MetadataCountry), when the provider dated it for one.
+    region = models.CharField(max_length=2, blank=True, default="")
+    # The platforms a game comes out on that day, as IGDB names them.
+    platforms = models.JSONField(default=list, blank=True)
     precision = models.CharField(max_length=20, choices=Precision.choices, default=Precision.DATETIME)
     # A timed event's moment. A date-only event keeps 09:00 of its day in the server's time zone here,
     # only so that all events sort and window together; its day is release_date.

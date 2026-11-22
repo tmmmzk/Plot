@@ -41,7 +41,16 @@ class ReleaseDefinition(TypedDict, total=False):
     season_number: int | None
     episode_number: int | None
     label: str
+    release_type: str
+    region: str
+    platforms: list[str]
     precision: str
     airs_at: datetime
     # The day of a date-only release; None for a timed one.
     release_date: date | None
+
+
+def release_name_fields() -> dict:
+    """What names a release, all unset; writers of releases set the ones their provider gives, and each refresh
+    sets them all so a value the provider no longer gives does not stay."""
+    return {"label": "", "release_type": "", "region": "", "platforms": []}
