@@ -4,7 +4,7 @@ export const stats: Messages["stats"] = {
   recordingHours: {
     peakLabel: "Most active hour: {peak}:00, {days} days",
     hour: "{hour}:00",
-    lead: "Mostly recorded around {hour}"
+    lead: "Mostly logged around {hour}"
   },
   replay: {
     loadFailed: "Could not load {year} Replay",
@@ -25,8 +25,8 @@ export const stats: Messages["stats"] = {
     completedWithTime: "Finished {count} titles and spent {text} {unit}",
     completedSentence: "Finished {count} titles",
     activeSentence: "Logged activity on {days} days",
-    emptyThisYear: "No records logged this year yet",
-    empty: "No records logged"
+    emptyThisYear: "Nothing logged this year yet",
+    empty: "Nothing logged"
   },
   units: {
     work: " titles",
@@ -130,7 +130,7 @@ export const stats: Messages["stats"] = {
     showAll: "View {count} highest rated titles",
     more: "Show more",
     empty: "No scored titles yet",
-    emptyCategory: "No scores recorded in this category"
+    emptyCategory: "No scored titles in this category"
   },
   screen: {
     title: "Stats",

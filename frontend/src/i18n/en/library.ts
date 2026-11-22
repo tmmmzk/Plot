@@ -2,7 +2,7 @@ import type { Messages } from "../ko";
 
 export const library: Messages["library"] = {
   category: {
-    recordCount: "{count} titles · {records} records",
+    recordCount: "{count} titles · {records} entries",
     emptyDescription: "{category}: find titles in Discover and add them to your library.",
     emptyTitle: "{category} library is empty"
   },
@@ -14,9 +14,9 @@ export const library: Messages["library"] = {
     grouping: "Grouping",
     byStatus: "Group by status",
     together: "Show all together",
-    playthroughs: "Repeat records",
-    latest: "Latest record only",
-    all: "All records",
+    playthroughs: "Repeat entries",
+    latest: "Latest entry only",
+    all: "All entries",
     release: "Release date",
     progress: "Progress",
     options: "View options",
