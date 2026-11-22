@@ -96,7 +96,7 @@ class BookDetailTests(ProviderDetailTestCase):
 
     def test_publication_medium_and_story_classification_remain_separate(self):
         value = normalize_metadata("yes24", "book", {"goodsType": "eBook", "goodsSortNm": "eBook-만화-판타지/SF"})
-        self.assertEqual((value["catalog"]["publication"]["edition"]["format"], value["library_category"]), ("전자책", "manga"))
+        self.assertEqual((value["catalog"]["publication"]["edition"]["format"], value["library_category"]), ("ebook", "manga"))
 
     @patch("apps.providers.http_client.client")
     def test_empty_and_malformed_kakao_responses_are_distinct(self, client):

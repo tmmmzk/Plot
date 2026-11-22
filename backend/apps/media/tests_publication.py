@@ -18,6 +18,7 @@ from apps.media.credits import set_credits
 from apps.media.library_service import upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, metadata_from_media, update_media_from_detail
 from apps.media.models import MediaItem, MediaList, MediaStructureSnapshot, TrackingEntry
+from apps.media.serializers import public_catalog
 from apps.media.publication import ingest_publication, migrate_publication, stored_publication
 from apps.media.serializers import catalog_result_payload
 from apps.media.smart_lists import smart_list_media_ids, smart_list_options
@@ -597,3 +598,11 @@ class PublicationMigrationTests(TransactionTestCase):
             self.assertEqual(MediaStructureSnapshot.objects.get(pk=cached.pk).refreshed_at, cached.refreshed_at)
         finally:
             executor = MigrationExecutor(connection); executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class SavedEditionMediumTests(SimpleTestCase):
+    def test_a_medium_saved_before_the_keys_reads_as_its_key(self):
+        for saved, read in (("전자책", "ebook"), ("종이책", "print"), ("ebook", "ebook"), ("Hardcover", "Hardcover")):
+            with self.subTest(saved=saved):
+                catalog = public_catalog("yes24", {"publication": {"edition": {"format": saved}}})
+                self.assertEqual(catalog["publication"]["edition"]["format"], read)

@@ -107,6 +107,11 @@ const relationLabels = (t: Translate): Record<RelationCode, string> => ({
 export function getRelationLabel(t: Translate, relation: RelationCode) { return relationLabels(t)[relation]; }
 // A TV season by its number; TMDB's season 0 holds a series' specials, whatever it is called.
 export function seasonNumberLabel(t: Translate, number: string | number) { return Number(number) === 0 ? t("media.seasons.special") : t("media.seasons.number", { number }); }
+// An episode's title, or its number for one its provider gives no name.
+export function episodeTitle(t: Translate, episode: { title: string; number: number | null }) {
+  if (episode.title) return episode.title;
+  return episode.number !== null ? t("detail.structure.episode", { number: episode.number }) : t("detail.structure.unnamedEpisode");
+}
 // Episodes released together: "1–8" when they run on, otherwise each of them.
 export function episodeNumbersLabel(numbers: number[], format: (number: number) => string = String) {
   const consecutive = numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);

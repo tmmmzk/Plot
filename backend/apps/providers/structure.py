@@ -70,8 +70,9 @@ def fetch_provider_structure(
         # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles;
         # v11: related works are work summaries; v12: a season's runtime only when its episodes agree;
         # v13: TV episodes carry their rating; v14: a season without a synopsis no longer takes the series';
-        # v15: related works say how they would be filed; v16: untranslated episodes take the fallback language's.
-        "v16",
+        # v15: related works say how they would be filed; v16: untranslated episodes take the fallback language's;
+        # v17: unnamed seasons, episodes and works come without a made-up Korean name.
+        "v17",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_language(provider.provider_key),
@@ -185,7 +186,8 @@ def fetch_tmdb_structure(
     groups = [
         {
             "id": str(item.get("season_number", "")),
-            "title": item.get("name") or f"시즌 {item.get('season_number', '')}",
+            # Unnamed seasons, episodes and works come without a name; the screen names them in its language.
+            "title": item.get("name") or "",
             "number": _int_or_none(item.get("season_number")),
             "item_count": _int_or_none(item.get("episode_count")),
             "poster_url": _tmdb_image(item.get("poster_path"), "w342"),
@@ -252,7 +254,7 @@ def fetch_tmdb_structure(
                 {
                     "id": str(episode.get("id") or f"{selected}:{episode_number}"),
                     "number": episode_number,
-                    "title": episode.get("name") or (f"에피소드 {episode_number}" if episode_number is not None else "에피소드"),
+                    "title": episode.get("name") or "",
                     "season_number": _int_or_none(episode.get("season_number")),
                     "description": str(episode.get("overview") or ""),
                     "released_at": _date(episode.get("air_date")),
@@ -426,7 +428,7 @@ def fetch_open_library_structure(provider: ProviderConfig, provider_id: str) -> 
             {
                 "id": edition_key or f"edition-{index}",
                 "number": index,
-                "title": edition.get("title") or edition.get("full_title") or "제목 없음",
+                "title": edition.get("title") or edition.get("full_title") or "",
                 "publishers": [str(value) for value in publishers if value],
                 "pages": _int_or_none(edition.get("number_of_pages")) or None,
                 "description": _text_value(edition.get("notes")),
@@ -524,7 +526,7 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
                     provider=provider.provider_key,
                     provider_id=str(game_id),
                     url=str(game.get("url") or ""),
-                    title=game.get("name") or "제목 없음",
+                    title=game.get("name") or "",
                     original_title=None,
                     media_type="game",
                     release_year=_year_from_timestamp(game.get("first_release_date")),
@@ -551,7 +553,7 @@ def _anilist_related(node: dict[str, Any]) -> dict[str, Any]:
         provider="anilist",
         provider_id=str(node.get("id") or ""),
         url=node.get("siteUrl") or "",
-        title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
+        title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "",
         original_title=original_title("anilist", media_type, node),
         media_type=media_type,
         release_year=_int_or_none(start_date[:4]) if start_date else None,
@@ -569,7 +571,7 @@ def _tmdb_related(item: dict[str, Any], relation: RelationCode) -> dict[str, Any
             provider="tmdb",
             provider_id=item_id,
             url=f"https://www.themoviedb.org/{media_type}/{item_id}" if item_id else "",
-            title=item.get("title") or item.get("name") or "제목 없음",
+            title=item.get("title") or item.get("name") or "",
             original_title=original_title("tmdb", media_type, item),
             media_type=media_type,
             release_year=_int_or_none(release_date[:4]) if release_date else None,

@@ -121,7 +121,7 @@ def create_season_entry(
         payload,
         parent_entry=series,
         season_number=season_number,
-        season_title=season_group_title(group, season_number),
+        season_title=season_group_title(group),
         season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
         season_total=first_int(group.get("item_count")),
         source=source,

@@ -309,15 +309,28 @@ def remote_artwork_point_color(source_url: str) -> str:
     return point_color
 
 
+def _unnamed(entry: dict[str, Any], *made_up: str) -> dict[str, Any]:
+    return {**entry, "title": ""} if entry.get("title") in made_up else entry
+
+
 def public_structure_payload(structure: dict[str, Any]) -> dict[str, Any]:
     """A work's structure as a response gives it. The selected group gets the colour of its poster, as it gets the
-    other facts that opening it works out, whether it was asked for or is the work's default."""
+    other facts that opening it works out, whether it was asked for or is the work's default.
+
+    Structures saved before v17 named what their provider left unnamed in Korean ("시즌 2", "에피소드 3",
+    "제목 없음"); those go out unnamed, as new ones do, for the screen to name in its language.
+    """
     payload = public_image_payload(structure)
-    return {**payload, "groups": [
-        {**item, "point_color": remote_artwork_point_color(item["poster_url"])}
-        if item["id"] == payload["selected_group"] and item.get("poster_url") else item
-        for item in payload["groups"]
-    ]}
+    return {
+        **payload,
+        "groups": [
+            {**group, "point_color": remote_artwork_point_color(group["poster_url"])}
+            if group["id"] == payload["selected_group"] and group.get("poster_url") else group
+            for group in (_unnamed(group, f"시즌 {group.get('number')}") for group in payload["groups"])
+        ],
+        "items": [_unnamed(item, f"에피소드 {item.get('number')}", "에피소드", "제목 없음") for item in payload.get("items", [])],
+        "related": [_unnamed(item, "제목 없음") for item in payload.get("related", [])],
+    }
 
 
 def promote_media_image(media_id: int, kind: str, source_url: str) -> bool:
