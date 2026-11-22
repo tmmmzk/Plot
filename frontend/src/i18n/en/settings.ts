@@ -34,7 +34,7 @@ export const settings: Messages["settings"] = {
     internal: "Open in Plot",
     external: "Open on source site",
     hideVoiceActors: "Hide voice actors",
-    records: "Records",
+    records: "Entries",
     setFinished: "Set finish date when marking as completed",
     setStarted: "Set start date when marking as in progress",
     completeTvSeasons: "Complete all released seasons when completing a TV series"
@@ -93,10 +93,10 @@ export const settings: Messages["settings"] = {
   data: {
     cacheDeleted: "Cleared cache",
     exported: "Created data backup file",
-    imported: "Imported {mediaCount} titles and {trackingCount} records",
+    imported: "Imported {mediaCount} titles and {trackingCount} entries",
     fileTooLarge: "Backup files must be under 25 MB",
-    exportDescription: "Exports your library, lists, season and episode records, activity history, and display settings as a JSON file.",
-    importDescription: "Importing updates matching titles and records from the file while keeping existing records not in the file. Passwords and security settings are not included.",
+    exportDescription: "Exports your library, lists, season entries, episode watches, activity history, and display settings as a JSON file.",
+    importDescription: "Importing updates matching titles and entries from the file while keeping existing entries not in the file. Passwords and security settings are not included.",
     exporting: "Exporting",
     export: "Export data",
     importing: "Importing",
@@ -114,7 +114,7 @@ export const settings: Messages["settings"] = {
   info: {
     development: "Development build",
     version: "Version {version}",
-    description: "An open-source media tracker for managing your personal media records.",
+    description: "An open-source media tracker for managing your personal media log.",
     license: "Distributed under the GNU AGPL v3.0.",
     sourceCode: "Source code",
     providers: "Data providers",

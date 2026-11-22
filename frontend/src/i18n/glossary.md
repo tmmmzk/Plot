@@ -8,7 +8,9 @@
 | --- | --- | --- |
 | 작품 | title | 영화·TV·애니메이션·만화·게임·도서를 아우르는 말. "work"나 "item"은 쓰지 않는다 |
 | 분류 | category | 영화(`Movie`)·TV(`TV`)·애니메이션(`Anime`)·만화(`Manga`)·게임(`Game`)·도서(`Book`) |
-| 기록 | record | 작품 하나에 대한 감상 기록(`TrackingEntry`) |
+| 기록 | entry | 작품 하나에 대한 감상 기록(`TrackingEntry`). 감상 기록 뜻으로는 "record"를 쓰지 않는다(`Edit entry`, `{count} titles · {records} entries`; Replay의 최고 기록 `Year in records`는 예외) |
+| 기록하다 | log | 감상한 일을 남기는 동작. 버튼은 대상을 붙인다(`Log episode`) |
+| 시청 기록 / 독서 기록 / 플레이 기록 | watch history / reading history / play history | 시간순으로 쌓인 기록 모음. 한 건은 단위로 부른다(에피소드 시청 한 번은 `watch`) |
 | 라이브러리 | library | |
 | 리스트 | list | 일반 리스트는 `Custom list`, 스마트 리스트는 `Smart list` |
 | 둘러보기 | Discover | 메뉴·화면 이름 |

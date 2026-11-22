@@ -38,7 +38,7 @@ export const tools: Messages["tools"] = {
     clear: "Clear board",
     belowPoster: "Below poster",
     heading: "Title",
-    titleAndRecord: "Title + record",
+    titleAndRecord: "Title + entry",
     recordHint: "Status and personal score are shown only for titles in your library.",
     headingPlaceholder: "e.g., Anime of the Year",
     sort: "Alignment",

@@ -29,9 +29,9 @@ export const common: Messages["common"] = {
       play: "Replay #{repeat}"
     },
     score: "{value} pts",
-    readingRecords: "Reading records",
-    playRecords: "Play records",
-    watchRecords: "Watch records"
+    readingRecords: "Reading history",
+    playRecords: "Play history",
+    watchRecords: "Watch history"
   },
   nextRelease: {
     today: "Today",

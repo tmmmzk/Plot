@@ -12,6 +12,8 @@ export const tracking = {
     playthrough: "{playthrough}회차 기록",
     firstPlaythrough: "첫 회차 기록",
     newWatch: "새 시청 기록",
+    add: "기록 추가",
+    adding: "추가 중",
     date: "날짜",
     time: "시각",
     period: "오전 또는 오후",

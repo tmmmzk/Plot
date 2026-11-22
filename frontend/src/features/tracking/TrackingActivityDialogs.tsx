@@ -135,7 +135,7 @@ export function EpisodeWatchDialog({
         <div className={activityStyles.sectionHeading}><h3>{t("tracking.watch.newWatch")}</h3></div>
         <div className={activityStyles.addControls}>
           <EpisodeWatchDateTimeFields preferences={preferences} value={watchedAt} onChange={setWatchedAt} />
-          <ActionButton variant="primary" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel={t("lists.add.adding")} type="submit"><FontAwesomeIcon icon={faPlus} />{t("detail.records.add")}</ActionButton>
+          <ActionButton variant="primary" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel={t("tracking.watch.adding")} type="submit"><FontAwesomeIcon icon={faPlus} />{t("tracking.watch.add")}</ActionButton>
         </div>
       </form>
       {mutationError && <Notice state="error">{mutationError}</Notice>}

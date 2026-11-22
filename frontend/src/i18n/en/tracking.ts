@@ -2,18 +2,20 @@ import type { Messages } from "../ko";
 
 export const tracking: Messages["tracking"] = {
   watch: {
-    delete: "Delete watch record",
-    deleteDescription: "Deletes the {time} watch record and recalculates season progress.",
-    deleting: "Deleting watch record",
-    title: "Track episode",
+    delete: "Delete watch",
+    deleteDescription: "Deletes the {time} watch and recalculates season progress.",
+    deleting: "Deleting watch",
+    title: "Log episode",
     episode: "Season {season} · Episode {episode}",
     count: "Watched {count}×",
     historyCount: "{count}×",
-    loading: "Loading watch records",
-    empty: "Select a watch time to add your first record.",
+    loading: "Loading watch history",
+    empty: "Select a time to log your first watch.",
     playthrough: "Rewatch #{repeat}",
     firstPlaythrough: "First watch",
-    newWatch: "New watch record",
+    newWatch: "New watch",
+    add: "Log watch",
+    adding: "Logging",
     date: "Date",
     time: "Time",
     period: "AM or PM",
@@ -23,26 +25,26 @@ export const tracking: Messages["tracking"] = {
   },
   activity: {
     delete: "Delete activity",
-    deleteDescription: "Removes this entry from activity history. Current status and progress remain unchanged.",
+    deleteDescription: "Removes this activity from history. Current status and progress remain unchanged.",
     deleting: "Deleting activity",
     title: "Activity history",
     loading: "Loading activity",
-    empty: "No activity recorded yet",
+    empty: "No activity logged yet",
     deleteLabel: "Delete “{activity}”"
   },
   edit: {
-    chooseSeason: "Select a season to add a record for",
-    missingRecord: "Could not find the parent title record",
-    categorySaveFailed: "Saved the record, but could not save the category",
+    chooseSeason: "Select a season to add an entry for",
+    missingRecord: "Could not find the parent title entry",
+    categorySaveFailed: "Saved the entry, but could not save the category",
     completedSeasons: "Marked {count} released seasons as completed",
-    unsavedNew: "Your entered record will not be saved.",
-    unsaved: "Your record changes will not be saved.",
-    delete: "Delete record",
-    deleteDescription: "This record will be permanently deleted.",
-    deleteSeasons: " All seasons and episode watch records will also be deleted.",
-    deleteWatches: " Episode watch records for this run will also be deleted.",
-    deleting: "Deleting record",
-    title: "Edit record",
+    unsavedNew: "Your new entry will not be saved.",
+    unsaved: "Your entry changes will not be saved.",
+    delete: "Delete entry",
+    deleteDescription: "This entry will be permanently deleted.",
+    deleteSeasons: " All seasons and episode watch history will also be deleted.",
+    deleteWatches: " Episode watch history for this run will also be deleted.",
+    deleting: "Deleting entry",
+    title: "Edit entry",
     noSeasons: "No seasons available to select",
     addToLibrary: "Add to library"
   },
@@ -67,7 +69,7 @@ export const tracking: Messages["tracking"] = {
     progress: "Progress"
   },
   event: {
-    created: "Added a record",
+    created: "Added an entry",
     scoreRemoved: "Removed rating",
     scoreAdded: "Rated {to}",
     scoreChanged: "Changed rating from {from} to {to}",
@@ -87,6 +89,6 @@ export const tracking: Messages["tracking"] = {
     notesRemoved: "Removed notes",
     repeats: "Changed run to #{to}",
     dateUnknown: "Changed whether date is unknown",
-    changed: "Updated record details"
+    changed: "Updated entry details"
   }
 };

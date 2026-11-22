@@ -3,7 +3,7 @@ import type { Messages } from "../ko";
 export const detail: Messages["detail"] = {
   catalog: {
     add: "Add",
-    openRecord: "Open record",
+    openRecord: "Open entry",
     addToList: "Add to list"
   },
   loading: {
@@ -81,7 +81,7 @@ export const detail: Messages["detail"] = {
     editions: "Editions",
     heading: "Structure",
     noRegisteredEpisodes: "No episodes registered yet",
-    recordEdition: "Record this edition",
+    recordEdition: "Log this edition",
     more: "Show more",
     related: "Related & recommended",
     refreshing: "Refreshing structure",
@@ -90,14 +90,14 @@ export const detail: Messages["detail"] = {
     unnamedEpisode: "Episode",
     untitled: "Untitled",
     episodeCount: "{count} episodes",
-    noRecords: "No records",
+    noRecords: "No entries",
     pages: "{count} pages",
     minutes: "{minutes} min",
     openOriginal: "Open {title} on source site",
     original: "Open on source site",
     watches: "Watched {count}×",
     rating: "Rating {score} / 10",
-    trackEpisode: "Track {title}"
+    trackEpisode: "Log {title}"
   },
   retry: "Try again",
   credits: {
@@ -148,13 +148,13 @@ export const detail: Messages["detail"] = {
     years: "{age}"
   },
   records: {
-    add: "Add record",
+    add: "Add entry",
     refresh: "Refresh details",
     refreshing: "Refreshing details",
-    editRecent: "{label}: edit latest",
-    activity: "Activity history",
-    edit: "{label}: edit",
-    empty: "No records yet",
+    editRecent: "{label}: edit latest entry",
+    activity: "Activity",
+    edit: "{label}: edit entry",
+    empty: "No entries yet",
     refreshed: "Refreshed title details",
     refreshFailed: "Could not refresh title details"
   },
@@ -215,7 +215,7 @@ export const detail: Messages["detail"] = {
     nextImage: "Next image",
     selectImage: "Select image",
     viewImage: "{label}: view",
-    scores: "Ratings & records"
+    scores: "Ratings & entries"
   },
   gameTime: {
     hastily: "Main story",
@@ -228,8 +228,8 @@ export const detail: Messages["detail"] = {
     heading: "Next airing"
   },
   episodes: {
-    deleted: "Removed episode watch record",
-    saved: "Added episode watch record"
+    deleted: "Deleted episode watch",
+    saved: "Logged episode watch"
   },
   season: {
     navigation: "Season navigation",
