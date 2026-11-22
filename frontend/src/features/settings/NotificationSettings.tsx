@@ -110,7 +110,7 @@ function NotificationChannelListItem({ channel, onEnabledChange, onManage }: {
     <div className={notificationStyles.channelIdentity}>
       <div className={notificationStyles.channelTitle}>
         <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>
-        <OverflowText as="small" tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
+        <OverflowText as="small" tooltip={channelDestinationIdentifier(t, channel)}>{channelDestinationIdentifier(t, channel)}</OverflowText>
       </div>
     </div>
     <div className={notificationStyles.channelActions}>

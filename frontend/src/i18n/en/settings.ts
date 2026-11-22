@@ -147,6 +147,7 @@ export const settings: Messages["settings"] = {
   },
   notifications: {
     add: "Add notification",
+    allDevices: "모든 기기",
     empty: "No notifications registered",
     manageLabel: "Manage {name}",
     manage: "Manage",
@@ -430,6 +431,7 @@ export const settings: Messages["settings"] = {
     passkeyHint: "Enter a name to identify this device and follow your browser's prompt to register.",
     passkeyName: "Passkey name",
     passkeyNamePlaceholder: "e.g., My Laptop",
+    defaultPasskeyName: "내 패스키",
     registering: "Registering",
     register: "Register passkey",
     deleteDescription: " will be deleted and can no longer be used to sign in.",

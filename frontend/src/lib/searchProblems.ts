@@ -1,4 +1,5 @@
 import type { PlainMessageKey, Translate } from "../i18n";
+import { providerDisplayName } from "./mediaDefinitions";
 import type { SearchProblem, SearchProblemCode } from "../types/media";
 
 const problemMessages: Record<SearchProblemCode, PlainMessageKey> = {
@@ -13,6 +14,7 @@ const problemMessages: Record<SearchProblemCode, PlainMessageKey> = {
 export function searchProblemsText(t: Translate, problems: SearchProblem[]) {
   return problems.map((problem) => {
     const key = problem.code ? problemMessages[problem.code] : undefined;
-    return `${problem.provider_name}: ${key ? t(key) : problem.message}`;
+    const provider = providerDisplayName(t, { provider_key: problem.provider_key, display_name: problem.provider_name });
+    return `${provider}: ${key ? t(key) : problem.message}`;
   }).join(" / ");
 }

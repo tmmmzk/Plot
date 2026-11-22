@@ -1,4 +1,4 @@
-import { useT } from "../../i18n";
+import { type Translate, useT } from "../../i18n";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -8,7 +8,9 @@ import { ConnectionFields } from "./NotificationConnectionDialog";
 import { channelEditDraft, channelEditIsComplete, channelEditPayload, droppedSecretKeys, keptSecretKeys, type ChannelDraft } from "./notificationConfig";
 import notificationStyles from "./notifications.module.css";
 
-export function channelDestinationIdentifier(channel: NotificationChannel) {
+export function channelDestinationIdentifier(t: Translate, channel: NotificationChannel) {
+  // A Pushbullet token reaches every device of its account, which its label (once "Pushbullet · 모든 기기") stands for.
+  if (channel.provider === "pushbullet") return t("settings.notifications.allDevices");
   const segments = channel.destination_label.split("·").map((segment) => segment.trim()).filter(Boolean);
   return segments[segments.length - 1] ?? channel.destination_label;
 }

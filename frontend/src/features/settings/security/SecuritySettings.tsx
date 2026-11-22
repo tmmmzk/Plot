@@ -28,6 +28,11 @@ import { queryKeys } from "../../../lib/queryKeys";
 import type { UserPreferences } from "../../../types/preferences";
 import settingsStyles from "../settings.module.css";
 
+// A passkey's name, or the name of one registered without it.
+function shownPasskeyName(t: Translate, passkey: { name: string }) {
+  return passkey.name || t("settings.security.defaultPasskeyName");
+}
+
 
 
 type SecurityAction =
@@ -258,11 +263,11 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
         {securityQuery.isLoading ? <PasskeyListSkeleton /> : <div className={settingsStyles.passkeyList}>
           {status?.passkeys.map((passkey) => (
             <div className={settingsStyles.passkeyRow} key={passkey.id}>
-              <div><strong>{passkey.name}</strong><span>{t("settings.security.registered", { date: formatDate(passkey.created_at, preferences), lastUsed: passkey.last_used_at ? t("settings.security.lastUsed", { date: formatDate(passkey.last_used_at, preferences) }) : "" })}</span></div>
+              <div><strong>{shownPasskeyName(t, passkey)}</strong><span>{t("settings.security.registered", { date: formatDate(passkey.created_at, preferences), lastUsed: passkey.last_used_at ? t("settings.security.lastUsed", { date: formatDate(passkey.last_used_at, preferences) }) : "" })}</span></div>
               <IconButton
-                label={t("settings.security.deletePasskeyLabel", { value: passkey.name })}
+                label={t("settings.security.deletePasskeyLabel", { value: shownPasskeyName(t, passkey) })}
                 loading={passkeyDeleteMutation.isPending && passkeyDeleteMutation.variables?.id === passkey.id}
-                loadingLabel={t("settings.security.deletingPasskeyLabel", { name: passkey.name })}
+                loadingLabel={t("settings.security.deletingPasskeyLabel", { name: shownPasskeyName(t, passkey) })}
                 onClick={() => requestAction({ kind: "passkey-delete", passkey })}
               ><FontAwesomeIcon icon={faTrashCan} /></IconButton>
             </div>
@@ -358,7 +363,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
 
             {dialog.kind === "passkey-delete" && (
               <div className={settingsStyles.securityDialogForm}>
-                <p className={settingsStyles.securityDialogCopy}><strong>{dialog.passkey.name}</strong>{t("settings.security.deleteDescription")}</p>
+                <p className={settingsStyles.securityDialogCopy}><strong>{shownPasskeyName(t, dialog.passkey)}</strong>{t("settings.security.deleteDescription")}</p>
                 <FormError message={passkeyDeleteMutation.error?.message} />
                 <div className={settingsStyles.securityDialogActions}>
                   <ActionButton data-dialog-close type="button">{t("common.dialogConfirm.cancel")}</ActionButton>

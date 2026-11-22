@@ -1,3 +1,4 @@
+import { ko } from "../src/i18n/ko";
 import { t } from "../src/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -28,7 +29,7 @@ test("제공처 스위치 켬 → 바로 저장하고 열어 둔 작품 상세�
   client.setQueryData(queryKeys.library.item(1), mediaItem({ id: 1 }));
   render(<QueryClientProvider client={client}><ToastProvider><ProviderSettings /></ToastProvider></QueryClientProvider>);
 
-  await userEvent.click(await screen.findByRole("switch", { name: t("settings.providers.enabledLabel", { provider: ratingProvider.display_name }) }));
+  await userEvent.click(await screen.findByRole("switch", { name: t("settings.providers.enabledLabel", { provider: ko.media.providers.myanimelist }) }));
 
   await waitFor(() => expect(client.getQueryState(queryKeys.library.item(1))?.isInvalidated).toBe(true));
 });

@@ -147,6 +147,8 @@ export const settings = {
   },
   notifications: {
     add: "알림 추가",
+    // Where a Pushbullet notification goes: every device of the account.
+    allDevices: "모든 기기",
     empty: "등록된 알림이 없습니다",
     manageLabel: "{name} 관리",
     manage: "관리",
@@ -442,6 +444,8 @@ export const settings = {
     passkeyHint: "기기를 구분할 이름을 입력한 뒤 브라우저의 안내에 따라 등록해 주세요.",
     passkeyName: "패스키 이름",
     passkeyNamePlaceholder: "예: 내 노트북",
+    // A passkey registered without a name.
+    defaultPasskeyName: "내 패스키",
     registering: "등록 중",
     register: "패스키 등록",
     deleteDescription: " 패스키를 삭제하면 이 패스키로 더 이상 로그인할 수 없습니다.",
