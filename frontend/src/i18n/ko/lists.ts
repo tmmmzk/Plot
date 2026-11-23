@@ -1,12 +1,13 @@
 export const lists = {
   add: {
-    addedTo: "{title}에 추가했습니다",
     loading: "리스트를 불러오는 중입니다",
     noManual: "작품을 직접 담는 일반 리스트가 없습니다. 스마트 리스트는 조건으로만 채워집니다.",
     noLists: "만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요.",
     itemCount: "작품 {count}개",
     adding: "추가 중",
-    added: "추가됨"
+    // Shown beside the title count of a list that already holds this title.
+    added: "추가됨",
+    remove: "제거"
   },
   items: {
     add: "작품 추가",
@@ -25,7 +26,7 @@ export const lists = {
     added: "담김",
     move: "{title} 순서 이동",
     drag: "드래그하여 순서 변경",
-    remove: "{title} 빼기",
+    remove: "{title} 제거",
     manage: "작품 관리",
     empty: "리스트에 담긴 작품이 없습니다"
   },

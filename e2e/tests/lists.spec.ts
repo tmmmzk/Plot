@@ -43,8 +43,8 @@ test("a work added from its detail shows in the list already loaded, and taking 
     response.request().method() === "POST" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items/${entry.item.id}`);
   await option.getByRole("button", { name: ko.detail.catalog.add }).click();
   expect((await added).status()).toBe(200);
-  await expect(option.getByRole("button", { name: ko.lists.add.added })).toBeDisabled();
-  // The button turned itself off and dropped focus to the page; Esc still closes the dialog.
+  await expect(option).toContainText(ko.lists.add.added);
+  await expect(option.getByRole("button", { name: ko.lists.add.remove })).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
@@ -75,6 +75,110 @@ test("a work added from its detail shows in the list already loaded, and taking 
   await openMovie(page, works.editable);
   await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
   await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeEnabled();
+
+  // The dialog takes it out as well, and the index already loaded counts it gone. A refused removal puts it back.
+  // The add lands first so the refusal below meets the removal.
+  const readded = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items/${entry.item.id}`);
+  await option.getByRole("button", { name: ko.detail.catalog.add }).click();
+  expect((await readded).status()).toBe(200);
+  let refused = false;
+  await page.route((url) => url.pathname === `/api/media/lists/${listId}/items`, async (route) => {
+    if (route.request().method() !== "DELETE" || refused) return route.fallback();
+    refused = true;
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "저장하지 못했습니다" }) });
+  });
+  await option.getByRole("button", { name: ko.lists.add.remove }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(option.getByRole("button", { name: ko.lists.add.remove })).toBeVisible();
+  await expect(option).toContainText(ko.lists.add.added);
+  const removed = page.waitForResponse((response) =>
+    response.request().method() === "DELETE" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items`);
+  await option.getByRole("button", { name: ko.lists.add.remove }).click();
+  expect((await removed).status()).toBe(200);
+  await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeEnabled();
+  await expect(option).not.toContainText(ko.lists.add.added);
+
+  // A removal pressed while an add is still on its way, even after closing and reopening the dialog, waits for it,
+  // so the work ends up out of the list as shown.
+  await page.route((url) => url.pathname === `/api/media/lists/${listId}/items/${entry.item.id}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  }, { times: 1 });
+  const slowAdd = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items/${entry.item.id}`);
+  await option.getByRole("button", { name: ko.detail.catalog.add }).click();
+  await close.click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
+  const queuedRemoval = page.waitForResponse((response) =>
+    response.request().method() === "DELETE" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items`);
+  await option.getByRole("button", { name: ko.lists.add.remove }).click();
+  expect((await slowAdd).status()).toBe(200);
+  expect((await queuedRemoval).status()).toBe(200);
+  const memberships = await page.request.get(`/api/media/lists/memberships?media_id=${entry.item.id}`);
+  expect(await memberships.json()).not.toContain(listId);
+  await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeEnabled();
+
+  // Add, remove and add again while the first add is on its way and then refused: once the last one lands the
+  // rows are read again, and show the work added as the server has it.
+  let refusedAdd = false;
+  await page.route((url) => url.pathname === `/api/media/lists/${listId}/items/${entry.item.id}`, async (route) => {
+    if (refusedAdd) return route.fallback();
+    refusedAdd = true;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "저장하지 못했습니다" }) });
+  });
+  const lastAdd = page.waitForResponse((response) => response.request().method() === "POST" && response.status() === 200
+    && new URL(response.url()).pathname === `/api/media/lists/${listId}/items/${entry.item.id}`);
+  await option.getByRole("button", { name: ko.detail.catalog.add }).click();
+  await option.getByRole("button", { name: ko.lists.add.remove }).click();
+  await option.getByRole("button", { name: ko.detail.catalog.add }).click();
+  await lastAdd;
+  await expect(option).toContainText(ko.lists.add.added);
+  const afterQueue = await page.request.get(`/api/media/lists/memberships?media_id=${entry.item.id}`);
+  expect(await afterQueue.json()).toContain(listId);
+  await close.click();
+  await expect(dialog).toBeHidden();
+  await openLists(page);
+  await expect(card).toContainText(ko.lists.add.itemCount.replace("{count}", "1"));
+
+  // Another work's change landing while this work's removal is still on its way does not read this work's lists
+  // again, which would show it back in the list until its own removal lands.
+  let releaseRemoval = () => {};
+  const removalHeld = new Promise<void>((resolve) => { releaseRemoval = resolve; });
+  await page.route((url) => url.pathname === `/api/media/lists/${listId}/items`, async (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    await removalHeld;
+    await route.continue();
+  }, { times: 1 });
+  await openMovie(page, works.editable);
+  await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
+  await option.getByRole("button", { name: ko.lists.add.remove }).click();
+  await close.click();
+  await expect(dialog).toBeHidden();
+  await openMovie(page, works.released);
+  await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
+  const otherAdd = page.waitForResponse((response) => response.request().method() === "POST" && response.status() === 200
+    && new URL(response.url()).pathname.startsWith(`/api/media/lists/${listId}/items/`));
+  await option.getByRole("button", { name: ko.detail.catalog.add }).click();
+  await otherAdd;
+  await close.click();
+  await expect(dialog).toBeHidden();
+  let rereads = 0;
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/media/lists/memberships" && url.searchParams.get("media_id") === String(entry.item.id)) rereads += 1;
+  });
+  await openMovie(page, works.editable);
+  await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
+  await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeVisible();
+  expect(rereads).toBe(0);
+  const heldRemoval = page.waitForResponse((response) =>
+    response.request().method() === "DELETE" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items`);
+  releaseRemoval();
+  expect((await heldRemoval).status()).toBe(200);
+  await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeVisible();
   await close.click();
   await expect(dialog).toBeHidden();
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);

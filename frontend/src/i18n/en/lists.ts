@@ -2,13 +2,13 @@ import type { Messages } from "../ko";
 
 export const lists: Messages["lists"] = {
   add: {
-    addedTo: "Added to {title}",
     loading: "Loading lists",
     noManual: "You have no custom lists. Smart lists are populated automatically by conditions.",
     noLists: "You have no lists yet. Create a new list on the Lists screen first.",
     itemCount: "{count} titles",
     adding: "Adding",
-    added: "Added"
+    added: "Added",
+    remove: "Remove"
   },
   items: {
     add: "Add titles",

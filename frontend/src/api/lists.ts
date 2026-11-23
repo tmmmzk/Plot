@@ -5,7 +5,10 @@ import { apiFetch } from "./client";
 
 export function setListSharing(id: number, enabled: boolean): Promise<MediaList> { return apiFetch(`/api/media/lists/${id}/share`, { method: enabled ? "POST" : "DELETE" }); }
 export function listMediaLists(signal?: AbortSignal): Promise<MediaListSummary[]> { return apiFetch("/api/media/lists", { signal }); }
-export function listMediaListMemberships({ mediaId, mediaType, source }: { mediaId?: number; mediaType?: StoredMediaType; source?: Pick<SearchResult["source"], "provider" | "id"> }, signal?: AbortSignal): Promise<number[]> {
+/** A work as the list endpoints name it: its library ID, or a search result's provider identity. */
+export type ListWork = { mediaId?: number; mediaType?: StoredMediaType; source?: Pick<SearchResult["source"], "provider" | "id"> };
+
+function listWorkParams({ mediaId, mediaType, source }: ListWork): string {
   const params = new URLSearchParams();
   if (mediaId !== undefined) params.set("media_id", String(mediaId));
   if (source) {
@@ -13,7 +16,11 @@ export function listMediaListMemberships({ mediaId, mediaType, source }: { media
     params.set("provider_id", source.id);
   }
   if (mediaType) params.set("media_type", mediaType);
-  return apiFetch(`/api/media/lists/memberships?${params.toString()}`, { signal });
+  return params.toString();
+}
+
+export function listMediaListMemberships(work: ListWork, signal?: AbortSignal): Promise<number[]> {
+  return apiFetch(`/api/media/lists/memberships?${listWorkParams(work)}`, { signal });
 }
 export function previewSmartList(rules: SmartListRules, signal?: AbortSignal): Promise<SmartListPreview> { return apiFetch("/api/media/lists/preview", { method: "POST", body: JSON.stringify({ rules }), signal }); }
 export function getSmartListOptions(signal?: AbortSignal): Promise<SmartListOptions> { return apiFetch("/api/media/lists/smart-options", { signal }); }
@@ -28,6 +35,7 @@ export function addLibraryMediaToList(listId: number, mediaId: number): Promise<
 export function addCatalogMediaToList(listId: number, result: SearchResult): Promise<MediaList> {
   return apiFetch(`/api/media/lists/${listId}/items`, { method: "POST", body: JSON.stringify(additionSeed(result)) });
 }
+export function removeMediaFromList(listId: number, work: ListWork): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/items?${listWorkParams(work)}`, { method: "DELETE" }); }
 export function saveMediaListItems(listId: number, mediaIds: number[]): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/items`, { method: "PUT", body: JSON.stringify({ media_ids: mediaIds }) }); }
 export function uploadMediaListCover(listId: number, file: File, focus: { x: number; y: number }): Promise<MediaList> {
   const body = new FormData(); body.append("file", file); body.append("focus_x", String(focus.x)); body.append("focus_y", String(focus.y));
