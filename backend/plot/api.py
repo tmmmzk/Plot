@@ -16,7 +16,9 @@ from django.http import JsonResponse
 from ninja import NinjaAPI, Schema
 from ninja.errors import AuthenticationError, HttpError, ValidationError
 
-api = NinjaAPI(title="Plot API", version="0.1.0")
+# The schema and its docs page would answer anyone without signing in. The catalog contract reads the schema
+# through get_openapi_schema(), which does not need them.
+api = NinjaAPI(title="Plot API", version="0.1.0", openapi_url=None, docs_url=None)
 
 # Pages from before error codes show only the detail; all they can usefully be told is to load the new page,
 # which words the code. Pages that read codes ignore it.
