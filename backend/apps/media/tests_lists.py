@@ -109,6 +109,42 @@ class MediaListApiTests(TestCase):
         self.assertEqual(by_catalog.json(), [included_id])
         self.assertEqual(self.client.get("/api/media/lists/memberships").json(), [])
 
+    def test_a_work_is_taken_out_by_library_or_catalog_identity(self):
+        list_id = self.create_list().json()["id"]
+        for entry in self.entries:
+            self.client.post(f"/api/media/lists/{list_id}/items/{entry.media_id}")
+        first, second, third = (entry.media_id for entry in self.entries)
+
+        by_library = self.client.delete(f"/api/media/lists/{list_id}/items?media_id={second}")
+        self.assertEqual(by_library.status_code, 200, by_library.content)
+        self.assertEqual([item["id"] for item in by_library.json()["items"]], [first, third])
+
+        # Added back after the gap it left, it goes to the end.
+        readded = self.client.post(f"/api/media/lists/{list_id}/items/{second}")
+        self.assertEqual([item["id"] for item in readded.json()["items"]], [first, third, second])
+
+        by_catalog = self.client.delete(
+            f"/api/media/lists/{list_id}/items?provider_key=tmdb&provider_id=1&media_type=movie"
+        )
+        self.assertEqual([item["id"] for item in by_catalog.json()["items"]], [third, second])
+
+        again = self.client.delete(f"/api/media/lists/{list_id}/items?media_id={first}")
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual([item["id"] for item in again.json()["items"]], [third, second])
+        self.assertEqual(self.client.delete(f"/api/media/lists/{list_id}/items").status_code, 400)
+
+    def test_a_work_is_taken_out_only_of_the_users_own_manual_list(self):
+        smart = MediaList.objects.create(user=self.user, title="조건 리스트", kind=MediaList.Kind.SMART)
+        other = MediaList.objects.create(user=self.other_user, title="남의 리스트")
+        MediaListItem.objects.create(media_list=other, media_id=self.entries[0].media_id, position=0)
+
+        smart_response = self.client.delete(f"/api/media/lists/{smart.id}/items?media_id={self.entries[0].media_id}")
+        other_response = self.client.delete(f"/api/media/lists/{other.id}/items?media_id={self.entries[0].media_id}")
+
+        self.assertEqual(smart_response.status_code, 400)
+        self.assertEqual(other_response.status_code, 404)
+        self.assertTrue(MediaListItem.objects.filter(media_list=other).exists())
+
     def test_catalog_result_can_be_added_without_library_tracking(self):
         list_id = self.create_list().json()["id"]
         response = self.client.post(
