@@ -13,6 +13,9 @@ import type { SearchResult } from "../../types/media";
 import styles from "./lists.module.css";
 import { DialogActions } from "../../components/dialog/DialogActions";
 
+// Every change made from this dialog, for any work, so the shared reading waits for all of them.
+const LIST_CHANGE_KEY = ["mediaListChange"] as const;
+
 type AddToListTarget =
   | { kind: "library"; mediaId: number }
   | { kind: "catalog"; result: SearchResult };
@@ -47,11 +50,11 @@ export function AddToListDialog({ onClose, target }: {
       list.id === listId ? { ...list, item_count: Math.max(0, list.item_count + (holds ? 1 : -1)) } : list
     )));
   };
-  const changeScope = JSON.stringify(membershipQueryKey);
   const changeMutation = useMutation({
+    mutationKey: LIST_CHANGE_KEY,
     // Changes for this work run one after another, so a removal pressed while an add is still on its way lands
     // after it. The queue belongs to the query client, so it holds even when the dialog is closed and reopened.
-    scope: { id: changeScope },
+    scope: { id: JSON.stringify(membershipQueryKey) },
     mutationFn: ({ listId, remove }: { listId: number; remove: boolean }) => {
       if (remove) return removeMediaFromList(listId, work);
       return target.kind === "library"
@@ -70,12 +73,12 @@ export function AddToListDialog({ onClose, target }: {
     // The row already shows the change, so a success says nothing more. A refusal is told, and the reading below
     // puts the row back.
     onError: (error) => showToast(error.message, "error"),
-    // Once the last change for this work has landed, whether each succeeded or not, the lists are read again from
-    // the server in place of working out each change. Reading earlier would put back rows still waiting their turn.
+    // Once the last list change has landed, for this work or any other, whether each succeeded or not, the lists
+    // are read again from the server in place of working out each change. The reading covers every work's lists and
+    // their counts, so reading earlier would put back a row, here or in another work's dialog, still waiting its turn.
     onSettled: () => {
-      // This change still counts as pending here, so one means the queue holds nothing after it.
-      const changesInQueue = queryClient.isMutating({ predicate: (mutation) => mutation.options.scope?.id === changeScope });
-      if (changesInQueue > 1) return;
+      // This change still counts as pending here, so one means nothing else is on its way.
+      if (queryClient.isMutating({ mutationKey: LIST_CHANGE_KEY }) > 1) return;
       void queryClient.invalidateQueries({ queryKey: queryKeys.lists.memberships });
       void queryClient.invalidateQueries({ queryKey: queryKeys.lists.all, exact: true });
       // Lists shown elsewhere, such as on the home screen.
