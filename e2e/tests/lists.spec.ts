@@ -77,7 +77,7 @@ test("a work added from its detail shows in the list already loaded, and taking 
   await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeEnabled();
 
   // The dialog takes it out as well, and the index already loaded counts it gone. A refused removal puts it back.
-  // A press on a list whose change is still on its way is ignored, so the add lands first.
+  // The add lands first so the refusal below meets the removal.
   const readded = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items/${entry.item.id}`);
   await option.getByRole("button", { name: ko.detail.catalog.add }).click();
@@ -98,6 +98,27 @@ test("a work added from its detail shows in the list already loaded, and taking 
   expect((await removed).status()).toBe(200);
   await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeEnabled();
   await expect(option).not.toContainText(ko.lists.add.added);
+
+  // A removal pressed while an add is still on its way, even after closing and reopening the dialog, waits for it,
+  // so the work ends up out of the list as shown.
+  await page.route((url) => url.pathname === `/api/media/lists/${listId}/items/${entry.item.id}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  }, { times: 1 });
+  const slowAdd = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items/${entry.item.id}`);
+  await option.getByRole("button", { name: ko.detail.catalog.add }).click();
+  await close.click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
+  const queuedRemoval = page.waitForResponse((response) =>
+    response.request().method() === "DELETE" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items`);
+  await option.getByRole("button", { name: ko.lists.add.remove }).click();
+  expect((await slowAdd).status()).toBe(200);
+  expect((await queuedRemoval).status()).toBe(200);
+  const memberships = await page.request.get(`/api/media/lists/memberships?media_id=${entry.item.id}`);
+  expect(await memberships.json()).not.toContain(listId);
+  await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeEnabled();
   await close.click();
   await expect(dialog).toBeHidden();
   await openLists(page);

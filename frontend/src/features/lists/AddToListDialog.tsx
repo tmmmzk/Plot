@@ -1,7 +1,6 @@
 import { useT } from "../../i18n";
 import { faCheck, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 
 import { addCatalogMediaToList, addLibraryMediaToList, listMediaListMemberships, listMediaLists, removeMediaFromList, type ListWork } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -40,8 +39,6 @@ export function AddToListDialog({ onClose, target }: {
     queryKey: membershipQueryKey,
     queryFn: ({ signal }) => listMediaListMemberships(work, signal)
   });
-  // A list whose change is still on its way; another press on it waits until it lands.
-  const changing = useRef(new Set<number>());
   // Shows a list as holding the work or not, with its count, before the server answers.
   const showMembership = (listId: number, holds: boolean) => {
     const current = queryClient.getQueryData<number[]>(membershipQueryKey) ?? [];
@@ -52,14 +49,17 @@ export function AddToListDialog({ onClose, target }: {
     )));
   };
   const changeMutation = useMutation({
+    // Changes for this work run one after another, so a removal pressed while an add is still on its way lands
+    // after it. The queue belongs to the query client, so it holds even when the dialog is closed and reopened.
+    scope: { id: JSON.stringify(membershipQueryKey) },
     mutationFn: ({ listId, remove }: { listId: number; remove: boolean }) => {
       if (remove) return removeMediaFromList(listId, work);
       return target.kind === "library"
         ? addLibraryMediaToList(listId, target.mediaId)
         : addCatalogMediaToList(listId, target.result);
     },
+    // Runs at the press, also for a change waiting its turn.
     onMutate: async ({ listId, remove }) => {
-      changing.current.add(listId);
       // A lookup still on its way would land over the change shown here.
       await queryClient.cancelQueries({ queryKey: membershipQueryKey });
       showMembership(listId, !remove);
@@ -75,9 +75,6 @@ export function AddToListDialog({ onClose, target }: {
     onError: (error, { listId, remove }) => {
       showMembership(listId, remove);
       showToast(error.message, "error");
-    },
-    onSettled: (_data, _error, { listId }) => {
-      changing.current.delete(listId);
     }
   });
   const allLists = listsQuery.data ?? [];
@@ -122,9 +119,7 @@ export function AddToListDialog({ onClose, target }: {
                 <ActionButton
                   size="compact"
                   variant={added ? "secondary" : "primary"}
-                  onClick={() => {
-                    if (!changing.current.has(list.id)) changeMutation.mutate({ listId: list.id, remove: added });
-                  }}
+                  onClick={() => changeMutation.mutate({ listId: list.id, remove: added })}
                 >
                   {!added && <FontAwesomeIcon icon={faPlus} />}
                   {added ? t("lists.add.remove") : t("detail.catalog.add")}
