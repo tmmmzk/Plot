@@ -1,4 +1,4 @@
-FROM node:24.22.2-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS build
+FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
 
 ARG APP_VERSION=development
 
@@ -10,7 +10,7 @@ COPY . .
 ENV VITE_APP_VERSION="${APP_VERSION}"
 RUN npm run build
 
-FROM nginx:1.31.7-alpine@sha256:892bb2152464f0c5d8972593a5f5afaf8054552580b699d95f8ff4af08c2d33d
+FROM nginx:1.31.8-alpine@sha256:fed7e14be83cbd2661a75cdc5b872d936cf155d46c327084d30b8df19ae88d72
 ARG APP_VERSION=development
 
 LABEL org.opencontainers.image.title="Plot frontend"
