@@ -7,7 +7,6 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { cacheMediaList } from "../../lib/listCache";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaListSummary } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
@@ -48,10 +47,11 @@ export function AddToListDialog({ onClose, target }: {
       list.id === listId ? { ...list, item_count: Math.max(0, list.item_count + (holds ? 1 : -1)) } : list
     )));
   };
+  const changeScope = JSON.stringify(membershipQueryKey);
   const changeMutation = useMutation({
     // Changes for this work run one after another, so a removal pressed while an add is still on its way lands
     // after it. The queue belongs to the query client, so it holds even when the dialog is closed and reopened.
-    scope: { id: JSON.stringify(membershipQueryKey) },
+    scope: { id: changeScope },
     mutationFn: ({ listId, remove }: { listId: number; remove: boolean }) => {
       if (remove) return removeMediaFromList(listId, work);
       return target.kind === "library"
@@ -61,20 +61,25 @@ export function AddToListDialog({ onClose, target }: {
     // Runs at the press, also for a change waiting its turn.
     onMutate: async ({ listId, remove }) => {
       // A lookup still on its way would land over the change shown here.
-      await queryClient.cancelQueries({ queryKey: membershipQueryKey });
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: membershipQueryKey }),
+        queryClient.cancelQueries({ queryKey: queryKeys.lists.all, exact: true })
+      ]);
       showMembership(listId, !remove);
     },
-    // The row already shows the change, so a success says nothing more; only a refusal is told.
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated, false);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.lists.all, refetchType: "none" });
-      // The same work opened from the library or from a search keeps its own lookup; those read again when next shown.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.lists.memberships, refetchType: "none" });
-    },
-    // A toast rather than a notice in the dialog, which may have closed by the time the server refuses.
-    onError: (error, { listId, remove }) => {
-      showMembership(listId, remove);
-      showToast(error.message, "error");
+    // The row already shows the change, so a success says nothing more. A refusal is told, and the reading below
+    // puts the row back.
+    onError: (error) => showToast(error.message, "error"),
+    // Once the last change for this work has landed, whether each succeeded or not, the lists are read again from
+    // the server in place of working out each change. Reading earlier would put back rows still waiting their turn.
+    onSettled: () => {
+      // This change still counts as pending here, so one means the queue holds nothing after it.
+      const changesInQueue = queryClient.isMutating({ predicate: (mutation) => mutation.options.scope?.id === changeScope });
+      if (changesInQueue > 1) return;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.lists.memberships });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.lists.all, exact: true });
+      // Lists shown elsewhere, such as on the home screen.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.lists.detailRoot });
     }
   });
   const allLists = listsQuery.data ?? [];

@@ -119,10 +119,29 @@ test("a work added from its detail shows in the list already loaded, and taking 
   const memberships = await page.request.get(`/api/media/lists/memberships?media_id=${entry.item.id}`);
   expect(await memberships.json()).not.toContain(listId);
   await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeEnabled();
+
+  // Add, remove and add again while the first add is on its way and then refused: once the last one lands the
+  // rows are read again, and show the work added as the server has it.
+  let refusedAdd = false;
+  await page.route((url) => url.pathname === `/api/media/lists/${listId}/items/${entry.item.id}`, async (route) => {
+    if (refusedAdd) return route.fallback();
+    refusedAdd = true;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "저장하지 못했습니다" }) });
+  });
+  const lastAdd = page.waitForResponse((response) => response.request().method() === "POST" && response.status() === 200
+    && new URL(response.url()).pathname === `/api/media/lists/${listId}/items/${entry.item.id}`);
+  await option.getByRole("button", { name: ko.detail.catalog.add }).click();
+  await option.getByRole("button", { name: ko.lists.add.remove }).click();
+  await option.getByRole("button", { name: ko.detail.catalog.add }).click();
+  await lastAdd;
+  await expect(option).toContainText(ko.lists.add.added);
+  const afterQueue = await page.request.get(`/api/media/lists/memberships?media_id=${entry.item.id}`);
+  expect(await afterQueue.json()).toContain(listId);
   await close.click();
   await expect(dialog).toBeHidden();
   await openLists(page);
-  await expect(card).toContainText(ko.lists.add.itemCount.replace("{count}", "0"));
+  await expect(card).toContainText(ko.lists.add.itemCount.replace("{count}", "1"));
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
 
