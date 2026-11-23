@@ -15,3 +15,10 @@ class HealthApiTests(TestCase):
 
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json(), {"status": "unavailable"})
+
+
+class ApiDocumentationTests(TestCase):
+    def test_the_api_schema_and_docs_page_are_not_served(self):
+        for path in ("/api/openapi.json", "/api/docs"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
