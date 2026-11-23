@@ -248,9 +248,20 @@ button.coverCard.hasCover:active::after {
   white-space: nowrap;
 }
 
-.addCopy span {
+.addMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
+}
+
+.addedMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
 }
 
 .sourceControl {
