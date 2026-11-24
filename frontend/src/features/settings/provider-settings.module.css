@@ -1,10 +1,10 @@
 .settings {
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .list {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .row {
@@ -23,14 +23,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .identity {
   display: grid;
   flex: 1 1 auto;
-  gap: var(--space-half);
+  gap: var(--space-1);
   min-width: 0;
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
@@ -56,7 +56,7 @@
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -86,7 +86,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .details {
@@ -97,7 +97,7 @@
   --control-font-weight: 500;
 
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
   padding: 14px 2px 2px;
 }
 
@@ -125,7 +125,7 @@
 .detailActions > div {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .detailActions {

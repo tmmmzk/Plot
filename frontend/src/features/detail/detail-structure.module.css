@@ -2,15 +2,15 @@
 
 .section {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-10);
   width: min(100%, var(--detail-content-max));
   margin-inline: auto;
-  padding: var(--space-5) var(--detail-page-gutter) 0;
+  padding: var(--space-10) var(--detail-page-gutter) 0;
 }
 
 .block {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -18,7 +18,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .heading h2 {
@@ -159,7 +159,7 @@
     "media copy" auto
     "media description" auto
     ". ." 1fr / 192px minmax(0, 1fr);
-  column-gap: var(--space-2);
+  column-gap: var(--space-4);
   min-width: 0;
   padding: 12px;
   border: 0;
@@ -252,7 +252,7 @@ button.episode:disabled {
 .episodeCopy {
   display: grid;
   grid-area: copy;
-  gap: var(--space-half);
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -284,7 +284,7 @@ button.episode:disabled {
 }
 
 .episodeFacts > span:not(.episodeScore) + span:not(.episodeScore)::before {
-  margin-inline: var(--space-half);
+  margin-inline: var(--space-1);
   content: "·";
 }
 
