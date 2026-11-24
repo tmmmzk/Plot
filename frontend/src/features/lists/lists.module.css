@@ -35,7 +35,7 @@
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--muted);
-  font-size: var(--font-size-label);
+  font-size: var(--font-size-150);
   line-height: 1.5;
 }
 

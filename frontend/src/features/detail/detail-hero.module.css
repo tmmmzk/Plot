@@ -799,7 +799,7 @@ button.ratingSiteSummary {
   }
 
   .readMoreButton {
-    font-size: var(--font-size-body);
+    font-size: var(--font-size-150);
   }
 
   .footer {

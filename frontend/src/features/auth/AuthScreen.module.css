@@ -130,11 +130,11 @@ body:has(.screen) {
   gap: 7px;
   margin: -6px 0 0;
   color: var(--muted);
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-150);
 }
 
 .modePrompt button {
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-150);
 }
 
 .modePrompt button:hover {

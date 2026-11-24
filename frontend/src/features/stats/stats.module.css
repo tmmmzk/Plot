@@ -308,7 +308,7 @@
 .rankingCopy strong {
   overflow: hidden;
   color: var(--text, #111);
-  font-size: var(--font-size-200);
+  font-size: var(--font-size-250);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -332,7 +332,7 @@
 }
 
 .rankingMore {
-  --button-font-size: var(--font-size-100);
+  --button-font-size: var(--font-size-150);
   --button-height: 42px;
   --button-padding-inline: 16px;
   width: 100%;
