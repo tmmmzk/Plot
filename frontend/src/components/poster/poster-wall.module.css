@@ -48,7 +48,7 @@
   display: block;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  border-radius: var(--poster-wall-radius, 13px);
+  border-radius: var(--poster-wall-radius, var(--radius-300));
   background: #151922;
   box-shadow: var(--poster-wall-shadow, 0 12px 30px rgba(0, 0, 0, 0.38));
 }

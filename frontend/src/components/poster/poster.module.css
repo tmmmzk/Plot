@@ -184,7 +184,7 @@
     height: var(--poster-artwork-height, 285px);
     overflow: hidden;
     /* A grid of small cards sets --poster-artwork-radius. */
-    border-radius: var(--poster-artwork-radius, 17px);
+    border-radius: var(--poster-artwork-radius, var(--radius-400));
     background: var(--media-placeholder);
   }
 
@@ -412,7 +412,7 @@
   .skeletonHeading {
     width: 150px;
     height: 23px;
-    border-radius: 8px;
+    border-radius: var(--radius-100);
   }
 
   .skeletonTitle {
@@ -427,7 +427,7 @@
 
   /* Small picker cards: tighter corners and a smaller title and meta line, on every width. */
   .compact {
-    --poster-artwork-radius: 10px;
+    --poster-artwork-radius: var(--radius-200);
   }
 
   .compact .cardTitle {
@@ -493,7 +493,7 @@
     .grid .artwork {
       height: auto;
       aspect-ratio: 2 / 3;
-      border-radius: var(--poster-artwork-radius, 15px);
+      border-radius: var(--poster-artwork-radius, var(--radius-300));
     }
 
     .cardTitle {

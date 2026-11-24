@@ -9,7 +9,7 @@
   gap: 24px;
   min-width: 0;
   padding: 26px;
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
@@ -30,7 +30,7 @@
 .activityGraphPanel,
 .activityMetrics {
   padding: 26px;
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
@@ -151,6 +151,7 @@
   display: block;
   width: var(--activity-cell-size, 11px);
   height: var(--activity-cell-size, 11px);
+  /* A cell this small keeps a corner below the scale, so it reads as a square. */
   border-radius: 3px;
   background: var(--surface-muted);
 }
@@ -313,7 +314,7 @@
   min-width: 0;
   padding: 11px 13px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--text);
   text-align: left;
@@ -325,7 +326,7 @@
   height: 60px;
   overflow: hidden;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-200);
   background: var(--panel-soft);
   object-fit: cover;
 }
@@ -377,7 +378,7 @@
   .activityMetrics,
   .recordsPanel {
     padding: 20px 18px;
-    border-radius: 20px;
+    border-radius: var(--radius-400);
   }
 
   .recordsPanel {

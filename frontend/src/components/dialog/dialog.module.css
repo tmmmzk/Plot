@@ -27,7 +27,7 @@
     max-height: var(--dialog-max-height, calc(100dvh - 48px));
     overflow: var(--dialog-overflow, visible auto);
     padding: var(--dialog-padding, 30px);
-    border-radius: var(--radius-large);
+    border-radius: var(--radius-panel);
     background: var(--panel);
     box-shadow: 0 28px 80px rgba(27, 27, 24, 0.22);
     transform-origin: center;
@@ -87,7 +87,7 @@
     width: 38px;
     height: 38px;
     margin-left: auto;
-    border-radius: 13px;
+    border-radius: var(--radius-control);
     background: var(--surface);
     color: var(--text);
   }
@@ -97,7 +97,7 @@
     flex: 0 0 38px;
     width: 38px;
     height: 38px;
-    border-radius: 13px;
+    border-radius: var(--radius-control);
     background: var(--surface);
     color: var(--text);
   }
@@ -245,7 +245,7 @@
       width: min(var(--dialog-width, 680px), 100%);
       max-height: var(--dialog-max-height, calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
       padding: var(--dialog-padding, 26px 22px);
-      border-radius: 20px;
+      border-radius: var(--radius-400);
       box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
     }
     /* Both panels fill the width here; inset the question so it sits inside the dialog below. */
@@ -269,7 +269,7 @@
       width: min(var(--dialog-width, 560px), 100%);
       max-height: min(72dvh, 620px);
       padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
-      border-radius: 24px 24px 0px 0px;
+      border-radius: var(--radius-panel) var(--radius-panel) 0 0;
       transform-origin: bottom center;
       animation: dialogSheetReveal 220ms var(--ease-spring-smooth) both;
     }

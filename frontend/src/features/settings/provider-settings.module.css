@@ -11,7 +11,7 @@
   display: grid;
   min-width: 0;
   padding: 16px 18px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
 
@@ -93,7 +93,6 @@
   --field-label-size: var(--font-size-label);
   --control-height: 42px;
   --control-padding-inline: 13px;
-  --control-radius: 13px;
   --control-background: var(--control-raised);
   --control-font-size: 13px;
   --control-font-size-mobile: 13px;

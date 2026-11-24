@@ -76,7 +76,7 @@
   display: grid;
   gap: 20px;
   padding: 24px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
 

@@ -101,7 +101,7 @@
   gap: 28px;
   min-width: 0;
   padding: 32px;
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
@@ -140,7 +140,7 @@
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-200);
   background: var(--surface);
   color: var(--muted);
   font-size: var(--font-size-micro);
@@ -201,7 +201,7 @@
 .poster.isFirst {
   grid-area: poster;
   width: 100%;
-  border-radius: 12px;
+  border-radius: var(--radius-300);
 }
 
 .topCopy {
@@ -295,7 +295,7 @@
   grid-template-rows: auto 40px auto;
   gap: 6px;
   min-width: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
 }
 
 /* As the stats screen's chart tooltips look. */
@@ -309,7 +309,7 @@
   width: max-content;
   max-width: 220px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-200);
   background: var(--panel);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
   color: var(--muted);
@@ -340,7 +340,7 @@
   width: 100%;
   max-width: 76px;
   justify-self: center;
-  border-radius: 8px;
+  border-radius: var(--radius-200);
   background: var(--surface-subtle);
   aspect-ratio: 2 / 3;
 }
@@ -352,7 +352,7 @@
 .monthBar {
   align-self: end;
   min-block-size: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-100);
   background: var(--accent);
   opacity: 0.28;
   transition: opacity var(--motion-hover) var(--ease-ui), block-size var(--motion-progress) var(--ease-ui);
@@ -418,7 +418,7 @@
   display: flex;
   overflow: hidden;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   gap: 2px;
   font-size: var(--font-size-label);
   font-weight: 600;
@@ -467,7 +467,7 @@
   justify-items: center;
   gap: 2px;
   padding: 8px 4px;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   background: color-mix(in srgb, var(--season) 7%, var(--panel));
   color: var(--muted);
   font-size: var(--font-size-micro);
@@ -683,7 +683,7 @@
 
 .pile .poster {
   width: 56px;
-  border-radius: 6px;
+  border-radius: var(--radius-100);
   box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
   transform: rotate(var(--pile-tilt, 0deg));
 }
@@ -900,7 +900,7 @@
 
 .tasteBar {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 12%, var(--panel));
 }
 
@@ -1105,7 +1105,7 @@
   .section {
     gap: 22px;
     padding: 22px 18px;
-    border-radius: 20px;
+    border-radius: var(--radius-400);
   }
 
   .lead {

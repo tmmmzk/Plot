@@ -81,7 +81,7 @@
   aspect-ratio: 2 / 3;
   height: auto;
   overflow: hidden;
-  border-radius: var(--radius);
+  border-radius: var(--radius-400);
   background: var(--surface);
 }
 
@@ -284,7 +284,7 @@
   min-width: 108px;
   padding: var(--space-1) var(--space-2);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: inherit;
   text-align: left;
@@ -644,10 +644,9 @@ button.ratingSiteSummary {
   height: var(--detail-icon-size);
 }
 
-/* Text buttons here take the large height and corners whatever their size. */
+/* Text buttons here take the large height whatever their size. */
 .actions {
   --button-height: var(--button-height-large);
-  --button-radius: var(--button-radius-large);
   display: flex;
   white-space: nowrap;
   flex-wrap: wrap;
@@ -666,7 +665,7 @@ button.ratingSiteSummary {
 .actions > .metadataRefreshButton {
   height: var(--button-height-large);
   min-height: var(--button-height-large);
-  border-radius: var(--button-radius-large);
+  border-radius: var(--radius-control);
   white-space: nowrap;
 }
 
@@ -865,7 +864,7 @@ button.ratingSiteSummary {
     height: var(--button-height-large);
     min-height: var(--button-height-large);
     margin: 0;
-    border-radius: var(--button-radius-large);
+    border-radius: var(--radius-control);
   }
 }
 
@@ -887,7 +886,7 @@ button.ratingSiteSummary {
 .actions > .artworkEditButton {
   height: var(--button-height-large);
   min-height: var(--button-height-large);
-  border-radius: var(--button-radius-large);
+  border-radius: var(--radius-control);
   white-space: nowrap;
 }
 
