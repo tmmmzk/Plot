@@ -227,7 +227,7 @@
   background: var(--media-placeholder);
   box-shadow: var(--shadow-float);
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   cursor: grabbing;
 }
 

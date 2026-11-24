@@ -55,7 +55,7 @@
 
   .toast p {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-size-body);
     font-weight: 600;
     line-height: 1.4;
   }

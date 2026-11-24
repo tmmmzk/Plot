@@ -13,7 +13,7 @@
   .shelf h2 {
     margin: 0;
     color: var(--shelf-title-color, var(--text));
-    font-size: 19px;
+    font-size: var(--font-size-heading);
     font-weight: 700;
     line-height: 1.2;
   }
@@ -74,7 +74,7 @@
     border: 0;
     background: transparent;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-size-label);
     font-weight: 500;
     line-height: 1.3;
     text-align: center;
@@ -105,7 +105,7 @@
     max-width: 100%;
     overflow: hidden;
     color: var(--text);
-    font-size: 15px;
+    font-size: var(--font-size-200);
     font-weight: 600;
     line-height: 1.25;
     text-overflow: ellipsis;
@@ -390,7 +390,7 @@
     overflow: hidden;
     background: rgb(var(--panel-rgb) / 0.82);
     color: var(--text);
-    font-size: 11px;
+    font-size: var(--font-size-label);
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -436,7 +436,7 @@
   }
 
   .compact .cardTitle > strong {
-    font-size: 12px;
+    font-size: var(--font-size-100);
   }
 
   .compact .metaRow {
@@ -444,7 +444,7 @@
   }
 
   .compact .summary {
-    font-size: 11px;
+    font-size: var(--font-size-label);
   }
 
   .compact .skeletonTitle {
@@ -481,7 +481,7 @@
     }
 
     .shelf h2 {
-      font-size: 18px;
+      font-size: var(--font-size-heading);
     }
 
     .cardSlot.inRail {
@@ -502,7 +502,7 @@
     }
 
     .cardTitle > strong {
-      font-size: 14px;
+      font-size: var(--font-size-200);
     }
 
     .metaRow {
@@ -539,7 +539,7 @@
     }
 
     .cardTitle > strong {
-      font-size: 13px;
+      font-size: var(--font-size-100);
     }
   }
 }

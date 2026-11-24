@@ -188,7 +188,7 @@
       border-radius: var(--radius-control);
       background: var(--surface);
       color: var(--text);
-      font-size: 14px;
+      font-size: var(--font-size-body);
       font-weight: 450;
       text-align: left;
     }
@@ -223,7 +223,7 @@
 
     .libraryNav button > strong {
       color: var(--muted);
-      font-size: 13px;
+      font-size: var(--font-size-label);
       font-weight: 500;
     }
 
@@ -334,7 +334,7 @@
       border-radius: var(--radius-200);
       background: var(--surface);
       color: var(--text);
-      font-size: 13px;
+      font-size: var(--font-size-100);
       font-weight: 500;
     }
 

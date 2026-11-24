@@ -62,7 +62,7 @@
     border: 0;
     background: transparent;
     color: var(--text);
-    font-size: 15px;
+    font-size: var(--font-size-300);
     font-weight: 600;
     text-align: left;
     text-overflow: ellipsis;
@@ -107,7 +107,7 @@
     margin-top: 6px;
     overflow: hidden;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-size-label);
     font-weight: 500;
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -176,7 +176,7 @@
     }
 
     .resultTitle {
-      font-size: 14px;
+      font-size: var(--font-size-200);
     }
   }
 }

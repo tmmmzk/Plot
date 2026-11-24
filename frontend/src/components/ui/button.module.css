@@ -21,7 +21,7 @@
     padding: var(--button-padding-block, 0) var(--button-padding-inline);
     border: 0;
     border-radius: var(--button-radius);
-    font-size: var(--button-font-size, 14px);
+    font-size: var(--button-font-size, var(--font-size-body));
     font-weight: 600;
     line-height: var(--button-line-height, 1);
     text-align: center;
@@ -123,7 +123,7 @@
   .compact {
     min-height: var(--button-height-compact);
     padding-inline: var(--button-padding-inline-compact);
-    font-size: var(--button-font-size-compact, 13px);
+    font-size: var(--button-font-size-compact, var(--font-size-100));
   }
 
   /* Icon-only controls: the structure is shared, and each caller owns the size and --surface. */
