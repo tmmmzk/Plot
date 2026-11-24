@@ -6,7 +6,7 @@
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
-    z-index: 80;
+    z-index: var(--z-sidebar);
     display: flex;
     flex-direction: column;
     width: var(--sidebar-width);
@@ -99,7 +99,7 @@
     position: absolute;
     bottom: 0;
     left: calc(100% + 32px);
-    z-index: 120;
+    z-index: var(--z-flyout);
     display: grid;
     gap: 5px;
     width: 220px;
@@ -235,7 +235,7 @@
   .searchOverlay {
     position: sticky;
     top: 0;
-    z-index: 70;
+    z-index: var(--z-search-overlay);
     height: 0;
     pointer-events: none;
   }

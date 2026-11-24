@@ -40,7 +40,7 @@
     position: fixed;
     top: 18px;
     right: 22px;
-    z-index: 40;
+    z-index: var(--z-refresh-indicator);
     display: grid;
     width: 34px;
     height: 34px;
