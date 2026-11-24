@@ -1,21 +1,21 @@
 /* Past activity grouped by month and day. */
 
 .page {
-  gap: 34px;
+  gap: 32px;
 }
 
 .recordsPanel {
   display: grid;
   gap: 24px;
   min-width: 0;
-  padding: 26px;
+  padding: 24px;
   border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
 .recordsEmpty {
   margin: 0;
-  padding: 18px 0;
+  padding: 16px 0;
   color: var(--muted);
   font-size: var(--font-size-body);
   font-weight: 500;
@@ -29,7 +29,7 @@
 
 .activityGraphPanel,
 .activityMetrics {
-  padding: 26px;
+  padding: 24px;
   border-radius: var(--radius-panel);
   background: var(--panel);
 }
@@ -95,7 +95,7 @@
 }
 
 .activityGraph {
-  --activity-cell-gap: 3px;
+  --activity-cell-gap: 2px;
   --activity-cell-size: 12px;
   display: grid;
   width: max-content;
@@ -278,7 +278,7 @@
 }
 
 .days {
-  gap: 18px;
+  gap: 16px;
 }
 
 .day {
@@ -290,7 +290,7 @@
 }
 
 .dayHeader {
-  padding-top: 15px;
+  padding-top: 16px;
 }
 
 .dayHeader time {
@@ -309,10 +309,10 @@
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
-  gap: 13px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
-  padding: 11px 13px;
+  padding: 12px 12px;
   border: 0;
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -377,12 +377,12 @@
   .activityGraphPanel,
   .activityMetrics,
   .recordsPanel {
-    padding: 20px 18px;
+    padding: 20px 16px;
     border-radius: var(--radius-400);
   }
 
   .recordsPanel {
-    gap: 14px;
+    gap: 12px;
   }
 
   .activityMetrics {
@@ -399,7 +399,7 @@
 
   .monthHeader {
     display: grid;
-    gap: 5px;
+    gap: 4px;
   }
 
   .monthHeader span {

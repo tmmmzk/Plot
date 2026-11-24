@@ -10,14 +10,14 @@
 .donutGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 
 .chartPanel {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
-  padding: 26px;
+  padding: 24px;
   border-radius: var(--radius-panel);
   background: var(--panel);
 }
@@ -49,7 +49,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 7px 14px;
+  gap: 6px 12px;
   list-style: none;
   line-height: 1.25;
 }
@@ -86,7 +86,7 @@
   width: 100%;
   min-height: 72px;
   overflow: hidden;
-  padding: 0 26px;
+  padding: 0 24px;
   border: 0;
   border-radius: var(--radius-panel);
   background: var(--surface);
@@ -107,7 +107,7 @@
 .replayBanner > span {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: var(--muted);
   font-size: var(--font-size-body);
   font-weight: 600;
@@ -131,14 +131,14 @@
 .summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 
 .overviewSummary.summary {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
   margin: 0;
-  padding: 26px;
+  padding: 24px;
   border-radius: var(--radius-panel);
   background: var(--panel);
 }
@@ -153,7 +153,7 @@
   display: grid;
   align-content: space-between;
   gap: 8px;
-  padding: 22px 24px;
+  padding: 20px 24px;
 }
 
 .overviewSummary .summaryCard {
@@ -205,16 +205,16 @@
 @media (max-width: 560px) {
   .overviewSummary.summary {
     gap: 12px;
-    padding: 20px 18px;
+    padding: 20px 16px;
     border-radius: var(--radius-400);
   }
 }
 
 .panel {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
-  padding: 26px;
+  padding: 24px;
 }
 
 .header {
@@ -258,9 +258,9 @@
   display: grid;
   grid-template-columns: 32px 48px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-height: 76px;
-  padding: 10px 4px;
+  padding: 8px 4px;
 }
 
 .rank {
@@ -290,7 +290,7 @@
 
 .rankingCopy {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -351,7 +351,7 @@
 }
 
 .empty {
-  padding: 18px 0;
+  padding: 16px 0;
   color: var(--muted, #727272);
   font-size: var(--font-size-body);
   font-weight: 500;
@@ -362,7 +362,7 @@
 .barGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 
 @media (max-width: 960px) {
@@ -385,14 +385,14 @@
 @media (max-width: 720px) {
   .summary {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 8px;
   }
 
   .summaryCard {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     min-height: 76px;
-    padding: 18px 20px;
+    padding: 16px 20px;
   }
 
   .summaryCard strong {
@@ -410,7 +410,7 @@
 
   .rankingRow {
     grid-template-columns: 22px 42px minmax(0, 1fr) auto;
-    gap: 10px;
+    gap: 8px;
   }
 
   .poster {
@@ -431,7 +431,7 @@
   }
 
   .page {
-    gap: 22px;
+    gap: 20px;
   }
 
   .summary {
@@ -444,12 +444,12 @@
     align-content: space-between;
     align-items: start;
     min-height: 96px;
-    padding: 14px 12px;
+    padding: 12px 12px;
     border-radius: var(--radius-card);
   }
 
   .summaryCard strong {
-    gap: 3px;
+    gap: 2px;
     font-size: clamp(20px, 6vw, 25px);
   }
 
@@ -464,7 +464,7 @@
     margin-inline: calc(var(--mobile-page-gutter) * -1);
     gap: 12px;
     overflow-x: auto;
-    padding: 0 var(--mobile-page-gutter) 10px;
+    padding: 0 var(--mobile-page-gutter) 8px;
     scroll-padding-inline: var(--mobile-page-gutter);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
@@ -477,8 +477,8 @@
   }
 
   .chartPanel {
-    gap: 14px;
-    padding: 20px 18px;
+    gap: 12px;
+    padding: 20px 16px;
     border-radius: var(--radius-400);
   }
 
@@ -488,13 +488,13 @@
   }
 
   .panel {
-    gap: 14px;
-    padding: 20px 18px;
+    gap: 12px;
+    padding: 20px 16px;
     border-radius: var(--radius-400);
   }
 
   .header {
-    gap: 10px;
+    gap: 8px;
   }
 
   .filterSelect {
@@ -503,9 +503,9 @@
 
   .rankingRow {
     grid-template-columns: 20px 40px minmax(0, 1fr) auto;
-    gap: 9px;
+    gap: 8px;
     min-height: 66px;
-    padding-block: 7px;
+    padding-block: 6px;
   }
 
   .poster {
