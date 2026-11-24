@@ -24,7 +24,7 @@
     background: transparent;
     color: var(--muted);
     font-size: var(--font-size-150);
-    font-weight: 650;
+    font-weight: 600;
     transition:
       background-color var(--motion-control) var(--ease-ui),
       color var(--motion-hover) var(--ease-ui);

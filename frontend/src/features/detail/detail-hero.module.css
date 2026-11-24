@@ -321,7 +321,7 @@ button.scoreCard[aria-expanded="true"] {
 
 .scoreValue strong {
   font-size: var(--font-size-400);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -503,7 +503,7 @@ button.ratingSiteSummary {
 
 .ratingSiteScore strong {
   font-size: var(--font-size-400);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1;
 }
 

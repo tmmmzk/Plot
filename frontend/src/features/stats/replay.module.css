@@ -74,13 +74,13 @@
 .numbers strong {
   color: var(--text);
   font-size: 26px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .delta {
   color: var(--success-text);
   font-size: var(--font-size-100);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .delta.isDown {
@@ -375,7 +375,7 @@
 
 .months li.isBusiest .monthLabel {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* Months of this year still to come. */
@@ -481,7 +481,7 @@
 .seasons strong {
   color: var(--icon-muted);
   font-size: var(--font-size-300);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .seasons .isSeen {
@@ -640,7 +640,7 @@
 .recordValue strong {
   color: var(--text);
   font-size: 26px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .recordValue strong i {
@@ -793,7 +793,7 @@
 
 .gapNumbers b {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .scores {
@@ -868,7 +868,7 @@
 
 .tasteFirst strong {
   font-size: var(--font-size-300);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .tasteFirst span,
@@ -941,7 +941,7 @@
 
 .categories li.isGrown {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .categories li > span:nth-child(n + 3) {
