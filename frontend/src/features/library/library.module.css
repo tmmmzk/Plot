@@ -39,7 +39,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
 }
 
 .controlSelect {
@@ -78,7 +78,7 @@
 
   .filterFields {
     display: grid;
-    gap: 18px;
+    gap: 16px;
   }
 
   .filterDone {

@@ -70,7 +70,7 @@
 }
 
 .hero.hasBackdrop .content {
-  padding-top: calc(var(--hero-media-height) * 0.68 + 18px);
+  padding-top: calc(var(--hero-media-height) * 0.68 + 16px);
 }
 
 .poster {
@@ -98,7 +98,7 @@
   justify-items: start;
   width: 100%;
   min-width: 0;
-  padding-top: 18px;
+  padding-top: 16px;
   color: var(--text);
 }
 
@@ -148,7 +148,7 @@
 }
 
 .originalTitle {
-  margin: 7px 0 0;
+  margin: 6px 0 0;
   max-width: 100%;
   overflow-wrap: anywhere;
   color: var(--muted);
@@ -358,7 +358,7 @@ button.scoreCard[aria-expanded="true"] {
   top: calc(100% + var(--space-2));
   left: 0;
   gap: var(--space-2);
-  padding: 10px 10px 10px 14px;
+  padding: 8px 8px 8px 12px;
 }
 
 .scorePopoverRow {
@@ -728,8 +728,8 @@ button.ratingSiteSummary {
     display: grid;
     grid-template-columns: 96px minmax(0, 1fr);
     align-items: start;
-    gap: 10px 14px;
-    padding: 96px var(--mobile-page-gutter) 26px;
+    gap: 8px 12px;
+    padding: 96px var(--mobile-page-gutter) 24px;
   }
 
   .hero.noBackdrop .content {
@@ -765,7 +765,7 @@ button.ratingSiteSummary {
   }
 
   .originalTitle {
-    margin-top: 5px;
+    margin-top: 4px;
     font-size: var(--font-size-100);
   }
 
@@ -773,13 +773,13 @@ button.ratingSiteSummary {
     grid-column: 2;
     grid-row: 2;
     align-self: start;
-    gap: 5px;
+    gap: 4px;
     margin-top: 0;
   }
 
   .genreList .genreBadge {
     min-height: 22px;
-    padding: 4px 7px;
+    padding: 4px 6px;
     font-size: var(--font-size-100);
   }
 
@@ -841,7 +841,7 @@ button.ratingSiteSummary {
     --surface: var(--panel);
     min-width: 0;
     min-height: 64px;
-    padding: 10px 12px;
+    padding: 8px 12px;
   }
 
   .skeletonScores .scoreCard {
@@ -909,7 +909,7 @@ button.ratingSiteSummary {
 
 /* Synopsis dialog: plain text under the header. */
 .synopsisDialog {
-  --dialog-header-space: 18px;
+  --dialog-header-space: 16px;
 }
 
 .synopsisDialog p {

@@ -27,7 +27,7 @@
 
 .sharedHeading {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -41,12 +41,12 @@
 
 .shareDialog {
   --dialog-width: 600px;
-  --dialog-header-space: 18px;
+  --dialog-header-space: 16px;
 }
 
 .shareContent {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
@@ -57,7 +57,7 @@
 .shareActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   margin-top: 4px;
 }
 
@@ -69,7 +69,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   margin-left: auto;
 }
 
@@ -195,7 +195,7 @@ button.coverCard.hasCover:active::after {
   --dialog-actions-space: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .dialogNotice {
@@ -216,9 +216,9 @@ button.coverCard.hasCover:active::after {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
-  padding: 10px;
+  padding: 8px;
   border-radius: var(--radius-control);
   background: var(--surface-muted);
 }
@@ -238,7 +238,7 @@ button.coverCard.hasCover:active::after {
 
 .addCopy {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -252,7 +252,7 @@ button.coverCard.hasCover:active::after {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 8px;
   color: var(--muted);
   font-size: var(--font-size-label);
 }
@@ -306,7 +306,7 @@ button.coverCard.hasCover:active::after {
 
 @media (max-width: 720px) {
   .sectionHeading {
-    gap: 10px;
+    gap: 8px;
   }
 }
 
@@ -365,7 +365,7 @@ button.coverCard.hasCover:active::after {
   .itemsDialog,
   .addDialog {
     --dialog-max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    --dialog-padding: 22px;
+    --dialog-padding: 20px;
   }
 
   .itemsDialog {
@@ -374,7 +374,7 @@ button.coverCard.hasCover:active::after {
 
   .addOption {
     grid-template-columns: 60px minmax(0, 1fr) auto;
-    gap: 10px;
+    gap: 8px;
   }
 
   .managePosterDrag {
@@ -421,7 +421,7 @@ button.coverCard.hasCover:active::after {
   align-items: center;
   justify-content: space-between;
   gap: 12px 16px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-radius: var(--radius-control);
   background: var(--surface-subtle);
 }
@@ -547,7 +547,7 @@ button.coverCard.hasCover:active::after {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
 }
 

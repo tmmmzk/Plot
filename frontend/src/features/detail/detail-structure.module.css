@@ -32,12 +32,12 @@
 
 .loadingIcon {
   width: 13px;
-  margin-left: 9px;
+  margin-left: 8px;
   color: var(--muted);
 }
 .empty {
   margin: 0;
-  padding: 22px 0;
+  padding: 20px 0;
   color: var(--muted);
   font-size: var(--font-size-body);
   font-weight: 500;
@@ -53,10 +53,10 @@
   display: grid;
   grid-template-columns: 120px 34px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
   min-height: 104px;
-  padding: 14px;
+  padding: 12px;
   border-radius: var(--radius-card);
   background: var(--panel);
 }
@@ -79,7 +79,7 @@
 
 .item > div {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -229,7 +229,7 @@ button.episode:disabled {
 }
 
 .episodeRewatch {
-  gap: 3px;
+  gap: 2px;
 }
 
 .episodeRewatch svg {
@@ -291,9 +291,9 @@ button.episode:disabled {
 .episodeScore {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   margin-left: auto;
-  padding-left: 10px;
+  padding-left: 8px;
 }
 
 .episodeScore svg {
@@ -401,7 +401,7 @@ button.episode:disabled {
   }
 
   .episodeDescription {
-    margin-top: 10px;
+    margin-top: 8px;
   }
 }
 
