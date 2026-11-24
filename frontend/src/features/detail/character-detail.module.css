@@ -255,7 +255,7 @@ div.item {
   overflow-wrap: anywhere;
   color: var(--muted);
   font-size: var(--font-size-body);
-  line-height: 1.5;
+  line-height: var(--line-height-body);
 }
 
 .detailFacts {
@@ -338,7 +338,7 @@ div.item {
   color: var(--text);
   font-size: var(--font-size-body);
   font-weight: 500;
-  line-height: 1.75;
+  line-height: var(--line-height-prose);
   white-space: pre-line;
 }
 

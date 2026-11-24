@@ -51,7 +51,7 @@
     margin: 0;
     color: var(--muted);
     font-size: var(--font-size-label);
-    line-height: 1.55;
+    line-height: var(--line-height-body);
   }
 
   .editorItem.is-poster .editorPreview {

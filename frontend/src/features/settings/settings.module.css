@@ -110,7 +110,7 @@
 .searchSourceCopy {
   display: grid;
   min-width: 0;
-  line-height: 1.5;
+  line-height: var(--line-height-body);
 }
 
 .searchSourceCopy strong {
@@ -217,7 +217,7 @@
   color: var(--muted);
   font-size: var(--font-size-100);
   font-weight: 700;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .managedUserBadge.role-owner {
@@ -362,7 +362,7 @@
 .managedUserPasswordDescription {
   color: var(--muted);
   font-size: var(--font-size-label);
-  line-height: 1.5;
+  line-height: var(--line-height-body);
 }
 
 .managedUserRoleSelect {
@@ -623,7 +623,7 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-150);
-  line-height: 1.55;
+  line-height: var(--line-height-body);
 }
 
 .securitySectionActions {
@@ -661,7 +661,7 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-150);
-  line-height: 1.6;
+  line-height: var(--line-height-prose);
 }
 
 .securityDialogCopy strong {
@@ -871,7 +871,7 @@
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 400;
-  line-height: 1.5;
+  line-height: var(--line-height-body);
 }
 
 .cacheSettingsCopy {
@@ -883,7 +883,7 @@
   color: var(--muted);
   font-size: var(--font-size-body);
   font-weight: 500;
-  line-height: 1.55;
+  line-height: var(--line-height-body);
 }
 .dataTransferActions {
   display: flex;

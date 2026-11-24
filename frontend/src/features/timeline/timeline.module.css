@@ -222,7 +222,7 @@
   font-size: clamp(20px, 2.5vw, 26px);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -355,14 +355,14 @@
   color: var(--text);
   font-size: var(--font-size-200);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: var(--line-height-heading);
 }
 
 .actionTitle {
   color: var(--text);
   font-size: var(--font-size-100);
   font-weight: 500;
-  line-height: 1.45;
+  line-height: var(--line-height-body);
 }
 
 .actionMeta {
@@ -370,7 +370,7 @@
   font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: var(--line-height-body);
 }
 
 @media (max-width: 560px) {

@@ -11,6 +11,11 @@
   --font-size-label: var(--font-size-100);
   --font-size-body: var(--font-size-200);
   --font-size-heading: var(--font-size-400);
+  --line-height-none: 1;
+  --line-height-display: 1.1;
+  --line-height-heading: 1.3;
+  --line-height-body: 1.5;
+  --line-height-prose: 1.6;
   --status-progress-fill: var(--accent);
   --status-paused-fill: #e5e8ef;
   --status-paused-text: #47536c;

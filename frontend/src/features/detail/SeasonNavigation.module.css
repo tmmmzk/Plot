@@ -13,7 +13,7 @@
   --button-content-gap: var(--space-2);
   font-size: var(--font-size-400);
   font-weight: 500;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 /* A heading-sized label, so its underline is as heavy as the work's title. */

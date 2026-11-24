@@ -10,7 +10,7 @@
     color: var(--notice-color, var(--muted));
     font-size: var(--font-size-body);
     font-weight: 500;
-    line-height: 1.4;
+    line-height: var(--line-height-body);
   }
 
   .error {
@@ -28,7 +28,7 @@
 
   /* Half a line into each side by default, so between grid or flex gaps the line costs one gap. */
   .formError {
-    min-height: calc(14px * 1.4);
-    margin-block: calc(var(--form-error-pull, 14px * 0.7) * -1);
+    min-height: calc(14px * var(--line-height-body));
+    margin-block: calc(var(--form-error-pull, 14px * var(--line-height-body) / 2) * -1);
   }
 }

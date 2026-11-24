@@ -343,7 +343,7 @@
 .listPoster > span {
   font-size: 9px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: var(--line-height-heading);
   text-align: center;
 }
 
@@ -608,7 +608,7 @@
     color: var(--panel);
     font-size: 7px;
     font-weight: 700;
-    line-height: 1;
+    line-height: var(--line-height-none);
   }
 
   .daySheet .listEvent {

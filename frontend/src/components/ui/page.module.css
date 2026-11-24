@@ -28,7 +28,7 @@
     color: var(--page-heading-title-color, var(--text));
     font-size: var(--page-heading-title-size, 34px);
     font-weight: 700;
-    line-height: var(--page-heading-title-line-height, 1.08);
+    line-height: var(--page-heading-title-line-height, var(--line-height-display));
     letter-spacing: -0.03em;
   }
 
@@ -115,7 +115,7 @@
 
     .heading h1 {
       font-size: var(--page-heading-title-size, clamp(27px, 8vw, 31px));
-      line-height: var(--page-heading-title-line-height, 1.08);
+      line-height: var(--page-heading-title-line-height, var(--line-height-display));
     }
 
     .heading p {
