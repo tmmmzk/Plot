@@ -262,7 +262,7 @@
   border: 0;
   background: none;
   color: inherit;
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -318,7 +318,7 @@
 .settingsGroup > h2 {
   margin: 0;
   color: var(--text);
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 

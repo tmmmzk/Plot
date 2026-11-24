@@ -130,11 +130,11 @@ body:has(.screen) {
   gap: 7px;
   margin: -6px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 
 .modePrompt button {
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 
 .modePrompt button:hover {
@@ -148,7 +148,7 @@ body:has(.screen) {
   gap: 12px;
   margin: -12px 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 .divider::before,
 .divider::after {
@@ -166,7 +166,7 @@ body:has(.screen) {
 
 .serviceErrorPanel {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-body);
 }
 
 .serviceErrorPanel h1 {
@@ -187,7 +187,7 @@ body:has(.screen) {
 .title p {
   margin: 12px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 400;
 }
 
