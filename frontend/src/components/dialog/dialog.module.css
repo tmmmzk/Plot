@@ -11,7 +11,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    z-index: 200;
+    z-index: var(--z-dialog);
     display: grid;
     place-items: center;
     padding: 24px;
@@ -60,7 +60,7 @@
 
   /* A yes/no question stacked over an open dialog, on a lighter second backdrop. */
   .backdrop.confirmBackdrop {
-    z-index: 210;
+    z-index: var(--z-dialog-confirm);
     background: color-mix(in srgb, var(--overlay) 60%, transparent);
   }
 

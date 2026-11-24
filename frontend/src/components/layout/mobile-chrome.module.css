@@ -30,7 +30,7 @@
     .topBar {
       position: fixed;
       inset: 0 0 auto;
-      z-index: 180;
+      z-index: var(--z-mobile-bar);
       height: var(--mobile-topbar-height);
       padding-top: env(safe-area-inset-top, 0px);
       border-bottom: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
@@ -82,7 +82,7 @@
       --surface: var(--overlay);
       position: fixed;
       inset: 0;
-      z-index: 190;
+      z-index: var(--z-mobile-scrim);
       width: 100%;
       padding: 0;
       border: 0;
@@ -100,7 +100,7 @@
     .drawer {
       position: fixed;
       inset: 0 auto 0 0;
-      z-index: 200;
+      z-index: var(--z-mobile-panel);
       display: flex;
       flex-direction: column;
       width: min(312px, calc(100vw - 56px));
@@ -232,7 +232,7 @@
       --surface: var(--overlay);
       position: fixed;
       inset: 0;
-      z-index: 190;
+      z-index: var(--z-mobile-scrim);
       padding: 0;
       border: 0;
       background: var(--surface);
@@ -249,7 +249,7 @@
     .searchPanel {
       position: fixed;
       inset: 0 0 auto;
-      z-index: 200;
+      z-index: var(--z-mobile-panel);
       padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 14px;
       border-radius: 0 0 var(--radius-panel) var(--radius-panel);
       background: var(--mobile-chrome-background);

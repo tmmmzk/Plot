@@ -1402,7 +1402,7 @@
   .tabs {
     position: sticky;
     top: var(--mobile-topbar-height);
-    z-index: 60;
+    z-index: var(--z-sticky);
     display: flex;
     grid-template-columns: none;
     width: auto;

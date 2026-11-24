@@ -3,7 +3,7 @@
 @layer components {
   .tooltip {
     position: fixed;
-    z-index: 1500;
+    z-index: var(--z-tooltip);
     width: max-content;
     max-width: min(360px, calc(100vw - 20px));
     padding: 7px 10px;
