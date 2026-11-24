@@ -14,7 +14,7 @@
   align-items: center;
   min-height: 148px;
   overflow: hidden;
-  padding: 24px 28px;
+  padding: 24px 24px;
   border: 0;
   border-radius: var(--radius-panel);
   background: var(--surface);
@@ -39,7 +39,7 @@
 /* Larger than its box on every side, so the tilted wall's edges stay outside the banner. */
 .toolWall {
   --poster-wall-column-width: 84px;
-  --poster-wall-gap: 10px;
+  --poster-wall-gap: 8px;
   --poster-wall-radius: var(--radius-200);
   --poster-wall-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
   --poster-wall-tilt: -8deg;

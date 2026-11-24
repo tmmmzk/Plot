@@ -41,8 +41,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 12px 12px;
   border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
@@ -91,7 +91,7 @@
 .kindControls {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .kindControls > select {
@@ -161,7 +161,7 @@
 
 @media (max-width: 640px) {
   .kinds {
-    --settings-rows-gap: 18px;
+    --settings-rows-gap: 16px;
   }
 
   .kindControls {
