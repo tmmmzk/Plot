@@ -96,6 +96,7 @@
 }
 
 .section {
+  container-type: inline-size;
   display: grid;
   align-content: start;
   gap: 24px;
@@ -233,7 +234,7 @@
 .runnersUp {
   display: grid;
   grid-area: runners;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
@@ -265,15 +266,16 @@
   font-size: var(--font-size-label);
 }
 
-/* Wide: the first work beside its title, and the runners-up beside both. */
-@media (min-width: 1180px) {
+/* A wide card puts the runners-up beside the first work. Its title takes only the room it needs, so the rest goes to
+   theirs; a narrower card keeps them two to a row under it. */
+@container (min-width: 800px) {
   .top {
-    grid-template-columns: 128px minmax(220px, 0.9fr) minmax(0, 1.6fr);
+    grid-template-columns: 128px fit-content(240px) minmax(0, 1fr);
     grid-template-areas: "poster copy runners";
+    column-gap: 32px;
   }
 
   .runnersUp {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-self: center;
   }
 }
