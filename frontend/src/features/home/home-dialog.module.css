@@ -74,7 +74,7 @@
   align-items: center;
   gap: 12px;
   min-height: 64px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: var(--radius-card);
   background: var(--surface-muted);
   box-shadow: none;
@@ -159,7 +159,7 @@
 
 .layoutRowActions {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
 
 .layoutRowActions button {
@@ -228,7 +228,7 @@
   .layoutRow {
     grid-template-columns: 32px minmax(0, 1fr) auto 40px;
     gap: 8px;
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
   .layoutSectionHeading {
     align-items: flex-start;

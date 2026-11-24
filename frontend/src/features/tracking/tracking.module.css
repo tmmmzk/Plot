@@ -3,7 +3,7 @@
 .dialog {
   --dialog-header-space: 0;
   display: grid;
-  gap: 18px;
+  gap: 16px;
 }
 
 .seasonField,
@@ -16,8 +16,8 @@
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
-  margin: -4px 0 22px;
+  gap: 12px;
+  margin: -4px 0 20px;
   padding: 12px;
   border-radius: var(--radius-card);
   background: var(--surface-subtle);
@@ -35,7 +35,7 @@
 
 .mediaSummary > div {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -100,7 +100,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 68px;
   height: 48px;
   padding: 0 12px;
@@ -144,7 +144,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 
 .progressInputs > span {
