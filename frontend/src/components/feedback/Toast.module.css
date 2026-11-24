@@ -57,7 +57,7 @@
     margin: 0;
     font-size: var(--font-size-body);
     font-weight: 600;
-    line-height: 1.4;
+    line-height: var(--line-height-body);
   }
 
   .toast button {

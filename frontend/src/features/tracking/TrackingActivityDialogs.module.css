@@ -32,7 +32,7 @@
   color: var(--text);
   font-size: var(--font-size-body);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: var(--line-height-heading);
 }
 .activityHistoryList li > div > span {
   color: var(--muted);

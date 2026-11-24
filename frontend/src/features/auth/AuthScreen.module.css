@@ -180,7 +180,7 @@ body:has(.screen) {
   color: var(--text);
   font-size: 40px;
   font-weight: 700;
-  line-height: 1.05;
+  line-height: var(--line-height-display);
   letter-spacing: -0.035em;
 }
 

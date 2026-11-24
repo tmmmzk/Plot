@@ -17,6 +17,6 @@
     color: var(--text);
     font-size: var(--detail-section-heading-size, var(--font-size-heading));
     font-weight: 700;
-    line-height: 1.2;
+    line-height: var(--line-height-heading);
   }
 }

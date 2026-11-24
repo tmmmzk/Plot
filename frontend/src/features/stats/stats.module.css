@@ -51,7 +51,7 @@
   justify-content: center;
   gap: 6px 12px;
   list-style: none;
-  line-height: 1.25;
+  line-height: var(--line-height-heading);
 }
 
 :global(.recharts-default-legend) :global(.recharts-legend-item) {
@@ -68,7 +68,6 @@
 
 .page {
   --page-heading-title-size: clamp(32px, 3.3vw, 38px);
-  --page-heading-title-line-height: 1.4;
 }
 
 /* Replay's way in: a long box of Plot's colors dithered on the left behind its name, turning into the panel color the
@@ -191,7 +190,7 @@
   color: var(--text);
   font-size: clamp(20px, 2.5vw, 26px);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

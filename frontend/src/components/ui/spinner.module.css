@@ -7,7 +7,7 @@
   .spinner {
     display: inline-grid;
     place-items: center;
-    line-height: 1;
+    line-height: var(--line-height-none);
   }
 
   .delayed {

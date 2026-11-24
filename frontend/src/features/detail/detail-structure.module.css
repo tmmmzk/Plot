@@ -111,7 +111,7 @@
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 500;
-  line-height: 1.4;
+  line-height: var(--line-height-body);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -313,7 +313,7 @@ button.episode:disabled {
   overflow: hidden;
   color: color-mix(in srgb, var(--text) 74%, transparent);
   font-size: var(--font-size-150);
-  line-height: 1.5;
+  line-height: var(--line-height-body);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }

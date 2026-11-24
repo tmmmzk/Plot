@@ -245,7 +245,7 @@
   color: var(--text);
   font-size: var(--detail-metric-size, 26px);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .timeToBeatCard small {
@@ -284,7 +284,7 @@
   border-radius: var(--radius-pill);
   font-size: var(--font-size-label);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .gameRecordMetric {
@@ -306,7 +306,7 @@
   color: var(--text);
   font-size: var(--detail-metric-size, 26px);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .gamePlaytimeValue small {
@@ -411,7 +411,7 @@
 .factList dt,
 .factList dd {
   margin: 0;
-  line-height: 1.45;
+  line-height: var(--line-height-body);
 }
 /* A label longer than its column, as some languages have, wraps instead of running into the value. */
 .factList dt {

@@ -132,7 +132,7 @@
   color: var(--text);
   font-size: var(--detail-title-size, 32px);
   font-weight: 700;
-  line-height: 1.08;
+  line-height: var(--line-height-display);
   letter-spacing: -0.03em;
 }
 
@@ -175,7 +175,7 @@
   color: var(--accent-strong);
   font-size: var(--font-size-label);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
   transition:
     background-color var(--motion-progress) var(--ease-ui),
     color var(--motion-progress) var(--ease-ui);
@@ -205,7 +205,7 @@
 /* Three lines are kept whatever the synopsis, so the scores under it stay put between seasons. A cut synopsis fades out
    under its read-more button at the end of the last line, as a long link does under its copy button. */
 .synopsis {
-  --synopsis-line: calc(var(--font-size-300) * 1.48);
+  --synopsis-line: calc(var(--font-size-300) * var(--line-height-body));
   /* Until the button is measured; the page sets its width here. */
   --read-more-space: 48px;
 
@@ -255,7 +255,7 @@
   bottom: 0;
   height: var(--synopsis-line);
   font-size: var(--font-size-label);
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .scores {
@@ -322,7 +322,7 @@ button.scoreCard[aria-expanded="true"] {
 .scoreValue strong {
   font-size: var(--font-size-400);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 /* The rolling digits are masked inside padding as tall as the mask; the margin takes it back, so the line
@@ -504,7 +504,7 @@ button.ratingSiteSummary {
 .ratingSiteScore strong {
   font-size: var(--font-size-400);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .ratingSiteScore small,
@@ -756,7 +756,7 @@ button.ratingSiteSummary {
 
   .copy h1 {
     font-size: var(--detail-title-size, 32px);
-    line-height: 1.06;
+    line-height: var(--line-height-display);
   }
 
   /* The picker's touch target stays, reaching past the room it takes in the heading. */
@@ -789,7 +789,7 @@ button.ratingSiteSummary {
   }
 
   .synopsis {
-    --synopsis-line: calc(15px * 1.55);
+    --synopsis-line: calc(15px * var(--line-height-body));
   }
 
   .synopsisPreview,
@@ -917,6 +917,6 @@ button.ratingSiteSummary {
   color: var(--text);
   font-size: var(--font-size-300);
   font-weight: 500;
-  line-height: 1.7;
+  line-height: var(--line-height-prose);
   white-space: pre-line;
 }
