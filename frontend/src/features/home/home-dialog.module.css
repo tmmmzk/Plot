@@ -52,7 +52,7 @@
   border-radius: var(--radius-400);
   background: var(--surface-muted);
   color: var(--muted);
-  font-size: var(--font-size-label);
+  font-size: var(--font-size-150);
 }
 
 .backgroundPreview img {
@@ -110,7 +110,7 @@
 .layoutRow > strong {
   min-width: 0;
   word-break: keep-all;
-  font-size: var(--font-size-200);
+  font-size: var(--font-size-250);
   font-weight: 600;
 }
 
