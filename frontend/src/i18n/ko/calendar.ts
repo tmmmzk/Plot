@@ -57,7 +57,6 @@ export const calendar = {
   subscription: {
     title: "외부 캘린더 연결",
     rotated: "구독 주소를 재발급했습니다",
-    deleted: "구독 주소를 삭제했습니다",
     downloaded: "일정 파일을 다운로드했습니다",
     rotate: "주소 재발급",
     remove: "주소 삭제",
