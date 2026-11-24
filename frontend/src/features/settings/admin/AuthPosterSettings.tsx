@@ -380,7 +380,6 @@ export default function AuthPosterSettings() {
       queryClient.setQueryData(queryKeys.authPosters.admin, updated);
       setDraftPosters(null);
       setManaging(false);
-      showToast(t("settings.authPosters.saved"));
       await queryClient.invalidateQueries({ queryKey: queryKeys.authPosters.public });
     },
     onError: (error) => showToast(error.message, "error")

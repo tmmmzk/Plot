@@ -41,7 +41,6 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
     onSuccess: (created) => {
       queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => [...(channels ?? []), created]);
       onCreated();
-      showToast(t("settings.notificationFeedback.created"));
     }
   });
   // Switches show the new value at once; a failed save reads the server's again. Saves go one at a time, so
@@ -101,7 +100,6 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
     onSuccess: (_result, channelId) => {
       queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => channels?.filter((channel) => channel.id !== channelId));
       onDeleted();
-      showToast(t("settings.notificationFeedback.deleted"));
     }
   });
 
