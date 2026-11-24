@@ -130,7 +130,7 @@
   max-width: 100%;
   overflow-wrap: anywhere;
   color: var(--text);
-  font-size: var(--font-size-display);
+  font-size: var(--detail-title-size, 32px);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.03em;
@@ -205,7 +205,7 @@
 /* Three lines are kept whatever the synopsis, so the scores under it stay put between seasons. A cut synopsis fades out
    under its read-more button at the end of the last line, as a long link does under its copy button. */
 .synopsis {
-  --synopsis-line: calc(var(--font-size-copy) * 1.48);
+  --synopsis-line: calc(var(--font-size-300) * 1.48);
   /* Until the button is measured; the page sets its width here. */
   --read-more-space: 48px;
 
@@ -221,7 +221,7 @@
   margin: 12px 0 0;
   overflow: hidden;
   color: var(--text);
-  font-size: var(--font-size-copy);
+  font-size: var(--font-size-300);
   font-weight: 400;
   line-height: var(--synopsis-line);
   -webkit-box-orient: vertical;
@@ -234,7 +234,7 @@
   grid-auto-rows: var(--synopsis-line);
   align-items: center;
   margin-top: 12px;
-  font-size: var(--font-size-copy);
+  font-size: var(--font-size-300);
 }
 
 .synopsisPreview.isClipped {
@@ -320,7 +320,7 @@ button.scoreCard[aria-expanded="true"] {
 }
 
 .scoreValue strong {
-  font-size: var(--font-size-score);
+  font-size: var(--font-size-400);
   font-weight: 650;
   line-height: 1;
 }
@@ -502,7 +502,7 @@ button.ratingSiteSummary {
 }
 
 .ratingSiteScore strong {
-  font-size: var(--font-size-score);
+  font-size: var(--font-size-400);
   font-weight: 650;
   line-height: 1;
 }
@@ -755,7 +755,7 @@ button.ratingSiteSummary {
   }
 
   .copy h1 {
-    font-size: var(--font-size-display);
+    font-size: var(--detail-title-size, 32px);
     line-height: 1.06;
   }
 
@@ -766,7 +766,7 @@ button.ratingSiteSummary {
 
   .originalTitle {
     margin-top: 5px;
-    font-size: 12px;
+    font-size: var(--font-size-100);
   }
 
   .genreList {
@@ -780,7 +780,7 @@ button.ratingSiteSummary {
   .genreList .genreBadge {
     min-height: 22px;
     padding: 4px 7px;
-    font-size: 11px;
+    font-size: var(--font-size-100);
   }
 
   .synopsis,
@@ -795,11 +795,11 @@ button.ratingSiteSummary {
   .synopsisPreview,
   .synopsisSkeleton {
     margin-top: 6px;
-    font-size: 15px;
+    font-size: var(--font-size-300);
   }
 
   .readMoreButton {
-    font-size: 13px;
+    font-size: var(--font-size-body);
   }
 
   .footer {
@@ -915,7 +915,7 @@ button.ratingSiteSummary {
 .synopsisDialog p {
   margin: 0;
   color: var(--text);
-  font-size: 16px;
+  font-size: var(--font-size-300);
   font-weight: 500;
   line-height: 1.7;
   white-space: pre-line;

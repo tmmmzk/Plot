@@ -10,8 +10,6 @@
   --font-size-body: var(--font-size-200);
   --font-size-heading: var(--font-size-400);
   --font-size-display: 32px;
-  --font-size-copy: 16px;
-  --font-size-score: 18px;
   --font-size-metric: 26px;
   --status-progress-fill: var(--accent);
   --status-paused-fill: #e5e8ef;
