@@ -43,7 +43,7 @@
   align-items: center;
   gap: 14px;
   padding: 12px 14px;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
 
@@ -137,7 +137,7 @@
   place-items: center;
   align-content: center;
   gap: var(--space-half);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
   color: var(--muted);
   text-align: center;
@@ -197,5 +197,5 @@
 .channelSkeletonAction {
   width: 72px;
   height: var(--button-height-compact);
-  border-radius: var(--button-radius-compact);
+  border-radius: var(--radius-control);
 }

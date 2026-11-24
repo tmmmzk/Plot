@@ -147,7 +147,7 @@
 .factsSection {
   gap: var(--space-2);
   padding: var(--space-2);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -223,7 +223,7 @@
   min-height: var(--detail-card-min-height);
   padding: var(--space-2);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -352,7 +352,7 @@
   gap: var(--space-1);
   padding: var(--space-2);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 

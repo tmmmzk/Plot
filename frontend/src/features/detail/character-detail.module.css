@@ -17,7 +17,7 @@
   min-height: 112px;
   padding: var(--space-1) var(--space-2);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -234,7 +234,7 @@ div.item {
 .detailSkeleton .detailPortrait {
   width: 132px;
   height: 188px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-400);
 }
 
 .detailIdentity {
@@ -349,7 +349,7 @@ div.item {
   margin: var(--space-1) 0 0;
   padding: var(--space-1) 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-200);
   background: var(--surface);
   color: var(--muted);
   font: inherit;
@@ -376,7 +376,7 @@ div.item {
 
 .detailAliasSpoiler {
   padding-block: 1px;
-  border-radius: 4px;
+  border-radius: var(--radius-100);
   color: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -434,7 +434,7 @@ div.item {
   height: 62px;
   overflow: hidden;
   place-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   background: var(--media-placeholder);
   color: var(--muted);
   font-size: var(--font-size-body);

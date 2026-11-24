@@ -21,7 +21,7 @@
     bottom: 4px;
     left: 4px;
     width: calc((100% - 8px) / var(--segmented-count));
-    border-radius: 11px;
+    border-radius: var(--radius-200);
     background: var(--panel);
     content: "";
     transform: translateX(calc(var(--segmented-index) * 100%));
@@ -40,7 +40,7 @@
     gap: 7px;
     padding: 0 14px;
     border: 0;
-    border-radius: 11px;
+    border-radius: var(--radius-200);
     background: transparent;
     color: var(--muted);
     font-size: 13px;

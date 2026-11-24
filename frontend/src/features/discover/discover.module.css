@@ -32,7 +32,7 @@
   height: 28px;
   padding-inline: 7px;
   place-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   background: rgb(17 17 16 / 0.72);
   color: #fff;
   font-size: 12px;

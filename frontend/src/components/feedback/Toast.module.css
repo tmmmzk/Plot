@@ -23,7 +23,7 @@
     min-height: 58px;
     padding: 12px 10px 12px 14px;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: var(--radius-400);
     background: var(--panel);
     box-shadow: var(--shadow-soft);
     color: var(--text);

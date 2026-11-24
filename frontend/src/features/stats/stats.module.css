@@ -18,7 +18,7 @@
   gap: 18px;
   min-width: 0;
   padding: 26px;
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
@@ -88,7 +88,7 @@
   overflow: hidden;
   padding: 0 26px;
   border: 0;
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-panel);
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -139,13 +139,13 @@
   gap: 24px;
   margin: 0;
   padding: 26px;
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
 .summaryCard,
 .panel {
-  border-radius: var(--radius-large, 18px);
+  border-radius: var(--radius-panel);
   background: var(--panel, #fff);
 }
 
@@ -206,7 +206,7 @@
   .overviewSummary.summary {
     gap: 12px;
     padding: 20px 18px;
-    border-radius: 20px;
+    border-radius: var(--radius-400);
   }
 }
 
@@ -277,7 +277,7 @@
   height: 56px;
   overflow: hidden;
   place-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   background: var(--panel-soft, #e4e4e4);
   object-fit: cover;
 }
@@ -335,7 +335,6 @@
   --button-font-size: 13px;
   --button-height: 42px;
   --button-padding-inline: 16px;
-  --button-radius: 13px;
   width: 100%;
   font-weight: 650;
 }
@@ -446,7 +445,7 @@
     align-items: start;
     min-height: 96px;
     padding: 14px 12px;
-    border-radius: 18px;
+    border-radius: var(--radius-card);
   }
 
   .summaryCard strong {
@@ -480,7 +479,7 @@
   .chartPanel {
     gap: 14px;
     padding: 20px 18px;
-    border-radius: 20px;
+    border-radius: var(--radius-400);
   }
 
   .donutChart,
@@ -491,7 +490,7 @@
   .panel {
     gap: 14px;
     padding: 20px 18px;
-    border-radius: 20px;
+    border-radius: var(--radius-400);
   }
 
   .header {

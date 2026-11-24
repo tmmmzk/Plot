@@ -30,7 +30,7 @@
   display: grid;
   gap: 16px;
   padding: 4px;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: transparent;
 }
 
@@ -38,7 +38,7 @@
   min-height: 42px;
   padding: 0 14px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--muted);
   font-size: 14px;
@@ -94,7 +94,7 @@
 
 .searchSourceList {
   padding: 4px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-300);
   background: var(--surface-subtle);
 }
 
@@ -143,7 +143,7 @@
   gap: 14px;
   min-height: 78px;
   padding: 12px 14px;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
 
@@ -276,7 +276,7 @@
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
 
@@ -452,7 +452,7 @@
   overflow: hidden;
   aspect-ratio: 1;
   place-items: center;
-  border-radius: var(--radius);
+  border-radius: var(--radius-400);
   background: var(--black);
   isolation: isolate;
 }
@@ -503,7 +503,7 @@
   --surface: var(--control);
   width: 32px;
   height: 32px;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   background: var(--surface);
   color: var(--text);
 }
@@ -685,14 +685,14 @@
 .totpQr {
   display: block;
   width: 180px;
-  border-radius: 16px;
+  border-radius: var(--radius-300);
 }
 .totpQr > img {
   display: block;
   width: 180px;
   height: 180px;
   padding: 8px;
-  border-radius: 16px;
+  border-radius: var(--radius-300);
   background: #fff;
 }
 .totpSetup > div {
@@ -718,7 +718,7 @@
 .recoveryCodes {
   display: grid;
   gap: 10px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
 }
 .recoveryCodesCopy {
   display: grid;
@@ -733,7 +733,7 @@
   gap: 7px 18px;
   background-color: var(--surface-subtle);
   padding: 12px 16px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
 }
 .recoveryCodes code {
   font-size: 13px;
@@ -749,7 +749,7 @@
   align-items: center;
   min-height: 62px;
   padding: 12px 14px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
 .passkeyRow > div {
@@ -769,7 +769,7 @@
   height: 40px;
   place-items: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
 }
@@ -813,7 +813,7 @@
   align-content: start;
   gap: 4px;
   padding: var(--space-2);
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -947,7 +947,7 @@
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   background: var(--control);
 }
 
@@ -1155,7 +1155,7 @@
   height: 126px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-100);
   box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
   transform: rotate(var(--poster-tilt, 0deg));
   cursor: grab;
@@ -1423,7 +1423,7 @@
     min-width: 0;
     min-height: 38px;
     padding-inline: 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-control);
     text-align: center;
   }
 
@@ -1475,7 +1475,7 @@
 .managedUserSkeletonAction {
   width: 72px;
   height: var(--button-height-compact);
-  border-radius: var(--button-radius-compact);
+  border-radius: var(--radius-control);
 }
 
 .passkeySkeletonName {
@@ -1489,6 +1489,6 @@
 .passkeySkeletonAction {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
 }
 

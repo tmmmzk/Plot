@@ -7,7 +7,7 @@
     position: absolute;
     z-index: 10;
     display: grid;
-    border-radius: var(--radius);
+    border-radius: var(--radius-400);
     background: var(--panel);
     box-shadow: var(--shadow-float);
     opacity: 0;

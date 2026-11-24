@@ -61,9 +61,14 @@
   --rail-control-gap: var(--space-1);
   --rail-control-size: var(--space-4);
   --rail-peek: var(--space-6);
-  --radius-control: 14px;
-  --radius: 18px;
-  --radius-large: 24px;
+  --radius-100: 6px;
+  --radius-200: 10px;
+  --radius-300: 14px;
+  --radius-400: 18px;
+  --radius-500: 24px;
+  --radius-control: var(--radius-300);
+  --radius-card: var(--radius-400);
+  --radius-panel: var(--radius-500);
   --radius-pill: 9999px;
   --radius-circle: 50%;
   --focus-ring: var(--accent);
@@ -87,8 +92,6 @@
   --button-padding-inline-compact: 14px;
   --button-padding-inline-large: 18px;
   --button-radius: var(--radius-control);
-  --button-radius-compact: 13px;
-  --button-radius-large: 15px;
   --button-content-gap: 8px;
   --ease-ui: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);

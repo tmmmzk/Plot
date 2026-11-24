@@ -66,7 +66,7 @@
     min-height: 54px;
     padding: 8px 10px;
     border: 0;
-    border-radius: 15px;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--text);
     text-align: left;
@@ -104,7 +104,7 @@
     gap: 5px;
     width: 220px;
     padding: 10px;
-    border-radius: 22px;
+    border-radius: var(--radius-500);
     background: rgb(var(--panel-rgb) / 1);
     box-shadow: var(--shadow-float);
     opacity: 0;
@@ -130,7 +130,7 @@
     min-height: 42px;
     padding: 0 12px;
     border: 0;
-    border-radius: 13px;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--text);
     font-size: 13px;
@@ -161,7 +161,7 @@
     min-height: 42px;
     padding: 0 12px;
     border: 0;
-    border-radius: 14px;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--text);
     font-size: 14px;
@@ -252,7 +252,7 @@
     min-height: 48px;
     padding: 0 14px 0 18px;
     border: 0;
-    border-radius: 20px;
+    border-radius: var(--radius-400);
     background: rgb(var(--panel-rgb) / 0.74);
     box-shadow: var(--shadow-soft);
     backdrop-filter: blur(24px) saturate(140%);
@@ -416,13 +416,13 @@
       left: auto;
       width: 168px;
       padding: 8px;
-      border-radius: 18px;
+      border-radius: var(--radius-400);
       transform-origin: right top;
     }
 
     .topBar .flyout > button {
       min-height: 44px;
-      border-radius: 13px;
+      border-radius: var(--radius-control);
     }
   }
 }
