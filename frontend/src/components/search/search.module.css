@@ -6,7 +6,7 @@
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(170px, 190px));
-    gap: 30px 28px;
+    gap: 32px 24px;
     width: 100%;
   }
 
@@ -160,7 +160,7 @@
 
     .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 26px 14px;
+      gap: 24px 12px;
     }
 
     .card.is-rail {

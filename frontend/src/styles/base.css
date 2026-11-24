@@ -107,8 +107,8 @@
   --button-height-compact: 40px;
   --button-height-large: 48px;
   --button-padding-inline: 16px;
-  --button-padding-inline-compact: 14px;
-  --button-padding-inline-large: 18px;
+  --button-padding-inline-compact: 12px;
+  --button-padding-inline-large: 16px;
   --button-radius: var(--radius-control);
   --button-content-gap: 8px;
   --ease-ui: cubic-bezier(0.2, 0, 0, 1);

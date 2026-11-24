@@ -13,7 +13,7 @@
 @layer components {
   .field {
     display: grid;
-    gap: var(--field-gap, 7px);
+    gap: var(--field-gap, 6px);
     min-width: 0;
   }
 
@@ -32,7 +32,7 @@
 
   /* A legend is not a grid item, so the field gap does not reach it. */
   .group > .label {
-    margin-bottom: var(--field-gap, 7px);
+    margin-bottom: var(--field-gap, 6px);
     padding: 0;
   }
 
@@ -41,7 +41,7 @@
     min-width: 0;
     height: var(--control-height, 44px);
     min-height: var(--control-min-height, auto);
-    padding: 0 var(--control-padding-end, var(--control-padding-inline, 14px)) 0 var(--control-padding-inline, 14px);
+    padding: 0 var(--control-padding-end, var(--control-padding-inline, 12px)) 0 var(--control-padding-inline, 12px);
     border: 0;
     border-radius: var(--control-radius, var(--radius-control));
     outline: 0;
@@ -86,7 +86,7 @@
 
   .textarea {
     min-height: var(--control-textarea-min-height, 120px);
-    padding: 14px var(--control-padding-end, var(--control-padding-inline, 14px)) 14px var(--control-padding-inline, 14px);
+    padding: 12px var(--control-padding-end, var(--control-padding-inline, 12px)) 12px var(--control-padding-inline, 12px);
     resize: vertical;
   }
 

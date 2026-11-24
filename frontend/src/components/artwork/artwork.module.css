@@ -193,7 +193,7 @@
   .focusPreviews {
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    gap: 14px;
+    gap: 12px;
     width: min(620px, 100%);
     margin: 16px auto 0;
   }
@@ -215,7 +215,7 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 7px;
+    margin-bottom: 6px;
     color: var(--text);
     font-size: var(--font-size-150);
     font-weight: 600;
@@ -246,7 +246,7 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    margin-top: 18px;
+    margin-top: 16px;
   }
 
   .focusActions > :first-child {
@@ -265,8 +265,8 @@
     display: grid;
     grid-template-columns: auto 36px minmax(0, 1fr) 36px 48px;
     align-items: center;
-    gap: 10px;
-    margin-top: 18px;
+    gap: 8px;
+    margin-top: 16px;
     color: var(--muted);
     font-size: var(--font-size-label);
     font-weight: 600;
@@ -342,7 +342,7 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    margin-top: 18px;
+    margin-top: 16px;
   }
 
   .cropActions > :first-child {

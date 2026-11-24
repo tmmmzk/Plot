@@ -26,7 +26,7 @@
     height: var(--dialog-height, auto);
     max-height: var(--dialog-max-height, calc(100dvh - 48px));
     overflow: var(--dialog-overflow, visible auto);
-    padding: var(--dialog-padding, 30px);
+    padding: var(--dialog-padding, 32px);
     border-radius: var(--radius-panel);
     background: var(--panel);
     box-shadow: 0 28px 80px rgba(27, 27, 24, 0.22);
@@ -71,7 +71,7 @@
     justify-content: flex-start;
     gap: 12px;
     min-height: 38px;
-    margin-bottom: var(--dialog-header-space, 26px);
+    margin-bottom: var(--dialog-header-space, 24px);
   }
 
   .header h2 {
@@ -177,7 +177,7 @@
     --button-line-height: 1.4;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
   }
 
   .questionButton {
@@ -244,7 +244,7 @@
     .panel {
       width: min(var(--dialog-width, 680px), 100%);
       max-height: var(--dialog-max-height, calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
-      padding: var(--dialog-padding, 26px 22px);
+      padding: var(--dialog-padding, 24px 20px);
       border-radius: var(--radius-400);
       box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
     }
@@ -268,7 +268,7 @@
     .panel.sheet {
       width: min(var(--dialog-width, 560px), 100%);
       max-height: min(72dvh, 620px);
-      padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+      padding: 20px 16px calc(16px + env(safe-area-inset-bottom, 0px));
       border-radius: var(--radius-panel) var(--radius-panel) 0 0;
       transform-origin: bottom center;
       animation: dialogSheetReveal 220ms var(--ease-spring-smooth) both;
