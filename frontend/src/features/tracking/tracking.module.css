@@ -47,12 +47,12 @@
 }
 
 .mediaSummary strong {
-  font-size: 16px;
+  font-size: var(--font-size-300);
   font-weight: 600;
 }
 .mediaSummary span {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
@@ -60,7 +60,7 @@
   grid-column: 1 / -1;
   margin: 0;
   color: var(--danger-text);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
@@ -72,7 +72,7 @@
 
 .dateLabel {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
@@ -107,7 +107,7 @@
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-100);
   font-weight: 600;
   transition:
     background-color var(--motion-hover) var(--ease-ui),
@@ -149,7 +149,7 @@
 
 .progressInputs > span {
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 

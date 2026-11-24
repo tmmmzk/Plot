@@ -243,7 +243,7 @@
 
 .timeToBeatCard strong {
   color: var(--text);
-  font-size: var(--font-size-metric);
+  font-size: var(--detail-metric-size, 26px);
   font-weight: 650;
   line-height: 1;
 }
@@ -304,7 +304,7 @@
 
 .gamePlaytimeValue strong {
   color: var(--text);
-  font-size: var(--font-size-metric);
+  font-size: var(--detail-metric-size, 26px);
   font-weight: 650;
   line-height: 1;
 }
@@ -590,8 +590,7 @@
 
   .screen {
     --detail-page-gutter: var(--mobile-page-gutter);
-    --font-size-copy: 15px;
-    --font-size-display: 27px;
+    --detail-title-size: 27px;
     min-height: calc(100dvh - var(--mobile-topbar-height));
     padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
   }
@@ -628,8 +627,7 @@
 
   .screen {
     --detail-card-min-height: 112px;
-    --font-size-label: 11px;
-    --font-size-metric: 20px;
+    --detail-metric-size: 20px;
   }
 
   .timeToBeatCard {

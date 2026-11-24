@@ -68,7 +68,7 @@ div.item {
   height: 100%;
   place-items: center;
   color: var(--muted);
-  font-size: 22px;
+  font-size: var(--font-size-500);
   font-weight: 650;
 }
 
@@ -246,7 +246,7 @@ div.item {
 .detailIdentity > p {
   margin: 0;
   color: var(--text);
-  font-size: var(--font-size-copy);
+  font-size: var(--font-size-300);
   font-weight: 550;
 }
 
