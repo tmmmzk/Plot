@@ -190,7 +190,7 @@
   overflow: hidden;
   color: var(--text);
   font-size: clamp(20px, 2.5vw, 26px);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -327,7 +327,7 @@
   color: var(--text, #111);
   font-size: var(--font-size-400);
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: 600;
   text-align: center;
 }
 
@@ -336,7 +336,7 @@
   --button-height: 42px;
   --button-padding-inline: 16px;
   width: 100%;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .rankingDialog {

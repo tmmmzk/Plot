@@ -189,7 +189,7 @@
       background: var(--surface);
       color: var(--text);
       font-size: var(--font-size-body);
-      font-weight: 450;
+      font-weight: 500;
       text-align: left;
     }
 
@@ -340,7 +340,7 @@
 
     .scopeRail button[aria-pressed="true"] {
       --surface: var(--panel);
-      font-weight: 650;
+      font-weight: 600;
     }
   }
 }

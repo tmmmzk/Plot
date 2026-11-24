@@ -22,7 +22,7 @@
 .emptyCopy strong {
   color: var(--text);
   font-size: var(--font-size-400);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .emptyCopy p {

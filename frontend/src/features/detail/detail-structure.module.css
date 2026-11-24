@@ -302,7 +302,7 @@ button.episode:disabled {
 
 .episodeScore strong {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* The synopsis reads a step above the facts line, so the two grey lines do not run together. */
