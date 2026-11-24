@@ -55,7 +55,6 @@
 | [Replay 카드 보기와 공유](plans/stats-plan.md) | 카드 보기 → 공유 이미지 |
 | [도구: 콜라주와 티어리스트](plans/tools-plan.md) | 순위형 콜라주 → 티어리스트. 도구 메뉴와 정사각 격자 콜라주는 #253에서 끝남. 저장 없이 이미지로 내보낸다 |
 | [UI 값 맞추기](plans/structure-audit.md#통합-실행-순서) | 화면에서 확인한, 실제로 어긋난 스타일 값만 고친다 |
-| 불필요한 성공 토스트 | 결과가 화면에 바로 보이는 동작의 성공 토스트를 [피드백 규칙](reference/design.md#피드백)대로 걷어낸다 |
 | [스마트 리스트 연결](plans/smart-lists-plan.md#연결-기능) | 공유 공개 범위·추천 템플릿 중 필요한 기능부터 추가 |
 | [별도 구조 정리](plans/structure-audit.md#통합-실행-순서) | 남은 규칙 중복은 해당 코드를 수정할 때 진행 |
 | [선택적 스마트 리스트 정리](plans/smart-lists-plan.md#선택) | `MediaFacet.replace()` 삭제 대상을 조회한 PK 기준으로 단순화. 성능 차이 미측정 |
