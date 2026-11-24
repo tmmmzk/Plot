@@ -43,7 +43,7 @@
 
 .heading {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .heading h1 {
@@ -126,7 +126,7 @@
 .actions {
   --button-min-width: 84px;
   --button-height-compact: 44px;
-  --button-padding-inline-compact: 18px;
+  --button-padding-inline-compact: 16px;
   /* These compact buttons are as tall as default ones, so they keep the default text size. */
   --button-font-size-compact: var(--font-size-body);
   display: flex;
@@ -177,7 +177,7 @@
 
 @media (max-width: 640px) {
   .screen {
-    padding: 24px 18px;
+    padding: 24px 16px;
   }
 
   .screenHasFloatingActions {
@@ -197,11 +197,11 @@
   }
 
   .panel {
-    gap: 28px;
+    gap: 24px;
   }
 
   .basicSettings {
-    --settings-row-gap: 9px;
+    --settings-row-gap: 8px;
   }
 
   .actionsFloating {

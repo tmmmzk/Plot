@@ -84,7 +84,7 @@ body:has(.screen) {
 
 .panel {
   display: grid;
-  gap: 30px;
+  gap: 32px;
   width: min(420px, 100%);
   padding: 32px;
   border-radius: var(--radius-panel);
@@ -94,9 +94,9 @@ body:has(.screen) {
 }
 
 .screen .panel {
-  gap: 30px;
+  gap: 32px;
   width: min(440px, 100%);
-  padding: 38px 40px 34px;
+  padding: 38px 40px 32px;
   border-radius: var(--radius-panel);
   background: var(--panel);
   color: var(--text);
@@ -127,7 +127,7 @@ body:has(.screen) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   margin: -6px 0 0;
   color: var(--muted);
   font-size: var(--font-size-150);
@@ -201,24 +201,24 @@ body:has(.screen) {
   --control-focus-shadow: inset 0 0 0 1.5px var(--accent);
 
   display: grid;
-  gap: 18px;
+  gap: 16px;
 }
 
 @media (max-width: 640px) {
   .screen,
 .boot {
-    padding: 18px;
+    padding: 16px;
   }
 
   .panel {
-    gap: 26px;
-    padding: 26px;
+    gap: 24px;
+    padding: 24px;
     border-radius: var(--radius-panel);
   }
 
   .screen .panel {
-    gap: 26px;
-    padding: 30px 24px 26px;
+    gap: 24px;
+    padding: 32px 24px 24px;
     border-radius: var(--radius-400);
   }
 }
@@ -228,12 +228,12 @@ body:has(.screen) {
   .screen,
 .boot {
     min-height: 100dvh;
-    padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
   }
 
   .screen {
     min-height: 100svh;
-    padding-right: max(18px, env(safe-area-inset-right, 0px));
-    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
   }
 }
