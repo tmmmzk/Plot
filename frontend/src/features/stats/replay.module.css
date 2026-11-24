@@ -79,7 +79,7 @@
 
 .delta {
   color: var(--success-text);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   font-weight: 650;
 }
 
@@ -143,7 +143,7 @@
   border-radius: var(--radius-200);
   background: var(--surface);
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   aspect-ratio: 2 / 3;
   cursor: pointer;
 }
@@ -369,7 +369,7 @@
 
 .monthLabel {
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   text-align: center;
 }
 
@@ -470,7 +470,7 @@
   border-radius: var(--radius-200);
   background: color-mix(in srgb, var(--season) 7%, var(--panel));
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
 }
 
 .seasons .isWinter { --season: #4f86c6; }
@@ -480,7 +480,7 @@
 
 .seasons strong {
   color: var(--icon-muted);
-  font-size: var(--font-size-card-title);
+  font-size: var(--font-size-300);
   font-weight: 650;
 }
 
@@ -867,7 +867,7 @@
 }
 
 .tasteFirst strong {
-  font-size: var(--font-size-card-title);
+  font-size: var(--font-size-300);
   font-weight: 650;
 }
 

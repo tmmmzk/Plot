@@ -302,7 +302,7 @@ button.scoreCard[aria-expanded="true"] {
 .scoreCard em,
 .scoreCard small {
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   font-style: normal;
   font-weight: 500;
 }
@@ -339,7 +339,7 @@ button.scoreCard[aria-expanded="true"] {
 
 .scoreFlow::part(suffix) {
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   font-weight: 500;
 }
 
@@ -513,7 +513,7 @@ button.ratingSiteSummary {
 .ratingCounts dt,
 .ratingLink {
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   font-weight: 500;
 }
 
@@ -554,7 +554,7 @@ button.ratingSiteSummary {
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   font-weight: 500;
 }
 
@@ -588,7 +588,7 @@ button.ratingSiteSummary {
   padding: 2px var(--space-1);
   border-radius: var(--radius-control);
   background: var(--surface-subtle);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   font-weight: 500;
 }
 

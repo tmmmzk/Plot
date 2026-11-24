@@ -62,7 +62,7 @@
   .heading p {
     margin: 10px 0 0;
     color: var(--muted);
-    font-size: 14px;
+    font-size: var(--font-size-body);
     font-weight: 400;
   }
 
@@ -120,7 +120,7 @@
 
     .heading p {
       margin-top: 7px;
-      font-size: 13px;
+      font-size: var(--font-size-body);
     }
   }
 }

@@ -1,13 +1,16 @@
 /* Design tokens and reset. */
 
 :root {
+  --font-size-100: 12px;
+  --font-size-200: 14px;
+  --font-size-300: 16px;
+  --font-size-400: 18px;
+  --font-size-500: 22px;
+  --font-size-label: var(--font-size-100);
+  --font-size-body: var(--font-size-200);
+  --font-size-heading: var(--font-size-400);
   --font-size-display: 32px;
   --font-size-copy: 16px;
-  --font-size-heading: 19px;
-  --font-size-card-title: 16px;
-  --font-size-body: 14px;
-  --font-size-label: 12px;
-  --font-size-micro: 11px;
   --font-size-score: 18px;
   --font-size-metric: 26px;
   --status-progress-fill: var(--accent);

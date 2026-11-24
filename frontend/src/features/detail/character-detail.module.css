@@ -275,7 +275,7 @@ div.item {
 
 .detailSection h3 {
   margin: 0;
-  font-size: var(--font-size-card-title);
+  font-size: var(--font-size-300);
   font-weight: 650;
 }
 
