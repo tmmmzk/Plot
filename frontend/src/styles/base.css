@@ -14,16 +14,20 @@
   --status-progress-fill: var(--accent);
   --status-paused-fill: #e5e8ef;
   --status-paused-text: #47536c;
-  --space-half: 4px;
-  --space-1: 8px;
-  --space-2: 16px;
-  --space-3: 24px;
-  --space-4: 32px;
-  --space-5: 40px;
-  --space-6: 48px;
-  --space-8: 64px;
-  --space-10: 80px;
-  --space-12: 96px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
 
   /* Page and static content surfaces. */
   color-scheme: light;
@@ -59,9 +63,9 @@
   --track: rgba(17, 17, 16, 0.22);
   --progress: #ffffff;
   --genre: #0e5381;
-  --rail-control-gap: var(--space-1);
-  --rail-control-size: var(--space-4);
-  --rail-peek: var(--space-6);
+  --rail-control-gap: var(--space-2);
+  --rail-control-size: var(--space-8);
+  --rail-peek: var(--space-12);
   --radius-100: 6px;
   --radius-200: 10px;
   --radius-300: 14px;

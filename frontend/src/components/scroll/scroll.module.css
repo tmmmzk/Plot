@@ -33,7 +33,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2);
+    gap: var(--space-4);
     min-width: 0;
   }
 
@@ -53,7 +53,7 @@
   }
 
   .headerActions {
-    gap: var(--space-1);
+    gap: var(--space-2);
     margin-left: auto;
   }
 
@@ -83,7 +83,7 @@
   .frame::after {
     position: absolute;
     top: 0;
-    bottom: var(--space-1);
+    bottom: var(--space-2);
     z-index: 3;
     width: var(--rail-peek);
     pointer-events: none;
@@ -166,7 +166,7 @@
 
   /* The rail takes focus for keyboard scrolling; its ring stands clear of the cards it holds. */
   .rail:focus-visible {
-    outline-offset: var(--space-half);
+    outline-offset: var(--space-1);
   }
 
   /* The rail clips anything outside its box, so whatever takes focus inside it draws the ring inward, and

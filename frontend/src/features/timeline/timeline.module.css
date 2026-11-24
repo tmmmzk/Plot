@@ -35,7 +35,7 @@
 }
 
 .activityGraphPanel {
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .activityGraphHeader {
@@ -43,7 +43,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-2) var(--space-4);
 }
 
 .activityGraphHeader h2 {
@@ -69,7 +69,7 @@
 .activityFooter {
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--space-1);
+  gap: var(--space-2);
   color: var(--muted);
   font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
@@ -77,7 +77,7 @@
 }
 
 .activityLegend {
-  gap: var(--space-half);
+  gap: var(--space-1);
 }
 
 .activityLoading {
@@ -89,7 +89,7 @@
 .activityScroller {
   max-width: 100%;
   overflow-x: auto;
-  padding-bottom: var(--space-half);
+  padding-bottom: var(--space-1);
   scrollbar-color: var(--line) transparent;
   scrollbar-width: thin;
 }
@@ -101,7 +101,7 @@
   width: max-content;
   grid-template-columns: 30px auto;
   grid-template-rows: 18px auto;
-  gap: var(--space-half) var(--space-1);
+  gap: var(--space-1) var(--space-2);
 }
 
 .activityMonths {

@@ -312,7 +312,7 @@ button.coverCard.hasCover:active::after {
 
 .manageInline {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
   min-width: 0;
   animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
@@ -400,7 +400,7 @@ button.coverCard.hasCover:active::after {
 
 /* Beside a list's name on the home and in its layout, where smart and plain lists sit together. */
 .smartMark {
-  margin-left: var(--space-1);
+  margin-left: var(--space-2);
   color: var(--muted);
 }
 
@@ -567,7 +567,7 @@ button.coverCard.hasCover:active::after {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .smartRuleOptionsNotice {
@@ -661,7 +661,7 @@ button.coverCard.hasCover:active::after {
 .smartRuleSummary {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-half) var(--space-1);
+  gap: var(--space-1) var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
