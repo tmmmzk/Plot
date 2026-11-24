@@ -67,7 +67,7 @@
 .channelTitle strong {
   flex: 0 0 auto;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-200);
   font-weight: 700;
 }
 
@@ -84,7 +84,7 @@
 
 .channelTitle small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .channelActions,
@@ -145,11 +145,11 @@
 
 .empty strong {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-200);
 }
 
 .empty span {
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 @media (max-width: 720px) {

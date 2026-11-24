@@ -61,7 +61,7 @@
   max-width: 620px;
   margin: 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: var(--font-size-300);
   line-height: 1.7;
 }
 
@@ -87,7 +87,7 @@
 
 .importCopy h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-300);
   font-weight: 650;
 }
 
@@ -95,7 +95,7 @@
 .finePrint {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
@@ -103,7 +103,7 @@
 .fileName,
 .importResult {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -127,7 +127,8 @@
   --button-min-width: 84px;
   --button-height-compact: 44px;
   --button-padding-inline-compact: 18px;
-  --button-font-size-compact: 14px;
+  /* These compact buttons are as tall as default ones, so they keep the default text size. */
+  --button-font-size-compact: var(--font-size-body);
   display: flex;
   align-items: center;
   gap: 12px;

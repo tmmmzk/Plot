@@ -94,7 +94,6 @@
   --control-height: 42px;
   --control-padding-inline: 13px;
   --control-background: var(--control-raised);
-  --control-font-size: 13px;
   --control-font-weight: 500;
 
   display: grid;
