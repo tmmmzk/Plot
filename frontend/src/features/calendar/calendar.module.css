@@ -427,7 +427,7 @@
   padding-inline: 2px;
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 960px) {
   .panel {
     padding: 20px;
   }

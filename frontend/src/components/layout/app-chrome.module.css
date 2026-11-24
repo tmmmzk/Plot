@@ -353,7 +353,7 @@
     }
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: 960px) {
     .sidebar {
       height: auto;
       box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
