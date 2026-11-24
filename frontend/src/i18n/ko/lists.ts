@@ -88,15 +88,8 @@ export const lists = {
     noItems: "아직 추가한 작품이 없습니다"
   },
   screen: {
-    created: "리스트를 만들었습니다",
-    updated: "리스트를 수정했습니다",
     rulesSaved: "조건을 저장했습니다",
     sortFailed: "정렬을 저장하지 못했습니다",
-    convertedSmart: "스마트 리스트로 전환했습니다",
-    convertedManual: "일반 리스트로 전환했습니다",
-    deleted: "리스트를 삭제했습니다",
-    added: "리스트에 추가했습니다",
-    itemsSaved: "작품 목록을 저장했습니다",
     partialSave: "리스트 정보는 저장했습니다. 표지 변경만 다시 저장해 주세요. ({error})",
     deleteTitle: "리스트 삭제",
     deleteDescription: "리스트만 삭제되며 라이브러리의 작품과 기록은 그대로 남습니다.",
