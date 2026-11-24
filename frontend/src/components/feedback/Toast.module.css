@@ -10,7 +10,7 @@
     z-index: var(--z-toast);
     display: grid;
     width: min(400px, calc(100vw - 48px));
-    gap: 10px;
+    gap: 8px;
     transform: translateX(-50%);
     pointer-events: none;
   }
@@ -19,9 +19,9 @@
     display: grid;
     grid-template-columns: 32px minmax(0, 1fr) 30px;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-height: 58px;
-    padding: 12px 10px 12px 14px;
+    padding: 12px 8px 12px 12px;
     border: 0;
     border-radius: var(--radius-400);
     background: var(--panel);
