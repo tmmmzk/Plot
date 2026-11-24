@@ -209,6 +209,13 @@
   font-size: 13px;
 }
 
+/* Phones zoom into a field smaller than 16px on focus. */
+@media (max-width: 720px) {
+  .timeField select {
+    font-size: 16px;
+  }
+}
+
 .timeField > div {
   display: flex;
   align-items: center;
