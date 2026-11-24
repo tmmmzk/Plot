@@ -17,7 +17,7 @@
   margin: 0;
   padding: 18px 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 
@@ -49,13 +49,13 @@
 .activityGraphHeader h2 {
   margin: 0;
   color: var(--text);
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
 .activityGraphHeader span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
@@ -71,7 +71,7 @@
   justify-content: flex-end;
   gap: var(--space-1);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
@@ -201,7 +201,7 @@
   grid-row: 2;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -229,7 +229,7 @@
 
 .activityMetric dd span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
@@ -265,13 +265,13 @@
 .monthHeader h3 {
   margin: 0;
   color: var(--text);
-  font-size: 19px;
+  font-size: var(--font-size-400);
   font-weight: 650;
 }
 
 .monthHeader span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   text-align: right;
@@ -295,7 +295,7 @@
 
 .dayHeader time {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-200);
   font-variant-numeric: tabular-nums;
   font-weight: 650;
 }
@@ -353,21 +353,21 @@
 
 .actionCopy strong {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-200);
   font-weight: 650;
   line-height: 1.4;
 }
 
 .actionTitle {
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--font-size-100);
   font-weight: 550;
   line-height: 1.45;
 }
 
 .actionMeta {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   line-height: 1.45;
@@ -390,7 +390,7 @@
   }
 
   .activityMetric dt {
-    font-size: 11px;
+    font-size: var(--font-size-label);
   }
 
   .activityMetric dd strong {

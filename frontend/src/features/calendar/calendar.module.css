@@ -116,7 +116,7 @@
   flex: 1 1 auto;
   min-width: 150px;
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--font-size-300);
   font-weight: 650;
   text-align: center;
 }
@@ -124,7 +124,7 @@
 .todayButton {
   --surface: var(--surface-muted);
   --button-content-gap: 6px;
-  --button-font-size: 11px;
+  --button-font-size: var(--font-size-100);
   --button-height: 44px;
   --button-padding-inline: 14px;
   font-weight: 650;
@@ -158,7 +158,7 @@
 .weekdays > span {
   padding: 7px 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 600;
   text-align: center;
 }
@@ -188,7 +188,7 @@
   place-items: center;
   border-radius: var(--radius-circle);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-100);
   font-variant-numeric: tabular-nums;
   font-weight: 650;
 }
@@ -236,7 +236,7 @@
 }
 
 .gridEventCopy strong {
-  font-size: 11.5px;
+  font-size: var(--font-size-100);
   font-weight: 650;
 }
 
@@ -245,7 +245,7 @@
   align-items: center;
   gap: 5px;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   font-weight: 550;
 }
@@ -292,7 +292,7 @@
 
 .listDay > header time {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-200);
   font-weight: 650;
 }
 
@@ -301,13 +301,13 @@
   border-radius: var(--radius-pill);
   background: var(--accent-fill);
   color: #ffffff;
-  font-size: 10px;
+  font-size: var(--font-size-100);
   font-weight: 650;
 }
 
 .listDay > header small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-weight: 550;
 }
 
@@ -367,14 +367,14 @@
 }
 
 .listCopy strong {
-  font-size: 14px;
+  font-size: var(--font-size-200);
   font-weight: 650;
 }
 
 .listCopy span,
 .listEvent > time {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
@@ -413,14 +413,14 @@
 
 .empty strong {
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--font-size-300);
   font-weight: 650;
 }
 
 .empty p {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .notice {
@@ -620,7 +620,7 @@
     display: block;
     min-width: 52px;
     color: var(--text);
-    font-size: 13px;
+    font-size: var(--font-size-label);
     font-weight: 650;
   }
 

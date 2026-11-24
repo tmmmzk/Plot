@@ -25,7 +25,7 @@
 .chartPanel h2 {
   margin: 0;
   color: var(--text);
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -62,7 +62,7 @@
 
 :global(.recharts-default-legend) :global(.recharts-legend-item-text) {
   color: var(--muted) !important;
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
@@ -100,7 +100,7 @@
 }
 
 .replayBanner > strong {
-  font-size: 24px;
+  font-size: var(--font-size-500);
   font-weight: 700;
 }
 
@@ -170,7 +170,7 @@
   grid-row: 2;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -198,7 +198,7 @@
 
 .overviewSummary .summaryCard dd span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
@@ -231,7 +231,7 @@
 
 .header h2 {
   color: var(--text, #111);
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -265,7 +265,7 @@
 
 .rank {
   color: var(--muted, #727272);
-  font-size: 14px;
+  font-size: var(--font-size-200);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: center;
@@ -308,7 +308,7 @@
 .rankingCopy strong {
   overflow: hidden;
   color: var(--text, #111);
-  font-size: 15px;
+  font-size: var(--font-size-200);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -317,7 +317,7 @@
 .rankingCopy > span {
   overflow: hidden;
   color: var(--muted, #727272);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -325,14 +325,14 @@
 
 .score {
   color: var(--text, #111);
-  font-size: 18px;
+  font-size: var(--font-size-400);
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   text-align: center;
 }
 
 .rankingMore {
-  --button-font-size: 13px;
+  --button-font-size: var(--font-size-100);
   --button-height: 42px;
   --button-padding-inline: 16px;
   width: 100%;
@@ -353,7 +353,7 @@
 .empty {
   padding: 18px 0;
   color: var(--muted, #727272);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 
@@ -419,7 +419,7 @@
   }
 
   .score {
-    font-size: 16px;
+    font-size: var(--font-size-300);
   }
 }
 
@@ -454,7 +454,7 @@
   }
 
   .summaryCard small {
-    font-size: 10px;
+    font-size: var(--font-size-label);
   }
 
   .donutGrid,
