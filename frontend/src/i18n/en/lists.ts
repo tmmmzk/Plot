@@ -87,15 +87,8 @@ export const lists: Messages["lists"] = {
     noItems: "No titles added yet"
   },
   screen: {
-    created: "Created list",
-    updated: "Updated list",
     rulesSaved: "Saved conditions",
     sortFailed: "Could not save sort order",
-    convertedSmart: "Converted to smart list",
-    convertedManual: "Converted to custom list",
-    deleted: "Deleted list",
-    added: "Added to list",
-    itemsSaved: "Saved title list",
     partialSave: "Saved list details. Please save the cover change again. ({error})",
     deleteTitle: "Delete list",
     deleteDescription: "Only the list will be deleted. Titles and entries in your library will remain untouched.",

@@ -67,7 +67,6 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     mutationFn: createMediaList,
     onSuccess: (created) => {
       cacheMediaList(queryClient, created);
-      showToast(t("lists.screen.created"));
     }
   });
   const updateMutation = useMutation({
@@ -88,7 +87,6 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     onSuccess: ({ value }) => {
       setPartialListSave(undefined);
       cacheMediaList(queryClient, value, false);
-      showToast(t("lists.screen.updated"));
     },
     onError: (error, variables) => {
       if (error instanceof PartialSaveError && error.completedSteps.includes("details")) {
@@ -125,14 +123,12 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
       cacheMediaList(queryClient, updated, false);
       void invalidateListMemberships(queryClient);
       setManaging(false);
-      showToast(updated.kind === "smart" ? t("lists.screen.convertedSmart") : t("lists.screen.convertedManual"));
     }
   });
   const deleteMutation = useMutation({
     mutationFn: deleteMediaList,
     onSuccess: (_result, deletedId) => {
       void removeMediaList(queryClient, deletedId);
-      showToast(t("lists.screen.deleted"));
     }
   });
   const addLibraryMutation = useMutation({
@@ -140,7 +136,6 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
-      showToast(t("lists.screen.added"));
     }
   });
   const addCatalogMutation = useMutation({
@@ -148,7 +143,6 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
-      showToast(t("lists.screen.added"));
     }
   });
   const manageMutation = useMutation({
@@ -157,7 +151,6 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
       cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
       setManaging(false);
-      showToast(t("lists.screen.itemsSaved"));
     }
   });
 

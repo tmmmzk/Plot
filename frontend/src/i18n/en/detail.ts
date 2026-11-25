@@ -161,7 +161,6 @@ export const detail: Messages["detail"] = {
   artwork: {
     changeLabel: "Change poster and backdrop",
     change: "Change artwork",
-    saved: "Saved artwork changes",
     adjustBackdrop: "Adjust backdrop position",
     crop: "{label}: crop",
     unsaved: "{labels} changes will not be saved.",
@@ -226,10 +225,6 @@ export const detail: Messages["detail"] = {
   },
   nextRelease: {
     heading: "Next airing"
-  },
-  episodes: {
-    deleted: "Deleted episode watch",
-    saved: "Logged episode watch"
   },
   season: {
     navigation: "Season navigation",

@@ -45,8 +45,6 @@ export const settings: Messages["settings"] = {
   },
   account: {
     profileUpdated: "Updated profile",
-    avatarUpdated: "Updated profile photo",
-    avatarDeleted: "Deleted profile photo",
     passwordUpdated: "Changed password",
     imageTooLarge: "Choose an image under 10 MB",
     avatarFailed: "Could not process profile photo",
@@ -180,7 +178,6 @@ export const settings: Messages["settings"] = {
     myAnimeListDescription: "Fetches anime and manga ratings using a Client ID.",
     saveFailed: "Could not save provider settings",
     description: "Manage external services used for searching and fetching title details.",
-    disconnected: "Disconnected {provider}",
     enabledLabel: "Enable {provider}",
     disconnect: "Disconnect",
     disconnectTitle: "Disconnect provider",
@@ -268,20 +265,17 @@ export const settings: Messages["settings"] = {
     oneWeek: "1 week before"
   },
   notificationFeedback: {
-    created: "Added notification",
     changeFailed: "Could not update notification",
     saved: "Saved notification",
     saveFailed: "Could not save notification settings",
     tested: "Sent test notification",
-    testFailed: "Could not send test notification",
-    deleted: "Deleted notification"
+    testFailed: "Could not send test notification"
   },
   adminUsers: {
     owner: "Owner",
     admin: "Admin",
     user: "User",
     noLogin: "Never logged in",
-    created: "Created account for {username}",
     updated: "Updated account settings for {username}",
     securityReset: "Reset password and additional authentication methods",
     passwordReset: "Reset password",
@@ -350,7 +344,6 @@ export const settings: Messages["settings"] = {
     done: "Done",
     removeLabel: "{poster} · Remove",
     removeTitle: "Remove {title}",
-    saved: "Saved login background",
     description: "Select posters to display on the login screen background.",
     save: "Save changes",
     manage: "Manage",
@@ -389,11 +382,6 @@ export const settings: Messages["settings"] = {
     addPasskeyTitle: "Add passkey",
     deletePasskey: "Delete passkey",
     deletePasskeyTitle: "Delete passkey",
-    totpEnabled: "Enabled two-factor authentication",
-    totpDisabled: "Disabled two-factor authentication",
-    recoveryRegenerated: "Generated new recovery codes",
-    passkeyAdded: "Added passkey",
-    passkeyDeleted: "Deleted passkey",
     recoveryDownloaded: "Downloaded recovery codes",
     copyFailed: "Could not copy automatically. Please select and copy manually.",
     recoveryCopied: "Copied recovery codes",

@@ -217,7 +217,6 @@ function ProviderSettingsRow({
   const [disconnectConfirmOpen, setDisconnectConfirmOpen] = useState(false);
   const firstCredentialRef = useRef<HTMLInputElement>(null);
   const [focusCredentials, setFocusCredentials] = useState(false);
-  const { showToast } = useToast();
   const updatePending = Boolean(pendingPatch);
   const savePending = Boolean(pendingPatch?.credentials);
   const disconnectPending = Boolean(pendingPatch?.clear_credentials);
@@ -275,7 +274,6 @@ function ProviderSettingsRow({
       setCredentials({});
       setDisconnectConfirmOpen(false);
       setFocusCredentials(true);
-      showToast(t("settings.providers.disconnected", { provider: providerDisplayName(t, provider) }));
     } catch {
       // The shared mutation shows the error, and the dialog stays open to try again.
     }

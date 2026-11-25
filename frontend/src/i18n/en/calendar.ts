@@ -57,7 +57,6 @@ export const calendar: Messages["calendar"] = {
   subscription: {
     title: "External calendar subscription",
     rotated: "Regenerated subscription URL",
-    deleted: "Deleted subscription URL",
     downloaded: "Downloaded calendar file",
     rotate: "Regenerate URL",
     remove: "Delete URL",

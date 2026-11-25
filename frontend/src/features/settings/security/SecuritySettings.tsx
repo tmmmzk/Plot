@@ -100,7 +100,6 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
       setSetupCode("");
       setDialog({ kind: "recovery-codes", codes: value.recovery_codes });
       await queryClient.invalidateQueries({ queryKey: queryKeys.security });
-      showToast(t("settings.security.totpEnabled"));
     },
     onError: (error) => {
       if (needsSecurityReauth(error)) promptForSecurity({ kind: "totp-setup" });
@@ -111,7 +110,6 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
     onSuccess: (status) => {
       updateSecurity(status);
       setDialog(null);
-      showToast(t("settings.security.totpDisabled"));
     },
     onError: (error) => {
       if (needsSecurityReauth(error)) promptForSecurity({ kind: "totp-disable" });
@@ -122,7 +120,6 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
     onSuccess: async (value) => {
       setDialog({ kind: "recovery-codes", codes: value.recovery_codes });
       await queryClient.invalidateQueries({ queryKey: queryKeys.security });
-      showToast(t("settings.security.recoveryRegenerated"));
     },
     onError: (error) => {
       if (needsSecurityReauth(error)) promptForSecurity({ kind: "recovery-regenerate" });
@@ -134,7 +131,6 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
       setDialog(null);
       setPasskeyName("");
       await queryClient.invalidateQueries({ queryKey: queryKeys.security });
-      showToast(t("settings.security.passkeyAdded"));
     },
     onError: (error) => {
       if (needsSecurityReauth(error)) promptForSecurity({ kind: "passkey-add" });
@@ -145,7 +141,6 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
     onSuccess: (status) => {
       updateSecurity(status);
       setDialog(null);
-      showToast(t("settings.security.passkeyDeleted"));
     },
     onError: (error, passkey) => {
       if (needsSecurityReauth(error)) promptForSecurity({ kind: "passkey-delete", passkey });

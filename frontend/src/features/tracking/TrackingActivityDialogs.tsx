@@ -23,8 +23,6 @@ export function EpisodeWatchDialog({
   error,
   loading,
   onClose,
-  onDeleted,
-  onSaved,
   preferences,
   seasonNumber,
   watches
@@ -34,8 +32,6 @@ export function EpisodeWatchDialog({
   error?: string;
   loading: boolean;
   onClose: () => void;
-  onDeleted: () => void;
-  onSaved: () => void;
   preferences: UserPreferences;
   seasonNumber: number;
   watches: EpisodeWatch[];
@@ -49,7 +45,6 @@ export function EpisodeWatchDialog({
     mutationFn: (value: string) => createEpisodeWatch(entryId, seasonNumber, episode.number!, episode.id, new Date(value).toISOString()),
     onSuccess: (change) => {
       void applyEpisodeWatchChange(queryClient, change);
-      onSaved();
       setWatchedAt(dateTimeLocalValue(new Date()));
     }
   });
@@ -57,7 +52,6 @@ export function EpisodeWatchDialog({
     mutationFn: (watchId: number) => deleteEpisodeWatch(watchId),
     onSuccess: (change) => {
       void applyEpisodeWatchChange(queryClient, change);
-      onDeleted();
       setDeletingWatch(null);
     }
   });
