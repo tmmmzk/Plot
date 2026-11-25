@@ -1,10 +1,11 @@
 import { useT } from "../../i18n";
+import { useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
-import { PosterGrid, PosterShelf } from "../../components/poster/PosterCards";
+import { type PosterGridGroup, VirtualPosterGrid } from "../../components/poster/VirtualPosterGrid";
 import { Notice, PageHeading, PageScreen } from "../../components/ui";
 import libraryStyles from "./library.module.css";
 import { dateTime } from "../../lib/format";
@@ -35,24 +36,29 @@ export function CategoryScreen({
   const sortBy: LibrarySort = preferences.library_sort ?? "recent";
   const grouping = preferences.library_grouping ?? "status";
   const duplicateDisplay = preferences.duplicate_display ?? "latest";
-  const allOfType = library.filter((row) => row.item.classification.effective === category);
-  const uniqueOfType = getLatestEntries(allOfType);
-  const visible = (duplicateDisplay === "all" ? allOfType : uniqueOfType)
-    .sort((a, b) => {
-      if (sortBy === "title") return a.item.title.localeCompare(b.item.title, preferences.locale) || compareWorkSeasons(a, b);
-      if (sortBy === "release") return (b.item.release_year ?? 0) - (a.item.release_year ?? 0) || a.item.title.localeCompare(b.item.title) || compareWorkSeasons(a, b);
-      if (sortBy === "progress") return getProgressPercent(b) - getProgressPercent(a) || dateTime(b.updated_at) - dateTime(a.updated_at);
-      return dateTime(b.updated_at) - dateTime(a.updated_at);
-    });
-  const trackingNumbers = getTrackingNumbers(allOfType);
+  // Sorting runs again only when the library or the view changes, not while the grid scrolls.
+  const { allOfType, uniqueOfType, visible, trackingNumbers } = useMemo(() => {
+    const allOfType = library.filter((row) => row.item.classification.effective === category);
+    const uniqueOfType = getLatestEntries(allOfType);
+    const visible = (duplicateDisplay === "all" ? [...allOfType] : uniqueOfType)
+      .sort((a, b) => {
+        if (sortBy === "title") return a.item.title.localeCompare(b.item.title, preferences.locale) || compareWorkSeasons(a, b);
+        if (sortBy === "release") return (b.item.release_year ?? 0) - (a.item.release_year ?? 0) || a.item.title.localeCompare(b.item.title) || compareWorkSeasons(a, b);
+        if (sortBy === "progress") return getProgressPercent(b) - getProgressPercent(a) || dateTime(b.updated_at) - dateTime(a.updated_at);
+        return dateTime(b.updated_at) - dateTime(a.updated_at);
+      });
+    return { allOfType, uniqueOfType, visible, trackingNumbers: duplicateDisplay === "all" ? getTrackingNumbers(allOfType) : undefined };
+  }, [category, duplicateDisplay, library, preferences.locale, sortBy]);
   const preferenceMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
     onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
   });
-  const grouped = statusOrder
-    .map((status) => ({ status, items: visible.filter((item) => item.status === status) }))
-    .filter((group) => group.items.length > 0);
+  const groups = useMemo<PosterGridGroup[]>(() => grouping === "status"
+    ? statusOrder
+      .map((status) => ({ key: status, title: getStatusLabel(t, status), items: visible.filter((item) => item.status === status) }))
+      .filter((group) => group.items.length > 0)
+    : [{ key: "all", items: visible }], [grouping, t, visible]);
 
   return (
     <PageScreen className={libraryStyles.emptyStateScreen}>
@@ -68,27 +74,15 @@ export function CategoryScreen({
           title={t("library.category.emptyTitle", { category: getCategoryLabel(t, category) })}
         />
       )}
-      {!!visible.length && grouping === "status" && grouped.map((group) => (
-        <PosterShelf
-          emptyLabel=""
-          items={group.items}
-          key={group.status}
-          layout="grid"
+      {!!visible.length && (
+        <VirtualPosterGrid
+          groups={groups}
           preferences={preferences}
           showDateMetadata
-          showStatusSummary={false}
-          title={getStatusLabel(t, group.status)}
-          trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
           showPlaythrough={duplicateDisplay === "latest"}
-          onOpenDetail={onOpenDetail}
-        />
-      ))}
-      {!!visible.length && grouping === "none" && (
-        <PosterGrid
-          items={visible}
-          preferences={preferences}
-          trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
-          showPlaythrough={duplicateDisplay === "latest"}
+          showStatusIcon={grouping === "none"}
+          showStatusSummary={grouping === "none"}
+          trackingNumbers={trackingNumbers}
           onOpenDetail={onOpenDetail}
         />
       )}

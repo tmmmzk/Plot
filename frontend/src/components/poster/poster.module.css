@@ -43,6 +43,35 @@
     aspect-ratio: 2 / 3;
   }
 
+  /* A long grid drawn a row at a time. Each row's bottom padding stands for the gap the plain grid and shelf
+     put there, so the rows match `.grid`'s row gap and `.shelf`'s heading gap. */
+  .virtualRows {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .virtualProbe {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 0;
+    visibility: hidden;
+  }
+
+  .virtualRow {
+    position: absolute;
+    inset: 0 0 auto;
+    padding-bottom: 32px;
+  }
+
+  .virtualHeading {
+    padding-bottom: 16px;
+  }
+
+  .virtualRow.lastRow {
+    padding-bottom: 0;
+  }
+
   .cardSlot .card {
     width: 100%;
   }
@@ -517,6 +546,14 @@
     .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 24px 12px;
+    }
+
+    .virtualRow {
+      padding-bottom: 24px;
+    }
+
+    .virtualHeading {
+      padding-bottom: 12px;
     }
 
     .grid .cardSlot,
