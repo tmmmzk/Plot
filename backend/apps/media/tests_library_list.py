@@ -4,7 +4,9 @@ other records."""
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from .library_list import card_entries, library_counts, library_entries, library_order, library_page_rows, top_level_entries
@@ -231,3 +233,31 @@ class LibraryPageRowsTests(LibraryListTestCase):
 
         self.assertEqual([row["id"] for row in library_page_rows(self.user, page)], [kept.id])
 
+
+class OneCategoryPerWorkMigrationTests(TransactionTestCase):
+    migrate_from = ("media", "0072_release_event_type_fields")
+    migrate_to = ("media", "0073_one_category_per_work")
+
+    def test_a_split_work_takes_its_series_or_latest_playthroughs_category(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        old = executor.loader.project_state([self.migrate_from]).apps
+        Media, Entry = old.get_model("media", "MediaItem"), old.get_model("media", "TrackingEntry")
+        user = get_user_model().objects.create_user(username="split-filer")
+        drama = Media.objects.create(media_type="tv", title="Harbor Lights", slug="harbor-lights", primary_provider="tmdb", primary_provider_id="harbor")
+        comic = Media.objects.create(media_type="manga", title="Paper Lanterns", slug="paper-lanterns", primary_provider="anilist", primary_provider_id="lanterns")
+        series = Entry.objects.create(user_id=user.id, media=drama, kind="tv_series", series_progress="seasons", library_category="anime")
+        Entry.objects.create(user_id=user.id, media=drama, kind="tv_season", parent_entry=series, season_number=1, library_category="")
+        Entry.objects.create(user_id=user.id, media=comic, kind="work", playthrough=1, library_category="book")
+        Entry.objects.create(user_id=user.id, media=comic, kind="work", playthrough=2, library_category="")
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([self.migrate_to])
+            filed = {
+                media: set(TrackingEntry.objects.filter(user=user, media__slug=media).values_list("library_category", flat=True))
+                for media in ("harbor-lights", "paper-lanterns")
+            }
+            self.assertEqual(filed, {"harbor-lights": {"anime"}, "paper-lanterns": {""}})
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
