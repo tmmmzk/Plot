@@ -341,7 +341,7 @@ def tracking_change_payload(
         "media_id": media_id,
         "entry_id": entry_id,
         "trackings": tracking_records_payload(entries),
-        "library": _library_rows(user, entries),
+        "library": library_rows(user, entries),
         "synced_season_count": synced_season_count,
     }
 
@@ -386,15 +386,21 @@ def library_records_payload(user, *, media_id: int | None = None) -> list[dict[s
     if media_id is not None:
         entries = entries.filter(media_id=media_id)
     entries = list(with_work(entries).defer("notes").order_by("media__title", "playthrough", "id"))
-    return _library_rows(user, entries)
+    return library_rows(user, entries)
 
 
-def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
+def library_rows(user, entries: list[TrackingEntry], *, shown: list[int] | None = None) -> list[dict[str, Any]]:
+    """Library rows from all of their works' records, which decide a row's last score, its kind and the next episode;
+    `shown` names the records to give, in their order, where only some of them are asked for."""
     artworks = user_artwork_map(user.id, (entry.media_id for entry in entries))
     summaries = {entry.media_id: media_summary(entry.media) for entry in entries}
     next_releases = next_release_payload_map(entries, summaries)
     grouping = series_with_seasons(entries)
     last_scores = last_score_map(entries)
+    if shown is not None:
+        # A record deleted since the page was picked is left out.
+        by_id = {entry.id: entry for entry in entries}
+        entries = [by_id[entry_id] for entry_id in shown if entry_id in by_id]
     return [
         library_record_payload(
             entry,
