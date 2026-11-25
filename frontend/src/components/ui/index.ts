@@ -4,6 +4,7 @@ export { CopyButton } from "./CopyButton";
 export { Description } from "./Description";
 export { DocumentTitle } from "./DocumentTitle";
 export { DetailSection } from "./DetailSection";
+export { EmptyState } from "./EmptyState";
 export { FormField, FormFieldGroup, FormFieldLabel, Select, TextArea, TextInput } from "./FormField";
 export { IconButton } from "./IconButton";
 export { BackgroundRefreshIndicator, LoadingSpinner, LoadingState } from "./LoadingSpinner";

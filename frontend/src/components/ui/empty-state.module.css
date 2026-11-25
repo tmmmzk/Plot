@@ -1,0 +1,36 @@
+/* A whole screen with nothing to list. The screen gives it the room; the extra space below lifts the copy
+   a little above the middle. */
+
+@layer base, components;
+
+@layer components {
+  .emptyState {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: var(--space-4);
+    min-height: 0;
+    padding: 0 0 clamp(24px, 6vh, 56px);
+    text-align: center;
+  }
+
+  .copy {
+    display: grid;
+    gap: var(--space-2);
+    text-wrap: pretty;
+    word-break: keep-all;
+  }
+
+  .copy strong {
+    color: var(--text);
+    font-size: var(--font-size-400);
+    font-weight: 600;
+  }
+
+  .copy p {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-prose);
+  }
+}

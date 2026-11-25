@@ -19,7 +19,7 @@ import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, useClipped } from "../../components/ui";
+import { ActionButton, EmptyState, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, useClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -401,7 +401,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
             </div>
           </div>
         ) : listDays.length === 0 ? (
-          <CalendarEmpty message={emptyMessage} />
+          <EmptyState className={styles.empty} description={t("calendar.screen.emptyDescription")} title={emptyMessage} />
         ) : (
           <div className={styles.list}>
             {listDays.map(([key, events]) => {
@@ -468,13 +468,3 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
   );
 }
 
-function CalendarEmpty({ message }: { message: string }) {
-  const t = useT();
-  return (
-    <div className={styles.empty}>
-      <span><FontAwesomeIcon icon={faCalendarDay} /></span>
-      <strong>{message}</strong>
-      <p>{t("calendar.screen.emptyDescription")}</p>
-    </div>
-  );
-}

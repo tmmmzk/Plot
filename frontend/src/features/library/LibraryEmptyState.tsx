@@ -1,5 +1,5 @@
 import { useT } from "../../i18n";
-import { ActionButton } from "../../components/ui";
+import { ActionButton, EmptyState } from "../../components/ui";
 import libraryStyles from "./library.module.css";
 
 export function LibraryEmptyState({
@@ -13,12 +13,11 @@ export function LibraryEmptyState({
 }) {
   const t = useT();
   return (
-    <div className={libraryStyles.emptyState}>
-      <div className={libraryStyles.emptyCopy}>
-        <strong>{title ?? t("library.empty.title")}</strong>
-        <p>{description ?? t("library.empty.description")}</p>
-      </div>
-      <ActionButton onClick={onOpenDiscover} variant="primary">{t("app.nav.discover")}</ActionButton>
-    </div>
+    <EmptyState
+      action={<ActionButton onClick={onOpenDiscover} variant="primary">{t("app.nav.discover")}</ActionButton>}
+      className={libraryStyles.emptyState}
+      description={description ?? t("library.empty.description")}
+      title={title ?? t("library.empty.title")}
+    />
   );
 }

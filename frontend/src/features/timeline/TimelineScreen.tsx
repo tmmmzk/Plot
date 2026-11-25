@@ -66,7 +66,7 @@ export function TimelineScreen({
         )}
         {timelineQuery.error && <Notice state="error">{timelineQuery.error.message}</Notice>}
         {!timelineQuery.isLoading && !timelineQuery.error && months.length === 0 && (
-          <p className={styles.recordsEmpty}>{t("timeline.screen.empty")}</p>
+          <Notice>{t("timeline.screen.empty")}</Notice>
         )}
         {months.length > 0 && (
           <div className={styles.months}>

@@ -278,7 +278,7 @@ function AddPosterDialog({
               </PosterPickerScroll>
             )}
             {searchMutation.error && <Notice state="error">{searchMutation.error.message}</Notice>}
-            {searchMutation.data && !searchMutation.data.length && <p className={settingsStyles.authPosterEmpty}>{t("settings.authPosters.empty")}</p>}
+            {searchMutation.data && !searchMutation.data.length && <Notice>{t("settings.authPosters.empty")}</Notice>}
             {!!searchMutation.data?.length && (
               <PosterPickerScroll itemCount={searchMutation.data.length} label={t("settings.authPosters.searchResults")}>
                 <div className={settingsStyles.authPosterResultHeading}>

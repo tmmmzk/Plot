@@ -35,14 +35,6 @@
   margin-left: 8px;
   color: var(--muted);
 }
-.empty {
-  margin: 0;
-  padding: 20px 0;
-  color: var(--muted);
-  font-size: var(--font-size-body);
-  font-weight: 500;
-}
-
 .itemList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
