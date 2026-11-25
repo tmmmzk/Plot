@@ -4,14 +4,17 @@ groups seasons, which card carries the next episode) are read from all of them, 
 
 from typing import Any
 
-from django.db.models import Case, Count, Exists, F, FloatField, IntegerField, OuterRef, Q, QuerySet, Value, When
-from django.db.models.functions import Cast, Collate, Greatest, Least
+from django.db.models import CharField, Case, Count, Exists, F, FloatField, IntegerField, OuterRef, Q, QuerySet, Value, When
+from django.db.models.functions import Cast, Coalesce, Collate, Concat, Greatest, Least
 
 from apps.core.models import UserPreferences
 
 from .categories import effective_category_expression
 from .models import MediaItem, TrackingEntry
 from .serializers import library_rows, with_work
+
+# A page of the library screen, as many cards as a few screens show.
+PAGE_SIZE = 60
 
 LibrarySort = UserPreferences.LibrarySort
 LibraryGrouping = UserPreferences.LibraryGrouping
@@ -111,6 +114,43 @@ def library_order(
         entries = entries.alias(status_rank=status_rank())
         keys = ["status_rank", *keys]
     return entries.order_by(*keys)
+
+
+def title_search():
+    """What the library search looks in: the title and the release year, as the screens show them together."""
+    year = Coalesce(Cast("media__release_year", CharField()), Value(""))
+    return Concat("media__title", Value(" "), year, output_field=CharField())
+
+
+def library_page(
+    user,
+    *,
+    unit: str = "cards",
+    category: str | None = None,
+    status: str | None = None,
+    query: str = "",
+    sort: str = LibrarySort.RECENT,
+    grouping: str = LibraryGrouping.STATUS,
+    duplicates: str = DuplicateDisplay.LATEST,
+    locale: str = UserPreferences.Locale.KOREAN,
+    offset: int = 0,
+    limit: int = PAGE_SIZE,
+) -> dict[str, Any]:
+    """A page of a library view, cut by its place in the view's order, and where the next page starts. The order is
+    total, so the pages put together are the whole view while it stays as it was; a screen that changes a record reads
+    its pages again from the start. Which playthrough a work shows is picked before the status and the search narrow
+    the view, as the screens do."""
+    entries = card_entries(user) if unit == "cards" else top_level_entries(user)
+    entries = library_entries(entries, category=category, duplicates=duplicates)
+    if status:
+        entries = entries.filter(status=status)
+    if query.strip():
+        entries = entries.alias(search=title_search()).filter(search__icontains=query.strip())
+    ordered = library_order(entries, sort=sort, grouping=grouping, locale=locale)
+    # The page's records; the rows read them again with their works.
+    page = list(ordered.only("id", "media_id")[offset : offset + limit + 1])
+    more = len(page) > limit
+    return {"items": library_page_rows(user, page[:limit]), "next_offset": offset + limit if more else None}
 
 
 def library_counts(user) -> dict[str, dict[str, int]]:

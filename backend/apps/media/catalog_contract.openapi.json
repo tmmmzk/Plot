@@ -1588,6 +1588,25 @@
         "title": "LibraryClassificationOut",
         "type": "object"
       },
+      "LibraryCountOut": {
+        "description": "A category's cards, each work's and season's latest playthrough, and all its records.",
+        "properties": {
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cards",
+          "records"
+        ],
+        "title": "LibraryCountOut",
+        "type": "object"
+      },
       "LibraryItemOut": {
         "description": "The work a library row belongs to, with what the library screens sort and filter by.",
         "properties": {
@@ -1701,6 +1720,35 @@
           "next_release"
         ],
         "title": "LibraryItemOut",
+        "type": "object"
+      },
+      "LibraryPageOut": {
+        "description": "A page of a library view, and where in the view the next one starts when there is more.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          }
+        },
+        "required": [
+          "items",
+          "next_offset"
+        ],
+        "title": "LibraryPageOut",
         "type": "object"
       },
       "LibraryRecordOut": {
