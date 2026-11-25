@@ -126,8 +126,9 @@ class BackupFileApiTests(SettingsApiTestCase):
         # Not JSON, and JSON Python reads but cannot store or read: NaN, Infinity and an integer too long to read.
         for name, content in [("invalid", b"not-json"), ("nan", b'{"a": NaN}'), ("infinity", b'{"a": -Infinity}'),
                               ("long-integer", b'{"a": ' + b"9" * 5000 + b"}"), ("deep", b"[" * 100_000 + b"]" * 100_000),
-                              # A NUL character, which PostgreSQL cannot store, anywhere in the file.
-                              ("nul", b'{"format": "plot-data-export", "media": [{"title": "a\\u0000b"}]}')]:
+                              # A NUL character or half of a character, which PostgreSQL cannot store, anywhere.
+                              ("nul", b'{"format": "plot-data-export", "media": [{"title": "a\\u0000b"}]}'),
+                              ("half", b'{"format": "plot-data-export", "media": [{"title": "a\\ud800b"}]}')]:
             with self.subTest(name=name):
                 response = self.upload(content)
                 self.assertEqual(response.status_code, 400)

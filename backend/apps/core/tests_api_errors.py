@@ -9,6 +9,7 @@ from django.apps import apps as global_apps
 from django.contrib.auth import get_user_model
 from django.test import Client, SimpleTestCase, TestCase
 from ninja.errors import HttpError
+from plot.test_client import CatalogClient
 
 from .api_errors import ApiError, api_error_codes, collect_api_error_codes
 from .models import PasskeyCredential
@@ -74,6 +75,20 @@ class NinjaRefusalTests(TestCase):
 
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()["code"], "invalid_request")
+
+    def test_text_the_database_cannot_store_is_an_invalid_request(self):
+        user = get_user_model().objects.create_user("text-user", password="unused-password-1")
+        client = CatalogClient()
+        client.force_login(user)
+        # A NUL in a JSON body and in a query, and half of a character a JSON escape spells.
+        responses = (
+            client.post("/api/media/lists", data=json.dumps({"title": "a\x00b"}), content_type="application/json"),
+            client.get("/api/media/library/page", {"q": "a\x00b"}),
+            client.post("/api/media/lists", data='{"title": "a\\ud800"}', content_type="application/json"),
+        )
+        for response in responses:
+            with self.subTest(response=response):
+                self.assertEqual((response.status_code, response.json()["code"]), (422, "invalid_request"))
 
     def test_a_request_without_a_session_asks_to_sign_in(self):
         # A plain session check and the catalog's own, which also checks the page's release.
