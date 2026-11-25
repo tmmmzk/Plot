@@ -4,7 +4,7 @@
 .wall {
   display: flex;
   justify-content: center;
-  gap: var(--poster-wall-gap, 14px);
+  gap: var(--poster-wall-gap, 12px);
   overflow: hidden;
   filter: brightness(0.72) saturate(0.82);
   transform: rotate(var(--poster-wall-tilt, -1.5deg)) scale(var(--poster-wall-scale, 1));
@@ -18,11 +18,11 @@
 
 /* A few posters only, spread further apart so the repeats stand less close. */
 .wall[data-sparse] {
-  gap: var(--poster-wall-sparse-gap, var(--poster-wall-gap, 14px));
+  gap: var(--poster-wall-sparse-gap, var(--poster-wall-gap, 12px));
 }
 
 .wall[data-sparse] .set {
-  gap: var(--poster-wall-sparse-row-gap, var(--poster-wall-gap, 14px));
+  gap: var(--poster-wall-sparse-row-gap, var(--poster-wall-gap, 12px));
 }
 
 .column {
@@ -33,7 +33,7 @@
 
 .set {
   display: grid;
-  gap: var(--poster-wall-gap, 14px);
+  gap: var(--poster-wall-gap, 12px);
 }
 
 .column:nth-child(3n + 2) .set {
@@ -48,7 +48,7 @@
   display: block;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  border-radius: var(--poster-wall-radius, 13px);
+  border-radius: var(--poster-wall-radius, var(--radius-300));
   background: #151922;
   box-shadow: var(--poster-wall-shadow, 0 12px 30px rgba(0, 0, 0, 0.38));
 }

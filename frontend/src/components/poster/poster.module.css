@@ -5,7 +5,7 @@
 @layer components {
   .shelf {
     display: grid;
-    gap: 18px;
+    gap: 16px;
     min-width: 0;
   }
 
@@ -13,16 +13,16 @@
   .shelf h2 {
     margin: 0;
     color: var(--shelf-title-color, var(--text));
-    font-size: 19px;
+    font-size: var(--font-size-heading);
     font-weight: 700;
-    line-height: 1.2;
+    line-height: var(--line-height-heading);
   }
 
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
     justify-content: start;
-    gap: 34px 28px;
+    gap: 32px 24px;
     width: 100%;
     min-width: 0;
   }
@@ -51,9 +51,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 4px;
     min-width: 0;
-    margin-top: 5px;
+    margin-top: 4px;
   }
 
   .metaRow.hasQuickProgress {
@@ -74,9 +74,9 @@
     border: 0;
     background: transparent;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-size-label);
     font-weight: 500;
-    line-height: 1.3;
+    line-height: var(--line-height-heading);
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -84,14 +84,14 @@
 
   /* A summary that is only words, under a card that has no status or progress to show. */
   .summary.textOnly {
-    line-height: 1.6;
+    line-height: var(--line-height-prose);
   }
 
   .cardTitle {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 4px;
     width: 100%;
     min-width: 0;
     height: 19px;
@@ -105,9 +105,9 @@
     max-width: 100%;
     overflow: hidden;
     color: var(--text);
-    font-size: 15px;
+    font-size: var(--font-size-250);
     font-weight: 600;
-    line-height: 1.25;
+    line-height: var(--line-height-heading);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -118,9 +118,9 @@
     border-radius: var(--radius-pill);
     background: var(--surface-muted);
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--font-size-100);
     font-weight: 600;
-    line-height: 1.2;
+    line-height: var(--line-height-heading);
   }
 
   .progressValue {
@@ -139,7 +139,7 @@
     color: var(--muted);
     font-size: 16px;
     font-weight: 700;
-    line-height: 1;
+    line-height: var(--line-height-none);
   }
 
   .quickProgress:hover:not(:disabled) {
@@ -151,9 +151,9 @@
   }
 
   .quickProgressError {
-    margin-top: 3px;
+    margin-top: 2px;
     color: var(--danger-text);
-    font-size: 10px;
+    font-size: var(--font-size-label);
     font-weight: 700;
     text-align: center;
   }
@@ -184,7 +184,7 @@
     height: var(--poster-artwork-height, 285px);
     overflow: hidden;
     /* A grid of small cards sets --poster-artwork-radius. */
-    border-radius: var(--poster-artwork-radius, 17px);
+    border-radius: var(--poster-artwork-radius, var(--radius-400));
     background: var(--media-placeholder);
   }
 
@@ -386,11 +386,11 @@
   .statusMetadata .statusPill {
     max-width: calc(100% - 38px);
     margin-left: auto;
-    padding: 0 10px;
+    padding: 0 8px;
     overflow: hidden;
     background: rgb(var(--panel-rgb) / 0.82);
     color: var(--text);
-    font-size: 11px;
+    font-size: var(--font-size-label);
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -412,7 +412,7 @@
   .skeletonHeading {
     width: 150px;
     height: 23px;
-    border-radius: 8px;
+    border-radius: var(--radius-100);
   }
 
   .skeletonTitle {
@@ -427,7 +427,7 @@
 
   /* Small picker cards: tighter corners and a smaller title and meta line, on every width. */
   .compact {
-    --poster-artwork-radius: 10px;
+    --poster-artwork-radius: var(--radius-200);
   }
 
   .compact .cardTitle {
@@ -436,7 +436,7 @@
   }
 
   .compact .cardTitle > strong {
-    font-size: 12px;
+    font-size: var(--font-size-100);
   }
 
   .compact .metaRow {
@@ -444,7 +444,7 @@
   }
 
   .compact .summary {
-    font-size: 11px;
+    font-size: var(--font-size-label);
   }
 
   .compact .skeletonTitle {
@@ -477,11 +477,11 @@
     }
 
     .shelf {
-      gap: 14px;
+      gap: 12px;
     }
 
     .shelf h2 {
-      font-size: 18px;
+      font-size: var(--font-size-heading);
     }
 
     .cardSlot.inRail {
@@ -493,16 +493,16 @@
     .grid .artwork {
       height: auto;
       aspect-ratio: 2 / 3;
-      border-radius: var(--poster-artwork-radius, 15px);
+      border-radius: var(--poster-artwork-radius, var(--radius-300));
     }
 
     .cardTitle {
       height: 18px;
-      margin-top: 9px;
+      margin-top: 8px;
     }
 
     .cardTitle > strong {
-      font-size: 14px;
+      font-size: var(--font-size-200);
     }
 
     .metaRow {
@@ -516,7 +516,7 @@
 
     .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 28px 14px;
+      gap: 24px 12px;
     }
 
     .grid .cardSlot,
@@ -535,11 +535,11 @@
     }
 
     .grid {
-      column-gap: 10px;
+      column-gap: 8px;
     }
 
     .cardTitle > strong {
-      font-size: 13px;
+      font-size: var(--font-size-200);
     }
   }
 }

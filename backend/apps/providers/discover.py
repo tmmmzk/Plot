@@ -137,7 +137,7 @@ def discover_media_type(
     definition = provider_definition(provider_key)
     provider_name = provider.display_name if provider else definition.display_name if definition else provider_key
     if not provider:
-        return [], [ProviderSearchProblem(provider_key, provider_name, "공급자가 비활성화되어 있습니다.")]
+        return [], [ProviderSearchProblem(provider_key, provider_name, "공급자가 비활성화되어 있습니다.", code="disabled")]
     missing_credentials = missing_required_credentials(provider)
     if missing_credentials:
         return [], [ProviderSearchProblem(provider_key, provider_name, missing_credentials)]
@@ -157,6 +157,7 @@ def discover_media_type(
             for section_key in definitions
         }
         for section_key in definitions:
+            code = ""
             try:
                 items = section_futures[section_key].result()
             except ProviderSearchError as exc:
@@ -165,10 +166,11 @@ def discover_media_type(
                 message = f"Network error: {exc.__class__.__name__}"
             except ValueError:
                 message = "공급자 응답을 읽지 못했습니다. 다시 시도해 주세요."
+                code = "response_unreadable"
             else:
                 sections.append(DiscoverSection(key=section_key, items=items))
                 continue
             if message not in problem_messages:
-                problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, message))
+                problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, message, code=code))
                 problem_messages.add(message)
     return sections, problems

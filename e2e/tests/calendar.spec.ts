@@ -43,13 +43,13 @@ test.beforeEach(async ({ api }) => {
 const browsers = [
   {
     timezoneId: "Asia/Seoul",
-    firstOfMarch: [`${works.released} · 개봉`, `${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "11")} · 00:30`],
+    firstOfMarch: [`${works.released} · ${ko.calendar.release.byMediaType.movie}`, `${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "11")} · 00:30`],
     lastOfFebruary: [`${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "10")} · 23:30`],
     marchIcs: { release: true, episode11: true }
   },
   {
     timezoneId: "America/Los_Angeles",
-    firstOfMarch: [`${works.released} · 개봉`],
+    firstOfMarch: [`${works.released} · ${ko.calendar.release.byMediaType.movie}`],
     lastOfFebruary: [`${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "10")} · 06:30`, `${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "11")} · 07:30`],
     marchIcs: { release: true, episode11: false }
   }
@@ -97,6 +97,7 @@ for (const browser of browsers) {
       const eventsFor = (summary: string) => events.filter((event) => event.includes(`\r\nSUMMARY:${summary}\r\n`));
 
       // A date-only release is a whole day, and a timed one keeps its instant.
+      // The feed is worded by the server's own dictionary (apps/core/messages.py), for a Korean reader here.
       const [release] = eventsFor(`${works.released} · 개봉`);
       expect(release).toContain("\r\nDTSTART;VALUE=DATE:20260301\r\n");
       expect(release).toContain("\r\nDTEND;VALUE=DATE:20260302\r\n");

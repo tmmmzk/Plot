@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
-import { ActionButton, OverflowText, Select } from "../../components/ui";
+import { ActionButton, Notice, OverflowText, Select } from "../../components/ui";
 import { getTrackingNumber, playthroughLabel } from "../../lib/librarySelectors";
 import { getCategoryLabel, categoryLabels } from "../../lib/mediaDefinitions";
 import type { MediaCategory } from "../../types/media";
@@ -100,9 +100,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
           )}
         </>
       ) : (
-        <p className={statsStyles.empty}>
-          {category === ALL_CATEGORIES ? t("stats.ranking.empty") : t("stats.ranking.emptyCategory")}
-        </p>
+        <Notice>{category === ALL_CATEGORIES ? t("stats.ranking.empty") : t("stats.ranking.emptyCategory")}</Notice>
       )}
 
       <DialogPresence>{rankingDialogOpen && (

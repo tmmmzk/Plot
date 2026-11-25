@@ -1,5 +1,8 @@
 """Exercise checking each service's settings and building its Apprise address."""
 
+from importlib import import_module
+
+from django.apps import apps as global_apps
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -242,6 +245,15 @@ class ChannelConfigTests(NotificationTestCase):
                 normalized, _label = validate_channel_config(provider, config)
                 self.assertEqual(set(normalized), set(CHANNEL_CONFIG_KEYS[provider]))
 
+    def test_destination_labels_hold_no_words_of_a_language(self):
+        _config, discord = validate_channel_config(
+            NotificationChannel.Provider.DISCORD,
+            {"webhook_url": "https://discord.com/api/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz_123456"},
+        )
+        _config, pushbullet = validate_channel_config(NotificationChannel.Provider.PUSHBULLET, {"token": "o." + "a" * 32})
+        # The screen shows what follows "·", and says "every device" for Pushbullet in its own language.
+        self.assertEqual((discord, pushbullet), ("Discord · …7890", "Pushbullet"))
+
 
 class LegacyAppriseUrlMigrationTests(TransactionTestCase):
     migrate_from = ("notifications", "0006_add_apprise_url_provider")
@@ -275,3 +287,17 @@ class LegacyAppriseUrlMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class PlainDestinationLabelMigrationTests(NotificationTestCase):
+    def test_korean_labels_saved_before_become_plain(self):
+        discord = self.create_discord_channel()
+        NotificationChannel.objects.filter(pk=discord.pk).update(destination_label="Discord 웹훅 · …7890")
+        pushbullet = NotificationChannel.objects.create(
+            user=self.user, name="Phone", provider="pushbullet", encrypted_config="", destination_label="Pushbullet · 모든 기기",
+        )
+
+        import_module("apps.notifications.migrations.0011_plain_destination_labels").plain_destination_labels(global_apps, None)
+
+        labels = dict(NotificationChannel.objects.values_list("id", "destination_label"))
+        self.assertEqual((labels[discord.pk], labels[pushbullet.pk]), ("Discord · …7890", "Pushbullet"))

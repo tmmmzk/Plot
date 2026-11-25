@@ -2,6 +2,7 @@ import { t, type Language } from "../i18n";
 
 import type { DataImportResult, LoginResult, User } from "../types/auth";
 import type { UserPreferences, UserPreferencesPatch } from "../types/preferences";
+import { endSession } from "../lib/authSession";
 import { authenticateWithPasskey, signalUnknownPasskey } from "../lib/passkeys";
 import { ApiError, apiFetch } from "./client";
 
@@ -50,6 +51,8 @@ export async function exportUserData(): Promise<{ blob: Blob; filename: string }
   let response: Response;
   try { response = await fetch("/api/auth/data/export", { credentials: "include" }); }
   catch { throw new ApiError(t("common.client.connectionFailed"), 0); }
+  // Read past apiFetch for the file, so a session that ended is noticed here as there.
+  if (response.status === 401) endSession();
   if (!response.ok) throw new ApiError(t("common.auth.exportFailed"), response.status);
   const disposition = response.headers.get("Content-Disposition") ?? "";
   const filename = disposition.match(/filename="([^"]+)"/)?.[1] ?? "plot-backup.json";

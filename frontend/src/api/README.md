@@ -27,7 +27,7 @@ pages from before error codes to reload. The client words the code from the `api
 not know comes from a newer server, so it shows the same reload notice as `contract_mismatch` and marks the error
 `outdated`. Codes are snake_case words, the dictionary keys as sent. The backend lists its
 codes in `backend/apps/core/api_error_codes.json` (its tests keep the file current), and a frontend test checks the
-dictionary against it. Errors not moved yet still answer `{detail}` in Korean, shown as sent.
+dictionary against it.
 
 A library work is read by its media ID: `/items/{id}` is the work (facts, the user's images and
 category), `/items/{id}/trackings` its records, and `/items/{id}/structure` its seasons and related

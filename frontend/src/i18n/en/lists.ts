@@ -2,13 +2,13 @@ import type { Messages } from "../ko";
 
 export const lists: Messages["lists"] = {
   add: {
-    addedTo: "Added to {title}",
     loading: "Loading lists",
     noManual: "You have no custom lists. Smart lists are populated automatically by conditions.",
     noLists: "You have no lists yet. Create a new list on the Lists screen first.",
     itemCount: "{count} titles",
     adding: "Adding",
-    added: "Added"
+    added: "Added",
+    remove: "Remove"
   },
   items: {
     add: "Add titles",
@@ -82,23 +82,16 @@ export const lists: Messages["lists"] = {
     share: "Share",
     edit: "Edit",
     delete: "Delete",
-    noMatches: "No titles match these conditions. Matching titles will appear automatically as your records update.",
+    noMatches: "No titles match these conditions. Matching titles will appear automatically as your entries update.",
     manage: "Manage",
     noItems: "No titles added yet"
   },
   screen: {
-    created: "Created list",
-    updated: "Updated list",
     rulesSaved: "Saved conditions",
     sortFailed: "Could not save sort order",
-    convertedSmart: "Converted to smart list",
-    convertedManual: "Converted to custom list",
-    deleted: "Deleted list",
-    added: "Added to list",
-    itemsSaved: "Saved title list",
     partialSave: "Saved list details. Please save the cover change again. ({error})",
     deleteTitle: "Delete list",
-    deleteDescription: "Only the list will be deleted. Titles and records in your library will remain untouched.",
+    deleteDescription: "Only the list will be deleted. Titles and entries in your library will remain untouched.",
     loadFailed: "Could not load list",
     notFound: "List not found",
     back: "Back to lists"
@@ -144,7 +137,7 @@ export const lists: Messages["lists"] = {
     score: "My score",
     scoreUnit: "pts",
     scoreHint: "0–10 pts",
-    hasScore: "Score record",
+    hasScore: "Rated",
     finishedOn: "Finish date",
     startedOn: "Start date",
     addedOn: "Date added",
@@ -171,7 +164,7 @@ export const lists: Messages["lists"] = {
     averageScore: "Average score",
     creator: "Creator / Author",
     publisher: "Publisher / Distributor",
-    myRecords: "My records",
+    myRecords: "My entries",
     customPeriod: "Custom range",
     thisYear: "This year",
     lastYear: "Last year",

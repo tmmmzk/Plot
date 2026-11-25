@@ -52,10 +52,9 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   const avatarMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: (file: File | null) => file ? uploadAvatar(file) : deleteAvatar(),
-    onSuccess: (updatedPreferences, file) => {
+    onSuccess: (updatedPreferences) => {
       queryClient.setQueryData(queryKeys.preferences, updatedPreferences);
       setAvatarFile(undefined);
-      showToast(file ? t("settings.account.avatarUpdated") : t("settings.account.avatarDeleted"));
     },
     onError: (error, file) => {
       // A failed upload is shown in the crop dialog, which stays open.

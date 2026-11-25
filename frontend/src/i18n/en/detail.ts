@@ -3,7 +3,7 @@ import type { Messages } from "../ko";
 export const detail: Messages["detail"] = {
   catalog: {
     add: "Add",
-    openRecord: "Open record",
+    openRecord: "Open entry",
     addToList: "Add to list"
   },
   loading: {
@@ -49,6 +49,10 @@ export const detail: Messages["detail"] = {
     chapters: "Chapters",
     volumes: "Volumes",
     medium: "Medium",
+    mediums: {
+      ebook: "E-book",
+      print: "Print"
+    },
     binding: "Binding",
     physicalDescription: "Physical details",
     statement: "Edition statement",
@@ -77,21 +81,23 @@ export const detail: Messages["detail"] = {
     editions: "Editions",
     heading: "Structure",
     noRegisteredEpisodes: "No episodes registered yet",
-    recordEdition: "Record this edition",
+    recordEdition: "Log this edition",
     more: "Show more",
     related: "Related & recommended",
     refreshing: "Refreshing structure",
     empty: "Nothing released yet",
     episode: "Episode {number}",
+    unnamedEpisode: "Episode",
+    untitled: "Untitled",
     episodeCount: "{count} episodes",
-    noRecords: "No records",
+    noRecords: "No entries",
     pages: "{count} pages",
     minutes: "{minutes} min",
     openOriginal: "Open {title} on source site",
     original: "Open on source site",
     watches: "Watched {count}×",
     rating: "Rating {score} / 10",
-    trackEpisode: "Track {title}"
+    trackEpisode: "Log {title}"
   },
   retry: "Try again",
   credits: {
@@ -142,20 +148,19 @@ export const detail: Messages["detail"] = {
     years: "{age}"
   },
   records: {
-    add: "Add record",
+    add: "Add entry",
     refresh: "Refresh details",
     refreshing: "Refreshing details",
-    editRecent: "{label}: edit latest",
-    activity: "Activity history",
-    edit: "{label}: edit",
-    empty: "No records yet",
+    editRecent: "{label}: edit latest entry",
+    activity: "Activity",
+    edit: "{label}: edit entry",
+    empty: "No entries yet",
     refreshed: "Refreshed title details",
     refreshFailed: "Could not refresh title details"
   },
   artwork: {
     changeLabel: "Change poster and backdrop",
     change: "Change artwork",
-    saved: "Saved artwork changes",
     adjustBackdrop: "Adjust backdrop position",
     crop: "{label}: crop",
     unsaved: "{labels} changes will not be saved.",
@@ -209,7 +214,7 @@ export const detail: Messages["detail"] = {
     nextImage: "Next image",
     selectImage: "Select image",
     viewImage: "{label}: view",
-    scores: "Ratings & records"
+    scores: "Ratings & entries"
   },
   gameTime: {
     hastily: "Main story",
@@ -220,10 +225,6 @@ export const detail: Messages["detail"] = {
   },
   nextRelease: {
     heading: "Next airing"
-  },
-  episodes: {
-    deleted: "Removed episode watch record",
-    saved: "Added episode watch record"
   },
   season: {
     navigation: "Season navigation",

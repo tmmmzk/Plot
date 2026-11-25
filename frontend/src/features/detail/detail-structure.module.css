@@ -2,15 +2,15 @@
 
 .section {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-10);
   width: min(100%, var(--detail-content-max));
   margin-inline: auto;
-  padding: var(--space-5) var(--detail-page-gutter) 0;
+  padding: var(--space-10) var(--detail-page-gutter) 0;
 }
 
 .block {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -18,7 +18,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .heading h2 {
@@ -26,23 +26,15 @@
   align-items: center;
   margin: 0;
   color: var(--text);
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
 .loadingIcon {
   width: 13px;
-  margin-left: 9px;
+  margin-left: 8px;
   color: var(--muted);
 }
-.empty {
-  margin: 0;
-  padding: 22px 0;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 500;
-}
-
 .itemList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -53,11 +45,11 @@
   display: grid;
   grid-template-columns: 120px 34px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
   min-height: 104px;
-  padding: 14px;
-  border-radius: var(--radius);
+  padding: 12px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -66,20 +58,20 @@
   width: 120px;
   height: 68px;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: var(--radius-200);
   background: var(--media-placeholder);
 }
 
 .number {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 600;
   text-align: center;
 }
 
 .item > div {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -91,7 +83,7 @@
 
 .item strong {
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--font-size-250);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -99,7 +91,7 @@
 
 .item > div > span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -109,9 +101,9 @@
   display: -webkit-box;
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
-  line-height: 1.4;
+  line-height: var(--line-height-body);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -129,7 +121,7 @@
   padding: 0;
   place-items: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: var(--control);
   color: var(--text);
   text-decoration: none;
@@ -159,11 +151,11 @@
     "media copy" auto
     "media description" auto
     ". ." 1fr / 192px minmax(0, 1fr);
-  column-gap: var(--space-2);
+  column-gap: var(--space-4);
   min-width: 0;
   padding: 12px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -229,7 +221,7 @@ button.episode:disabled {
 }
 
 .episodeRewatch {
-  gap: 3px;
+  gap: 2px;
 }
 
 .episodeRewatch svg {
@@ -242,7 +234,7 @@ button.episode:disabled {
   aspect-ratio: 16 / 9;
   place-items: center;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: var(--radius-200);
   background: var(--media-placeholder);
   color: var(--muted);
   font-size: var(--font-size-label);
@@ -252,7 +244,7 @@ button.episode:disabled {
 .episodeCopy {
   display: grid;
   grid-area: copy;
-  gap: var(--space-half);
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -266,7 +258,7 @@ button.episode:disabled {
   min-width: 0;
   overflow: hidden;
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--font-size-250);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -284,16 +276,16 @@ button.episode:disabled {
 }
 
 .episodeFacts > span:not(.episodeScore) + span:not(.episodeScore)::before {
-  margin-inline: var(--space-half);
+  margin-inline: var(--space-1);
   content: "·";
 }
 
 .episodeScore {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   margin-left: auto;
-  padding-left: 10px;
+  padding-left: 8px;
 }
 
 .episodeScore svg {
@@ -302,7 +294,7 @@ button.episode:disabled {
 
 .episodeScore strong {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* The synopsis reads a step above the facts line, so the two grey lines do not run together. */
@@ -312,8 +304,8 @@ button.episode:disabled {
   margin: 6px 0 0;
   overflow: hidden;
   color: color-mix(in srgb, var(--text) 74%, transparent);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: var(--font-size-150);
+  line-height: var(--line-height-body);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -326,7 +318,7 @@ button.episode:disabled {
 .skeletonMedia {
   width: 120px;
   height: 68px;
-  border-radius: 12px;
+  border-radius: var(--radius-200);
 }
 
 .editions .skeletonMedia {
@@ -366,7 +358,7 @@ button.episode:disabled {
 .skeletonAction {
   width: 34px;
   height: 34px;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
 }
 
 .moreButton {
@@ -401,7 +393,7 @@ button.episode:disabled {
   }
 
   .episodeDescription {
-    margin-top: 10px;
+    margin-top: 8px;
   }
 }
 

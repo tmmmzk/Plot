@@ -16,11 +16,11 @@
   align-items: center;
   gap: 6px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-radius: var(--radius-pill);
   background: rgba(0, 0, 0, 0.7);
   color: var(--text-inverse);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-weight: 600;
   opacity: 0;
   transition: opacity var(--motion-hover) var(--ease-ui);
@@ -88,20 +88,20 @@
   display: grid;
   justify-items: center;
   gap: 8px;
-  padding-top: 10px;
+  padding-top: 8px;
   color: var(--text);
 }
 
 .meta strong {
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .pagination {
   display: flex;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .pagination button {

@@ -43,13 +43,13 @@
 
 .heading {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .heading h1 {
   margin: 0;
   font-size: clamp(24px, 4vw, 30px);
-  line-height: 1.35;
+  line-height: var(--line-height-heading);
   word-break: keep-all;
 }
 
@@ -61,8 +61,8 @@
   max-width: 620px;
   margin: 0;
   color: var(--muted);
-  font-size: 15px;
-  line-height: 1.7;
+  font-size: var(--font-size-200);
+  line-height: var(--line-height-prose);
 }
 
 .import,
@@ -76,7 +76,7 @@
   display: grid;
   gap: 20px;
   padding: 24px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
 
@@ -87,24 +87,24 @@
 
 .importCopy h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: var(--font-size-300);
+  font-weight: 600;
 }
 
 .importCopy p,
 .finePrint {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.65;
+  font-size: var(--font-size-150);
+  line-height: var(--line-height-prose);
   overflow-wrap: anywhere;
 }
 
 .fileName,
 .importResult {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-prose);
   overflow-wrap: anywhere;
 }
 
@@ -126,8 +126,9 @@
 .actions {
   --button-min-width: 84px;
   --button-height-compact: 44px;
-  --button-padding-inline-compact: 18px;
-  --button-font-size-compact: 14px;
+  --button-padding-inline-compact: 16px;
+  /* These compact buttons are as tall as default ones, so they keep the default text size. */
+  --button-font-size-compact: var(--font-size-body);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -141,7 +142,7 @@
   position: fixed;
   bottom: max(40px, env(safe-area-inset-bottom));
   left: 50%;
-  z-index: 100;
+  z-index: var(--z-floating-actions);
   width: max-content;
   max-width: calc(100vw - 32px);
   transform: translateX(-50%);
@@ -176,7 +177,7 @@
 
 @media (max-width: 640px) {
   .screen {
-    padding: 24px 18px;
+    padding: 24px 16px;
   }
 
   .screenHasFloatingActions {
@@ -196,11 +197,11 @@
   }
 
   .panel {
-    gap: 28px;
+    gap: 24px;
   }
 
   .basicSettings {
-    --settings-row-gap: 9px;
+    --settings-row-gap: 8px;
   }
 
   .actionsFloating {

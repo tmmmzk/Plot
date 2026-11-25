@@ -79,7 +79,6 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
     onSuccess: (created) => {
       queryClient.setQueryData<ManagedUser[]>(queryKeys.managedUsers, (users) => sortManagedUsers([...(users ?? []), created]));
       setCreating(false);
-      showToast(t("settings.adminUsers.created", { username: created.username }));
     }
   });
   const updateMutation = useMutation({

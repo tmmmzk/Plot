@@ -30,7 +30,7 @@ from apps.providers.normalization import PROGRESS_UNITS, canonical_total, normal
 from apps.providers.classification import classification_out, classify
 from apps.providers.contributors import is_creative
 from apps.providers.identity import supports_details
-from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
+from apps.providers.publication import MISSING, PUBLICATION_TYPES, edition_format, publication_year_patch
 from apps.providers.ratings import rating_sources
 from apps.providers.titles import original_title
 from apps.providers.types import ProviderSearchResult, item_summary
@@ -152,6 +152,10 @@ def public_catalog(provider_key: str, catalog: dict[str, Any]) -> dict[str, Any]
     for domain in ("screen", "game"):
         if result.get(domain) is not None:
             result[domain] = {key: value for key, value in result[domain].items() if key != "received"}
+    edition = (result.get("publication") or {}).get("edition")
+    if edition and edition.get("format"):
+        # Works saved before the medium was a key hold its Korean name.
+        result["publication"] = {**result["publication"], "edition": {**edition, "format": edition_format(edition["format"])}}
     overview = result.get("overview")
     if overview is not None:
         result["overview"] = {
@@ -421,6 +425,9 @@ def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=ART
         "season_number": event.season_number,
         "episode_number": event.episode_number,
         "label": event.label,
+        "release_type": event.release_type,
+        "region": event.region,
+        "platforms": event.platforms,
         "precision": event.precision,
         "airs_at": event.airs_at,
     }

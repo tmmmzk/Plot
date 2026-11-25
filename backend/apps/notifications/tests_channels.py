@@ -5,10 +5,12 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
+from apps.core.messages import MESSAGES
 from apps.media.models import MediaItem, TrackingEntry
 
 from .models import NotificationChannel, NotificationSettings
@@ -69,7 +71,25 @@ class ChannelApiTests(NotificationTestCase):
         channel.refresh_from_db()
         self.assertTrue(channel.last_test_success)
         self.assertIsNotNone(channel.last_tested_at)
-        send_test.assert_called_once_with(channel)
+        send_test.assert_called_once_with(channel, language="ko")
+
+    def test_a_failed_test_names_its_reason_by_code(self):
+        channel = self.create_discord_channel()
+        self.client.force_login(self.user)
+        for failure, code in (
+            ("notification.failure.discordRejected", "notification_test_discord_rejected"),
+            ("notification.failure.connectionInvalid", "notification_test_connection_invalid"),
+            ("notification.failure.sendFailed", "notification_test_failed"),
+        ):
+            with self.subTest(failure=failure), patch("apps.notifications.api.send_test_notification", return_value=(False, failure)):
+                cache.clear()
+                response = self.client.post(f"/api/notifications/channels/{channel.id}/test")
+
+                self.assertEqual(response.status_code, 502)
+                self.assertEqual(response.json()["code"], code)
+                channel.refresh_from_db()
+                self.assertFalse(channel.last_test_success)
+                self.assertEqual(channel.last_error, MESSAGES["ko"][failure])
 
     def patch_settings(self, values):
         return self.client.patch("/api/notifications/settings", data=values, content_type="application/json")

@@ -65,7 +65,7 @@ export function CatalogStructureSection({
         <div className={structureStyles.block}>
           <div className={structureStyles.heading}><h2>{structure.kind === "editions" ? t("detail.structure.editions") : structure.kind === "episodes" ? t("media.formats.episode") : t("detail.structure.heading")}</h2></div>
           {itemsLoading && <GroupEpisodesSkeleton group={season} groups={structure.groups} />}
-          {itemsKnown && !visibleItems.length && <p className={structureStyles.empty}>{t("detail.structure.noRegisteredEpisodes")}</p>}
+          {itemsKnown && !visibleItems.length && <Notice>{t("detail.structure.noRegisteredEpisodes")}</Notice>}
           {!!visibleItems.length && <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
             {visibleItems.map((item) => structure.kind === "episodes" ? <EpisodeRow item={item} key={item.id} preferences={preferences} /> : (
               <div key={item.id}>

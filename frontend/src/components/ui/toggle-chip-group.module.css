@@ -18,13 +18,13 @@
   .chip {
     composes: textButton from "./button.module.css";
     min-height: 36px;
-    padding: 0 14px;
+    padding: 0 12px;
     border: 0;
-    border-radius: 11px;
+    border-radius: var(--radius-200);
     background: transparent;
     color: var(--muted);
-    font-size: 13px;
-    font-weight: 650;
+    font-size: var(--font-size-150);
+    font-weight: 600;
     transition:
       background-color var(--motion-control) var(--ease-ui),
       color var(--motion-hover) var(--ease-ui);
@@ -54,7 +54,7 @@
 
     .chip {
       padding: 6px 8px;
-      line-height: 1.25;
+      line-height: var(--line-height-heading);
       text-wrap: balance;
       word-break: keep-all;
     }

@@ -16,7 +16,6 @@ import {
   type ArtworkFocus
 } from "../../lib/artwork";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Notice } from "../../components/ui";
 import { applyItemChange } from "../../lib/trackingCache";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
@@ -41,7 +40,6 @@ type ArtworkUpdate =
 export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose: () => void }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const { showToast } = useToast();
   const [stage, setStage] = useState<EditorStage>({ kind: "select" });
   const focusTarget = stage.kind === "focus" ? stage.target : undefined;
   const focusDraft = useArtworkFocusDraft(focusTarget);
@@ -72,7 +70,6 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
     },
     onSuccess: ({ value: change }) => {
       if (change) void applyItemChange(queryClient, change);
-      showToast(t("detail.artwork.saved"));
       onClose();
     },
     onError: (error) => {

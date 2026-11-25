@@ -174,9 +174,15 @@ describe("만화/책 행", () => {
   });
 
   test("책 판본 → 제본/판매 상태, 형식 행 없음", () => {
-    const shown = rows(t, { media_type: "book", provider: "yes24", catalog: { publication: { edition: { format: "종이책", binding: "양장본", availability: "품절" } } } });
-    expect(shown).toMatchObject({ [ko.detail.metadata.binding]: "양장본", [ko.detail.metadata.availability]: "품절" });
+    const shown = rows(t, { media_type: "book", provider: "yes24", catalog: { publication: { edition: { format: "print", binding: "양장본", availability: "품절" } } } });
+    expect(shown).toMatchObject({ [ko.detail.metadata.medium]: ko.detail.metadata.mediums.print, [ko.detail.metadata.binding]: "양장본", [ko.detail.metadata.availability]: "품절" });
     expect(shown).not.toHaveProperty(ko.detail.metadata.format);
+  });
+
+  test("판본 매체: Plot 키는 화면 언어, 제공자 고유 값은 그대로", () => {
+    const medium = (format: string) => rows(t, { media_type: "book", provider: "open-library", catalog: { publication: { edition: { format } } } })[ko.detail.metadata.medium];
+    expect(medium("ebook")).toBe(ko.detail.metadata.mediums.ebook);
+    expect(medium("Audiobook")).toBe("Audiobook");
   });
 });
 

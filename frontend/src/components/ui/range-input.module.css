@@ -7,13 +7,13 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     min-width: 0;
   }
 
   .separator {
     color: var(--muted);
-    font-size: 14px;
+    font-size: var(--font-size-body);
     font-weight: 500;
   }
 }

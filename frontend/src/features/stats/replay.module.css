@@ -21,22 +21,22 @@
 
 .hero {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   padding: 56px 4px 12px;
 }
 
 .heroSentence {
   margin: 0;
-  font-size: var(--font-size-display);
+  font-size: 32px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: var(--line-height-heading);
 }
 
 .heroNumbers {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 40px;
-  margin: 10px 0 0;
+  margin: 8px 0 0;
 }
 
 
@@ -64,7 +64,7 @@
 .numbers dd {
   display: flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 2px;
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-body);
@@ -73,14 +73,14 @@
 .heroNumbers strong,
 .numbers strong {
   color: var(--text);
-  font-size: var(--font-size-metric);
-  font-weight: 650;
+  font-size: 26px;
+  font-weight: 600;
 }
 
 .delta {
   color: var(--success-text);
-  font-size: var(--font-size-micro);
-  font-weight: 650;
+  font-size: var(--font-size-100);
+  font-weight: 600;
 }
 
 .delta.isDown {
@@ -92,16 +92,17 @@
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
+  gap: 24px;
 }
 
 .section {
+  container-type: inline-size;
   display: grid;
   align-content: start;
-  gap: 28px;
+  gap: 24px;
   min-width: 0;
   padding: 32px;
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
@@ -109,7 +110,7 @@
 .section h2 {
   margin: 0;
   color: var(--text);
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -117,14 +118,14 @@
   display: grid;
   gap: 6px;
   margin: 0;
-  font-size: 20px;
+  font-size: var(--font-size-500);
   font-weight: 700;
-  line-height: 1.35;
+  line-height: var(--line-height-heading);
 }
 
 .lead span {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-150);
   font-weight: 500;
 }
 
@@ -140,10 +141,10 @@
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-200);
   background: var(--surface);
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   aspect-ratio: 2 / 3;
   cursor: pointer;
 }
@@ -195,13 +196,13 @@
     "poster copy"
     "runners runners";
   align-items: end;
-  gap: 24px 22px;
+  gap: 24px 20px;
 }
 
 .poster.isFirst {
   grid-area: poster;
   width: 100%;
-  border-radius: 12px;
+  border-radius: var(--radius-300);
 }
 
 .topCopy {
@@ -220,9 +221,9 @@
 
 .topCopy strong {
   overflow-wrap: anywhere;
-  font-size: 24px;
+  font-size: var(--font-size-500);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: var(--line-height-heading);
 }
 
 .topCopy > span:last-child {
@@ -233,7 +234,7 @@
 .runnersUp {
   display: grid;
   grid-area: runners;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
@@ -245,7 +246,7 @@
   grid-template-columns: 56px minmax(0, 1fr);
   grid-template-rows: 1fr auto auto;
   align-items: end;
-  column-gap: 14px;
+  column-gap: 12px;
   row-gap: 2px;
   min-width: 0;
 }
@@ -265,15 +266,16 @@
   font-size: var(--font-size-label);
 }
 
-/* Wide: the first work beside its title, and the runners-up beside both. */
-@media (min-width: 1180px) {
+/* A wide card puts the runners-up beside the first work. Its title takes only the room it needs, so the rest goes to
+   theirs; a narrower card keeps them two to a row under it. */
+@container (min-width: 800px) {
   .top {
-    grid-template-columns: 128px minmax(220px, 0.9fr) minmax(0, 1.6fr);
+    grid-template-columns: 128px fit-content(240px) minmax(0, 1fr);
     grid-template-areas: "poster copy runners";
+    column-gap: 32px;
   }
 
   .runnersUp {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-self: center;
   }
 }
@@ -295,7 +297,7 @@
   grid-template-rows: auto 40px auto;
   gap: 6px;
   min-width: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
 }
 
 /* As the stats screen's chart tooltips look. */
@@ -308,8 +310,8 @@
   gap: 2px;
   width: max-content;
   max-width: 220px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-200);
   background: var(--panel);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
   color: var(--muted);
@@ -340,7 +342,7 @@
   width: 100%;
   max-width: 76px;
   justify-self: center;
-  border-radius: 8px;
+  border-radius: var(--radius-200);
   background: var(--surface-subtle);
   aspect-ratio: 2 / 3;
 }
@@ -352,7 +354,7 @@
 .monthBar {
   align-self: end;
   min-block-size: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-100);
   background: var(--accent);
   opacity: 0.28;
   transition: opacity var(--motion-hover) var(--ease-ui), block-size var(--motion-progress) var(--ease-ui);
@@ -369,13 +371,13 @@
 
 .monthLabel {
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
   text-align: center;
 }
 
 .months li.isBusiest .monthLabel {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* Months of this year still to come. */
@@ -394,7 +396,7 @@
 .facts > div {
   display: grid;
   align-content: start;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -418,7 +420,7 @@
   display: flex;
   overflow: hidden;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   gap: 2px;
   font-size: var(--font-size-label);
   font-weight: 600;
@@ -467,10 +469,10 @@
   justify-items: center;
   gap: 2px;
   padding: 8px 4px;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   background: color-mix(in srgb, var(--season) 7%, var(--panel));
   color: var(--muted);
-  font-size: var(--font-size-micro);
+  font-size: var(--font-size-100);
 }
 
 .seasons .isWinter { --season: #4f86c6; }
@@ -480,8 +482,8 @@
 
 .seasons strong {
   color: var(--icon-muted);
-  font-size: var(--font-size-card-title);
-  font-weight: 650;
+  font-size: var(--font-size-300);
+  font-weight: 600;
 }
 
 .seasons .isSeen {
@@ -606,7 +608,7 @@
 .records {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 36px 40px;
+  gap: 32px 40px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -616,7 +618,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -629,7 +631,7 @@
 .recordValue {
   display: flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 2px;
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-body);
@@ -639,8 +641,8 @@
 
 .recordValue strong {
   color: var(--text);
-  font-size: var(--font-size-metric);
-  font-weight: 650;
+  font-size: 26px;
+  font-weight: 600;
 }
 
 .recordValue strong i {
@@ -662,7 +664,7 @@
    pointer it spreads away from the text so each poster can be reached. A poster itself only lightens, it does not
    come forward. */
 .pile {
-  --pile-gap: 22px;
+  --pile-gap: 20px;
   position: relative;
   width: calc(56px + (var(--pile-count) - 1) * 22px);
   height: 88px;
@@ -683,7 +685,7 @@
 
 .pile .poster {
   width: 56px;
-  border-radius: 6px;
+  border-radius: var(--radius-100);
   box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
   transform: rotate(var(--pile-tilt, 0deg));
 }
@@ -711,7 +713,7 @@
 .gaps {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
-  gap: 14px 48px;
+  gap: 12px 48px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -793,12 +795,12 @@
 
 .gapNumbers b {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .scores {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
 }
 
@@ -808,7 +810,7 @@
 
 .legend {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-label);
@@ -848,7 +850,7 @@
 .tasteList {
   display: grid;
   align-content: start;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -867,8 +869,8 @@
 }
 
 .tasteFirst strong {
-  font-size: var(--font-size-card-title);
-  font-weight: 650;
+  font-size: var(--font-size-300);
+  font-weight: 600;
 }
 
 .tasteFirst span,
@@ -890,7 +892,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(40px, 38%) 2.6em;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: var(--font-size-body);
 }
 
@@ -900,7 +902,7 @@
 
 .tasteBar {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 12%, var(--panel));
 }
 
@@ -915,12 +917,12 @@
 /* The categories finished, a row each: the share as a bar like the taste lists', and the points it moved since last year. */
 .categoriesHead {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 .categories {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -941,7 +943,7 @@
 
 .categories li.isGrown {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .categories li > span:nth-child(n + 3) {
@@ -960,7 +962,7 @@
 
 .firsts {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .firsts dl {
@@ -999,7 +1001,7 @@
 
 .heatmap {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -1037,7 +1039,7 @@
 .posterRow {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: 14px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1103,9 +1105,9 @@
   }
 
   .section {
-    gap: 22px;
-    padding: 22px 18px;
-    border-radius: 20px;
+    gap: 20px;
+    padding: 20px 16px;
+    border-radius: var(--radius-400);
   }
 
   .lead {
@@ -1114,18 +1116,18 @@
 
   .top {
     grid-template-columns: 96px minmax(0, 1fr);
-    gap: 18px 16px;
+    gap: 16px 16px;
   }
 
   .runnersUp {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
+    gap: 12px;
   }
 
   /* Two records to a row, each its posters over its words, so the six fit about one phone screen. */
   .records {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px 16px;
+    gap: 24px 16px;
   }
 
   .records li {

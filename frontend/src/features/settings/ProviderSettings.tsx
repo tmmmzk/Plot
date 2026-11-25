@@ -11,7 +11,7 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, Notice, OverflowText, Reveal, SecretInput, SettingsSection, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { getCategoryLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, providerDisplayName } from "../../lib/mediaDefinitions";
 import type { MediaCategory } from "../../types/media";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
@@ -217,7 +217,6 @@ function ProviderSettingsRow({
   const [disconnectConfirmOpen, setDisconnectConfirmOpen] = useState(false);
   const firstCredentialRef = useRef<HTMLInputElement>(null);
   const [focusCredentials, setFocusCredentials] = useState(false);
-  const { showToast } = useToast();
   const updatePending = Boolean(pendingPatch);
   const savePending = Boolean(pendingPatch?.credentials);
   const disconnectPending = Boolean(pendingPatch?.clear_credentials);
@@ -275,7 +274,6 @@ function ProviderSettingsRow({
       setCredentials({});
       setDisconnectConfirmOpen(false);
       setFocusCredentials(true);
-      showToast(t("settings.providers.disconnected", { provider: provider.display_name }));
     } catch {
       // The shared mutation shows the error, and the dialog stays open to try again.
     }
@@ -288,7 +286,7 @@ function ProviderSettingsRow({
   const identity = (
     // Spans, since this sits inside the button that opens the details.
     <span className={providerStyles.identity}>
-      <OverflowText as="strong" tooltip={provider.display_name}>{provider.display_name}</OverflowText>
+      <OverflowText as="strong" tooltip={providerDisplayName(t, provider)}>{providerDisplayName(t, provider)}</OverflowText>
       <OverflowText tooltip={categoryLabel}>{categoryLabel}</OverflowText>
     </span>
   );
@@ -313,7 +311,7 @@ function ProviderSettingsRow({
             <Switch
               checked={provider.enabled}
               disabled={updatesDisabled}
-              label={t("settings.providers.enabledLabel", { provider: provider.display_name })}
+              label={t("settings.providers.enabledLabel", { provider: providerDisplayName(t, provider) })}
               onChange={(event) => toggleEnabled(event.target.checked)}
             />
           </div>
@@ -395,7 +393,7 @@ function ProviderSettingsRow({
             loadingLabel={t("settings.providers.disconnecting")}
             onCancel={() => setDisconnectConfirmOpen(false)}
             onConfirm={() => void disconnect()}
-            subject={provider.display_name}
+            subject={providerDisplayName(t, provider)}
           />
         </DialogFrame>
       )}</DialogPresence>

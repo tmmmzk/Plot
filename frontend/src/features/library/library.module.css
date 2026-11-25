@@ -1,35 +1,8 @@
 /* Library screen, view controls, and filters. */
 
+/* An empty library hands the rest of the screen to its EmptyState. */
 .emptyStateScreen:has(> .emptyState) {
   grid-template-rows: auto minmax(0, 1fr);
-}
-
-.emptyState {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: var(--space-2);
-  min-height: 0;
-  padding: 0 0 clamp(24px, 6vh, 56px);
-  text-align: center;
-}
-
-.emptyCopy {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.emptyCopy strong {
-  color: var(--text);
-  font-size: 18px;
-  font-weight: 650;
-}
-
-.emptyCopy p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.6;
 }
 
 .controls {
@@ -39,7 +12,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
 }
 
 .controlSelect {
@@ -78,7 +51,7 @@
 
   .filterFields {
     display: grid;
-    gap: 18px;
+    gap: 16px;
   }
 
   .filterDone {

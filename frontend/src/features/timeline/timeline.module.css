@@ -1,24 +1,16 @@
 /* Past activity grouped by month and day. */
 
 .page {
-  gap: 34px;
+  gap: 32px;
 }
 
 .recordsPanel {
   display: grid;
   gap: 24px;
   min-width: 0;
-  padding: 26px;
-  border-radius: var(--radius-large);
+  padding: 24px;
+  border-radius: var(--radius-panel);
   background: var(--panel);
-}
-
-.recordsEmpty {
-  margin: 0;
-  padding: 18px 0;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 500;
 }
 
 .activitySection,
@@ -29,13 +21,13 @@
 
 .activityGraphPanel,
 .activityMetrics {
-  padding: 26px;
-  border-radius: var(--radius-large);
+  padding: 24px;
+  border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
 .activityGraphPanel {
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .activityGraphHeader {
@@ -43,19 +35,19 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-2) var(--space-4);
 }
 
 .activityGraphHeader h2 {
   margin: 0;
   color: var(--text);
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
 .activityGraphHeader span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
@@ -69,15 +61,15 @@
 .activityFooter {
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--space-1);
+  gap: var(--space-2);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
 .activityLegend {
-  gap: var(--space-half);
+  gap: var(--space-1);
 }
 
 .activityLoading {
@@ -89,19 +81,19 @@
 .activityScroller {
   max-width: 100%;
   overflow-x: auto;
-  padding-bottom: var(--space-half);
+  padding-bottom: var(--space-1);
   scrollbar-color: var(--line) transparent;
   scrollbar-width: thin;
 }
 
 .activityGraph {
-  --activity-cell-gap: 3px;
+  --activity-cell-gap: 2px;
   --activity-cell-size: 12px;
   display: grid;
   width: max-content;
   grid-template-columns: 30px auto;
   grid-template-rows: 18px auto;
-  gap: var(--space-half) var(--space-1);
+  gap: var(--space-1) var(--space-2);
 }
 
 .activityMonths {
@@ -151,6 +143,7 @@
   display: block;
   width: var(--activity-cell-size, 11px);
   height: var(--activity-cell-size, 11px);
+  /* A cell this small keeps a corner below the scale, so it reads as a square. */
   border-radius: 3px;
   background: var(--surface-muted);
 }
@@ -200,7 +193,7 @@
   grid-row: 2;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -220,15 +213,15 @@
   overflow: hidden;
   font-size: clamp(20px, 2.5vw, 26px);
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
-  line-height: 1;
+  font-weight: 600;
+  line-height: var(--line-height-none);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .activityMetric dd span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
@@ -264,20 +257,20 @@
 .monthHeader h3 {
   margin: 0;
   color: var(--text);
-  font-size: 19px;
-  font-weight: 650;
+  font-size: var(--font-size-400);
+  font-weight: 600;
 }
 
 .monthHeader span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   text-align: right;
 }
 
 .days {
-  gap: 18px;
+  gap: 16px;
 }
 
 .day {
@@ -289,14 +282,14 @@
 }
 
 .dayHeader {
-  padding-top: 15px;
+  padding-top: 16px;
 }
 
 .dayHeader time {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-200);
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .dayRecords {
@@ -308,12 +301,12 @@
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
-  gap: 13px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
-  padding: 11px 13px;
+  padding: 12px 12px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--text);
   text-align: left;
@@ -325,7 +318,7 @@
   height: 60px;
   overflow: hidden;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-200);
   background: var(--panel-soft);
   object-fit: cover;
 }
@@ -352,36 +345,36 @@
 
 .actionCopy strong {
   color: var(--text);
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 1.4;
+  font-size: var(--font-size-200);
+  font-weight: 600;
+  line-height: var(--line-height-heading);
 }
 
 .actionTitle {
   color: var(--text);
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.45;
+  font-size: var(--font-size-100);
+  font-weight: 500;
+  line-height: var(--line-height-body);
 }
 
 .actionMeta {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: var(--line-height-body);
 }
 
 @media (max-width: 560px) {
   .activityGraphPanel,
   .activityMetrics,
   .recordsPanel {
-    padding: 20px 18px;
-    border-radius: 20px;
+    padding: 20px 16px;
+    border-radius: var(--radius-400);
   }
 
   .recordsPanel {
-    gap: 14px;
+    gap: 12px;
   }
 
   .activityMetrics {
@@ -389,7 +382,7 @@
   }
 
   .activityMetric dt {
-    font-size: 11px;
+    font-size: var(--font-size-label);
   }
 
   .activityMetric dd strong {
@@ -398,7 +391,7 @@
 
   .monthHeader {
     display: grid;
-    gap: 5px;
+    gap: 4px;
   }
 
   .monthHeader span {

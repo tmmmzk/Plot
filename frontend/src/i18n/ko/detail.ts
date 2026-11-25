@@ -48,6 +48,11 @@ export const detail = {
     chapters: "챕터",
     volumes: "권수",
     medium: "매체",
+    // An edition's medium as Plot names it; other media show as the provider wrote them.
+    mediums: {
+      ebook: "전자책",
+      print: "종이책"
+    },
     binding: "제본",
     physicalDescription: "물리 사양",
     statement: "판사항",
@@ -82,6 +87,9 @@ export const detail = {
     refreshing: "작품 구성 갱신 중",
     empty: "아직 공개된 항목이 없습니다",
     episode: "에피소드 {number}",
+    // An episode, edition or related work its provider gives no name.
+    unnamedEpisode: "에피소드",
+    untitled: "제목 없음",
     episodeCount: "에피소드 {count}개",
     noRecords: "기록 없음",
     pages: "{count}페이지",
@@ -155,7 +163,6 @@ export const detail = {
   artwork: {
     changeLabel: "포스터와 배경 이미지 변경",
     change: "이미지 변경",
-    saved: "이미지 변경을 저장했습니다",
     adjustBackdrop: "배경 위치 조정",
     crop: "{label} 자르기",
     unsaved: "{labels} 변경은 저장되지 않습니다.",
@@ -221,10 +228,6 @@ export const detail = {
   },
   nextRelease: {
     heading: "다음 방영"
-  },
-  episodes: {
-    deleted: "에피소드 시청 기록을 삭제했습니다",
-    saved: "에피소드 시청 기록을 추가했습니다"
   },
   season: {
     navigation: "시즌 이동",

@@ -156,6 +156,8 @@ PLOT_WEBAUTHN_ORIGIN=https://plot.example.com
 
 로그인 제한은 클라이언트 IP 전체와 IP·계정 식별자 조합에 각각 적용됩니다. 기본 Docker 구성은 내장 nginx 한 단계를 신뢰하므로 `PLOT_TRUSTED_PROXY_HOPS=1`을 사용합니다. 내장 nginx 앞에 신뢰하는 HTTPS 리버스 프록시를 하나 더 두면 실제 클라이언트 IP를 선택하도록 `PLOT_TRUSTED_PROXY_HOPS=2`로 설정합니다. 신뢰하지 않는 클라이언트가 백엔드에 직접 접근할 수 있는 구성에서는 전달 IP 헤더를 신뢰하지 마세요.
 
+Django 관리자(`/admin/`)는 2단계 인증과 로그인 제한을 거치지 않으므로 내장 nginx에서 제공하지 않습니다. 사용자와 로그인 화면 포스터는 Plot 설정 화면에서 관리하고, 그 밖의 관리 작업은 백엔드 컨테이너에서 `python manage.py`로 실행하세요.
+
 ### 계정 복구
 
 소유자 비밀번호와 추가 인증 수단을 모두 잃어 웹에서 복구할 수 없다면 서버에서 다음 명령을 실행합니다.

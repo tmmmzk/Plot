@@ -2,36 +2,36 @@
 
 .screen {
   --detail-content-max: 1480px;
-  --detail-page-gutter: var(--space-5);
+  --detail-page-gutter: var(--space-10);
   --detail-card-min-height: 112px;
   --detail-icon-size: 12px;
   --detail-section-heading-size: var(--font-size-heading);
   min-height: 100dvh;
-  padding: 0 0 var(--space-10);
+  padding: 0 0 var(--space-20);
   animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
 .stateNotice {
   display: grid;
-  gap: var(--space-1);
-  width: min(100%, var(--detail-content-max));
-  margin-inline: auto;
-  padding: var(--space-2) var(--detail-page-gutter) 0;
-}
-
-.body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
-  align-content: start;
+  gap: var(--space-2);
   width: min(100%, var(--detail-content-max));
   margin-inline: auto;
   padding: var(--space-4) var(--detail-page-gutter) 0;
 }
 
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+  align-content: start;
+  width: min(100%, var(--detail-content-max));
+  margin-inline: auto;
+  padding: var(--space-8) var(--detail-page-gutter) 0;
+}
+
 .body.isGameDetail {
-  padding-top: var(--space-4);
+  padding-top: var(--space-8);
 }
 
 .libraryDetailBody {
@@ -42,7 +42,7 @@
 .primary {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  gap: var(--space-8);
   min-width: 0;
   align-items: start;
 }
@@ -58,11 +58,11 @@
 .aside {
   min-width: 0;
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .catalogDetailBody {
-  padding-top: var(--space-4);
+  padding-top: var(--space-8);
 }
 
 .catalogDetailBody.hasOverviewContent {
@@ -90,7 +90,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 /* Buttons in a section heading are icon-sized; the labelled ones below size to their text. */
@@ -110,7 +110,7 @@
 .activityHistoryButton {
   width: auto;
   min-height: 36px;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-4);
   font-size: var(--font-size-label);
   font-weight: 600;
 }
@@ -118,7 +118,7 @@
 /* Also a link to AniList, which does not take `.headingButton`, so its corners are set here too. */
 .listButton {
   width: auto;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-4);
   border-radius: var(--radius-control);
   font-size: var(--font-size-label);
   font-weight: 600;
@@ -128,7 +128,7 @@
 .headingActions {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .recordsSection,
@@ -137,17 +137,13 @@
 }
 
 .recordsSection:has(.recordRail:empty) {
-  gap: var(--space-1);
-}
-
-.emptyRecordsNotice {
-  margin-top: 0;
+  gap: var(--space-2);
 }
 
 .factsSection {
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -156,13 +152,13 @@
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-2) var(--space-4);
 }
 
 .nextReleaseContent strong {
   color: var(--text);
   font-size: var(--font-size-body);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .nextReleaseContent time {
@@ -184,7 +180,7 @@
 
 .timeToBeatSection {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .timeToBeatSection .sectionHeading {
@@ -200,7 +196,7 @@
 .timeToBeatGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -218,12 +214,12 @@
   display: grid;
   grid-template-rows: auto 1fr;
   align-content: stretch;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   min-height: var(--detail-card-min-height);
-  padding: var(--space-2);
+  padding: var(--space-4);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -237,15 +233,15 @@
   display: flex;
   align-items: baseline;
   align-self: end;
-  gap: var(--space-half);
+  gap: var(--space-1);
   margin: 0;
 }
 
 .timeToBeatCard strong {
   color: var(--text);
-  font-size: var(--font-size-metric);
-  font-weight: 650;
-  line-height: 1;
+  font-size: var(--detail-metric-size, 26px);
+  font-weight: 600;
+  line-height: var(--line-height-none);
 }
 
 .timeToBeatCard small {
@@ -256,9 +252,9 @@
 
 .recordRail {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-4);
   max-width: 100%;
-  padding-block: 0 var(--space-1);
+  padding-block: 0 var(--space-2);
   padding-inline-start: 0;
 }
 
@@ -272,41 +268,41 @@
   min-height: var(--detail-card-min-height);
   grid-template-rows: auto 1fr auto;
   align-content: stretch;
-  gap: var(--space-1);
-  padding: var(--space-2);
+  gap: var(--space-2);
+  padding: var(--space-4);
 }
 
 .recordStatusBadge {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  padding: var(--space-half) var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill);
   font-size: var(--font-size-label);
-  font-weight: 650;
-  line-height: 1;
+  font-weight: 600;
+  line-height: var(--line-height-none);
 }
 
 .gameRecordMetric {
   display: grid;
   align-content: end;
-  gap: var(--space-half);
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .gamePlaytimeValue {
   display: flex;
   align-items: baseline;
-  gap: var(--space-half);
+  gap: var(--space-1);
   margin: 0;
   align-self: end;
 }
 
 .gamePlaytimeValue strong {
   color: var(--text);
-  font-size: var(--font-size-metric);
-  font-weight: 650;
-  line-height: 1;
+  font-size: var(--detail-metric-size, 26px);
+  font-weight: 600;
+  line-height: var(--line-height-none);
 }
 
 .gamePlaytimeValue small {
@@ -318,14 +314,14 @@
 .gameRecordFoot {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .gameRecordFoot > span {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-half);
+  gap: var(--space-1);
   min-width: 0;
   overflow: hidden;
   color: var(--muted);
@@ -349,10 +345,10 @@
   display: grid;
   align-content: center;
   flex: 0 0 min(280px, calc(100% - var(--rail-peek)));
-  gap: var(--space-1);
-  padding: var(--space-2);
+  gap: var(--space-2);
+  padding: var(--space-4);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -360,11 +356,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .recordCard > header > strong {
-  font-size: var(--font-size-card-title);
+  font-size: var(--font-size-300);
   font-weight: 600;
 }
 
@@ -381,7 +377,7 @@
 .recordCard > span {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   font-size: var(--font-size-body);
   font-weight: 500;
 }
@@ -390,7 +386,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--space-2);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   border: 0;
@@ -401,7 +397,7 @@
   display: grid;
   grid-template-columns: minmax(72px, 84px) minmax(0, 1fr);
   align-items: baseline;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   min-height: 0;
   padding: 0;
@@ -411,7 +407,7 @@
 .factList dt,
 .factList dd {
   margin: 0;
-  line-height: 1.45;
+  line-height: var(--line-height-body);
 }
 /* A label longer than its column, as some languages have, wraps instead of running into the value. */
 .factList dt {
@@ -425,13 +421,13 @@
   overflow-wrap: anywhere;
   color: var(--text);
   font-size: var(--font-size-body);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .factList dd a {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-half);
+  gap: var(--space-1);
   color: inherit;
   text-decoration: none;
 }
@@ -539,9 +535,9 @@
   --poster-card-width: 150px;
   --poster-artwork-height: 225px;
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-6);
   max-width: 100%;
-  padding-bottom: var(--space-1);
+  padding-bottom: var(--space-2);
 }
 
 @media (max-width: 1380px) {
@@ -558,7 +554,7 @@
 
 @media (max-width: 1180px) {
   .screen {
-    --detail-page-gutter: var(--space-4);
+    --detail-page-gutter: var(--space-8);
   }
 }
 
@@ -585,20 +581,19 @@
 @media (max-width: 720px) {
 
   .relatedMediaRail {
-    gap: 14px;
+    gap: 12px;
   }
 
   .screen {
     --detail-page-gutter: var(--mobile-page-gutter);
-    --font-size-copy: 15px;
-    --font-size-display: 27px;
+    --detail-title-size: 27px;
     min-height: calc(100dvh - var(--mobile-topbar-height));
-    padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
   }
 
   .body {
     gap: 24px;
-    padding: 22px var(--mobile-page-gutter) 0;
+    padding: 20px var(--mobile-page-gutter) 0;
   }
 
   .primary,
@@ -607,7 +602,7 @@
   }
 
   .factsSection {
-    padding: 22px 20px;
+    padding: 20px;
   }
 
   .skeletonGenre {
@@ -628,12 +623,11 @@
 
   .screen {
     --detail-card-min-height: 112px;
-    --font-size-label: 11px;
-    --font-size-metric: 20px;
+    --detail-metric-size: 20px;
   }
 
   .timeToBeatCard {
-    padding: var(--space-2) var(--space-1);
+    padding: var(--space-4) var(--space-2);
   }
 
   .timeToBeatCard p {
@@ -644,6 +638,6 @@
 
 @media (max-width: 460px) {
   .screen {
-    --detail-page-gutter: var(--space-2);
+    --detail-page-gutter: var(--space-4);
   }
 }

@@ -19,7 +19,7 @@ import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, useClipped } from "../../components/ui";
+import { ActionButton, EmptyState, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, useClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -80,8 +80,38 @@ function formatTime(value: string, preferences: UserPreferences) {
   }).format(date);
 }
 
-export function eventDescriptor(t: Translate, event: Pick<ReleaseEvent, "kind" | "label" | "season_number" | "episode_numbers">, compact = false) {
-  if (event.kind === "release") return event.label || t("calendar.event.release");
+// A game's platforms named in full up to this many; more are summed up. The backend's release_name matches.
+const PLATFORMS_SHOWN = 3;
+// The kinds of work and the countries (MetadataCountry) a release is named by.
+const RELEASE_MEDIA_TYPES = ["movie", "tv", "anime", "manga", "game", "book"] as const;
+const RELEASE_COUNTRIES = ["KR", "US", "JP"] as const;
+type NamedRelease = Pick<ReleaseEvent, "label" | "release_type" | "region" | "platforms"> & { item: Pick<ReleaseEvent["item"], "media_type"> };
+
+/** A release's name: TMDB's kind of release or else its work's kind, with the country it is dated for or the
+ * platforms a game comes out on. One saved before these fields keeps its old name. */
+export function releaseName(t: Translate, event: NamedRelease) {
+  if (event.label) return event.label;
+  const mediaType = RELEASE_MEDIA_TYPES.find((type) => type === event.item.media_type);
+  let name = event.release_type
+    ? t(`calendar.release.types.${event.release_type}`)
+    : mediaType ? t(`calendar.release.byMediaType.${mediaType}`) : t("calendar.event.release");
+  const country = RELEASE_COUNTRIES.find((code) => code === event.region);
+  if (country) name = t("calendar.release.withCountry", { country: t(`calendar.release.countries.${country}`), release: name });
+  if (event.platforms.length) {
+    const platforms = event.platforms.slice(0, PLATFORMS_SHOWN).join(", ");
+    name = event.platforms.length > PLATFORMS_SHOWN
+      ? t("calendar.release.withMorePlatforms", { release: name, platforms })
+      : t("calendar.release.withPlatforms", { release: name, platforms });
+  }
+  return name;
+}
+
+export function eventDescriptor(
+  t: Translate,
+  event: Pick<ReleaseEvent, "kind" | "season_number" | "episode_numbers"> & NamedRelease,
+  compact = false
+) {
+  if (event.kind === "release") return releaseName(t, event);
   if (event.episode_numbers.length === 0) return event.label || t("media.progressUnits.episode");
   if (compact) {
     const episodes = episodeNumbersLabel(event.episode_numbers, (number) => `E${String(number).padStart(2, "0")}`);
@@ -371,7 +401,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
             </div>
           </div>
         ) : listDays.length === 0 ? (
-          <CalendarEmpty message={emptyMessage} />
+          <EmptyState className={styles.empty} description={t("calendar.screen.emptyDescription")} title={emptyMessage} />
         ) : (
           <div className={styles.list}>
             {listDays.map(([key, events]) => {
@@ -438,13 +468,3 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
   );
 }
 
-function CalendarEmpty({ message }: { message: string }) {
-  const t = useT();
-  return (
-    <div className={styles.empty}>
-      <span><FontAwesomeIcon icon={faCalendarDay} /></span>
-      <strong>{message}</strong>
-      <p>{t("calendar.screen.emptyDescription")}</p>
-    </div>
-  );
-}

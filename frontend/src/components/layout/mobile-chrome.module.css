@@ -30,7 +30,7 @@
     .topBar {
       position: fixed;
       inset: 0 0 auto;
-      z-index: 180;
+      z-index: var(--z-mobile-bar);
       height: var(--mobile-topbar-height);
       padding-top: env(safe-area-inset-top, 0px);
       border-bottom: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
@@ -58,7 +58,7 @@
       padding: 0;
       place-items: center;
       border: 0;
-      border-radius: 14px;
+      border-radius: var(--radius-control);
       color: var(--text);
       font-size: 17px;
     }
@@ -82,7 +82,7 @@
       --surface: var(--overlay);
       position: fixed;
       inset: 0;
-      z-index: 190;
+      z-index: var(--z-mobile-scrim);
       width: 100%;
       padding: 0;
       border: 0;
@@ -100,13 +100,13 @@
     .drawer {
       position: fixed;
       inset: 0 auto 0 0;
-      z-index: 200;
+      z-index: var(--z-mobile-panel);
       display: flex;
       flex-direction: column;
       width: min(312px, calc(100vw - 56px));
       overflow-y: auto;
       padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
-      border-radius: 0 var(--radius-large) var(--radius-large) 0;
+      border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
       background: rgb(var(--chrome-rgb) / 0.96);
       box-shadow: none;
       backdrop-filter: blur(28px) saturate(125%);
@@ -137,7 +137,7 @@
       height: 44px;
       margin-left: auto;
       border: 0;
-      border-radius: 14px;
+      border-radius: var(--radius-control);
       background: transparent;
       color: var(--text);
       font-size: 18px;
@@ -154,24 +154,24 @@
     .libraryNav,
     .utilityNav {
       display: grid;
-      gap: 3px;
+      gap: 2px;
       animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
     }
 
     .libraryPrimary {
       display: grid;
-      gap: 3px;
-      margin-bottom: 13px;
+      gap: 2px;
+      margin-bottom: 12px;
     }
 
     .utilityNav {
       margin-top: auto;
-      padding-top: 18px;
+      padding-top: 16px;
     }
 
     .libraryGroup {
       display: grid;
-      gap: 3px;
+      gap: 2px;
     }
 
     .libraryNav button,
@@ -179,17 +179,17 @@
       display: grid;
       grid-template-columns: 18px minmax(0, 1fr) auto;
       align-items: center;
-      gap: 11px;
+      gap: 12px;
       min-width: 0;
       width: 100%;
       min-height: 42px;
       padding: 0 12px;
       border: 0;
-      border-radius: 14px;
+      border-radius: var(--radius-control);
       background: var(--surface);
       color: var(--text);
-      font-size: 14px;
-      font-weight: 450;
+      font-size: var(--font-size-body);
+      font-weight: 500;
       text-align: left;
     }
 
@@ -223,7 +223,7 @@
 
     .libraryNav button > strong {
       color: var(--muted);
-      font-size: 13px;
+      font-size: var(--font-size-label);
       font-weight: 500;
     }
 
@@ -232,7 +232,7 @@
       --surface: var(--overlay);
       position: fixed;
       inset: 0;
-      z-index: 190;
+      z-index: var(--z-mobile-scrim);
       padding: 0;
       border: 0;
       background: var(--surface);
@@ -249,9 +249,9 @@
     .searchPanel {
       position: fixed;
       inset: 0 0 auto;
-      z-index: 200;
-      padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 14px;
-      border-radius: 0 0 var(--radius-large) var(--radius-large);
+      z-index: var(--z-mobile-panel);
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 12px;
+      border-radius: 0 0 var(--radius-panel) var(--radius-panel);
       background: var(--mobile-chrome-background);
       backdrop-filter: var(--mobile-chrome-backdrop);
       -webkit-backdrop-filter: var(--mobile-chrome-backdrop);
@@ -283,8 +283,8 @@
       gap: 8px;
       min-width: 0;
       height: 44px;
-      padding: 0 13px;
-      border-radius: 16px;
+      padding: 0 12px;
+      border-radius: var(--radius-control);
       background: var(--panel);
       border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
       box-shadow: none;
@@ -316,7 +316,7 @@
       align-items: center;
       gap: 8px;
       overflow-x: auto;
-      padding: 10px 8px 0;
+      padding: 8px 8px 0;
       scroll-padding-inline: 8px;
       scrollbar-width: none;
     }
@@ -331,16 +331,16 @@
       min-height: 36px;
       padding: 0 12px;
       border: 0;
-      border-radius: 12px;
+      border-radius: var(--radius-200);
       background: var(--surface);
       color: var(--text);
-      font-size: 13px;
+      font-size: var(--font-size-150);
       font-weight: 500;
     }
 
     .scopeRail button[aria-pressed="true"] {
       --surface: var(--panel);
-      font-weight: 650;
+      font-weight: 600;
     }
   }
 }

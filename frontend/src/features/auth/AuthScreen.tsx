@@ -11,8 +11,8 @@ import {
 } from "../../api/auth";
 import { getAuthPosterManifest } from "../../api/admin";
 import { AUTH_POSTER_MANIFEST_CACHE_TTL_MS } from "../../lib/cache";
-import { authModeFromLocation, navigateToAuth } from "../../app/routing";
-import { completeAuthTransition } from "../../lib/authSession";
+import { authModeFromLocation, isAuthPath, navigateToAuth } from "../../app/routing";
+import { completeAuthTransition, forgetSessionEnded, sessionEnded } from "../../lib/authSession";
 import { queryKeys } from "../../lib/queryKeys";
 import { currentLanguage, useT } from "../../i18n";
 import { PosterWall } from "../../components/poster/PosterWall";
@@ -47,8 +47,17 @@ const PASSWORD_MAX_LENGTH = 128;
 const SECURITY_CODE_MAX_LENGTH = 32;
 const PASSKEY_TIMEOUT_MS = 60_000;
 
+/** Where to go once signed in: the page sign-in showed over, such as after the session ended there, or home
+ * from the sign-in pages themselves. */
+export function signedInPath() {
+  const { pathname, search, hash } = window.location;
+  return isAuthPath(pathname) ? "/" : `${pathname}${search}${hash}`;
+}
+
 export function AuthScreen() {
   const t = useT();
+  const [showSessionEnded] = useState(sessionEnded);
+  useEffect(() => { forgetSessionEnded(); }, []);
   const authPostersQuery = useQuery({
     queryKey: queryKeys.authPosters.public,
     queryFn: getAuthPosterManifest,
@@ -69,7 +78,7 @@ export function AuthScreen() {
     passkeyAbortController.current = null;
     setPassword("");
     setSecurityCode("");
-    completeAuthTransition("/");
+    completeAuthTransition(signedInPath());
   };
 
   const authMutation = useMutation({
@@ -163,6 +172,7 @@ export function AuthScreen() {
           <h1>{twoFactorRequired ? t("auth.twoFactorTitle") : activeMode === "login" ? t("auth.login") : t("auth.register")}</h1>
           {twoFactorRequired && <p>{t("auth.twoFactorHint")}</p>}
         </div>
+        {showSessionEnded && !twoFactorRequired && <Notice state="warning">{t("apiErrors.authentication_required")}</Notice>}
 
         <form className={styles.form} onSubmit={submit}>
           {twoFactorRequired ? (

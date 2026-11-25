@@ -18,25 +18,25 @@
   align-items: start;
   gap: 12px;
   min-height: 56px;
-  padding: 12px 15px;
-  border-radius: 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
   background: var(--surface-muted);
 }
 
 .activityHistoryList li > div {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 .activityHistoryList strong {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: var(--line-height-heading);
 }
 .activityHistoryList li > div > span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 .activityHistoryList li > button {
@@ -69,7 +69,7 @@
   gap: 16px;
   margin-bottom: 20px;
   padding: 12px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface-muted);
 }
 
@@ -80,16 +80,16 @@
   height: 64px;
   place-items: center;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: var(--radius-200);
   background: var(--media-placeholder);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-150);
   font-weight: 700;
 }
 
 .mediaSummary > div {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -103,14 +103,14 @@
 
 .mediaSummary strong {
   color: var(--text);
-  font-size: 16px;
+  font-size: var(--font-size-300);
   font-weight: 600;
 }
 
 .mediaSummary span,
 .mediaSummary em {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-style: normal;
   font-weight: 500;
 }
@@ -120,7 +120,7 @@
   width: 34px;
   height: 34px;
   place-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: var(--control);
   color: var(--text);
 }
@@ -134,30 +134,30 @@
 }
 
 .section {
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
 }
 
 .sectionHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .sectionHeading h3 {
   margin: 0;
   color: var(--text);
-  font-size: 15px;
-  font-weight: 650;
+  font-size: var(--font-size-300);
+  font-weight: 600;
 }
 
 .sectionHeading > span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-weight: 500;
   flex: 0 0 auto;
-  padding: 6px 9px;
+  padding: 6px 8px;
   border-radius: var(--radius-pill);
   background: var(--panel);
 }
@@ -166,21 +166,21 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 10px;
+  gap: 8px;
 }
 
 .dateTimeFields {
   display: grid;
   grid-template-columns: minmax(150px, 1fr) auto;
   align-items: end;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
 .dateField,
 .timeField {
   display: grid;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -191,7 +191,7 @@
 .timeField > span {
   padding: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
@@ -200,42 +200,42 @@
   width: 100%;
   min-width: 0;
   height: 46px;
-  padding: 0 13px;
+  padding: 0 12px;
   border: 0;
   border-radius: var(--radius-control);
   background: var(--control);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-body);
+}
+
+/* Phones zoom into a field smaller than 16px on focus. */
+@media (max-width: 720px) {
+  .timeField select {
+    font-size: 16px;
+  }
 }
 
 .timeField > div {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .timeField select {
   width: auto;
   min-width: 62px;
-  padding-inline: 10px 28px;
+  padding-inline: 8px 24px;
 }
 
 .timeField > div > span {
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--font-size-200);
   font-weight: 600;
 }
 
-.empty {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-
 .historySection {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .historyList {
@@ -254,21 +254,21 @@
   align-items: center;
   gap: 12px;
   min-height: 62px;
-  padding: 11px 12px;
+  padding: 12px;
   border-radius: var(--radius-control);
   background: var(--surface-muted);
 }
 
 .historyInfo {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
 .historyInfo strong {
   overflow: hidden;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -276,13 +276,13 @@
 
 .historyInfo span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
 .historyActions {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
 
 .historyActions > button {
@@ -293,7 +293,7 @@
   padding: 0;
   place-items: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   color: var(--muted);
 }
 

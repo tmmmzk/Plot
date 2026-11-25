@@ -1049,6 +1049,8 @@ export interface components {
             kind: "episode" | "release";
             /** Label */
             label: string;
+            /** Platforms */
+            platforms: string[];
             /**
              * Precision
              * @enum {string}
@@ -1056,8 +1058,15 @@ export interface components {
             precision: "datetime" | "date";
             /** Provider */
             provider: string;
+            /** Region */
+            region: string;
             /** Release Date */
             release_date?: string | null;
+            /**
+             * Release Type
+             * @enum {string}
+             */
+            release_type: "" | "premiere" | "limited" | "theatrical" | "digital" | "physical" | "tv";
             /** Season Number */
             season_number: number | null;
         };
@@ -1910,4 +1919,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-4,titles-2,publication-2,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-3,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-1,discover-1";
+export const CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1";

@@ -10,13 +10,12 @@
     --field-label-weight: 700;
     --control-height: 48px;
     --control-focus-background: var(--control-focus);
-    --control-font-size: 15px;
     --control-textarea-min-height: 104px;
 
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
-    gap: 18px 16px;
+    gap: 16px;
   }
 
   .form.single {

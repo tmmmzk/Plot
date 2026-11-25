@@ -12,7 +12,7 @@
   {
     "provider": "yes24", "media_type": "book",
     "raw": {"title": "Book", "publishDate": "2021-03-04", "isbn13": "9788900000016", "isbn10": "8900000012", "pages": "207쪽", "publisher": "Publisher", "itemStatus": "품절", "itemFormat": "128*188mm", "goodsType": "만화"},
-    "expected": {"first_published_at": null, "edition": {"published_at": {"value": "2021-03-04", "precision": "day", "basis": "reported"}, "pages": {"value": 207, "unit": "page", "basis": "reported"}, "format": "종이책", "physical_description": "128*188mm", "statement": null, "availability": "품절", "isbns": ["9788900000016", "8900000012"]}}
+    "expected": {"first_published_at": null, "edition": {"published_at": {"value": "2021-03-04", "precision": "day", "basis": "reported"}, "pages": {"value": 207, "unit": "page", "basis": "reported"}, "format": "print", "physical_description": "128*188mm", "statement": null, "availability": "품절", "isbns": ["9788900000016", "8900000012"]}}
   },
   {
     "provider": "kakao-books", "media_type": "book",
@@ -22,7 +22,7 @@
   {
     "provider": "national-library-korea", "media_type": "book",
     "raw": {"TITLE": "Book", "REAL_PUBLISH_DATE": "202302", "PUBLISH_PREDATE": "20230101", "EA_ISBN": "9788900000016", "PAGE": "276 p.", "PUBLISHER": "Publisher", "FORM": "종이책", "EDITION_STMT": "개정판", "FORM_DETAIL": "삽화 ; 22cm", "VOL": "2", "SERIES_TITLE": "총서"},
-    "expected": {"edition": {"published_at": {"value": "2023-02", "precision": "month", "basis": "reported"}, "pages": {"value": 276, "unit": "page", "basis": "reported"}, "format": "종이책", "statement": "개정판", "physical_description": "삽화 ; 22cm", "volume_label": "2", "series_title": "총서"}, "volumes": null}
+    "expected": {"edition": {"published_at": {"value": "2023-02", "precision": "month", "basis": "reported"}, "pages": {"value": 276, "unit": "page", "basis": "reported"}, "format": "print", "statement": "개정판", "physical_description": "삽화 ; 22cm", "volume_label": "2", "series_title": "총서"}, "volumes": null}
   },
   {
     "provider": "anilist", "media_type": "manga",

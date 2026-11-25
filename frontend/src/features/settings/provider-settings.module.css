@@ -1,17 +1,17 @@
 .settings {
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .list {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .row {
   display: grid;
   min-width: 0;
-  padding: 16px 18px;
-  border-radius: var(--radius);
+  padding: 16px 16px;
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
 
@@ -23,14 +23,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .identity {
   display: grid;
   flex: 1 1 auto;
-  gap: var(--space-half);
+  gap: var(--space-1);
   min-width: 0;
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
@@ -56,7 +56,7 @@
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -86,22 +86,19 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .details {
   --field-label-size: var(--font-size-label);
   --control-height: 42px;
-  --control-padding-inline: 13px;
-  --control-radius: 13px;
+  --control-padding-inline: 12px;
   --control-background: var(--control-raised);
-  --control-font-size: 13px;
-  --control-font-size-mobile: 13px;
   --control-font-weight: 500;
 
   display: grid;
-  gap: var(--space-2);
-  padding: 14px 2px 2px;
+  gap: var(--space-4);
+  padding: 12px 2px 2px;
 }
 
 .credentialDescription {
@@ -109,7 +106,7 @@
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 500;
-  line-height: 1.5;
+  line-height: var(--line-height-body);
 }
 
 .credentials {
@@ -128,7 +125,7 @@
 .detailActions > div {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .detailActions {

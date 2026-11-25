@@ -25,7 +25,7 @@ export const timeline: Messages["timeline"] = {
   screen: {
     title: "Timeline",
     loading: "Loading activity history",
-    empty: "No dated activity recorded yet",
+    empty: "No dated activity logged yet",
     monthLabel: "{label} activity"
   },
   action: {

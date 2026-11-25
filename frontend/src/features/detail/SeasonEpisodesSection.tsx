@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { listEpisodeWatches } from "../../api/library";
-import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, LoadingSpinner, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { queryKeys } from "../../lib/queryKeys";
@@ -46,7 +45,6 @@ export function SeasonEpisodesSection({
   structure?: MediaStructure;
 }) {
   const t = useT();
-  const { showToast } = useToast();
   const [visibleCount, setVisibleCount] = useState(24);
   const [selectedEpisode, setSelectedEpisode] = useState<StructureItem | null>(null);
   const canTrackEpisodes =
@@ -111,7 +109,7 @@ export function SeasonEpisodesSection({
             </div>
           )}
           {items === undefined && !error && <GroupEpisodesSkeleton group={selectedGroup} groups={structure.groups} />}
-          {items !== undefined && !visibleItems.length && <p className={structureStyles.empty}>{t("detail.structure.empty")}</p>}
+          {items !== undefined && !visibleItems.length && <Notice>{t("detail.structure.empty")}</Notice>}
           {items !== undefined && visibleCount < items.length && (
             <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)}>
               {t("detail.structure.more")}</ActionButton>
@@ -136,8 +134,6 @@ export function SeasonEpisodesSection({
           seasonNumber={seasonNumber}
           watches={(episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === selectedEpisode.number)}
           onClose={() => setSelectedEpisode(null)}
-          onDeleted={() => showToast(t("detail.episodes.deleted"))}
-          onSaved={() => showToast(t("detail.episodes.saved"))}
         />
       )}</DialogPresence>
     </>

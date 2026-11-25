@@ -47,7 +47,6 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
     onSuccess: () => {
       client.setQueryData(queryKeys.releaseEvents.subscription, { url: null });
       setConfirmation(null);
-      showToast(t("calendar.subscription.deleted"));
     }
   });
   const download = useMutation({

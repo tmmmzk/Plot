@@ -1,7 +1,7 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, Max, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import File, UploadedFile
@@ -229,11 +229,27 @@ def _add_media(media_list: MediaList, media: MediaItem) -> None:
     _require_manual(media_list)
     if media_list.items.filter(media=media).exists():
         return
-    item_count = media_list.items.count()
-    if item_count >= MAX_LIST_ITEMS:
+    if media_list.items.count() >= MAX_LIST_ITEMS:
         raise ApiError(400, "list_items_full", max_count=MAX_LIST_ITEMS)
-    MediaListItem.objects.create(media_list=media_list, media=media, position=item_count)
+    # Taking a title out leaves a gap in the positions, so the next one goes after the last rather than at the count.
+    last_position = media_list.items.aggregate(last=Max("position"))["last"]
+    MediaListItem.objects.create(media_list=media_list, media=media, position=0 if last_position is None else last_position + 1)
     _touch(media_list)
+
+
+def _items_of_work(user, media_id: int | None, provider_key: str, provider_id: str, media_type: str):
+    """The user's list rows holding one work, named by its library ID or, for a search result, its provider
+    identity; None when neither is given."""
+    items = MediaListItem.objects.filter(media_list__user=user)
+    if media_id is not None and media_id > 0:
+        return items.filter(media_id=media_id)
+    if provider_key and provider_id and media_type:
+        return items.filter(
+            media__primary_provider=provider_key,
+            media__primary_provider_id=provider_id,
+            media__media_type=media_type,
+        )
+    return None
 
 
 def _fresh_payload(user, list_id: int) -> dict:
@@ -263,16 +279,8 @@ def media_list_memberships(
     provider_id: str = "",
     media_type: str = "",
 ):
-    memberships = MediaListItem.objects.filter(media_list__user=request.user)
-    if media_id is not None and media_id > 0:
-        memberships = memberships.filter(media_id=media_id)
-    elif provider_key and provider_id and media_type:
-        memberships = memberships.filter(
-            media__primary_provider=provider_key,
-            media__primary_provider_id=provider_id,
-            media__media_type=media_type,
-        )
-    else:
+    memberships = _items_of_work(request.user, media_id, provider_key, provider_id, media_type)
+    if memberships is None:
         return []
     return list(memberships.values_list("media_list_id", flat=True))
 
@@ -404,6 +412,30 @@ def add_library_media_to_list(request, list_id: int, media_id: int):
     if entry is None:
         raise ApiError(404, "library_work_not_found")
     _add_media(media_list, entry.media)
+    return _fresh_payload(request.user, media_list.id)
+
+
+@router.delete("/lists/{list_id}/items", response=MediaListOut, auth=catalog_auth)
+@transaction.atomic
+def remove_media_from_list(
+    request,
+    list_id: int,
+    media_id: int | None = None,
+    provider_key: str = "",
+    provider_id: str = "",
+    media_type: str = "",
+):
+    """Takes one work out of a list, named as the memberships lookup names it. A work that is not in the list
+    leaves it as it is."""
+    require_csrf(request)
+    media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+    _require_manual(media_list)
+    items = _items_of_work(request.user, media_id, provider_key, provider_id, media_type)
+    if items is None:
+        raise ApiError(400, "invalid_request")
+    removed, _ = items.filter(media_list=media_list).delete()
+    if removed:
+        _touch(media_list)
     return _fresh_payload(request.user, media_list.id)
 
 

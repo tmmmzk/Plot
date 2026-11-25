@@ -22,7 +22,9 @@ export function useAuthenticatedAppData(initialData: AppBootstrap) {
   const userQuery = useQuery({
     queryKey: queryKeys.app.user,
     queryFn: getMe,
-    initialData: initialData.user
+    initialData: initialData.user,
+    // Coming back to a tab checks the session, so one that ended shows sign-in before anything is typed.
+    refetchOnWindowFocus: true
   });
   const libraryQuery = useQuery({
     queryKey: queryKeys.library.all,

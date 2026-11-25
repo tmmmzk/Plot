@@ -29,8 +29,8 @@
 
 .layoutSectionHeading h2 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: var(--font-size-300);
+  font-weight: 600;
 }
 
 .backgroundActions {
@@ -49,10 +49,10 @@
   overflow: hidden;
   place-items: center;
   aspect-ratio: 2 / 1;
-  border-radius: var(--radius);
+  border-radius: var(--radius-400);
   background: var(--surface-muted);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-150);
 }
 
 .backgroundPreview img {
@@ -74,8 +74,8 @@
   align-items: center;
   gap: 12px;
   min-height: 64px;
-  padding: 10px 12px;
-  border-radius: 18px;
+  padding: 8px 12px;
+  border-radius: var(--radius-card);
   background: var(--surface-muted);
   box-shadow: none;
   transition:
@@ -97,7 +97,7 @@
   padding: 0;
   place-items: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
   cursor: grab;
@@ -110,7 +110,7 @@
 .layoutRow > strong {
   min-width: 0;
   word-break: keep-all;
-  font-size: 15px;
+  font-size: var(--font-size-250);
   font-weight: 600;
 }
 
@@ -121,7 +121,7 @@
   gap: 6px;
   width: max-content;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
@@ -130,10 +130,10 @@
   height: 40px;
   padding: 0 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-control);
   background: var(--panel);
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 
@@ -153,13 +153,13 @@
 
 .layoutLimit > span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
 .layoutRowActions {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
 
 .layoutRowActions button {
@@ -169,7 +169,7 @@
   padding: 0;
   place-items: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
 }
@@ -186,7 +186,7 @@
   align-items: end;
   gap: 12px;
   margin-bottom: 12px;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
 }
 
 .layoutAdd > * {
@@ -218,13 +218,17 @@
     grid-column: 4;
     grid-row: 1;
   }
+  /* Phones zoom into a field smaller than 16px on focus. */
+  .layoutRow input {
+    font-size: 16px;
+  }
 }
 
 @media (max-width: 460px) {
   .layoutRow {
     grid-template-columns: 32px minmax(0, 1fr) auto 40px;
     gap: 8px;
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
   .layoutSectionHeading {
     align-items: flex-start;

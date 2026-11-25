@@ -35,7 +35,7 @@
   /* Above popovers and sheets, as other tooltips stand; it only shows, so the pointer passes through it. */
   .tooltip {
     position: fixed;
-    z-index: 1500;
+    z-index: var(--z-tooltip);
     pointer-events: none;
     animation: shareTooltipReveal var(--motion-hover) var(--ease-ui) both;
   }

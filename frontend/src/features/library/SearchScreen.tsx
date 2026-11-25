@@ -20,6 +20,7 @@ import type { UserPreferences } from "../../types/preferences";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import { Pagination } from "../../components/ui/Pagination";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { searchProblemsText } from "../../lib/searchProblems";
 
 
 export function SearchScreen({
@@ -75,7 +76,7 @@ export function SearchScreen({
       {searchQuery.isLoading && <SearchResultsSkeleton />}
       {searchQuery.error && <Notice state="error">{searchQuery.error.message}<ActionButton onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>{t("app.retry")}</ActionButton></Notice>}
       {!!problems.length && (
-        <Notice state="warning">{problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}
+        <Notice state="warning">{searchProblemsText(t, problems)}
           <ActionButton size="compact" onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>{t("app.retry")}</ActionButton>
         </Notice>
       )}

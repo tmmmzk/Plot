@@ -4,17 +4,17 @@
 .channelForm,
 .emailFields {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .settings {
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .connectionFields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .connectionFields.singleField {
@@ -26,12 +26,12 @@
 }
 
 .emailFields {
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .channelList {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -41,9 +41,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 18px;
+  gap: 12px;
+  padding: 12px 12px;
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
 
@@ -61,13 +61,13 @@
   display: flex;
   min-width: 0;
   align-items: baseline;
-  gap: var(--space-half);
+  gap: var(--space-1);
 }
 
 .channelTitle strong {
   flex: 0 0 auto;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-200);
   font-weight: 700;
 }
 
@@ -84,14 +84,14 @@
 
 .channelTitle small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .channelActions,
 .kindControls {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .kindControls > select {
@@ -114,7 +114,7 @@
 .dialogActions > div {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .dialogActions {
@@ -131,25 +131,13 @@
   justify-content: flex-end;
 }
 
-.empty {
-  display: grid;
-  min-height: 120px;
-  place-items: center;
-  align-content: center;
-  gap: var(--space-half);
-  border-radius: var(--radius);
-  background: var(--surface-subtle);
-  color: var(--muted);
-  text-align: center;
-}
-
 .empty strong {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-200);
 }
 
 .empty span {
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 @media (max-width: 720px) {
@@ -161,7 +149,7 @@
 
 @media (max-width: 640px) {
   .kinds {
-    --settings-rows-gap: 18px;
+    --settings-rows-gap: 16px;
   }
 
   .kindControls {
@@ -197,5 +185,5 @@
 .channelSkeletonAction {
   width: 72px;
   height: var(--button-height-compact);
-  border-radius: var(--button-radius-compact);
+  border-radius: var(--radius-control);
 }

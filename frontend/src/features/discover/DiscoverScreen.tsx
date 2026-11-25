@@ -16,6 +16,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
 import type { DiscoverSection, MediaCategory, SearchResult } from "../../types/media";
 import discoverStyles from "./discover.module.css";
+import { searchProblemsText } from "../../lib/searchProblems";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
 const typeOptions = (t: Translate) => (mediaCategories(t).map((type) => ({ label: type.label, value: type.value })));
@@ -84,7 +85,7 @@ export function DiscoverScreen({
       )}
       {!!problems.length && (
         <Notice state="warning">
-          {problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}
+          {searchProblemsText(t, problems)}
           <ActionButton disabled={discoverQuery.isFetching} size="compact" onClick={() => void discoverQuery.refetch()}>{t("app.retry")}</ActionButton>
         </Notice>
       )}

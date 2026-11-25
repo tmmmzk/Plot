@@ -1,6 +1,7 @@
 import { type Translate, useT } from "../../i18n";
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";
 import { playthroughArgs, playthroughLabel, sortEpisodeWatches } from "../../lib/librarySelectors";
+import { episodeTitle } from "../../lib/mediaDefinitions";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowUpRightFromSquare, faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
@@ -22,8 +23,6 @@ export function EpisodeWatchDialog({
   error,
   loading,
   onClose,
-  onDeleted,
-  onSaved,
   preferences,
   seasonNumber,
   watches
@@ -33,13 +32,12 @@ export function EpisodeWatchDialog({
   error?: string;
   loading: boolean;
   onClose: () => void;
-  onDeleted: () => void;
-  onSaved: () => void;
   preferences: UserPreferences;
   seasonNumber: number;
   watches: EpisodeWatch[];
 }) {
   const t = useT();
+  const title = episodeTitle(t, episode);
   const queryClient = useQueryClient();
   const [watchedAt, setWatchedAt] = useState(() => dateTimeLocalValue(new Date()));
   const [deletingWatch, setDeletingWatch] = useState<EpisodeWatch | null>(null);
@@ -47,7 +45,6 @@ export function EpisodeWatchDialog({
     mutationFn: (value: string) => createEpisodeWatch(entryId, seasonNumber, episode.number!, episode.id, new Date(value).toISOString()),
     onSuccess: (change) => {
       void applyEpisodeWatchChange(queryClient, change);
-      onSaved();
       setWatchedAt(dateTimeLocalValue(new Date()));
     }
   });
@@ -55,7 +52,6 @@ export function EpisodeWatchDialog({
     mutationFn: (watchId: number) => deleteEpisodeWatch(watchId),
     onSuccess: (change) => {
       void applyEpisodeWatchChange(queryClient, change);
-      onDeleted();
       setDeletingWatch(null);
     }
   });
@@ -71,7 +67,7 @@ export function EpisodeWatchDialog({
     <DialogFrame
       question={deletingWatch ? {
         confirmLabel: t("tracking.watch.delete"),
-        subject: episode.title,
+        subject: title,
         description: t("tracking.watch.deleteDescription", { time: formatEpisodeWatchTime(t, deletingWatch, preferences) }),
         error: deleteMutation.error?.message,
         loading: deleteMutation.isPending,
@@ -86,13 +82,13 @@ export function EpisodeWatchDialog({
       <div className={activityStyles.mediaSummary}>
         {episode.image_url ? <img alt="" src={episode.image_url} /> : <span className={activityStyles.imagePlaceholder}>E{episode.number}</span>}
         <div>
-          <OverflowText as="strong" tooltip={episode.title}>{episode.title}</OverflowText>
+          <OverflowText as="strong" tooltip={title}>{title}</OverflowText>
           <span>{t("tracking.watch.episode", { season: seasonNumber, episode: episode.number ?? "" })}</span>
           <em>{t("tracking.watch.count", { count: watches.length })}</em>
         </div>
         {/* The episode card opens this dialog, so the provider's page is reached from here. */}
         {episode.external_url && (
-          <a aria-label={t("detail.structure.openOriginal", { title: episode.title })} className={activityStyles.externalLink} href={episode.external_url} rel="noreferrer" target="_blank" title={t("detail.structure.original")}>
+          <a aria-label={t("detail.structure.openOriginal", { title })} className={activityStyles.externalLink} href={episode.external_url} rel="noreferrer" target="_blank" title={t("detail.structure.original")}>
             <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
           </a>
         )}
@@ -100,7 +96,7 @@ export function EpisodeWatchDialog({
 
       {loading && <Notice state="loading">{t("tracking.watch.loading")}</Notice>}
       {error && <Notice state="error">{error}</Notice>}
-      {!loading && !error && !sortedWatches.length && <p className={activityStyles.empty}>{t("tracking.watch.empty")}</p>}
+      {!loading && !error && !sortedWatches.length && <Notice>{t("tracking.watch.empty")}</Notice>}
       {!!sortedWatches.length && (
         <section className={cx(activityStyles.section, activityStyles.historySection)}>
         <div className={activityStyles.sectionHeading}>
@@ -133,7 +129,7 @@ export function EpisodeWatchDialog({
         <div className={activityStyles.sectionHeading}><h3>{t("tracking.watch.newWatch")}</h3></div>
         <div className={activityStyles.addControls}>
           <EpisodeWatchDateTimeFields preferences={preferences} value={watchedAt} onChange={setWatchedAt} />
-          <ActionButton variant="primary" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel={t("lists.add.adding")} type="submit"><FontAwesomeIcon icon={faPlus} />{t("detail.records.add")}</ActionButton>
+          <ActionButton variant="primary" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel={t("tracking.watch.adding")} type="submit"><FontAwesomeIcon icon={faPlus} />{t("tracking.watch.add")}</ActionButton>
         </div>
       </form>
       {mutationError && <Notice state="error">{mutationError}</Notice>}

@@ -27,7 +27,7 @@
 
 .sharedHeading {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -35,18 +35,18 @@
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: var(--font-size-150);
+  line-height: var(--line-height-body);
 }
 
 .shareDialog {
   --dialog-width: 600px;
-  --dialog-header-space: 18px;
+  --dialog-header-space: 16px;
 }
 
 .shareContent {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
@@ -57,7 +57,7 @@
 .shareActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   margin-top: 4px;
 }
 
@@ -69,7 +69,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   margin-left: auto;
 }
 
@@ -86,7 +86,7 @@
   overflow: hidden;
   padding: 24px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: #fff;
   text-align: left;
@@ -136,14 +136,14 @@ button.coverCard.hasCover:active::after {
 }
 
 .coverCopy strong {
-  font-size: 20px;
-  line-height: 1.3;
+  font-size: var(--font-size-400);
+  line-height: var(--line-height-heading);
 }
 
 .coverCopy > span,
 .coverCount {
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-body);
   color: rgb(255 255 255 / 0.8);
 }
 
@@ -195,7 +195,7 @@ button.coverCard.hasCover:active::after {
   --dialog-actions-space: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .dialogNotice {
@@ -216,9 +216,9 @@ button.coverCard.hasCover:active::after {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
-  padding: 10px;
+  padding: 8px;
   border-radius: var(--radius-control);
   background: var(--surface-muted);
 }
@@ -226,7 +226,7 @@ button.coverCard.hasCover:active::after {
 .addCover {
   aspect-ratio: 2 / 1;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--radius-200);
   background: #394b50;
 }
 
@@ -238,7 +238,7 @@ button.coverCard.hasCover:active::after {
 
 .addCopy {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -248,9 +248,20 @@ button.coverCard.hasCover:active::after {
   white-space: nowrap;
 }
 
-.addCopy span {
+.addMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
+}
+
+.addedMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
 }
 
 .sourceControl {
@@ -295,13 +306,13 @@ button.coverCard.hasCover:active::after {
 
 @media (max-width: 720px) {
   .sectionHeading {
-    gap: 10px;
+    gap: 8px;
   }
 }
 
 .manageInline {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
   min-width: 0;
   animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
@@ -318,7 +329,7 @@ button.coverCard.hasCover:active::after {
   aspect-ratio: 2 / 3;
   padding: 0;
   border: 0;
-  border-radius: 17px;
+  border-radius: var(--radius-400);
   background: transparent;
   cursor: grab;
   touch-action: manipulation;
@@ -354,7 +365,7 @@ button.coverCard.hasCover:active::after {
   .itemsDialog,
   .addDialog {
     --dialog-max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    --dialog-padding: 22px;
+    --dialog-padding: 20px;
   }
 
   .itemsDialog {
@@ -363,11 +374,11 @@ button.coverCard.hasCover:active::after {
 
   .addOption {
     grid-template-columns: 60px minmax(0, 1fr) auto;
-    gap: 10px;
+    gap: 8px;
   }
 
   .managePosterDrag {
-    border-radius: 15px;
+    border-radius: var(--radius-300);
   }
 
   .coverCard {
@@ -389,7 +400,7 @@ button.coverCard.hasCover:active::after {
 
 /* Beside a list's name on the home and in its layout, where smart and plain lists sit together. */
 .smartMark {
-  margin-left: var(--space-1);
+  margin-left: var(--space-2);
   color: var(--muted);
 }
 
@@ -410,7 +421,7 @@ button.coverCard.hasCover:active::after {
   align-items: center;
   justify-content: space-between;
   gap: 12px 16px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-radius: var(--radius-control);
   background: var(--surface-subtle);
 }
@@ -419,18 +430,18 @@ button.coverCard.hasCover:active::after {
   display: grid;
   gap: 2px;
   min-width: 0;
-  line-height: 1.5;
+  line-height: var(--line-height-body);
 }
 
 .kindCopy strong {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-200);
   font-weight: 600;
 }
 
 .kindCopy span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 /* A fixed height like listItemsDialog: adding or removing conditions scrolls the rows instead of
@@ -517,7 +528,7 @@ button.coverCard.hasCover:active::after {
 .smartRuleRemove {
   width: 24px;
   height: 24px;
-  border-radius: 8px;
+  border-radius: var(--radius-100);
   background: transparent;
   color: var(--icon-muted);
   font-size: 12px;
@@ -536,13 +547,13 @@ button.coverCard.hasCover:active::after {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
 }
 
 .smartRulePair > span {
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 
@@ -556,7 +567,7 @@ button.coverCard.hasCover:active::after {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .smartRuleOptionsNotice {
@@ -581,7 +592,7 @@ button.coverCard.hasCover:active::after {
   align-items: baseline;
   flex-shrink: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   transition: opacity var(--motion-control) var(--ease-ui);
@@ -602,9 +613,9 @@ button.coverCard.hasCover:active::after {
   border-radius: var(--button-radius);
   background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23727272' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 14px center / 16px 16px;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
   white-space: nowrap;
   transition: background-color var(--motion-hover) var(--ease-ui);
 }
@@ -650,7 +661,7 @@ button.coverCard.hasCover:active::after {
 .smartRuleSummary {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-half) var(--space-1);
+  gap: var(--space-1) var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -661,7 +672,7 @@ button.coverCard.hasCover:active::after {
   max-width: 100%;
   padding: 0 12px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--radius-200);
   background: var(--control);
   color: var(--muted);
   font-size: var(--font-size-label);

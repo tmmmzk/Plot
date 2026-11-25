@@ -96,7 +96,7 @@ export function LibraryStructureSection({
                 })}
               </div>
             )}
-            {!visibleItems.length && <p className={structureStyles.empty}>{t("detail.structure.empty")}</p>}
+            {!visibleItems.length && <Notice>{t("detail.structure.empty")}</Notice>}
             {visibleCount < structure.items.length && (
               <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)}>
                 {t("detail.structure.more")}</ActionButton>

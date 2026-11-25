@@ -10,10 +10,10 @@
 }
 
 .trigger {
-  --button-content-gap: var(--space-1);
-  font-size: 18px;
+  --button-content-gap: var(--space-2);
+  font-size: var(--font-size-400);
   font-weight: 500;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 /* A heading-sized label, so its underline is as heavy as the work's title. */
@@ -40,19 +40,19 @@
 }
 
 .menu {
-  top: calc(100% + var(--space-half));
+  top: calc(100% + var(--space-1));
   right: 0;
   width: max-content;
   min-width: 152px;
   max-width: min(320px, calc(100vw - 32px));
-  padding: var(--space-half);
+  padding: var(--space-1);
   color: var(--text);
 }
 
 /* Spaced as the menu's own padding, so a hovered season and the current one stay apart. */
 .options {
   display: grid;
-  gap: var(--space-half);
+  gap: var(--space-1);
   max-height: min(320px, 50vh);
   margin: 0;
   padding: 0;
@@ -64,7 +64,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1);
+  gap: var(--space-2);
   width: 100%;
   min-height: var(--button-height);
   padding: 0 12px;
@@ -86,7 +86,7 @@
 .optionText {
   display: flex;
   flex-direction: column;
-  gap: var(--space-half);
+  gap: var(--space-1);
   min-width: 0;
   padding: 6px 0;
 }
@@ -111,7 +111,7 @@
   }
 
   .trigger {
-    font-size: 16px;
+    font-size: var(--font-size-300);
   }
 
   /* The picker may wrap to the start of its line, so the menu opens under the whole heading row instead of

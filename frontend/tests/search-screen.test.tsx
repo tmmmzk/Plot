@@ -20,7 +20,7 @@ const volume = (id: string, provider = "yes24", preview: Partial<CatalogPreview>
 });
 const answer = (results: SearchResult[], page = 1, total_pages: number | null = 1, has_next = false, problems: SearchResponse["problems"] = []): SearchResponse =>
   ({ results, problems, pagination: { page, total_pages, has_next } });
-const failing = [{ provider_key: "anilist", provider_name: "AniList", message: "잠시 응답 없음" }];
+const failing = [{ provider_key: "anilist", provider_name: "AniList", message: "잠시 응답 없음", code: "" as const }];
 
 const onPageChange = vi.fn();
 function show(page = 1) {

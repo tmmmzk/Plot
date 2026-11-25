@@ -10,7 +10,7 @@
   .screen {
     display: grid;
     align-content: start;
-    gap: 34px;
+    gap: 32px;
     min-height: 100dvh;
     padding: 104px 48px 72px;
     animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
@@ -28,7 +28,7 @@
     color: var(--page-heading-title-color, var(--text));
     font-size: var(--page-heading-title-size, 34px);
     font-weight: 700;
-    line-height: var(--page-heading-title-line-height, 1.08);
+    line-height: var(--page-heading-title-line-height, var(--line-height-display));
     letter-spacing: -0.03em;
   }
 
@@ -54,15 +54,15 @@
     padding: 0;
     place-items: center;
     border: 0;
-    border-radius: 14px;
+    border-radius: var(--radius-control);
     background: var(--surface);
     color: var(--text);
   }
 
   .heading p {
-    margin: 10px 0 0;
+    margin: 8px 0 0;
     color: var(--muted);
-    font-size: 14px;
+    font-size: var(--font-size-body);
     font-weight: 400;
   }
 
@@ -72,7 +72,7 @@
     }
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: 960px) {
     .utility {
       width: 100%;
     }
@@ -81,7 +81,7 @@
   @media (max-width: 720px) {
     .screen {
       gap: 32px;
-      padding: 94px 22px 60px;
+      padding: 94px 20px 60px;
     }
 
     .heading h1 {
@@ -102,9 +102,9 @@
 
   @media (max-width: 720px) {
     .screen {
-      gap: 28px;
+      gap: 24px;
       min-height: calc(100dvh - var(--mobile-topbar-height));
-      padding: 24px var(--mobile-page-gutter) calc(36px + env(safe-area-inset-bottom, 0px));
+      padding: 24px var(--mobile-page-gutter) calc(32px + env(safe-area-inset-bottom, 0px));
     }
 
     .heading {
@@ -115,12 +115,12 @@
 
     .heading h1 {
       font-size: var(--page-heading-title-size, clamp(27px, 8vw, 31px));
-      line-height: var(--page-heading-title-line-height, 1.08);
+      line-height: var(--page-heading-title-line-height, var(--line-height-display));
     }
 
     .heading p {
-      margin-top: 7px;
-      font-size: 13px;
+      margin-top: 6px;
+      font-size: var(--font-size-body);
     }
   }
 }

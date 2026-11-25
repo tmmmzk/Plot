@@ -43,8 +43,6 @@ export const settings = {
   },
   account: {
     profileUpdated: "프로필을 변경했습니다",
-    avatarUpdated: "프로필 사진을 변경했습니다",
-    avatarDeleted: "프로필 사진을 삭제했습니다",
     passwordUpdated: "비밀번호를 변경했습니다",
     imageTooLarge: "10MB 이하 이미지를 선택해 주세요",
     avatarFailed: "프로필 사진을 처리하지 못했습니다",
@@ -147,6 +145,8 @@ export const settings = {
   },
   notifications: {
     add: "알림 추가",
+    // Where a Pushbullet notification goes: every device of the account.
+    allDevices: "모든 기기",
     empty: "등록된 알림이 없습니다",
     manageLabel: "{name} 관리",
     manage: "관리",
@@ -179,7 +179,6 @@ export const settings = {
     myAnimeListDescription: "Client ID로 애니메이션과 만화 평점을 가져옵니다.",
     saveFailed: "제공자 설정을 저장하지 못했습니다",
     description: "검색과 작품 정보를 가져올 외부 서비스를 관리합니다.",
-    disconnected: "{provider} 연결을 해제했습니다",
     enabledLabel: "{provider} 활성화",
     disconnect: "연결 해제",
     // Dialog heading.
@@ -268,13 +267,11 @@ export const settings = {
     oneWeek: "1주 전"
   },
   notificationFeedback: {
-    created: "알림을 추가했습니다",
     changeFailed: "알림을 변경하지 못했습니다",
     saved: "알림을 저장했습니다",
     saveFailed: "알림 설정을 저장하지 못했습니다",
     tested: "테스트 알림을 보냈습니다",
-    testFailed: "테스트 알림을 보내지 못했습니다",
-    deleted: "알림을 삭제했습니다"
+    testFailed: "테스트 알림을 보내지 못했습니다"
   },
   adminUsers: {
     owner: "소유자",
@@ -282,7 +279,6 @@ export const settings = {
     // Account role.
     user: "사용자",
     noLogin: "로그인 기록 없음",
-    created: "{username} 계정을 만들었습니다",
     updated: "{username} 계정 설정을 변경했습니다",
     securityReset: "비밀번호와 추가 인증 수단을 재설정했습니다",
     passwordReset: "비밀번호를 재설정했습니다",
@@ -355,7 +351,6 @@ export const settings = {
     done: "선택 완료",
     removeLabel: "{poster} · 제거",
     removeTitle: "{title} 제거",
-    saved: "로그인 배경을 저장했습니다",
     description: "로그인 화면 배경에 사용할 포스터를 선택합니다.",
     save: "변경 저장",
     manage: "관리",
@@ -400,11 +395,6 @@ export const settings = {
     deletePasskey: "패스키 삭제",
     // Dialog heading.
     deletePasskeyTitle: "패스키 삭제",
-    totpEnabled: "2단계 인증을 설정했습니다",
-    totpDisabled: "2단계 인증을 해제했습니다",
-    recoveryRegenerated: "복구 코드를 새로 발급했습니다",
-    passkeyAdded: "패스키를 추가했습니다",
-    passkeyDeleted: "패스키를 삭제했습니다",
     recoveryDownloaded: "복구 코드를 다운로드했습니다",
     copyFailed: "자동으로 복사하지 못했습니다. 직접 선택해 복사해 주세요.",
     recoveryCopied: "복구 코드를 복사했습니다",
@@ -442,6 +432,8 @@ export const settings = {
     passkeyHint: "기기를 구분할 이름을 입력한 뒤 브라우저의 안내에 따라 등록해 주세요.",
     passkeyName: "패스키 이름",
     passkeyNamePlaceholder: "예: 내 노트북",
+    // A passkey registered without a name.
+    defaultPasskeyName: "내 패스키",
     registering: "등록 중",
     register: "패스키 등록",
     deleteDescription: " 패스키를 삭제하면 이 패스키로 더 이상 로그인할 수 없습니다.",

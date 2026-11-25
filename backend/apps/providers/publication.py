@@ -17,6 +17,15 @@ PUBLICATION_FIELDS = (
     "edition_statement", "volume_label", "series_title", "availability_status", "edition_id",
 )
 MISSING = object()
+# An edition's medium as a key the screen names; other values are the provider's own words and stay as they came.
+EBOOK, PRINT = "ebook", "print"
+# The names saved before the keys, which the National Library of Korea also uses.
+EDITION_FORMATS = {"전자책": EBOOK, "종이책": PRINT}
+
+
+def edition_format(value):
+    """An edition's medium as its key where it names one."""
+    return EDITION_FORMATS.get(value, value) if isinstance(value, str) else value
 
 
 def text(value: Any):
@@ -214,7 +223,7 @@ _BOOKSELLER_EDITION_FIELDS = {
         ("isbns", "EA_ISBN", _isbns),
         ("pages", "PAGE", lambda value: quantity(value, "page")),
         ("publishers", "PUBLISHER", strings),
-        ("format", "FORM", text),
+        ("format", "FORM", lambda value: edition_format(text(value))),
         ("statement", "EDITION_STMT", text),
         ("physical_description", "FORM_DETAIL", text),
         ("volume_label", "VOL", text),
@@ -260,7 +269,7 @@ def _open_library_patch(raw: dict, previous_isbns: Sequence[str]) -> dict:
         if physical.casefold() in {"paperback", "hardcover", "hardback", "mass market paperback", "양장", "양장본", "무선제본"}:
             edition["binding"], edition["physical_description"] = physical, None
         elif physical.casefold() in {"ebook", "e-book", "epub", "pdf"}:
-            edition["format"], edition["physical_description"] = "전자책", None
+            edition["format"], edition["physical_description"] = EBOOK, None
     if edition:
         patch["edition"] = edition
     return patch
@@ -277,10 +286,10 @@ def _bookseller_edition(provider: str, raw: dict, previous_isbns: Sequence[str])
         if "goodsType" in raw:
             kind = text(raw["goodsType"])
             if kind is not MISSING:
-                formats = {"eBook": "전자책", "도서": "종이책", "만화": "종이책"}
+                formats = {"eBook": EBOOK, "도서": PRINT, "만화": PRINT}
                 edition["format"] = formats.get(kind)
         if isinstance(raw.get("goodsSortNm"), str) and raw["goodsSortNm"].startswith("eBook-"):
-            edition["format"] = "전자책"
+            edition["format"] = EBOOK
     elif provider == "national-library-korea":
         if raw.get("REAL_PUBLISH_DATE"):
             _put(edition, "published_at", raw, "REAL_PUBLISH_DATE", publication_date)

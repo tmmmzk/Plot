@@ -130,9 +130,7 @@ export function LibraryRecordsSection({
       </DragScrollRail>
       {error && <Notice state="error">{error}</Notice>}
       {!loading && !records.length && (
-        <div className={detailStyles.emptyRecordsNotice}>
-          <Notice>{t("detail.records.empty")}</Notice>
-        </div>
+        <Notice>{t("detail.records.empty")}</Notice>
       )}
     </DetailSection>
   );

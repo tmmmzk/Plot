@@ -11,7 +11,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    z-index: 200;
+    z-index: var(--z-dialog);
     display: grid;
     place-items: center;
     padding: 24px;
@@ -26,8 +26,8 @@
     height: var(--dialog-height, auto);
     max-height: var(--dialog-max-height, calc(100dvh - 48px));
     overflow: var(--dialog-overflow, visible auto);
-    padding: var(--dialog-padding, 30px);
-    border-radius: var(--radius-large);
+    padding: var(--dialog-padding, 32px);
+    border-radius: var(--radius-panel);
     background: var(--panel);
     box-shadow: 0 28px 80px rgba(27, 27, 24, 0.22);
     transform-origin: center;
@@ -60,7 +60,7 @@
 
   /* A yes/no question stacked over an open dialog, on a lighter second backdrop. */
   .backdrop.confirmBackdrop {
-    z-index: 210;
+    z-index: var(--z-dialog-confirm);
     background: color-mix(in srgb, var(--overlay) 60%, transparent);
   }
 
@@ -71,13 +71,13 @@
     justify-content: flex-start;
     gap: 12px;
     min-height: 38px;
-    margin-bottom: var(--dialog-header-space, 26px);
+    margin-bottom: var(--dialog-header-space, 24px);
   }
 
   .header h2 {
     min-width: 0;
     margin: 0;
-    font-size: 22px;
+    font-size: var(--font-size-500);
     font-weight: 600;
   }
 
@@ -87,7 +87,7 @@
     width: 38px;
     height: 38px;
     margin-left: auto;
-    border-radius: 13px;
+    border-radius: var(--radius-control);
     background: var(--surface);
     color: var(--text);
   }
@@ -97,7 +97,7 @@
     flex: 0 0 38px;
     width: 38px;
     height: 38px;
-    border-radius: 13px;
+    border-radius: var(--radius-control);
     background: var(--surface);
     color: var(--text);
   }
@@ -125,7 +125,7 @@
 
   .actions > span {
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-size-150);
   }
 
   .compact .header {
@@ -133,8 +133,8 @@
   }
 
   .compact .header h2 {
-    font-size: 20px;
-    line-height: 1.4;
+    font-size: var(--font-size-400);
+    line-height: var(--line-height-heading);
   }
 
   /* The error line between the question and its buttons is their gap, so it costs no more room. */
@@ -158,26 +158,26 @@
   .questionSubject {
     margin: 0;
     color: var(--text);
-    font-size: 15px;
+    font-size: var(--font-size-250);
     font-weight: 600;
-    line-height: 1.5;
+    line-height: var(--line-height-body);
   }
 
   .questionCopy {
     margin: 0;
     color: var(--muted);
-    font-size: 14px;
-    line-height: 1.65;
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-prose);
   }
 
   .questionActions {
     --button-min-width: 0;
     --button-padding-block: 12px;
     --button-padding-inline-large: 8px;
-    --button-line-height: 1.4;
+    --button-line-height: var(--line-height-heading);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
   }
 
   .questionButton {
@@ -244,8 +244,8 @@
     .panel {
       width: min(var(--dialog-width, 680px), 100%);
       max-height: var(--dialog-max-height, calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
-      padding: var(--dialog-padding, 26px 22px);
-      border-radius: 20px;
+      padding: var(--dialog-padding, 24px 20px);
+      border-radius: var(--radius-400);
       box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
     }
     /* Both panels fill the width here; inset the question so it sits inside the dialog below. */
@@ -268,8 +268,8 @@
     .panel.sheet {
       width: min(var(--dialog-width, 560px), 100%);
       max-height: min(72dvh, 620px);
-      padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
-      border-radius: 24px 24px 0px 0px;
+      padding: 20px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+      border-radius: var(--radius-panel) var(--radius-panel) 0 0;
       transform-origin: bottom center;
       animation: dialogSheetReveal 220ms var(--ease-spring-smooth) both;
     }
@@ -283,7 +283,7 @@
     }
 
     .sheet .header h2 {
-      font-size: 18px;
+      font-size: var(--font-size-400);
     }
   }
 }

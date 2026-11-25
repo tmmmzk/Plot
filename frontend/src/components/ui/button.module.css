@@ -1,7 +1,7 @@
 /*
  * ActionButton and IconButton. A caller places a button with `className` (flex, grid placement, width,
  * outer margin) and changes its size through the button tokens, set on the button or a container:
- * --button-height, --button-padding-inline, --button-radius and their -compact/-large forms,
+ * --button-height and --button-padding-inline and their -compact/-large forms, --button-radius,
  * --button-content-gap, --button-min-width, --button-font-size(-compact), --button-padding-block,
  * --button-line-height and --button-icon-size (the loading spinner).
  * A caller that changes a button's background sets --surface instead, which hover and press start from.
@@ -21,9 +21,9 @@
     padding: var(--button-padding-block, 0) var(--button-padding-inline);
     border: 0;
     border-radius: var(--button-radius);
-    font-size: var(--button-font-size, 14px);
+    font-size: var(--button-font-size, var(--font-size-body));
     font-weight: 600;
-    line-height: var(--button-line-height, 1);
+    line-height: var(--button-line-height, var(--line-height-none));
     text-align: center;
     background: var(--surface);
     color: var(--text);
@@ -118,14 +118,12 @@
   .large {
     min-height: var(--button-height-large);
     padding-inline: var(--button-padding-inline-large);
-    border-radius: var(--button-radius-large);
   }
 
   .compact {
     min-height: var(--button-height-compact);
     padding-inline: var(--button-padding-inline-compact);
-    border-radius: var(--button-radius-compact);
-    font-size: var(--button-font-size-compact, 13px);
+    font-size: var(--button-font-size-compact, var(--font-size-150));
   }
 
   /* Icon-only controls: the structure is shared, and each caller owns the size and --surface. */

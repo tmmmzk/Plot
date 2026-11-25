@@ -21,7 +21,7 @@
     bottom: 4px;
     left: 4px;
     width: calc((100% - 8px) / var(--segmented-count));
-    border-radius: 11px;
+    border-radius: var(--radius-200);
     background: var(--panel);
     content: "";
     transform: translateX(calc(var(--segmented-index) * 100%));
@@ -37,14 +37,14 @@
     min-height: 36px;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    padding: 0 14px;
+    gap: 6px;
+    padding: 0 12px;
     border: 0;
-    border-radius: 11px;
+    border-radius: var(--radius-200);
     background: transparent;
     color: var(--muted);
-    font-size: 13px;
-    font-weight: 650;
+    font-size: var(--font-size-150);
+    font-weight: 600;
   }
 
   .option:hover:not(:disabled),
