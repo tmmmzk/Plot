@@ -460,6 +460,16 @@ export interface components {
             override: ("movie" | "tv" | "anime" | "manga" | "game" | "book") | null;
         };
         /**
+         * LibraryCountOut
+         * @description A category's cards, each work's and season's latest playthrough, and all its records.
+         */
+        LibraryCountOut: {
+            /** Cards */
+            cards: number;
+            /** Records */
+            records: number;
+        };
+        /**
          * LibraryItemOut
          * @description The work a library row belongs to, with what the library screens sort and filter by.
          */
@@ -486,6 +496,16 @@ export interface components {
             source: components["schemas"]["SourceOut"];
             /** Title */
             title: string;
+        };
+        /**
+         * LibraryPageOut
+         * @description A page of a library view, and where in the view the next one starts when there is more.
+         */
+        LibraryPageOut: {
+            /** Items */
+            items: components["schemas"]["LibraryRecordOut"][];
+            /** Next Offset */
+            next_offset: number | null;
         };
         /**
          * LibraryRecordOut

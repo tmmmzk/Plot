@@ -249,6 +249,18 @@ class LibraryRecordOut(RecordOut):
     item: LibraryItemOut
 
 
+class LibraryPageOut(Schema):
+    """A page of a library view, and where in the view the next one starts when there is more."""
+    items: list[LibraryRecordOut]
+    next_offset: int | None
+
+
+class LibraryCountOut(Schema):
+    """A category's cards, each work's and season's latest playthrough, and all its records."""
+    cards: int
+    records: int
+
+
 class MediaListWriteIn(Schema):
     title: str
     description: str = ""

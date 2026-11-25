@@ -4,6 +4,7 @@ from apps.core.api_errors import ApiError
 from apps.core.api import router as core_router
 from apps.core.api_schemas import PreferencesOut, UserOut
 from apps.core.models import get_user_preferences
+from apps.core.request_text import StorableTextParser
 from apps.core.security_api import router as security_router
 from apps.media.api import router as media_router
 from apps.media.api_schemas import LibraryRecordOut
@@ -18,7 +19,7 @@ from ninja.errors import AuthenticationError, HttpError, ValidationError
 
 # The schema and its docs page would answer anyone without signing in. The catalog contract reads the schema
 # through get_openapi_schema(), which does not need them.
-api = NinjaAPI(title="Plot API", version="0.1.0", openapi_url=None, docs_url=None)
+api = NinjaAPI(title="Plot API", version="0.1.0", openapi_url=None, docs_url=None, parser=StorableTextParser())
 
 # Pages from before error codes show only the detail; all they can usefully be told is to load the new page,
 # which words the code. Pages that read codes ignore it.
@@ -51,6 +52,9 @@ def http_error(request, exc):
     ninja's body."""
     if isinstance(exc, AuthenticationError):
         return api_error(request, ApiError(401, "authentication_required"))
+    # Ninja turns a refusal its body parser raises into a plain 400; the refusal keeps its own code.
+    if isinstance(exc.__cause__, ApiError):
+        return api_error(request, exc.__cause__)
     if exc.status_code == 403 and str(exc) == NINJA_CSRF_FAILURE:
         return api_error(request, ApiError(403, "csrf_failed"))
     return JsonResponse({"detail": str(exc)}, status=exc.status_code)

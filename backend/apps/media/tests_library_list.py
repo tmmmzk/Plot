@@ -8,8 +8,13 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
+from plot.test_client import CatalogClient
 
-from .library_list import card_entries, library_counts, library_entries, library_order, library_page_rows, top_level_entries
+from apps.core.models import UserPreferences, get_user_preferences
+
+from .library_list import (
+    card_entries, library_counts, library_entries, library_order, library_page, library_page_rows, top_level_entries,
+)
 from .models import MediaItem, ReleaseEvent, TrackingEntry
 from .test_support import tv_season
 
@@ -179,6 +184,110 @@ class LibraryOrderTests(LibraryListTestCase):
         self.assertEqual(
             self.shown(), [watching.id, planned_late.id, planned.id, completed.id, paused.id, dropped.id]
         )
+
+
+class LibraryPageTests(LibraryListTestCase):
+    def a_library_with_every_tie(self):
+        """Cards that tie on every sort's leading keys: same titles, same moments, years and seasons missing, equal
+        shares, and statuses on both sides of a group boundary."""
+        harbor = self.work("Harbor Lights", MediaItem.MediaType.TV, release_year=2023)
+        remake = self.work("Harbor Lights", MediaItem.MediaType.TV)
+        self.season(harbor, 0, status="completed", minutes_ago=3)
+        self.season(harbor, 1, status="in_progress", progress=5, total=10, minutes_ago=3)
+        self.season(remake, 1, status="in_progress", progress=1, total=2, minutes_ago=3)
+        self.season(remake, 2, status="planned", minutes_ago=9)
+        reread = self.work("Paper Lanterns", release_year=2023)
+        self.record(reread, playthrough=1, status="completed", minutes_ago=3)
+        self.record(reread, playthrough=2, status="paused", progress=3, total=6, minutes_ago=7)
+        self.record(self.work("가을 정류장", MediaItem.MediaType.TV), status="dropped", minutes_ago=7)
+        self.record(self.work("Unknown Shore", MediaItem.MediaType.TV), status="completed", minutes_ago=1)
+        self.record(self.work("Amber Coast", MediaItem.MediaType.TV, release_year=2019), status="planned", minutes_ago=3)
+        # A series with only a special shows its own card beside the special's, under one title.
+        self.season(self.work("Backstage Reel", MediaItem.MediaType.TV), 0, status="completed", minutes_ago=3)
+
+    def walk(self, *, limit, **view):
+        ids, offset = [], 0
+        while offset is not None:
+            page = library_page(self.user, offset=offset, limit=limit, **view)
+            ids += [row["id"] for row in page["items"]]
+            offset = page["next_offset"]
+        return ids
+
+    def test_pages_put_together_are_the_whole_view_in_every_order(self):
+        self.a_library_with_every_tie()
+        for sort in ("recent", "title", "release", "progress"):
+            for grouping in ("status", "none"):
+                for duplicates in ("latest", "all"):
+                    view = {"sort": sort, "grouping": grouping, "duplicates": duplicates}
+                    whole = self.shown(sort=sort, grouping=grouping, duplicates=duplicates)
+                    with self.subTest(**view):
+                        self.assertEqual(self.walk(limit=1, **view), whole)
+                        self.assertEqual(self.walk(limit=3, **view), whole)
+
+    def test_a_page_ending_on_the_last_card_points_nowhere_and_one_past_the_end_is_empty(self):
+        cards = [self.record(self.work(f"Road {number}"), minutes_ago=number).id for number in range(4)]
+
+        last = library_page(self.user, grouping="none", offset=2, limit=2)
+
+        self.assertEqual(([row["id"] for row in last["items"]], last["next_offset"]), (cards[2:], None))
+        self.assertEqual(library_page(self.user, offset=4, limit=2), {"items": [], "next_offset": None})
+
+    def test_status_and_search_narrow_the_view_after_the_latest_playthrough_is_picked(self):
+        reread = self.work("Paper Lanterns", release_year=2021)
+        self.record(reread, playthrough=1, status="completed")
+        rereading = self.record(reread, playthrough=2, status="in_progress")
+        other = self.record(self.work("Harbor Lights", release_year=2021), status="completed", minutes_ago=5)
+        juice = self.record(self.work("100% Orange"), minutes_ago=6)
+        self.record(self.work("100 Days"), minutes_ago=7)
+
+        def ids(**view):
+            return [row["id"] for row in library_page(self.user, **view)["items"]]
+
+        self.assertEqual(ids(status="completed"), [other.id])
+        self.assertEqual(ids(query=" lanterns "), [rereading.id])
+        # The year counts, as the screens show it beside the title.
+        self.assertEqual(ids(query="2021", grouping="none"), [rereading.id, other.id])
+        # Taken as typed, not as a pattern.
+        self.assertEqual(ids(query="100%"), [juice.id])
+
+
+class LibraryPageApiTests(LibraryListTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client = CatalogClient()
+        self.client.force_login(self.user)
+
+    def test_pages_and_counts_are_served_with_titles_in_the_users_language(self):
+        preferences = get_user_preferences(self.user)
+        preferences.locale = UserPreferences.Locale.ENGLISH
+        preferences.save()
+        autumn = self.record(self.work("가을 정류장"))
+        apple = self.record(self.work("Apple Orchard"))
+
+        first = self.client.get("/api/media/library/page", {"sort": "title", "grouping": "none", "limit": 1}).json()
+        rest = self.client.get(
+            "/api/media/library/page", {"sort": "title", "grouping": "none", "limit": 1, "offset": first["next_offset"]}
+        ).json()
+
+        self.assertEqual([row["id"] for row in first["items"] + rest["items"]], [apple.id, autumn.id])
+        self.assertEqual(rest["items"][0]["item"]["title"], "가을 정류장")
+        self.assertIsNone(rest["next_offset"])
+        self.assertEqual(self.client.get("/api/media/library/counts").json()["anime"], {"cards": 2, "records": 2})
+
+    def test_a_full_title_with_its_year_is_searched(self):
+        title = "가" * 255
+        work = self.record(self.work(title, release_year=2024))
+
+        page = self.client.get("/api/media/library/page", {"q": f"{title} 2024"}).json()
+
+        self.assertEqual([row["id"] for row in page["items"]], [work.id])
+
+    def test_a_view_the_screens_do_not_offer_is_refused(self):
+        refused = ({"sort": "score"}, {"limit": 0}, {"offset": -1}, {"unit": "seasons"}, {"category": "comic"})
+        for view in refused:
+            with self.subTest(view=view):
+                response = self.client.get("/api/media/library/page", view)
+                self.assertEqual((response.status_code, response.json()["code"]), (422, "invalid_request"))
 
 
 class LibraryCountsTests(LibraryListTestCase):
