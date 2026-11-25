@@ -60,7 +60,7 @@ export default function NotificationSettings() {
     >
       {channelsQuery.isLoading && <NotificationChannelsSkeleton />}
       {channelsQuery.error && <Notice state="error">{channelsQuery.error.message}</Notice>}
-      {channelsQuery.data?.length === 0 && <div className={notificationStyles.empty}><strong>{t("settings.notifications.empty")}</strong></div>}
+      {channelsQuery.data?.length === 0 && <Notice>{t("settings.notifications.empty")}</Notice>}
       {!!channelsQuery.data?.length && <ul className={notificationStyles.channelList}>
         {channelsQuery.data.map((channel) => <NotificationChannelListItem
           channel={channel}

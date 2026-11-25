@@ -131,18 +131,6 @@
   justify-content: flex-end;
 }
 
-.empty {
-  display: grid;
-  min-height: 120px;
-  place-items: center;
-  align-content: center;
-  gap: var(--space-1);
-  border-radius: var(--radius-card);
-  background: var(--surface-subtle);
-  color: var(--muted);
-  text-align: center;
-}
-
 .empty strong {
   color: var(--text);
   font-size: var(--font-size-200);

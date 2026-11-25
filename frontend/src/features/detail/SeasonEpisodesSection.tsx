@@ -109,7 +109,7 @@ export function SeasonEpisodesSection({
             </div>
           )}
           {items === undefined && !error && <GroupEpisodesSkeleton group={selectedGroup} groups={structure.groups} />}
-          {items !== undefined && !visibleItems.length && <p className={structureStyles.empty}>{t("detail.structure.empty")}</p>}
+          {items !== undefined && !visibleItems.length && <Notice>{t("detail.structure.empty")}</Notice>}
           {items !== undefined && visibleCount < items.length && (
             <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)}>
               {t("detail.structure.more")}</ActionButton>

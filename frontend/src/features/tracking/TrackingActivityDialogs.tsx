@@ -96,7 +96,7 @@ export function EpisodeWatchDialog({
 
       {loading && <Notice state="loading">{t("tracking.watch.loading")}</Notice>}
       {error && <Notice state="error">{error}</Notice>}
-      {!loading && !error && !sortedWatches.length && <p className={activityStyles.empty}>{t("tracking.watch.empty")}</p>}
+      {!loading && !error && !sortedWatches.length && <Notice>{t("tracking.watch.empty")}</Notice>}
       {!!sortedWatches.length && (
         <section className={cx(activityStyles.section, activityStyles.historySection)}>
         <div className={activityStyles.sectionHeading}>

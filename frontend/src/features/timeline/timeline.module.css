@@ -13,14 +13,6 @@
   background: var(--panel);
 }
 
-.recordsEmpty {
-  margin: 0;
-  padding: 16px 0;
-  color: var(--muted);
-  font-size: var(--font-size-body);
-  font-weight: 500;
-}
-
 .activitySection,
 .activityGraphPanel {
   display: grid;
