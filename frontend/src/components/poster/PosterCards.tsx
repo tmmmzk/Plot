@@ -54,7 +54,6 @@ export function PosterShelf({
   title,
   items,
   emptyLabel,
-  layout = "rail",
   onOpenDetail,
   preferences,
   quickProgress = false,
@@ -70,7 +69,6 @@ export function PosterShelf({
   title: string;
   items: LibraryRecord[];
   emptyLabel: string;
-  layout?: "grid" | "rail";
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
   quickProgress?: boolean;
@@ -83,62 +81,19 @@ export function PosterShelf({
   showPlaythrough?: boolean;
 }) {
   const t = useT();
-  const showStandaloneTitle = Boolean(title) && (!items.length || layout === "grid");
+  const showStandaloneTitle = Boolean(title) && !items.length;
   return (
     <section className={cx(posterStyles.shelf, className)} ref={ref}>
       {showStandaloneTitle && <h2>{title}</h2>}
       {!items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!!items.length && (
-        layout === "grid"
-          ? <PosterGrid items={items} preferences={preferences} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showPlaythrough={showPlaythrough} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
-          : (
-              <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || t("common.posterCards.workList")}>
-                {items.map((item) => (
-                  <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showPlaythrough={showPlaythrough} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
-                ))}
-              </DragScrollRail>
-            )
+        <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || t("common.posterCards.workList")}>
+          {items.map((item) => (
+            <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showPlaythrough={showPlaythrough} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
+          ))}
+        </DragScrollRail>
       )}
     </section>
-  );
-}
-
-export function PosterGrid({
-  items,
-  onOpenDetail,
-  preferences,
-  showDateMetadata = true,
-  showStatusIcon = true,
-  showStatusSummary = true,
-  trackingNumbers,
-  showPlaythrough = false
-}: {
-  items: LibraryRecord[];
-  onOpenDetail: (entryId: number) => void;
-  preferences: UserPreferences;
-  showDateMetadata?: boolean;
-  showStatusIcon?: boolean;
-  showStatusSummary?: boolean;
-  trackingNumbers?: Map<number, number>;
-  showPlaythrough?: boolean;
-}) {
-  return (
-    <div className={posterStyles.grid} role="list">
-      {items.map((item) => (
-        <PosterCard
-          item={item}
-          key={item.id}
-          preferences={preferences}
-          quickProgress={false}
-          showDateMetadata={showDateMetadata}
-          showPlaythrough={showPlaythrough}
-          showStatusIcon={showStatusIcon}
-          showStatusSummary={showStatusSummary}
-          trackingNumber={trackingNumbers?.get(item.id)}
-          onOpen={() => onOpenDetail(item.id)}
-        />
-      ))}
-    </div>
   );
 }
 
@@ -180,7 +135,7 @@ export function PosterButton({
   );
 }
 
-function PosterCard({
+export function PosterCard({
   inRail = false,
   item,
   onOpen,
