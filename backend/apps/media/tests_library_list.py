@@ -272,6 +272,9 @@ class LibraryPageApiTests(LibraryListTestCase):
         self.assertEqual([row["id"] for row in first["items"] + rest["items"]], [apple.id, autumn.id])
         self.assertEqual(rest["items"][0]["item"]["title"], "가을 정류장")
         self.assertIsNone(rest["next_offset"])
+        # The language a screen names holds for its pages, whatever the setting says by then.
+        korean = self.client.get("/api/media/library/page", {"sort": "title", "grouping": "none", "locale": "ko-KR"}).json()
+        self.assertEqual([row["id"] for row in korean["items"]], [autumn.id, apple.id])
         self.assertEqual(self.client.get("/api/media/library/counts").json()["anime"], {"cards": 2, "records": 2})
 
     def test_a_full_title_with_its_year_is_searched(self):
@@ -283,7 +286,7 @@ class LibraryPageApiTests(LibraryListTestCase):
         self.assertEqual([row["id"] for row in page["items"]], [work.id])
 
     def test_a_view_the_screens_do_not_offer_is_refused(self):
-        refused = ({"sort": "score"}, {"limit": 0}, {"offset": -1}, {"unit": "seasons"}, {"category": "comic"})
+        refused = ({"sort": "score"}, {"limit": 0}, {"offset": -1}, {"unit": "seasons"}, {"category": "comic"}, {"locale": "fr-FR"})
         for view in refused:
             with self.subTest(view=view):
                 response = self.client.get("/api/media/library/page", view)

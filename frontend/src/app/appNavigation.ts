@@ -19,10 +19,10 @@ function isAtAddress(category: string | undefined, slug: string | undefined, ite
 export function findDetailEntry(screen: Screen, model: AppLibraryModel) {
   if (screen.kind === "season") {
     const { target } = screen;
-    return target.kind === "library" ? findByAddress(model.library.filter(({ item }) => item.media_type === "tv"), target.category, target.slug) : undefined;
+    return target.kind === "library" ? findByAddress(model.addressable.filter(({ item }) => item.media_type === "tv"), target.category, target.slug) : undefined;
   }
   if (screen.kind !== "detail") return undefined;
-  if (screen.category && screen.slug) return findByAddress(model.library, screen.category, screen.slug);
+  if (screen.category && screen.slug) return findByAddress(model.addressable, screen.category, screen.slug);
   return screen.entryId ? model.entriesById.get(screen.entryId) : undefined;
 }
 

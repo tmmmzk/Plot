@@ -14,6 +14,10 @@ export type TrackingRecord = Schemas["TrackingRecordOut"];
 export type LibraryItem = Schemas["LibraryItemOut"];
 // One row of the library list: a record without its notes, and its work.
 export type LibraryRecord = Schemas["LibraryRecordOut"];
+// A page of a library view, and where in the view the next one starts.
+export type LibraryPage = Schemas["LibraryPageOut"];
+// A category's cards (each work's and season's latest playthrough) and all its records.
+export type LibraryCount = Schemas["LibraryCountOut"];
 // After a record changes, every record of that work and their library rows; the caller swaps both in.
 export type TrackingChange = Schemas["TrackingChangeOut"];
 export type ItemChange = { item: MediaItem; library: LibraryRecord[] };

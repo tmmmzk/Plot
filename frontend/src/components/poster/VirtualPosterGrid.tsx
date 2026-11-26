@@ -1,4 +1,4 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 
 import { cx } from "../../lib/cx";
@@ -10,7 +10,7 @@ import posterStyles from "./poster.module.css";
 export type PosterGridGroup = { key: string; title?: string; items: LibraryRecord[] };
 
 type CardOptions = {
-  onOpenDetail: (entryId: number) => void;
+  onOpenDetail: (entryId: number, entry: LibraryRecord) => void;
   preferences: UserPreferences;
   showDateMetadata: boolean;
   showPlaythrough: boolean;
@@ -22,13 +22,15 @@ type CardOptions = {
 type Row = { kind: "heading"; key: string; title: string } | { kind: "cards"; key: string; items: LibraryRecord[]; last: boolean };
 
 const headingEstimate = 48;
+// How many rows short of the last one drawn the list asks for more.
+const reachEndRows = 3;
 
 /**
  * A poster grid, under a heading per group, that draws only the rows near the window's view, so a long library
  * costs the same to show as a short one. It looks the same as the plain grid: the column count is read from the
  * grid's own CSS, and each row is a grid of that many columns.
  */
-export function VirtualPosterGrid({ groups, ...card }: CardOptions & { groups: PosterGridGroup[] }) {
+export function VirtualPosterGrid({ groups, onReachEnd, ...card }: CardOptions & { groups: PosterGridGroup[]; onReachEnd?: () => void }) {
   const listRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState({ count: 0, width: 0 });
@@ -86,6 +88,15 @@ export function VirtualPosterGrid({ groups, ...card }: CardOptions & { groups: P
   const getItemKey = useCallback((index: number) => rows[index].key, [cardRowEstimate, rows]);
   const virtualizer = useWindowVirtualizer({ count: rows.length, estimateSize, getItemKey, overscan: 2, scrollMargin });
   const virtualRows = virtualizer.getVirtualItems();
+
+  // A list read page by page asks for more while its end is in view: the rows drawn come near the last, or there are no
+  // cards to draw (not while cards wait to be laid out). It is looked at again whenever the rows or the request change,
+  // so a page that adds nothing to draw, such as one whose cards went elsewhere, leads on to the next.
+  const lastDrawn = virtualRows[virtualRows.length - 1]?.index ?? -1;
+  const endInView = groups.every((group) => !group.items.length) || rows.length > 0 && lastDrawn >= rows.length - 1 - reachEndRows;
+  useEffect(() => {
+    if (endInView) onReachEnd?.();
+  }, [endInView, onReachEnd, rows]);
 
   // Rows measured at another width are measured again, including those scrolled out of view.
   useLayoutEffect(() => virtualizer.measure(), [columns.width, virtualizer]);
@@ -150,7 +161,7 @@ const PosterRowCards = memo(function PosterRowCards({ items, onOpenDetail, track
       key={item.id}
       quickProgress={false}
       trackingNumber={trackingNumbers?.get(item.id)}
-      onOpen={() => onOpenDetail(item.id)}
+      onOpen={() => onOpenDetail(item.id, item)}
     />
   ));
 });

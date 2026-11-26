@@ -1,10 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../api/client";
 import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { LoadingState } from "../components/ui";
 import { setSignedIn } from "../lib/authSession";
+import { putLibraryRow } from "../lib/trackingCache";
 import { findCatalogEntry } from "../lib/librarySelectors";
 import { catalogCategory } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
@@ -78,9 +80,16 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   useLanguagePreference(preferences.language);
   const t = useT();
 
+  const queryClient = useQueryClient();
   const openDetail = useCallback((entryId: number, entry?: LibraryRecord) => {
+    // A library page's card can be newer than the whole list the detail screen still finds works in, such as one added
+    // or moved to another category in another tab; the list takes the card's row, so the screen opens on it at once.
+    const known = libraryModel.entriesById.get(entryId);
+    if (entry && (!known || known.item.slug !== entry.item.slug || known.item.classification.effective !== entry.item.classification.effective)) {
+      void putLibraryRow(queryClient, entry);
+    }
     navigate(detailTarget(entryId, entry, libraryModel.entriesById));
-  }, [libraryModel.entriesById, navigate]);
+  }, [libraryModel.entriesById, navigate, queryClient]);
   const openCatalog = useCallback((result: SearchResult) => {
     const existing = findCatalogEntry(result, libraryModel.library);
     if (existing) {

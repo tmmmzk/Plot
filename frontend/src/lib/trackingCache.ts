@@ -1,5 +1,6 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
-import type { EpisodeWatchChange, ItemChange, LibraryRecord, TrackingChange } from "../types/library";
+import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
+import type { EpisodeWatchChange, ItemChange, LibraryPage, LibraryRecord, TrackingChange } from "../types/library";
+import { cardRecords, getLatestEntries } from "./librarySelectors";
 import { queryKeys } from "./queryKeys";
 
 /** Views built from a work's records; the work's own records and library rows come with each change. */
@@ -16,6 +17,15 @@ function invalidateRecordViews(client: QueryClient, mediaId?: number, { watches 
 }
 
 /**
+ * Read cached queries again after a change. A read already on its way may have started before the change, and one
+ * that is a query's first read would be kept as fresh, so it is cancelled first.
+ */
+async function readAgain(client: QueryClient, queryKey: QueryKey) {
+  await client.cancelQueries({ queryKey });
+  return client.invalidateQueries({ queryKey });
+}
+
+/**
  * Put what a change answered into one cached query. A fetch already on its way left before the change and
  * would put back older data, so it is cancelled; it may also have carried other news, so the query is
  * fetched once more afterwards. Without a fetch on its way nothing is fetched again.
@@ -27,8 +37,38 @@ async function putChanged<T>(client: QueryClient, queryKey: QueryKey, update: (c
   if (fetching) void client.invalidateQueries({ queryKey, exact: true });
 }
 
-/** Swap one work's rows of the library list, keeping where they were. */
+/**
+ * Put one work's change into the library pages loaded so far, and read them again from the start: a change can move a
+ * card across a page's edge or out of the view, which only the server's order places. A card stays where it was as
+ * what it now is: with every playthrough shown, its record; with the latest shown, its work's or season's latest,
+ * which another playthrough added or deleted changes. Pages on their way left before the change, so they are
+ * cancelled first. The new order arrives in the background.
+ */
+async function refreshLibraryPages(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
+  const queryKey = queryKeys.library.pageRoot;
+  await client.cancelQueries({ queryKey });
+  const cards = cardRecords(rows);
+  const records = new Map(cards.map((row) => [row.id, row]));
+  const latest = new Map(getLatestEntries(cards).map((row) => [row.scope.season_number, row]));
+  for (const [key, data] of client.getQueriesData<InfiniteData<LibraryPage, number>>({ queryKey })) {
+    if (!data) continue;
+    const [, , { duplicates }] = key as ReturnType<typeof queryKeys.library.page>;
+    const now = (row: LibraryRecord) => duplicates === "latest" ? latest.get(row.scope.season_number) : records.get(row.id);
+    client.setQueryData<InfiniteData<LibraryPage, number>>(key, {
+      ...data,
+      pages: data.pages.map((page) => ({
+        ...page,
+        items: page.items.flatMap((row) => row.item.id !== mediaId ? [row] : now(row) ?? [])
+      }))
+    });
+  }
+  void client.invalidateQueries({ queryKey });
+  void readAgain(client, queryKeys.library.counts);
+}
+
+/** Swap one work's rows of the library list, keeping where they were, and its cards on the library pages loaded so far. */
 async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
+  await refreshLibraryPages(client, mediaId, rows);
   // Without a loaded list there is nothing to swap rows into, so fetch it with them.
   if (!client.getQueryData(queryKeys.library.all)) {
     void client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });
@@ -44,6 +84,20 @@ async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: Li
 }
 
 /**
+ * A row a library page showed that the whole list does not have yet, or has under an old address, put in it in place
+ * of the old one. The address (slug, old slugs, category) is the work's, so the work's other rows take it too. The
+ * rest of the list may be as old, so it is read again behind it.
+ */
+export async function putLibraryRow(client: QueryClient, row: LibraryRecord) {
+  const { slug, previous_slugs, classification } = row.item;
+  await putChanged<LibraryRecord[]>(client, queryKeys.library.all, (current) => current && [
+    ...current.map((entry) => entry.id === row.id ? row : entry.item.id === row.item.id ? { ...entry, item: { ...entry.item, slug, previous_slugs, classification } } : entry),
+    ...current.some((entry) => entry.id === row.id) ? [] : [row]
+  ]);
+  void client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });
+}
+
+/**
  * One work's library rows fetched again. A change saved while they were on the way has already put
  * newer rows in the list, so then the whole list is fetched again instead of putting back older rows.
  */
@@ -55,7 +109,8 @@ export async function refetchLibraryRows(client: QueryClient, mediaId: number, f
     await replaceLibraryRows(client, mediaId, rows);
     return;
   }
-  await client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });
+  // The list, and the pages and counts read from the same records.
+  await readAgain(client, queryKeys.library.all);
 }
 
 export async function applyTrackingChange(client: QueryClient, change: TrackingChange) {
@@ -91,7 +146,8 @@ export function invalidateTrackingQueries(client: QueryClient, mediaId?: number)
   return Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) }),
     ...(mediaId === undefined ? [client.invalidateQueries({ queryKey: queryKeys.library.item() })] : []),
-    client.invalidateQueries({ queryKey: queryKeys.library.all }),
+    // The list, its pages and counts.
+    readAgain(client, queryKeys.library.all),
     invalidateRecordViews(client, mediaId)
   ]);
 }
