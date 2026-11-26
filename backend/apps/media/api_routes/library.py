@@ -30,6 +30,7 @@ TrackingStatusName = Literal[tuple(TrackingEntry.Status.values)]
 LibrarySortName = Literal[tuple(UserPreferences.LibrarySort.values)]
 LibraryGroupingName = Literal[tuple(UserPreferences.LibraryGrouping.values)]
 DuplicateDisplayName = Literal[tuple(UserPreferences.DuplicateDisplay.values)]
+LocaleName = Literal[tuple(UserPreferences.Locale.values)]
 
 
 @router.get("/library", response=list[LibraryRecordOut], auth=catalog_auth)
@@ -48,14 +49,15 @@ def library_page_view(
     sort: LibrarySortName = "recent",
     grouping: LibraryGroupingName = "status",
     duplicates: DuplicateDisplayName = "latest",
+    locale: LocaleName | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(PAGE_SIZE, ge=1, le=200),
 ):
-    """A page of the user's library in a view; the next page starts at `next_offset`. Titles compare in the user's
-    screen language."""
+    """A page of the user's library in a view; the next page starts at `next_offset`. Titles compare in the language
+    the screen names, so every page of a view is cut from one order, or else in the user's own."""
     return library_page(
         request.user, unit=unit, category=category, status=status, query=q, sort=sort, grouping=grouping,
-        duplicates=duplicates, locale=get_user_preferences(request.user).locale, offset=offset, limit=limit,
+        duplicates=duplicates, locale=locale or get_user_preferences(request.user).locale, offset=offset, limit=limit,
     )
 
 
