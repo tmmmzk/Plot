@@ -1,7 +1,6 @@
 import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
 import type { EpisodeWatchChange, ItemChange, LibraryPage, LibraryRecord, TrackingChange } from "../types/library";
-import type { LibraryView } from "../api/library";
-import { getLatestEntries } from "./librarySelectors";
+import { cardRecords, getLatestEntries } from "./librarySelectors";
 import { queryKeys } from "./queryKeys";
 
 /** Views built from a work's records; the work's own records and library rows come with each change. */
@@ -48,13 +47,12 @@ async function putChanged<T>(client: QueryClient, queryKey: QueryKey, update: (c
 async function refreshLibraryPages(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
   const queryKey = queryKeys.library.pageRoot;
   await client.cancelQueries({ queryKey });
-  // A series that groups seasons is no card, as on the server.
-  const cards = rows.filter((row) => row.scope.kind !== "season_group");
+  const cards = cardRecords(rows);
   const records = new Map(cards.map((row) => [row.id, row]));
   const latest = new Map(getLatestEntries(cards).map((row) => [row.scope.season_number, row]));
   for (const [key, data] of client.getQueriesData<InfiniteData<LibraryPage, number>>({ queryKey })) {
     if (!data) continue;
-    const { duplicates } = key[2] as LibraryView;
+    const [, , { duplicates }] = key as ReturnType<typeof queryKeys.library.page>;
     const now = (row: LibraryRecord) => duplicates === "latest" ? latest.get(row.scope.season_number) : records.get(row.id);
     client.setQueryData<InfiniteData<LibraryPage, number>>(key, {
       ...data,
@@ -68,7 +66,7 @@ async function refreshLibraryPages(client: QueryClient, mediaId: number, rows: L
   void readAgain(client, queryKeys.library.counts);
 }
 
-/** Swap one work's rows of the library list, keeping where they were, and of the pages loaded from it. */
+/** Swap one work's rows of the library list, keeping where they were, and its cards on the library pages loaded so far. */
 async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
   await refreshLibraryPages(client, mediaId, rows);
   // Without a loaded list there is nothing to swap rows into, so fetch it with them.

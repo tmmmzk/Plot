@@ -1,5 +1,5 @@
 import { type Translate } from "../i18n";
-import { getLatestEntries, getMediaCounts } from "../lib/librarySelectors";
+import { cardRecords, getLatestEntries, getMediaCounts } from "../lib/librarySelectors";
 import type { LibraryRecord } from "../types/library";
 
 export type AppLibraryModel = {
@@ -18,8 +18,7 @@ export type AppLibraryModel = {
 
 export function buildAppLibraryModel(t: Translate, allEntries: LibraryRecord[]): AppLibraryModel {
   const library = getLatestEntries(allEntries.filter((row) => row.scope.season_number === null));
-  const cardEntries = allEntries.filter((row) => row.scope.kind !== "season_group");
-  const cards = getLatestEntries(cardEntries);
+  const cards = getLatestEntries(cardRecords(allEntries));
 
   return {
     library,

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render as renderScreen, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -36,7 +36,7 @@ function server(order: number[]) {
   return { state, held, offsets: () => vi.mocked(getLibraryPage).mock.calls.map(([, offset]) => offset) };
 }
 
-function render() {
+function renderPages() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   return renderHook(() => useLibraryPages(view), { wrapper });
@@ -45,7 +45,7 @@ function render() {
 describe("라이브러리 페이지 이어 받기", () => {
   test("고친 뒤 처음부터 다시 받는 중 끝에 닿음 → 다시 받기를 끊지 않고, 끝나면 이어 받아 모든 카드가 한 번씩", async () => {
     const { state, held, offsets } = server([1, 2, 3, 4, 5]);
-    const { result } = render();
+    const { result } = renderPages();
     await waitFor(() => expect(result.current.rows.map((row) => row.id)).toEqual([1, 2]));
     act(() => result.current.loadMore());
     await waitFor(() => expect(result.current.rows.map((row) => row.id)).toEqual([1, 2, 3, 4]));
@@ -69,7 +69,7 @@ describe("라이브러리 페이지 이어 받기", () => {
 
   test("다음 페이지 실패 → 같은 자리에 머물러도 다시 요청하지 않음", async () => {
     server([1, 2, 3]);
-    const { result } = render();
+    const { result } = renderPages();
     await waitFor(() => expect(result.current.rows).toHaveLength(2));
     vi.mocked(getLibraryPage).mockRejectedValue(new Error("down"));
     act(() => result.current.loadMore());
@@ -84,7 +84,7 @@ describe("라이브러리 페이지 이어 받기", () => {
 
   test("고친 뒤 다시 받기가 실패 → 옛 순서에 새 순서의 페이지를 붙이지 않고, 다시 시도하면 처음부터", async () => {
     const { state, offsets } = server([1, 2, 3, 4, 5]);
-    const { result } = render();
+    const { result } = renderPages();
     await waitFor(() => expect(result.current.rows).toHaveLength(2));
     act(() => result.current.loadMore());
     await waitFor(() => expect(result.current.rows).toHaveLength(4));
@@ -108,7 +108,7 @@ describe("라이브러리 페이지 이어 받기", () => {
     vi.mocked(getLibraryPage).mockResolvedValue({
       items: [card(1), libraryRecord({ id: 2, item: { id: 102, media_type: "book" } }), card(1), card(3)], next_offset: null
     });
-    const { result } = render();
+    const { result } = renderPages();
     await waitFor(() => expect(result.current.rows.map((row) => row.id)).toEqual([1, 3]));
     expect(result.current.empty).toBe(false);
   });
@@ -120,21 +120,21 @@ function Screen() {
   const { query, rows, loadMore } = useLibraryPages(view);
   return query.data ? <VirtualPosterGrid groups={[{ key: "all", items: rows }]} preferences={defaultPreferences} showDateMetadata={false} showPlaythrough={false} showStatusIcon={false} showStatusSummary={false} onOpenDetail={() => undefined} onReachEnd={loadMore} /> : null;
 }
-function renderPages(pages: LibraryPage[]) {
+function renderGrid(pages: LibraryPage[]) {
   pages.forEach((page) => vi.mocked(getLibraryPage).mockResolvedValueOnce(page));
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  renderScreen(<QueryClientProvider client={client}><Screen /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><Screen /></QueryClientProvider>);
   return () => vi.mocked(getLibraryPage).mock.calls.map(([, offset]) => offset);
 }
 
 describe("목록 끝에서 이어 받기", () => {
   test("보여 줄 카드가 없는 페이지가 잇따름 → 그릴 카드가 없어도 카드가 나올 때까지", async () => {
-    const offsets = renderPages([{ items: [], next_offset: 2 }, { items: [], next_offset: 4 }, { items: [card(3)], next_offset: null }]);
+    const offsets = renderGrid([{ items: [], next_offset: 2 }, { items: [], next_offset: 4 }, { items: [card(3)], next_offset: null }]);
     await waitFor(() => expect(offsets()).toEqual([0, 2, 4]));
   });
 
   test("끝이 보이는데 이미 받은 카드만 온 페이지 → 다음 페이지까지", async () => {
-    const offsets = renderPages([{ items: [card(1), card(2)], next_offset: 2 }, { items: [card(1), card(2)], next_offset: 4 }, { items: [card(3)], next_offset: null }]);
+    const offsets = renderGrid([{ items: [card(1), card(2)], next_offset: 2 }, { items: [card(1), card(2)], next_offset: 4 }, { items: [card(3)], next_offset: null }]);
     await waitFor(() => expect(offsets()).toEqual([0, 2, 4]));
   });
 });
