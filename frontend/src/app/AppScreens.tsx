@@ -85,8 +85,11 @@ export function AppScreens({
       )}
       {screen.kind === "category" && (
         <CategoryScreen
+          key={screen.category}
           category={screen.category}
           preferences={preferences}
+          searchText={screen.query ?? ""}
+          onSearchTextChange={(text) => navigate({ kind: "category", category: screen.category, query: text || undefined }, true, { preserveScroll: true })}
           onOpenDiscover={() => navigate({ kind: "discover", category: screen.category })}
           onOpenDetail={onOpenDetail}
         />

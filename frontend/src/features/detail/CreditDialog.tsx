@@ -10,6 +10,7 @@ import { FadeScroll } from "../../components/scroll/FadeScroll";
 import { ActionButton, Notice, TextInput } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
+import { useSearchQuery } from "../../lib/searchQuery";
 import type { CreditCollection, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { characterSectionLabels, creditPageCards, type CreditCard } from "./characterPresentation";
@@ -24,8 +25,6 @@ export type CreditListSource =
 
 /** What the dialog opens on: a rail's whole list, or one card's detail with no list behind it. */
 export type CreditDialogOpening = { kind: CreditCard["kind"]; list: true } | { kind: CreditCard["kind"]; list: false; card: CreditCard };
-
-const SEARCH_DELAY_MS = 300;
 
 const collectionOf = (kind: CreditCard["kind"]): CreditCollection => kind === "character" ? "characters" : "performers";
 
@@ -76,11 +75,7 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
   const t = useT();
   const queryClient = useQueryClient();
   const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(input.trim()), SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [input]);
+  const query = useSearchQuery(input);
 
   const queryKey = source.kind === "library"
     ? queryKeys.library.credits(source.mediaId, collection, query, source.group)

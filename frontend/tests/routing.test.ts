@@ -21,6 +21,19 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
+describe("분류 화면의 제목 검색 주소", () => {
+  test("검색어 → 새로고침과 뒤로 가기에도 그대로, 없으면 주소에 남기지 않음", () => {
+    expect(roundTrip({ kind: "category", category: "anime", query: "가을 정류장" })).toEqual({ kind: "category", category: "anime", query: "가을 정류장" });
+    expect(screenPath({ kind: "category", category: "anime" })).toBe("/anime");
+  });
+
+  test("앞뒤 공백만 있는 검색어 → 검색 없음, 옛 /library 주소도 검색어 유지", () => {
+    expect(at("/anime?query=%20%20")).toEqual({ kind: "category", category: "anime" });
+    expect(at("/library/anime?query=%20가을%20")).toEqual({ kind: "category", category: "anime", query: "가을" });
+    expect(at(`/anime?query=${"가".repeat(301)}`)).toEqual({ kind: "category", category: "anime", query: "가".repeat(300) });
+  });
+});
+
 describe("검색 주소", () => {
   test("검색어/종류/페이지 → 새로고침해도 그대로", () => {
     expect(roundTrip({ kind: "search", query: "가상 만화", category: "manga", page: 3 })).toEqual({ kind: "search", query: "가상 만화", category: "manga", page: 3 });

@@ -4,6 +4,9 @@ import type { CatalogCredits, CreditCollection, CreditPage, MediaCategory, Searc
 import type { UserPreferences } from "../types/preferences";
 import { apiFetch } from "./client";
 
+/** The longest title search the library list takes. */
+export const LIBRARY_SEARCH_MAX_LENGTH = 300;
+
 /** What a library screen shows, as the server pages it. */
 export type LibraryView = {
   category: MediaCategory;
@@ -11,13 +14,16 @@ export type LibraryView = {
   grouping: UserPreferences["library_grouping"];
   duplicates: UserPreferences["duplicate_display"];
   locale: UserPreferences["locale"];
+  /** A title search, without the spaces around it; empty for the whole category. */
+  query: string;
 };
 
 export function listLibrary(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library", { signal }); }
 export function listLibraryRows(mediaId: number): Promise<LibraryRecord[]> { return apiFetch(`/api/media/library?media_id=${mediaId}`); }
-export function getLibraryPage({ category, sort, grouping, duplicates, locale }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+export function getLibraryPage({ category, sort, grouping, duplicates, locale, query }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
   // The language goes along too: a page cut in another language's order would leave titles out between pages.
   const params = new URLSearchParams({ category, sort, grouping, duplicates, locale, offset: String(offset) });
+  if (query) params.set("q", query);
   return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
 }
 export function getLibraryCounts(signal?: AbortSignal): Promise<Record<string, LibraryCount>> { return apiFetch("/api/media/library/counts", { signal }); }

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 import { getLibraryPage, type LibraryView } from "../../api/library";
 import { queryKeys } from "../../lib/queryKeys";
@@ -14,9 +14,12 @@ export function useLibraryPages(view: LibraryView) {
     queryFn: ({ pageParam, signal }) => getLibraryPage(view, pageParam, signal),
     initialPageParam: 0,
     getNextPageParam: (page) => page.next_offset ?? undefined,
+    // Another search or order in the same category keeps the cards shown until its own arrive; another category is
+    // another screen, which starts empty.
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: true
   });
-  const { data, fetchNextPage, hasNextPage, isError, isFetching, isFetchNextPageError, isSuccess, refetch } = query;
+  const { data, fetchNextPage, hasNextPage, isError, isFetching, isFetchNextPageError, isPlaceholderData, isSuccess, refetch } = query;
   // The pages in order. A record another device moved while they were read can come twice; it shows once. A card
   // changed into another category leaves before the pages are read again.
   const rows = useMemo(() => {
@@ -31,5 +34,6 @@ export function useLibraryPages(view: LibraryView) {
     if (hasNextPage && !isFetching && !isError) void fetchNextPage({ cancelRefetch: false });
   }, [fetchNextPage, hasNextPage, isError, isFetching]);
   const retry = () => void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch());
-  return { query, rows, loadMore, retry, empty: isSuccess && !rows.length && !hasNextPage };
+  // Empty is this view's own answer: the cards kept from another search or order while this one comes say nothing of it.
+  return { query, rows, loadMore, retry, empty: isSuccess && !isPlaceholderData && !rows.length && !hasNextPage };
 }

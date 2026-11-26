@@ -13,7 +13,7 @@ import { libraryRecord } from "./factories";
 
 vi.mock("../src/api/library");
 
-const view: LibraryView = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", locale: "ko-KR" };
+const view: LibraryView = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", locale: "ko-KR", query: "" };
 const card = (id: number) => libraryRecord({ id, item: { id: 100 + id, media_type: "anime" } });
 const pageSize = 2;
 
