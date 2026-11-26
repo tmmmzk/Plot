@@ -76,7 +76,7 @@ test("제목을 입력 → 잠시 뒤 주소와 첫 페이지가 그 검색어�
   expect(address.changes).toEqual(["  등대  ", "항구", ""]);
 });
 
-test("검색한 채 상세로 갔다가 돌아옴 → 주소의 검색어로 칸과 목록이 바로 다시", async () => {
+test("주소에 검색어가 있음(상세에서 돌아올 때 등) → 그 검색어로 칸과 목록을 바로 엶", async () => {
   const { lastPage } = server([lighthouse]);
   const box = renderScreen("항구");
   expect((box() as HTMLInputElement).value).toBe("항구");
