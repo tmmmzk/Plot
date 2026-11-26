@@ -403,6 +403,19 @@ export interface components {
             /** Version Title */
             version_title: string | null;
         };
+        /**
+         * HomeSectionOut
+         * @description A built-in home section's first cards, as many as the section shows.
+         */
+        HomeSectionOut: {
+            /** Items */
+            items: components["schemas"]["LibraryRecordOut"][];
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "in_progress" | "planned" | "recent" | "completed" | "highly_rated" | "movie" | "tv" | "anime" | "manga" | "game" | "book";
+        };
         /** ImageFocusOut */
         ImageFocusOut: {
             /** X */

@@ -6,6 +6,7 @@ from ninja import Schema
 # A field named `date` would shadow the type inside its schema.
 CalendarDate = date
 
+from apps.core.home_sections import HomeSectionKey
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Rating, Runtime
 from apps.providers.ratings.types import RatingSourceKey
@@ -259,6 +260,12 @@ class LibraryCountOut(Schema):
     """A category's cards, each work's and season's latest playthrough, and all its records."""
     cards: int
     records: int
+
+
+class HomeSectionOut(Schema):
+    """A built-in home section's first cards, as many as the section shows."""
+    key: HomeSectionKey
+    items: list[LibraryRecordOut]
 
 
 class MediaListWriteIn(Schema):

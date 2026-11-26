@@ -7,10 +7,10 @@ from ninja import Query
 from apps.core.api_errors import ApiError
 from apps.core.models import UserPreferences, get_user_preferences
 from apps.media.contract import catalog_auth
-from apps.media.api_schemas import AddLibraryOut, LibraryCountOut, LibraryPageOut, LibraryRecordOut
+from apps.media.api_schemas import AddLibraryOut, HomeSectionOut, LibraryCountOut, LibraryPageOut, LibraryRecordOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_storage import promote_media_images
-from apps.media.library_list import PAGE_SIZE, library_counts, library_page
+from apps.media.library_list import PAGE_SIZE, home_section_cards, library_counts, library_page
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload, validate_add_payload
 from apps.media.details import backdrop_source
 from apps.media.models import MediaItem, TrackingEntry
@@ -64,6 +64,12 @@ def library_page_view(
 @router.get("/library/counts", response=dict[str, LibraryCountOut], auth=catalog_auth)
 def library_counts_view(request):
     return library_counts(request.user)
+
+
+@router.get("/library/home", response=list[HomeSectionOut], auth=catalog_auth)
+def library_home_view(request):
+    """The first cards of each built-in section the user keeps on the home, in the home's order."""
+    return home_section_cards(request.user)
 
 
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:

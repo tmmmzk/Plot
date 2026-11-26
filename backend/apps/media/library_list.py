@@ -4,10 +4,13 @@ groups seasons, which card carries the next episode) are read from all of them, 
 
 from typing import Any
 
-from django.db.models import CharField, Case, Count, Exists, F, FloatField, IntegerField, OuterRef, Q, QuerySet, Value, When
+from django.db.models import (
+    CharField, Case, Count, Exists, F, FloatField, IntegerField, OuterRef, Q, QuerySet, Subquery, Value, When,
+)
 from django.db.models.functions import Cast, Coalesce, Collate, Concat, Greatest, Least
 
-from apps.core.models import UserPreferences
+from apps.core.home_sections import LIST_SECTION_KEY
+from apps.core.models import UserPreferences, get_user_preferences
 
 from .categories import effective_category_expression
 from .models import MediaItem, TrackingEntry
@@ -173,3 +176,47 @@ def library_page_rows(user, page: list[TrackingEntry]) -> list[dict[str, Any]]:
         with_work(TrackingEntry.objects.filter(user=user, media_id__in={entry.media_id for entry in page})).defer("notes")
     )
     return library_rows(user, works, shown=[entry.id for entry in page])
+
+
+# The home sections that show the cards of one status.
+STATUS_SECTIONS = {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PLANNED, TrackingEntry.Status.COMPLETED}
+
+
+def last_score():
+    """A card's last given score, as its row shows it: its work's highest playthrough with one, a TV season's its own."""
+    scored = (
+        TrackingEntry.objects.filter(user=OuterRef("user"), media_id=OuterRef("media_id"), score__isnull=False)
+        .alias(season=Coalesce("season_number", Value(-1)))
+        .filter(season=Coalesce(OuterRef("season_number"), Value(-1)))
+    )
+    return Subquery(scored.order_by("-playthrough", "-id").values("score")[:1])
+
+
+def home_section_entries(user, key: str) -> QuerySet[TrackingEntry]:
+    """A built-in home section's cards in its order, each work's and season's latest playthrough: the newest changes
+    first, and the high scores by their last score."""
+    newest = ["-updated_at", "-id"]
+    if key in STATUS_SECTIONS:
+        return library_entries(card_entries(user)).filter(status=key).order_by(*newest)
+    if key == "recent":
+        return library_entries(card_entries(user)).order_by(*newest)
+    if key == "highly_rated":
+        scored = library_entries(card_entries(user)).alias(last_score=last_score()).filter(last_score__isnull=False)
+        return scored.order_by(F("last_score").desc(), *newest)
+    return library_entries(card_entries(user), category=key).order_by(*newest)
+
+
+def home_section_cards(user) -> list[dict[str, Any]]:
+    """The first cards of each built-in section the user keeps on the home, as many as it shows. A list's section shows
+    the list, which its own request gives."""
+    sections = [section for section in get_user_preferences(user).home_sections if section["key"] != LIST_SECTION_KEY]
+    picked = {
+        section["key"]: list(home_section_entries(user, section["key"]).only("id", "media_id")[: section["limit"]])
+        for section in sections
+    }
+    # A card in more than one section is read once.
+    page = list({entry.id: entry for entries in picked.values() for entry in entries}.values())
+    rows = {row["id"]: row for row in library_page_rows(user, page)}
+    return [
+        {"key": key, "items": [rows[entry.id] for entry in entries if entry.id in rows]} for key, entries in picked.items()
+    ]

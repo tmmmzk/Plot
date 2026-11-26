@@ -7,15 +7,17 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from plot.test_client import CatalogClient
 
 from apps.core.models import UserPreferences, get_user_preferences
 
 from .library_list import (
-    card_entries, library_counts, library_entries, library_order, library_page, library_page_rows, top_level_entries,
+    card_entries, home_section_cards, home_section_entries, library_counts, library_entries, library_order, library_page,
+    library_page_rows, top_level_entries,
 )
-from .models import MediaItem, ReleaseEvent, TrackingEntry
+from .models import MediaItem, MediaList, ReleaseEvent, TrackingEntry
 from .test_support import tv_season
 
 
@@ -344,6 +346,110 @@ class LibraryPageRowsTests(LibraryListTestCase):
         TrackingEntry.objects.filter(id=gone.id).delete()
 
         self.assertEqual([row["id"] for row in library_page_rows(self.user, page)], [kept.id])
+
+
+class HomeSectionTests(LibraryListTestCase):
+    def section(self, key):
+        return list(home_section_entries(self.user, key).values_list("id", flat=True))
+
+    def test_a_status_section_shows_the_latest_cards_of_that_status_newest_first(self):
+        reread = self.work("Paper Lanterns", MediaItem.MediaType.MANGA)
+        self.record(reread, playthrough=1, status="completed", minutes_ago=50)
+        rereading = self.record(reread, playthrough=2, status="in_progress", minutes_ago=30)
+        harbor = self.work("Harbor Lights", MediaItem.MediaType.TV)
+        season_two = self.season(harbor, 2, status="in_progress", minutes_ago=10)
+        self.season(harbor, 1, status="completed", minutes_ago=40)
+        planned = self.record(self.work("Night Ferry"), status="planned", minutes_ago=20)
+
+        # The finished first read is not the work's card any more, and the series grouping its seasons is no card.
+        self.assertEqual(self.section("in_progress"), [season_two.id, rereading.id])
+        self.assertEqual(self.section("planned"), [planned.id])
+        self.assertEqual(len(self.section("completed")), 1)
+        self.assertEqual(self.section("recent")[:3], [season_two.id, planned.id, rereading.id])
+
+    def test_a_category_section_shows_that_categorys_cards(self):
+        lanterns = self.record(self.work("Paper Lanterns", MediaItem.MediaType.MANGA), minutes_ago=10)
+        self.record(self.work("Night Ferry"), minutes_ago=5)
+
+        self.assertEqual(self.section("manga"), [lanterns.id])
+
+    def test_high_scores_go_by_the_last_given_score_and_then_the_newest_change(self):
+        reread = self.work("Paper Lanterns")
+        self.record(reread, playthrough=1, status="completed", score=9, minutes_ago=50)
+        # Rewatching without a score yet still shows the score the work was last given.
+        rereading = self.record(reread, playthrough=2, status="in_progress", minutes_ago=40)
+        ferry = self.record(self.work("Night Ferry"), score=9, minutes_ago=10)
+        orchard = self.record(self.work("Apple Orchard"), score=7, minutes_ago=5)
+        self.record(self.work("Quiet Hill"), minutes_ago=1)
+        harbor = self.work("Harbor Lights", MediaItem.MediaType.TV)
+        self.season(harbor, 1, playthrough=1, status="completed", score=10, minutes_ago=60)
+        season_again = self.season(harbor, 1, playthrough=2, status="in_progress", minutes_ago=30)
+
+        self.assertEqual(self.section("highly_rated"), [season_again.id, ferry.id, rereading.id, orchard.id])
+
+    def test_another_users_records_stay_out(self):
+        other = get_user_model().objects.create_user(username="other-reader")
+        TrackingEntry.objects.create(user=other, media=self.work("Night Ferry"), score=10)
+
+        self.assertEqual(self.section("recent"), [])
+        self.assertEqual(self.section("highly_rated"), [])
+
+
+class HomeSectionApiTests(LibraryListTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client = CatalogClient()
+        self.client.force_login(self.user)
+
+    def test_the_users_sections_come_in_their_order_with_as_many_cards_as_each_shows(self):
+        ferry = self.record(self.work("Night Ferry"), status="in_progress", score=8, minutes_ago=10)
+        orchard = self.record(self.work("Apple Orchard"), status="in_progress", minutes_ago=5)
+        self.record(self.work("Quiet Hill"), status="in_progress", minutes_ago=20)
+        favorites = MediaList.objects.create(user=self.user, title="Favorites")
+        preferences = get_user_preferences(self.user)
+        preferences.home_sections = [
+            {"key": "highly_rated", "limit": 12},
+            {"key": "list", "list_id": favorites.id, "limit": 12},
+            {"key": "in_progress", "limit": 2},
+        ]
+        preferences.save()
+
+        sections = self.client.get("/api/media/library/home").json()
+
+        # A list's section is left to the list's own request; a card in two sections comes in both.
+        self.assertEqual([section["key"] for section in sections], ["highly_rated", "in_progress"])
+        self.assertEqual([row["id"] for row in sections[0]["items"]], [ferry.id])
+        self.assertEqual(sections[0]["items"][0]["last_score"], 8)
+        self.assertEqual([row["id"] for row in sections[1]["items"]], [orchard.id, ferry.id])
+
+    def test_a_user_who_never_arranged_the_home_gets_the_default_sections(self):
+        self.record(self.work("Night Ferry"), status="planned")
+
+        sections = self.client.get("/api/media/library/home").json()
+
+        self.assertEqual([section["key"] for section in sections], ["in_progress", "planned", "recent"])
+        self.assertEqual([len(section["items"]) for section in sections], [0, 1, 1])
+
+    def test_home_sections_cost_the_same_few_queries_however_many_cards_they_show(self):
+        preferences = get_user_preferences(self.user)
+        preferences.home_sections = [{"key": key, "limit": 12} for key in ("in_progress", "recent", "highly_rated", "anime")]
+        preferences.save()
+
+        def read_home():
+            with CaptureQueriesContext(connection) as queries:
+                sections = self.client.get("/api/media/library/home").json()
+            return [len(section["items"]) for section in sections], len(queries)
+
+        for number in range(3):
+            self.record(self.work(f"Ferry {number}"), status="in_progress", score=number + 1, minutes_ago=number)
+        few_cards, few_queries = read_home()
+        for number in range(3, 60):
+            self.record(self.work(f"Ferry {number}"), status="in_progress", score=number % 9 + 1, minutes_ago=number)
+        full_cards, full_queries = read_home()
+
+        # The sections show more cards in the larger library, so a query per card would tell.
+        self.assertEqual((few_cards, full_cards), ([3, 3, 3, 3], [12, 12, 12, 12]))
+        self.assertEqual(full_queries, few_queries)
 
 
 class OneCategoryPerWorkMigrationTests(TransactionTestCase):
