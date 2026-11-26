@@ -39,7 +39,7 @@ export function LibraryViewControls({
         <label><span className="srOnly">{t("library.view.playthroughs")}</span><Select className={libraryStyles.controlSelect} aria-label={t("library.view.playthroughs")} value={duplicateDisplay} onChange={(event) => onDuplicateDisplayChange(event.target.value as UserPreferences["duplicate_display"])}><option value="latest">{t("library.view.latest")}</option><option value="all">{t("library.view.all")}</option></Select></label>
         <label><span className="srOnly">{t("lists.view.sort")}</span><Select className={libraryStyles.controlSelect} aria-label={t("lists.view.sort")} value={sortBy} onChange={(event) => onSortChange(event.target.value as LibrarySort)}><option value="recent">{t("lists.rules.recentlyUpdated")}</option><option value="title">{t("lists.rules.sortTitle")}</option><option value="release">{t("library.view.release")}</option><option value="progress">{t("library.view.progress")}</option></Select></label>
       </div>
-      <ActionButton className={libraryStyles.viewOptionsButton} onClick={() => setOptionsOpen(true)} size="compact" type="button">
+      <ActionButton aria-label={t("library.view.options")} className={libraryStyles.viewOptionsButton} onClick={() => setOptionsOpen(true)} size="compact" type="button">
         <FontAwesomeIcon className={libraryStyles.viewOptionsIcon} icon={faSliders} /><span className={libraryStyles.viewOptionsLabel}>{t("library.view.options")}</span>
       </ActionButton>
       <DialogPresence>{optionsOpen && (
