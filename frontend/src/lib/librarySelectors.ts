@@ -31,10 +31,6 @@ export function getHomeSectionItems(library: LibraryRecord[], section: BuiltinHo
   if (section.key === "highly_rated") return [...library].filter((item) => item.last_score !== null).sort((a, b) => (b.last_score ?? 0) - (a.last_score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
   return byUpdated(library.filter((row) => row.item.classification.effective === section.key));
 }
-// Keeps a work's cards together, its seasons and playthroughs in order, among works a sort leaves tied.
-export function compareWorkSeasons(a: LibraryRecord, b: LibraryRecord) {
-  return a.item.id - b.item.id || (a.scope.season_number ?? 0) - (b.scope.season_number ?? 0) || a.scope.playthrough - b.scope.playthrough;
-}
 // Each work's latest playthrough, a TV season's its own.
 export function getLatestEntries(entries: LibraryRecord[]) {
   const latest = new Map<string, LibraryRecord>();

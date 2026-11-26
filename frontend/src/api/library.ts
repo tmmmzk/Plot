@@ -1,10 +1,26 @@
 import type { ArtworkFocus } from "../lib/artwork";
-import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, ItemChange, LibraryClassification, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
-import type { CatalogCredits, CreditCollection, CreditPage, SearchResult } from "../types/media";
+import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
+import type { CatalogCredits, CreditCollection, CreditPage, MediaCategory, SearchResult } from "../types/media";
+import type { UserPreferences } from "../types/preferences";
 import { apiFetch } from "./client";
+
+/** What a library screen shows, as the server pages it. */
+export type LibraryView = {
+  category: MediaCategory;
+  sort: UserPreferences["library_sort"];
+  grouping: UserPreferences["library_grouping"];
+  duplicates: UserPreferences["duplicate_display"];
+  locale: UserPreferences["locale"];
+};
 
 export function listLibrary(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library", { signal }); }
 export function listLibraryRows(mediaId: number): Promise<LibraryRecord[]> { return apiFetch(`/api/media/library?media_id=${mediaId}`); }
+export function getLibraryPage({ category, sort, grouping, duplicates, locale }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+  // The language goes along too: a page cut in another language's order would leave titles out between pages.
+  const params = new URLSearchParams({ category, sort, grouping, duplicates, locale, offset: String(offset) });
+  return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
+}
+export function getLibraryCounts(signal?: AbortSignal): Promise<Record<string, LibraryCount>> { return apiFetch("/api/media/library/counts", { signal }); }
 export function getMediaItem(mediaId: number, signal?: AbortSignal): Promise<MediaItem> { return apiFetch(`/api/media/items/${mediaId}`, { signal }); }
 export function listMediaTrackings(mediaId: number, signal?: AbortSignal): Promise<TrackingRecord[]> { return apiFetch(`/api/media/items/${mediaId}/trackings`, { signal }); }
 export function listMediaEvents(mediaId: number, limit = 100, signal?: AbortSignal): Promise<TrackingEvent[]> { return apiFetch(`/api/media/items/${mediaId}/events?limit=${limit}`, { signal }); }

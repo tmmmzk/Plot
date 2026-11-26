@@ -1,10 +1,10 @@
-import { QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
+import { InfiniteQueryObserver, QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { queryKeys } from "../src/lib/queryKeys";
-import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidateTrackingQueries, refetchLibraryRows } from "../src/lib/trackingCache";
+import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidateTrackingQueries, putLibraryRow, refetchLibraryRows } from "../src/lib/trackingCache";
 import type { EpisodeWatch, LibraryRecord, TrackingChange, TrackingRecord } from "../src/types/library";
-import { libraryRecord, mediaItem, trackingRecord } from "./factories";
+import { libraryRecord, mediaItem, trackingRecord, workScope } from "./factories";
 
 let client: QueryClient;
 afterEach(() => client?.clear());
@@ -75,6 +75,113 @@ describe("기록 변경 반영", () => {
     // The cancelled list may have carried other works' news, so it is fetched again.
     expect(invalidated(queryKeys.library.all)).toBe(true);
   });
+});
+
+describe("받아 둔 라이브러리 페이지", () => {
+  const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", locale: "ko-KR" } as const;
+  const pages = (...items: LibraryRecord[][]) => ({ pages: items.map((page, index) => ({ items: page, next_offset: index + 1 })), pageParams: items.map((_, index) => index) });
+  const loaded = () => client.getQueryData<ReturnType<typeof pages>>(queryKeys.library.page(view))?.pages.map((page) => page.items);
+
+  test("모든 회차 보기에서 기록 변경 → 그 기록 줄만 교체, 지운 기록은 빠지고 페이지와 개수는 다시 받기", async () => {
+    const all = { ...view, duplicates: "all" } as const;
+    cache().setQueryData(queryKeys.library.all, []);
+    client.setQueryData(queryKeys.library.page(all), pages([row(1, 9), row(2, 10)], [row(3, 10), row(4, 11)]));
+    client.setQueryData(queryKeys.library.counts, {});
+    // Record 2 was deleted; record 3 moved on; a new record 5 waits for the server's order.
+    await applyTrackingChange(client, change(10, [record(3), record(5)], [row(3, 10, 4), row(5, 10)]));
+    expect(client.getQueryData<ReturnType<typeof pages>>(queryKeys.library.page(all))?.pages.map((page) => page.items))
+      .toEqual([[row(1, 9)], [row(3, 10, 4), row(4, 11)]]);
+    expect(invalidated(queryKeys.library.page(all))).toBe(true);
+    expect(invalidated(queryKeys.library.counts)).toBe(true);
+  });
+
+  test("최신 회차 보기에서 회차를 지우거나 더함 → 카드는 그 자리에서 남은 최신 회차로", async () => {
+    const playthrough = (id: number, number: number) => libraryRecord({ id, item: { id: 10 }, scope: workScope({ playthrough: number }) });
+    cache().setQueryData(queryKeys.library.all, []);
+    client.setQueryData(queryKeys.library.page(view), pages([row(1, 9), playthrough(3, 2), row(4, 11)]));
+    // The second playthrough is deleted: the first, which the page never held, is the card now.
+    await applyTrackingChange(client, change(10, [], [playthrough(2, 1)]));
+    expect(loaded()).toEqual([[row(1, 9), playthrough(2, 1), row(4, 11)]]);
+    // A third is added and takes its place.
+    await applyTrackingChange(client, change(10, [], [playthrough(2, 1), playthrough(5, 3)]));
+    expect(loaded()).toEqual([[row(1, 9), playthrough(5, 3), row(4, 11)]]);
+    // The work's last record is deleted: its card leaves.
+    await applyTrackingChange(client, change(10, [], []));
+    expect(loaded()).toEqual([[row(1, 9), row(4, 11)]]);
+  });
+
+  test("시즌 없던 TV 작품에 첫 시즌을 더함 → 시즌을 묶게 된 시리즈 행은 카드로 남지 않음", async () => {
+    const all = { ...view, duplicates: "all" } as const;
+    const series = libraryRecord({ id: 3, item: { id: 10, media_type: "tv" } });
+    const grouping = libraryRecord({ id: 3, item: { id: 10, media_type: "tv" }, scope: workScope({ kind: "season_group" }) });
+    const season = libraryRecord({ id: 6, item: { id: 10, media_type: "tv" }, scope: workScope({ kind: "season", season_number: 1, parent_id: 3 }) });
+    cache().setQueryData(queryKeys.library.all, []);
+    for (const key of [view, all]) client.setQueryData(queryKeys.library.page(key), pages([row(1, 9), series]));
+    await applyTrackingChange(client, change(10, [], [grouping, season]));
+    for (const key of [view, all]) {
+      expect(client.getQueryData<ReturnType<typeof pages>>(queryKeys.library.page(key))?.pages.map((page) => page.items)).toEqual([[row(1, 9)]]);
+    }
+  });
+
+  test("저장 중 오던 다음 페이지 → 끊고 처음부터 다시 받아, 옛 순서의 페이지가 붙지 않음", async () => {
+    cache().setQueryData(queryKeys.library.all, []);
+    let order = [1, 2, 3, 4];
+    const requests: number[] = [];
+    const nextPage = later<void>();
+    const observer = new InfiniteQueryObserver(client, {
+      queryKey: queryKeys.library.page(view),
+      queryFn: async ({ pageParam }: { pageParam: number }) => {
+        requests.push(pageParam);
+        const ids = order.slice(pageParam, pageParam + 2);
+        if (pageParam === 2) await nextPage.promise;
+        return { items: ids.map((id) => row(id, 10 + id)), next_offset: pageParam + 2 < order.length ? pageParam + 2 : null };
+      },
+      initialPageParam: 0,
+      getNextPageParam: (page: { next_offset: number | null }) => page.next_offset ?? undefined
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(observer.getCurrentResult().data?.pages).toHaveLength(1));
+    const appending = observer.fetchNextPage();
+
+    // Card 4 is changed and goes to the front while the second page, cut from the old order, is on its way.
+    order = [4, 1, 2, 3];
+    await applyTrackingChange(client, change(14, [record(4, 5)], [row(4, 14, 5)]));
+    nextPage.answer();
+    await appending;
+    await vi.waitFor(() => expect(observer.getCurrentResult().isFetching).toBe(false));
+
+    expect(requests).toEqual([0, 2, 0]);
+    expect(loaded()).toEqual([[row(4, 14), row(1, 11)]]);
+    unsubscribe();
+  });
+});
+
+test("가져오기처럼 기록 없는 변경 중 처음 오던 개수 → 옛 개수를 새것으로 두지 않음", async () => {
+  cache();
+  const counts = later<Record<string, unknown>>();
+  const fetching = client.fetchQuery({ queryKey: queryKeys.library.counts, queryFn: () => counts.promise }).catch(() => undefined);
+  await invalidateTrackingQueries(client);
+  counts.answer({ anime: { cards: 1, records: 1 } });
+  await fetching;
+  expect(client.getQueryData(queryKeys.library.counts)).toBeUndefined();
+});
+
+test("라이브러리 페이지에서 연 카드 → 전체 목록의 옛 줄을 바꾸거나 없으면 더하고, 나머지는 다시 받기", async () => {
+  cache().setQueryData(queryKeys.library.all, [row(1, 9), row(2, 10)]);
+  const moved = libraryRecord({ id: 2, item: { id: 10, slug: "moved", media_type: "anime" } });
+  await putLibraryRow(client, moved);
+  await putLibraryRow(client, row(3, 11));
+  expect(library()).toEqual([row(1, 9), moved, row(3, 11)]);
+  expect(invalidated(queryKeys.library.all)).toBe(true);
+});
+
+test("다른 탭에서 분류를 바꾼 작품의 시즌 카드를 엶 → 그 작품의 다른 줄도 새 주소를 따르고 나머지 값은 그대로", async () => {
+  const tv = { automatic: "tv", effective: "tv", override: null } as const;
+  const series = libraryRecord({ id: 1, item: { id: 10, slug: "old", media_type: "tv", classification: { ...tv, effective: "anime", override: "anime" } }, status: "completed" });
+  cache().setQueryData(queryKeys.library.all, [series]);
+  const season = libraryRecord({ id: 2, item: { id: 10, slug: "new", previous_slugs: ["old"], media_type: "tv", classification: tv, title: "시즌 줄의 값" } });
+  await putLibraryRow(client, season);
+  expect(library()).toEqual([{ ...series, item: { ...series.item, slug: "new", previous_slugs: ["old"], classification: tv } }, season]);
 });
 
 describe("한 작품의 줄 다시 받기", () => {

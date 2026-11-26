@@ -5,6 +5,13 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+/* Pages that failed to come, below the cards already shown, with a way to ask again. */
+.loadError {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
 .controls {
   --control-height: 42px;
   --control-font-weight: 500;

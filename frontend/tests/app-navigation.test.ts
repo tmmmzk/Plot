@@ -39,10 +39,6 @@ describe("앱 라이브러리 모델", () => {
     row(30, { kind: "tv" }), row(31, { kind: "tv", mediaId: 30, season: 0, parent: 30 })
   ]);
 
-  test("카드 → 정규 시즌이 있는 시리즈 대신 시즌마다 한 장", () => {
-    expect(ids(model.cardEntries)).toEqual([1, 2, 11, 12, 13, 14, 20, 30, 31]);
-  });
-
   test("표시 카드 → 작품과 시즌마다 최신 회차 하나", () => {
     expect(ids(model.cards)).toEqual([2, 12, 13, 14, 20, 30, 31]);
   });
@@ -79,6 +75,14 @@ describe("상세 이동", () => {
 
   test("작품 주소 → 시리즈 기록", () => {
     expect(findDetailEntry({ kind: "detail", category: "tv", slug: "series" }, model)?.id).toBe(series.id);
+  });
+
+  test("목록에 시즌 기록만 있는 작품의 주소 → 그 시즌 기록으로 찾음", () => {
+    // A TV work another tab added, whose season card a library page opened before the whole list caught up.
+    const onlySeason = buildAppLibraryModel(t, [row(21, { kind: "tv", mediaId: 30, slug: "new-series", season: 1, parent: 20 })]);
+    const screen = { kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "new-series" } } as const;
+    expect(findDetailEntry(screen, onlySeason)?.item.id).toBe(30);
+    expect(findDetailEntry({ kind: "detail", category: "tv", slug: "new-series" }, onlySeason)?.item.id).toBe(30);
   });
 
   test("옛 기록 주소 → 그 기록", () => {

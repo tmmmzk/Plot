@@ -1,3 +1,4 @@
+import type { LibraryView } from "../api/library";
 import type { MediaCategory, StoredMediaType } from "../types/media";
 import type { UserPreferences } from "../types/preferences";
 
@@ -9,6 +10,10 @@ export const queryKeys = {
   preferences: ["preferences"] as const,
   library: {
     all: ["library"] as const,
+    // Under "library", so what refetches the whole list refetches the pages and counts too.
+    pageRoot: ["library", "page"] as const,
+    page: (view: LibraryView) => ["library", "page", view] as const,
+    counts: ["library", "counts"] as const,
     // Not under "library": the list's refetch must not take the open work with it.
     item: (mediaId?: number) => mediaId === undefined ? ["media-item"] as const : ["media-item", mediaId] as const,
     trackings: (mediaId?: number) => mediaId === undefined
