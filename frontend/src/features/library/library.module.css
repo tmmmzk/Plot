@@ -12,6 +12,15 @@
   container: category-screen / inline-size;
 }
 
+/* The cards shown, dimmed while they stand in for a search or order still on its way. */
+.results {
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.results[aria-busy="true"] {
+  opacity: 0.6;
+}
+
 /* Pages that failed to come, below the cards already shown, with a way to ask again. */
 .loadError {
   display: grid;
