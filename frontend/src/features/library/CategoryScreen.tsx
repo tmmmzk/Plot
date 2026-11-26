@@ -51,13 +51,14 @@ export function CategoryScreen({
     query
   };
   const { query: pagesQuery, rows: visible, loadMore, retry, empty } = useLibraryPages(view);
-  // The whole category is empty, not just a search of it.
-  const libraryEmpty = empty && !query;
-  const noMatches = empty && !libraryEmpty;
-  const search: LibrarySearch = { ...box, status: noMatches ? t("library.category.noMatches") : "" };
-  // The heading's count only; what the screen shows, empty or not, follows the pages.
   const countsQuery = useQuery({ queryKey: queryKeys.library.counts, queryFn: ({ signal }) => getLibraryCounts(signal), refetchOnWindowFocus: true });
   const count = countsQuery.data?.[category];
+  // The cards answer the box's text only once the search has caught up with it and its pages have come.
+  const current = query === searchText.trim() && !pagesQuery.isPlaceholderData;
+  // The whole category is empty, not just a search of it.
+  const libraryEmpty = empty && !query;
+  const noMatches = empty && !libraryEmpty && current;
+  const search: LibrarySearch = { ...box, status: noMatches ? t("library.category.noMatches") : "" };
   const trackingNumbers = useMemo(() => view.duplicates === "all" ? getTrackingNumbers(visible) : undefined, [view.duplicates, visible]);
   const preferenceMutation = useMutation({
     scope: preferencesMutationScope,
@@ -92,7 +93,7 @@ export function CategoryScreen({
       {/* Also while the pages read so far have nothing to show and more follow, so it asks for them. */}
       {pagesQuery.data && !empty && (
         // Another search's or order's cards, kept until this one's come, are dimmed so the wait shows.
-        <div aria-busy={pagesQuery.isPlaceholderData || undefined} className={libraryStyles.results}>
+        <div aria-busy={!current || undefined} className={libraryStyles.results}>
         <VirtualPosterGrid
           groups={groups}
           preferences={preferences}

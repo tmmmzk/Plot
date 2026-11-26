@@ -118,6 +118,20 @@ test("결과 없던 검색을 지우고 전체 목록을 다시 받는 중 → �
   await screen.findByText("등대지기의 밤");
 });
 
+test("검색어를 고치는 중 → 이전 검색의 안내는 바로 내리고, 카드는 새 결과가 올 때까지 흐리게", async () => {
+  server([lighthouse]);
+  const box = renderScreen("항구");
+  await screen.findByText(ko.library.category.noMatches, onScreen);
+  fireEvent.change(box(), { target: { value: "등" } });
+  expect(screen.queryByText(ko.library.category.noMatches, onScreen)).toBeNull();
+  expect(screen.getAllByRole("status").every((status) => !status.textContent)).toBe(true);
+
+  await screen.findByText("등대지기의 밤");
+  fireEvent.change(box(), { target: { value: "등대" } });
+  expect(document.querySelector("[aria-busy=true]")?.textContent).toContain("등대지기의 밤");
+  await waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeNull());
+});
+
 test("한글을 조합하는 동안 멈춤 → 조합이 끝난 뒤에야 검색", async () => {
   const { lastPage } = server([lighthouse]);
   const box = renderScreen();
