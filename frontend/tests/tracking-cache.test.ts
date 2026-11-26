@@ -78,7 +78,7 @@ describe("기록 변경 반영", () => {
 });
 
 describe("받아 둔 라이브러리 페이지", () => {
-  const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", locale: "ko-KR" } as const;
+  const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", locale: "ko-KR", query: "" } as const;
   const pages = (...items: LibraryRecord[][]) => ({ pages: items.map((page, index) => ({ items: page, next_offset: index + 1 })), pageParams: items.map((_, index) => index) });
   const loaded = () => client.getQueryData<ReturnType<typeof pages>>(queryKeys.library.page(view))?.pages.map((page) => page.items);
 

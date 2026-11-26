@@ -5,6 +5,13 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+/* The view's controls follow the room the screen has, not the window: the sidebar and the page's padding take
+   varying parts of it. Too narrow for the title, the search and the three selects in one row, the selects fold into a
+   button for a dialog of them and the search moves under the heading, so neither the title nor the controls wrap. */
+.categoryScreen {
+  container: category-screen / inline-size;
+}
+
 /* Pages that failed to come, below the cards already shown, with a way to ask again. */
 .loadError {
   display: grid;
@@ -17,7 +24,6 @@
   --control-font-weight: 500;
 
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -27,62 +33,84 @@
   min-width: 138px;
 }
 
-@media (max-width: 460px) {
-  .controls {
-    width: 100%;
-    justify-content: flex-start;
-  }
-  .controls label {
-    flex: 1 1 120px;
-  }
-  .controlSelect {
-    width: 100%;
-    min-width: 0;
-  }
+/* The title search, as tall and plain as the selects beside it, with its glass inside. In the row it gives up width
+   to the selects before the row folds. */
+.searchControl {
+  position: relative;
+  display: block;
+  flex: 0 1 240px;
+  min-width: 160px;
 }
 
-.mobileViewButton {
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: var(--icon-muted);
+  font-size: 14px;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.searchInput {
+  --control-padding-inline: 38px;
+  --control-padding-end: 12px;
+  width: 100%;
+}
+
+/* Folded, the search sits under the heading, across the screen. */
+.compactSearch {
   display: none;
 }
 
-@media (max-width: 720px) {
-  .mobileViewButton {
+.compactSearch .searchControl {
+  width: 100%;
+}
+
+.viewOptionsButton {
+  display: none;
+}
+
+.filterDialog {
+  display: grid;
+  gap: 24px;
+}
+
+.filterFields {
+  display: grid;
+  gap: 16px;
+}
+
+.filterDone {
+  justify-self: end;
+}
+
+@container category-screen (max-width: 920px) {
+  .controls {
+    display: none;
+  }
+
+  .viewOptionsButton {
     display: inline-flex;
     flex: 0 0 auto;
   }
 
-  .filterDialog {
-    display: grid;
-    gap: 24px;
-  }
-
-  .filterFields {
-    display: grid;
-    gap: 16px;
-  }
-
-  .filterDone {
-    justify-self: end;
+  .compactSearch {
+    display: block;
   }
 }
 
 @media (max-width: 360px) {
   /* Only the icon is left on the narrowest phones. */
-  .mobileViewButton {
+  .viewOptionsButton {
     --button-content-gap: 0;
   }
 
-  .mobileViewLabel {
+  .viewOptionsLabel {
     display: none;
   }
 
-  .mobileViewIcon {
+  .viewOptionsIcon {
     font-size: 15px;
-  }
-}
-
-@media (max-width: 720px) {
-  .desktopControls {
-    display: none;
   }
 }

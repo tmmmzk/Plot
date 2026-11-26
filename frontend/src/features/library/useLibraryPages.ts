@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 import { getLibraryPage, type LibraryView } from "../../api/library";
 import { queryKeys } from "../../lib/queryKeys";
@@ -14,6 +14,9 @@ export function useLibraryPages(view: LibraryView) {
     queryFn: ({ pageParam, signal }) => getLibraryPage(view, pageParam, signal),
     initialPageParam: 0,
     getNextPageParam: (page) => page.next_offset ?? undefined,
+    // Another search or order in the same category keeps the cards shown until its own arrive; another category is
+    // another screen, which starts empty.
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: true
   });
   const { data, fetchNextPage, hasNextPage, isError, isFetching, isFetchNextPageError, isSuccess, refetch } = query;

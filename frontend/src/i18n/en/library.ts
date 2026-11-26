@@ -4,7 +4,10 @@ export const library: Messages["library"] = {
   category: {
     recordCount: "{count} titles · {records} entries",
     emptyDescription: "{category}: find titles in Discover and add them to your library.",
-    emptyTitle: "{category} library is empty"
+    emptyTitle: "{category} library is empty",
+    search: "Search {category} titles",
+    searchPlaceholder: "Search titles",
+    noMatches: "No matching titles"
   },
   empty: {
     description: "Find titles in Discover and add them to your library.",

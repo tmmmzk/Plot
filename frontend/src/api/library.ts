@@ -11,13 +11,16 @@ export type LibraryView = {
   grouping: UserPreferences["library_grouping"];
   duplicates: UserPreferences["duplicate_display"];
   locale: UserPreferences["locale"];
+  /** A title search, without the spaces around it; empty for the whole category. */
+  query: string;
 };
 
 export function listLibrary(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library", { signal }); }
 export function listLibraryRows(mediaId: number): Promise<LibraryRecord[]> { return apiFetch(`/api/media/library?media_id=${mediaId}`); }
-export function getLibraryPage({ category, sort, grouping, duplicates, locale }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+export function getLibraryPage({ category, sort, grouping, duplicates, locale, query }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
   // The language goes along too: a page cut in another language's order would leave titles out between pages.
   const params = new URLSearchParams({ category, sort, grouping, duplicates, locale, offset: String(offset) });
+  if (query) params.set("q", query);
   return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
 }
 export function getLibraryCounts(signal?: AbortSignal): Promise<Record<string, LibraryCount>> { return apiFetch("/api/media/library/counts", { signal }); }

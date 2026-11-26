@@ -85,6 +85,7 @@ export function AppScreens({
       )}
       {screen.kind === "category" && (
         <CategoryScreen
+          key={screen.category}
           category={screen.category}
           preferences={preferences}
           onOpenDiscover={() => navigate({ kind: "discover", category: screen.category })}

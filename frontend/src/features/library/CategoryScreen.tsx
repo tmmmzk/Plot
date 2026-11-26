@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { updatePreferences } from "../../api/auth";
 import { getLibraryCounts, type LibraryView } from "../../api/library";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
 import { type PosterGridGroup, VirtualPosterGrid } from "../../components/poster/VirtualPosterGrid";
 import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
@@ -16,6 +17,7 @@ import type { LibraryRecord } from "../../types/library";
 import type { MediaCategory } from "../../types/media";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 
+import { LibrarySearchField, useLibrarySearch } from "./LibrarySearch";
 import { LibraryViewControls } from "./LibraryViewControls";
 import { LibraryEmptyState } from "./LibraryEmptyState";
 import { useLibraryPages } from "./useLibraryPages";
@@ -33,14 +35,19 @@ export function CategoryScreen({
 }) {
   const t = useT();
   const queryClient = useQueryClient();
+  // The title search finds cards the screen has not drawn, which the browser's own search cannot.
+  const { search, query } = useLibrarySearch(t("library.category.search", { category: getCategoryLabel(t, category) }));
   const view: LibraryView = {
     category,
     sort: preferences.library_sort ?? "recent",
     grouping: preferences.library_grouping ?? "status",
     duplicates: preferences.duplicate_display ?? "latest",
-    locale: preferences.locale
+    locale: preferences.locale,
+    query
   };
   const { query: pagesQuery, rows: visible, loadMore, retry, empty } = useLibraryPages(view);
+  // The whole category is empty, not just a search of it.
+  const libraryEmpty = empty && !query;
   // The heading's count only; what the screen shows, empty or not, follows the pages.
   const countsQuery = useQuery({ queryKey: queryKeys.library.counts, queryFn: ({ signal }) => getLibraryCounts(signal), refetchOnWindowFocus: true });
   const count = countsQuery.data?.[category];
@@ -59,19 +66,21 @@ export function CategoryScreen({
   );
 
   return (
-    <PageScreen className={libraryStyles.emptyStateScreen}>
+    <PageScreen className={cx(libraryStyles.emptyStateScreen, libraryStyles.categoryScreen)}>
       <PageHeading
-        actions={<LibraryViewControls duplicateDisplay={view.duplicates} grouping={view.grouping} sortBy={view.sort} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={(value) => preferenceMutation.mutate({ library_sort: value })} />}
+        actions={<LibraryViewControls duplicateDisplay={view.duplicates} grouping={view.grouping} search={libraryEmpty ? undefined : search} sortBy={view.sort} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={(value) => preferenceMutation.mutate({ library_sort: value })} />}
         subtitle={count && (view.duplicates === "all" && count.records !== count.cards ? t("library.category.recordCount", { count: count.cards, records: count.records }) : t("lists.add.itemCount", { count: count.cards }))}
         title={getCategoryLabel(t, category)}
       />
-      {empty && (
+      {!libraryEmpty && <div className={libraryStyles.compactSearch}><LibrarySearchField search={search} /></div>}
+      {libraryEmpty && (
         <LibraryEmptyState
           description={t("library.category.emptyDescription", { category: getCategoryLabel(t, category) })}
           onOpenDiscover={onOpenDiscover}
           title={t("library.category.emptyTitle", { category: getCategoryLabel(t, category) })}
         />
       )}
+      {empty && !libraryEmpty && <Notice>{t("library.category.noMatches")}</Notice>}
       {pagesQuery.isPending && <PosterGridSkeleton count={12} />}
       {/* Also while the pages read so far have nothing to show and more follow, so it asks for them. */}
       {pagesQuery.data && !empty && (
