@@ -81,7 +81,7 @@ export function CategoryScreen({
         />
       )}
       {empty && !libraryEmpty && <Notice>{t("library.category.noMatches")}</Notice>}
-      {pagesQuery.isPending && <PosterGridSkeleton count={12} />}
+      {(pagesQuery.isPending || pagesQuery.isPlaceholderData && !visible.length) && <PosterGridSkeleton count={12} />}
       {/* Also while the pages read so far have nothing to show and more follow, so it asks for them. */}
       {pagesQuery.data && !empty && (
         <VirtualPosterGrid

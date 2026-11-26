@@ -19,7 +19,7 @@ export function useLibraryPages(view: LibraryView) {
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true
   });
-  const { data, fetchNextPage, hasNextPage, isError, isFetching, isFetchNextPageError, isSuccess, refetch } = query;
+  const { data, fetchNextPage, hasNextPage, isError, isFetching, isFetchNextPageError, isPlaceholderData, isSuccess, refetch } = query;
   // The pages in order. A record another device moved while they were read can come twice; it shows once. A card
   // changed into another category leaves before the pages are read again.
   const rows = useMemo(() => {
@@ -34,5 +34,6 @@ export function useLibraryPages(view: LibraryView) {
     if (hasNextPage && !isFetching && !isError) void fetchNextPage({ cancelRefetch: false });
   }, [fetchNextPage, hasNextPage, isError, isFetching]);
   const retry = () => void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch());
-  return { query, rows, loadMore, retry, empty: isSuccess && !rows.length && !hasNextPage };
+  // Empty is this view's own answer: the cards kept from another search or order while this one comes say nothing of it.
+  return { query, rows, loadMore, retry, empty: isSuccess && !isPlaceholderData && !rows.length && !hasNextPage };
 }
