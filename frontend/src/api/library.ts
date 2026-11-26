@@ -4,6 +4,9 @@ import type { CatalogCredits, CreditCollection, CreditPage, MediaCategory, Searc
 import type { UserPreferences } from "../types/preferences";
 import { apiFetch } from "./client";
 
+/** The longest title search the library list takes. */
+export const LIBRARY_SEARCH_MAX_LENGTH = 300;
+
 /** What a library screen shows, as the server pages it. */
 export type LibraryView = {
   category: MediaCategory;

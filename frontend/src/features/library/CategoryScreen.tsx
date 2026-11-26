@@ -17,7 +17,7 @@ import type { LibraryRecord } from "../../types/library";
 import type { MediaCategory } from "../../types/media";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 
-import { LibrarySearchField, useLibrarySearch } from "./LibrarySearch";
+import { LibrarySearchField, useLibrarySearch, type LibrarySearch } from "./LibrarySearch";
 import { LibraryViewControls } from "./LibraryViewControls";
 import { LibraryEmptyState } from "./LibraryEmptyState";
 import { useLibraryPages } from "./useLibraryPages";
@@ -26,9 +26,14 @@ export function CategoryScreen({
   category,
   onOpenDiscover,
   onOpenDetail,
-  preferences
+  onSearchTextChange,
+  preferences,
+  searchText
 }: {
   category: MediaCategory;
+  /** The title search box's text, which the address holds. */
+  searchText: string;
+  onSearchTextChange: (text: string) => void;
   onOpenDiscover: () => void;
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   preferences: UserPreferences;
@@ -36,7 +41,7 @@ export function CategoryScreen({
   const t = useT();
   const queryClient = useQueryClient();
   // The title search finds cards the screen has not drawn, which the browser's own search cannot.
-  const { search, query } = useLibrarySearch(t("library.category.search", { category: getCategoryLabel(t, category) }));
+  const { box, query } = useLibrarySearch(t("library.category.search", { category: getCategoryLabel(t, category) }), searchText, onSearchTextChange);
   const view: LibraryView = {
     category,
     sort: preferences.library_sort ?? "recent",
@@ -48,6 +53,8 @@ export function CategoryScreen({
   const { query: pagesQuery, rows: visible, loadMore, retry, empty } = useLibraryPages(view);
   // The whole category is empty, not just a search of it.
   const libraryEmpty = empty && !query;
+  const noMatches = empty && !libraryEmpty;
+  const search: LibrarySearch = { ...box, status: noMatches ? t("library.category.noMatches") : "" };
   // The heading's count only; what the screen shows, empty or not, follows the pages.
   const countsQuery = useQuery({ queryKey: queryKeys.library.counts, queryFn: ({ signal }) => getLibraryCounts(signal), refetchOnWindowFocus: true });
   const count = countsQuery.data?.[category];
@@ -80,10 +87,12 @@ export function CategoryScreen({
           title={t("library.category.emptyTitle", { category: getCategoryLabel(t, category) })}
         />
       )}
-      {empty && !libraryEmpty && <Notice>{t("library.category.noMatches")}</Notice>}
+      {noMatches && <Notice>{t("library.category.noMatches")}</Notice>}
       {(pagesQuery.isPending || pagesQuery.isPlaceholderData && !visible.length) && <PosterGridSkeleton count={12} />}
       {/* Also while the pages read so far have nothing to show and more follow, so it asks for them. */}
       {pagesQuery.data && !empty && (
+        // Another search's or order's cards, kept until this one's come, are dimmed so the wait shows.
+        <div aria-busy={pagesQuery.isPlaceholderData || undefined} className={libraryStyles.results}>
         <VirtualPosterGrid
           groups={groups}
           preferences={preferences}
@@ -95,6 +104,7 @@ export function CategoryScreen({
           onOpenDetail={onOpenDetail}
           onReachEnd={loadMore}
         />
+        </div>
       )}
       {pagesQuery.isError && (
         <div className={libraryStyles.loadError}>
