@@ -1406,6 +1406,41 @@
         "title": "GameFacts",
         "type": "object"
       },
+      "HomeSectionOut": {
+        "description": "A built-in home section's first cards, as many as the section shows.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "key": {
+            "enum": [
+              "in_progress",
+              "planned",
+              "recent",
+              "completed",
+              "highly_rated",
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book"
+            ],
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "items"
+        ],
+        "title": "HomeSectionOut",
+        "type": "object"
+      },
       "ImageFocusOut": {
         "properties": {
           "x": {
