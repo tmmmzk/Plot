@@ -55,8 +55,8 @@ export function CategoryScreen({
   const count = countsQuery.data?.[category];
   // The cards answer the box's text only once the search has caught up with it and its pages have come.
   const current = query === searchText.trim() && !pagesQuery.isPlaceholderData;
-  // The whole category is empty, not just a search of it.
-  const libraryEmpty = empty && !query;
+  // The whole category is empty, not just a search of it; a search that finds nothing asks the count.
+  const libraryEmpty = empty && (!query || count?.cards === 0);
   const noMatches = empty && !libraryEmpty && current;
   const search: LibrarySearch = { ...box, status: noMatches ? t("library.category.noMatches") : "" };
   const trackingNumbers = useMemo(() => view.duplicates === "all" ? getTrackingNumbers(visible) : undefined, [view.duplicates, visible]);

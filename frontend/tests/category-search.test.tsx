@@ -159,3 +159,11 @@ test("분류가 비어 있음 → 검색 칸 없이 빈 분류 안내", async ()
   expect(await screen.findByText(emptyTitle)).toBeTruthy();
   expect(screen.queryByRole("searchbox")).toBeNull();
 });
+
+test("빈 분류를 검색어 든 주소로 엶 → 맞는 작품이 없다는 안내가 아니라 빈 분류 안내", async () => {
+  server([]);
+  renderScreen("등대");
+  expect(await screen.findByText(emptyTitle)).toBeTruthy();
+  expect(screen.queryByText(ko.library.category.noMatches, onScreen)).toBeNull();
+  expect(screen.queryByRole("searchbox")).toBeNull();
+});
