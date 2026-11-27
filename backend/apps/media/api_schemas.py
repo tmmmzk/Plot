@@ -375,9 +375,22 @@ class SearchPaginationOut(Schema):
     has_next: bool
 
 
+class LibraryEntryRefOut(Schema):
+    """The user's record of a work, as a link to it needs it: the record and the work's address."""
+    id: int
+    category: LibraryCategory
+    slug: str
+
+
+class SearchHitOut(SearchResultOut):
+    # The user's own record of the work, so the result opens it instead of adding the work again; null when the work is
+    # not in the user's library.
+    library_entry: LibraryEntryRefOut | None
+
+
 class SearchResponseOut(Schema):
     pagination: SearchPaginationOut
-    results: list[SearchResultOut]
+    results: list[SearchHitOut]
     problems: list[SearchProblemOut]
 
 

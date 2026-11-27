@@ -483,6 +483,21 @@ export interface components {
             records: number;
         };
         /**
+         * LibraryEntryRefOut
+         * @description The user's record of a work, as a link to it needs it: the record and the work's address.
+         */
+        LibraryEntryRefOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "movie" | "tv" | "anime" | "manga" | "game" | "book";
+            /** Id */
+            id: number;
+            /** Slug */
+            slug: string;
+        };
+        /**
          * LibraryItemOut
          * @description The work a library row belongs to, with what the library screens sort and filter by.
          */
@@ -1142,6 +1157,29 @@ export interface components {
             released_at: components["schemas"]["PartialDate"] | null;
             runtime: components["schemas"]["Runtime"] | null;
             status: components["schemas"]["ReleaseStatus"] | null;
+        };
+        /** SearchHitOut */
+        SearchHitOut: {
+            classification: components["schemas"]["CatalogClassificationOut"];
+            images: components["schemas"]["CatalogImagesOut"];
+            library_entry: components["schemas"]["LibraryEntryRefOut"] | null;
+            /** Media Type */
+            media_type: StoredMediaType;
+            /** Original Title */
+            original_title: string | null;
+            preview: components["schemas"]["CatalogPreviewOut"];
+            /**
+             * Progress Unit
+             * @enum {string}
+             */
+            progress_unit: "item" | "episode" | "chapter" | "hour" | "page";
+            /** Release Year */
+            release_year: number | null;
+            source: components["schemas"]["SourceOut"];
+            /** Title */
+            title: string;
+            /** Total */
+            total: number | null;
         };
         /** SearchResultOut */
         SearchResultOut: {

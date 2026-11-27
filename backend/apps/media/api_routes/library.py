@@ -12,6 +12,7 @@ from apps.media.api_schemas import AddLibraryOut, HomeSectionOut, LibraryCountOu
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_storage import promote_media_images
 from apps.media.library_list import PAGE_SIZE, home_section_cards, library_counts, library_page
+from apps.media.library_lookup import provider_records, record_at_address, record_row
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload, validate_add_payload
 from apps.media.details import backdrop_source
 from apps.media.models import MediaItem, TrackingEntry
@@ -23,6 +24,7 @@ from apps.media.tracking_rows import create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn, LibraryCategory, create_input, seed_input
 from apps.media.tracking_totals import sync_entry_total
 from apps.media.tv_tracking import season_groups
+from apps.providers.identity import MAX_PROVIDER_ID_LENGTH
 from apps.providers.types import ProviderSearchError
 
 from . import router
@@ -71,6 +73,43 @@ def library_counts_view(request):
 def library_home_view(request, section: list[str] = Query([])):
     """The first cards of each built-in section the home names, `key:limit` each, in its order."""
     return home_section_cards(request.user, requested_home_sections(section))
+
+
+@router.get("/library/address", response=LibraryRecordOut, auth=catalog_auth)
+def library_address_view(
+    request,
+    category: str = Query(..., min_length=1, max_length=40),
+    slug: str = Query(..., min_length=1, max_length=280),
+    season: bool = False,
+):
+    """The record a work's address opens on; `season` for a season's address, which only a TV work answers to."""
+    entry = record_at_address(request.user, category, slug, season=season)
+    row = entry and record_row(request.user, entry)
+    if row is None:
+        raise ApiError(404, "library_work_not_found")
+    return row
+
+
+@router.get("/library/entry/{entry_id}", response=LibraryRecordOut, auth=catalog_auth)
+def library_entry_view(request, entry_id: int):
+    """The record an old link named by its ID, which says which playthrough or season it was."""
+    entry = TrackingEntry.objects.filter(user=request.user, id=entry_id).first()
+    row = entry and record_row(request.user, entry)
+    if row is None:
+        raise ApiError(404, "library_work_not_found")
+    return row
+
+
+@router.get("/library/lookup", response=LibraryRecordOut | None, auth=catalog_auth)
+def library_lookup_view(
+    request,
+    provider: str = Query(..., min_length=1, max_length=80),
+    provider_id: str = Query(..., min_length=1, max_length=MAX_PROVIDER_ID_LENGTH),
+    media_type: str = Query(..., min_length=1, max_length=40),
+):
+    """The user's record of a provider's work, its latest playthrough, or null when the work is not in the library."""
+    entry = provider_records(request.user, [(provider, provider_id, media_type)]).get((provider, provider_id, media_type))
+    return record_row(request.user, entry) if entry else None
 
 
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
