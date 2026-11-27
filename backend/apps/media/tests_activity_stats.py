@@ -6,6 +6,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from plot.test_client import CatalogClient
+
 from .details import ingest_details
 from .models import EpisodeWatch, MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .replay import _category_trend, _grown_category, _longest_streak, _named_works, _peak_hour
@@ -197,6 +199,8 @@ class ActivityCountTests(TestCase):
         self.assertEqual((activity["current_streak"], activity["most_active_weekday"]), (0, None))
 
 class StatsRecords:
+    client_class = CatalogClient
+
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="stats-user")
         self.client.force_login(self.user)
