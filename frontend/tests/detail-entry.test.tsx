@@ -54,13 +54,16 @@ test("카드로 연 작품 → 그 카드의 줄로 바로 그리고 뒤에서 �
   await waitFor(() => expect(result.current.entry).toEqual(moved));
 });
 
-test("지운 작품의 주소를 다시 엶 → 남은 줄 대신 찾을 수 없음", async () => {
-  const key = queryKeys.library.address({ category: "anime", slug: "harbor-2020", season: false });
-  client.setQueryData(key, harbor, { updatedAt: 0 });
-  vi.mocked(getLibraryRecordAt).mockRejectedValue(new ApiError("라이브러리에서 작품을 찾지 못했습니다", 404));
+test.each([
+  ["지운 작품의 주소를 다시 엶 → 남은 줄 대신 찾을 수 없음", 404, true],
+  ["카드로 연 작품의 확인이 실패 → 카드 줄 대신 다시 시도", 503, false]
+])("%s", async (_, status, missing) => {
+  rememberRecordAddress(client, harbor);
+  vi.mocked(getLibraryRecordAt).mockRejectedValue(new ApiError("작품을 확인하지 못했습니다", status));
   const { result } = resolve({ kind: "detail", category: "anime", slug: "harbor-2020" });
-  await waitFor(() => expect(result.current.missing).toBe(true));
-  expect(result.current.entry).toBeUndefined();
+  await waitFor(() => expect(result.current.entry).toBeUndefined());
+  expect(result.current.missing).toBe(missing);
+  expect(result.current.error !== null).toBe(!missing);
 });
 
 test("서버가 없다고 함 → 찾을 수 없음, 그 밖의 실패 → 다시 시도", async () => {

@@ -41,11 +41,12 @@ export function useDetailEntry(client: QueryClient, screen: Screen) {
     },
     enabled: address !== undefined
   });
-  // The server's word that no work is there outweighs a record kept from before, such as a work since deleted.
+  // A failed answer outweighs a record kept from before, as the detail screen's own reads do: the server's word that no
+  // work is there, such as a work since deleted, shows as missing, and any other failure offers to try again.
   const missing = query.error instanceof ApiError && query.error.status === 404;
   return {
     addressed: address !== undefined,
-    entry: address && !missing ? query.data : undefined,
+    entry: address && !query.isError ? query.data : undefined,
     missing,
     error: missing ? null : query.error,
     onRetry: () => void query.refetch()
