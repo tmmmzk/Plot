@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { searchMedia } from "../../api/catalog";
-import { changedSince } from "../../lib/trackingCache";
+import { libraryChangeCount, useLibraryChangeCount } from "../../lib/libraryChanges";
 import { SearchGrid, SearchResultAction } from "../../components/search/SearchLayout";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { SearchResultsSkeleton } from "../../components/search/SearchSkeleton";
@@ -22,6 +22,9 @@ import { Pagination } from "../../components/ui/Pagination";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { searchProblemsText } from "../../lib/searchProblems";
 
+
+/** A search page, with the library change count it was asked under, which dates its word on which works are mine. */
+type SearchPage = SearchResponse & { asked: number };
 
 export function SearchScreen({
   query,
@@ -49,13 +52,16 @@ export function SearchScreen({
     setAddingResult(null);
   }, [query, category, page]);
   const client = useQueryClient();
-  const searchKey = queryKeys.search.numbered(query, category, preferences.search_sources, page);
+  const changes = useLibraryChangeCount(client);
   const searchQuery = useQuery({
-    queryKey: searchKey,
-    queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(query, category, signal, page).then((data) => ({
-      ...data, results: data.results.map((result) => result.classification?.basis === "unknown" && category
-        ? { ...result, context_category: category } : result)
-    })),
+    queryKey: queryKeys.search.numbered(query, category, preferences.search_sources, page),
+    queryFn: ({ signal }): Promise<SearchPage> => {
+      const asked = libraryChangeCount(client);
+      return searchMedia(query, category, signal, page).then((data) => ({
+        ...data, asked, results: data.results.map((result) => result.classification?.basis === "unknown" && category
+          ? { ...result, context_category: category } : result)
+      }));
+    },
     enabled: !!query,
     staleTime: CLIENT_CACHE_TTL_MS,
     gcTime: CLIENT_CACHE_TTL_MS
@@ -69,10 +75,10 @@ export function SearchScreen({
     return true;
   });
   const problems = searchQuery.data?.problems ?? [];
-  // A change in the library makes the results' word on which works are in it out of date until they are read again.
-  // Until a new answer arrives, even when reading it fails, the actions wait rather than add a work twice, and a card
-  // opens the provider's page, which asks the library itself.
-  const membershipKnown = !changedSince(client, searchQuery.isStale, searchKey);
+  // A change in the library in this tab makes the results' word on which works are in it out of date until they are
+  // read again. Until a new answer arrives, even when reading it fails, the actions wait rather than add a work twice,
+  // and a card opens the provider's page, which asks the library itself.
+  const membershipKnown = searchQuery.data?.asked === changes;
   const hasNextPage = searchQuery.data?.pagination.has_next ?? false;
   const hasMixedProviders = new Set(results.map((result) => result.source.provider)).size > 1;
   const scopeLabel = category ? getCategoryLabel(t, category) : t("app.search.all");

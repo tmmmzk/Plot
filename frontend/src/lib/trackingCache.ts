@@ -1,6 +1,7 @@
 import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
 import type { EpisodeWatchChange, HomeSection, ItemChange, LibraryPage, LibraryRecord, TrackingChange } from "../types/library";
 import { cardRecords, getLatestEntries } from "./librarySelectors";
+import { markLibraryChanged } from "./libraryChanges";
 import { queryKeys } from "./queryKeys";
 
 /** Views built from a work's records; the work's own records and library rows come with each change. */
@@ -16,12 +17,10 @@ function invalidateRecordViews(client: QueryClient, mediaId?: number, { watches 
   ].map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 
-/**
- * Whether a change in this tab made a query's answer out of date since it was read, which only a new answer settles.
- * `stale` is the query's own flag, read so that the screen draws again when it turns.
- */
-export function changedSince(client: QueryClient, stale: boolean, queryKey: QueryKey) {
-  return stale && Boolean(client.getQueryState(queryKey)?.isInvalidated);
+/** The record an address or a provider lookup answered with; a lookup keeps it with the change count it was asked under. */
+function answeredRecord(data: unknown) {
+  const answer = data as LibraryRecord | { record: LibraryRecord | null } | null | undefined;
+  return answer && "record" in answer ? answer.record : answer;
 }
 
 /**
@@ -100,6 +99,7 @@ async function refreshHomeSections(client: QueryClient, mediaId: number, rows: L
  * and on the home; the addresses and provider works screens asked about, and search results, are read again.
  */
 async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
+  markLibraryChanged(client);
   await Promise.all([refreshLibraryPages(client, mediaId, rows), refreshHomeSections(client, mediaId, rows)]);
   // A change can move the work to another address, remove the record an address opened on, or put a provider's work in
   // the library or take it out. A first answer on its way left before the change, so it is asked again rather than
@@ -110,7 +110,7 @@ async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: Li
       client.removeQueries({
         queryKey,
         type: "inactive",
-        predicate: (query) => (query.state.data as LibraryRecord | null | undefined)?.item.id === mediaId
+        predicate: (query) => answeredRecord(query.state.data)?.item.id === mediaId
       });
     }
     void readAgain(client, queryKey);
@@ -179,6 +179,7 @@ export async function applyItemChange(client: QueryClient, change: ItemChange) {
 
 /** For changes whose response does not carry the records, such as an import or a reset; every work without an ID. */
 export function invalidateTrackingQueries(client: QueryClient, mediaId?: number) {
+  markLibraryChanged(client);
   return Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) }),
     ...(mediaId === undefined ? [client.invalidateQueries({ queryKey: queryKeys.library.item() })] : []),

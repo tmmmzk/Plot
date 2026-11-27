@@ -1,6 +1,7 @@
 import { InfiniteQueryObserver, QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { libraryChangeCount } from "../src/lib/libraryChanges";
 import { queryKeys } from "../src/lib/queryKeys";
 import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidateTrackingQueries, refetchLibraryRows } from "../src/lib/trackingCache";
 import type { EpisodeWatch, LibraryRecord, TrackingChange, TrackingRecord } from "../src/types/library";
@@ -208,16 +209,17 @@ test("작품을 지움 → 화면에 없는 그 작품의 주소 답은 버리�
   expect(client.getQueryData(other)).toEqual(row(5, 11));
 });
 
-test("작품을 더하거나 지움 → 제공처 작품의 답과 검색 결과 다시 받기, 지운 작품의 화면에 없는 답은 버림", async () => {
+test("작품을 더하거나 지움 → 변경 횟수가 늘고 제공처 작품의 답과 검색 결과 다시 받기, 지운 작품의 화면에 없는 답은 버림", async () => {
   const lookup = queryKeys.library.lookup("tmdb", "10", "movie");
   const search = queryKeys.search.numbered("ferry", "", {}, 1);
-  cache().setQueryData(lookup, null);
+  cache().setQueryData(lookup, { record: null, asked: 0 });
   client.setQueryData(search, { results: [], problems: [], pagination: { page: 1, total_pages: 1, has_next: false } });
   await applyTrackingChange(client, change(10, [record(3)], [row(3, 10)]));
+  expect(libraryChangeCount(client)).toBe(1);
   expect(invalidated(lookup)).toBe(true);
   expect(invalidated(search)).toBe(true);
 
-  client.setQueryData(lookup, row(3, 10));
+  client.setQueryData(lookup, { record: row(3, 10), asked: 1 });
   await applyTrackingChange(client, change(10, [], []));
   expect(client.getQueryData(lookup)).toBeUndefined();
 });

@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -7,6 +7,7 @@ import { ApiError } from "../src/api/client";
 import { getLibraryRecordAt, lookupLibraryRecord } from "../src/api/library";
 import type { Screen } from "../src/app/routing";
 import { rememberRecordAddress, screenAddress, useCatalogEntry, useDetailEntry } from "../src/app/useDetailEntry";
+import { libraryChangeCount, markLibraryChanged } from "../src/lib/libraryChanges";
 import { queryKeys } from "../src/lib/queryKeys";
 import { libraryRecord, searchResult } from "./factories";
 
@@ -99,28 +100,23 @@ describe("제공처 작품", () => {
     expect(result.current.entry).toBeUndefined();
   });
 
-  test("변경 뒤 다시 묻는 중 → 옛 답 대신 기다림", async () => {
+  const lookupKey = queryKeys.library.lookup("tmdb", "30", "tv");
+  // An answer as the screen keeps it: the record, and the library change count it was asked under.
+  const keep = (record: typeof harbor | null) => client.setQueryData(lookupKey, { record, asked: libraryChangeCount(client) }, { updatedAt: 0 });
+
+  test("보는 중 라이브러리가 바뀜 → 옛 답 대신 기다렸다가 새 답으로", async () => {
     // "Not in the library" from before the work was added must not offer to add it again.
-    const screen = catalog();
-    const key = queryKeys.library.lookup("tmdb", "30", "tv");
-    client.setQueryData(key, null);
-    await client.invalidateQueries({ queryKey: key, refetchType: "none" });
+    keep(null);
     let answer: (row: typeof harbor) => void = () => {};
     vi.mocked(lookupLibraryRecord).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-    const { result } = ask(screen);
-    await waitFor(() => expect(lookupLibraryRecord).toHaveBeenCalled());
+    const { result } = ask(catalog());
+    expect(result.current.looking).toBe(false);
+    act(() => markLibraryChanged(client));
     expect(result.current.looking).toBe(true);
-    expect(result.current.entry).toBeUndefined();
+    void client.invalidateQueries({ queryKey: lookupKey });
+    await waitFor(() => expect(lookupLibraryRecord).toHaveBeenCalled());
     answer(harbor);
     await waitFor(() => expect(result.current.entry).toEqual(harbor));
-  });
-
-  test("변경 없이 다시 묻는 중(재연결 등) → 지금 답으로 화면과 열린 창 유지", async () => {
-    client.setQueryData(queryKeys.library.lookup("tmdb", "30", "tv"), null, { updatedAt: 0 });
-    vi.mocked(lookupLibraryRecord).mockReturnValue(new Promise(() => {}));
-    const { result } = ask(catalog());
-    await waitFor(() => expect(lookupLibraryRecord).toHaveBeenCalled());
-    expect(result.current.looking).toBe(false);
   });
 
   test("묻기 실패 → 기다림 유지와 다시 시도할 오류", async () => {
@@ -128,6 +124,49 @@ describe("제공처 작품", () => {
     const { result } = ask(catalog());
     await waitFor(() => expect(result.current.error).not.toBeNull());
     expect(result.current.looking).toBe(true);
+  });
+
+  // Every state of the answer, as one table: an answer read once stands until a change in this tab makes it out of date.
+  test.each([
+    ["받아 둔 답 없음, 받는 중", "none", "pending", true],
+    ["받아 둔 답 없음, 실패", "none", "fail", true],
+    ["변경 없음, 다시 받는 중", "kept", "pending", false],
+    ["변경 없음, 다시 받기 실패", "kept", "fail", false],
+    ["변경 없음, 오프라인", "kept", "offline", false],
+    ["변경으로 무효, 다시 받는 중", "changed", "pending", true],
+    ["변경으로 무효, 다시 받기 실패", "changed", "fail", true],
+    ["변경으로 무효, 오프라인", "changed", "offline", true]
+  ] as const)("%s → 기다림 %s", async (_, kept, reading, waits) => {
+    if (kept !== "none") keep(null);
+    if (kept === "changed") markLibraryChanged(client);
+    if (reading === "offline") onlineManager.setOnline(false);
+    vi.mocked(lookupLibraryRecord).mockImplementation(() => reading === "fail" ? Promise.reject(new ApiError("서버에 연결하지 못했습니다", 503)) : new Promise(() => {}));
+    try {
+      const { result } = ask(catalog());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(result.current.looking).toBe(waits);
+      // Retry is offered for a failure that stands, not for one kept while the next read waits to go online.
+      expect(result.current.error !== null).toBe(reading === "fail" && waits);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  test("변경 뒤 다시 묻기가 실패하고 다음 묻기가 오프라인으로 멈춤 → 이전 오류 대신 기다림만", async () => {
+    // The failure the query keeps beside its old answer while the next read waits to go online is not offered again.
+    keep(null);
+    markLibraryChanged(client);
+    vi.mocked(lookupLibraryRecord).mockRejectedValue(new ApiError("서버에 연결하지 못했습니다", 503));
+    const { result } = ask(catalog());
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    onlineManager.setOnline(false);
+    try {
+      act(() => result.current.onRetry());
+      await waitFor(() => expect(result.current.error).toBeNull());
+      expect(result.current.looking).toBe(true);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   test("제공처 화면이 아님 → 묻지 않음", () => {

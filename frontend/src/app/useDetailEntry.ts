@@ -3,7 +3,7 @@ import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { getLibraryRecordAt, lookupLibraryRecord, type LibraryAddress } from "../api/library";
 import { queryKeys } from "../lib/queryKeys";
-import { changedSince } from "../lib/trackingCache";
+import { libraryChangeCount, useLibraryChangeCount } from "../lib/libraryChanges";
 import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { Screen } from "./routing";
@@ -64,27 +64,30 @@ export function screenCatalogResult(screen: Screen): SearchResult | undefined {
 /**
  * The user's record of the provider's work on screen, asked once on arrival, however the screen was reached: a click
  * or an address typed in. A work in the library opens its library page instead, which the answer then draws at once.
+ * The answer stands until the library changes in this tab, whatever reading it again in passing does, so the page and
+ * a form open on it are kept; one asked before a change waits for a new answer, or offers to try again, rather than
+ * offer to add the work twice or open a deleted one.
  */
 export function useCatalogEntry(client: QueryClient, screen: Screen) {
   const result = screenCatalogResult(screen);
-  const queryKey = queryKeys.library.lookup(result?.source.provider ?? "", result?.source.id ?? "", result?.media_type ?? "");
+  const changes = useLibraryChangeCount(client);
   const query = useQuery({
-    queryKey,
+    queryKey: queryKeys.library.lookup(result?.source.provider ?? "", result?.source.id ?? "", result?.media_type ?? ""),
     queryFn: async ({ signal }) => {
-      const row = await lookupLibraryRecord(result!, signal);
-      if (row) rememberRecordAddress(client, row, { answered: true });
-      return row;
+      const asked = libraryChangeCount(client);
+      const record = await lookupLibraryRecord(result!, signal);
+      if (record) rememberRecordAddress(client, record, { answered: true });
+      return { record, asked };
     },
     enabled: result !== undefined
   });
-  // An answer a change made out of date, such as "not in the library" for a work just added, is not used until it is
-  // read again, rather than offer to add the work twice or open a deleted one. An answer only read again in passing,
-  // such as on reconnecting, stays, so the page and a form open on it are kept.
-  const answered = query.isSuccess && !changedSince(client, query.isStale, queryKey);
+  const answered = query.data !== undefined && query.data.asked === changes;
   return {
     looking: result !== undefined && !answered,
-    entry: result && answered ? query.data ?? undefined : undefined,
-    error: query.error,
+    entry: result && answered ? query.data?.record ?? undefined : undefined,
+    // Only a failure that stands is offered again: not one behind an answer still in use, nor one kept while the next
+    // read is on its way or waits to go online.
+    error: !answered && query.fetchStatus === "idle" ? query.error : null,
     onRetry: () => void query.refetch()
   };
 }
