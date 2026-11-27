@@ -85,11 +85,12 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     // A library page's card can be newer than the whole list the detail screen still finds works in, such as one added
     // or moved to another category in another tab; the list takes the card's row, so the screen opens on it at once.
     const known = libraryModel.entriesById.get(entryId);
-    if (entry && (!known || known.item.slug !== entry.item.slug || known.item.classification.effective !== entry.item.classification.effective)) {
+    // Before the list has arrived there is nothing to put the row in, and the card already gives the address.
+    if (entry && libraryQuery.data && (!known || known.item.slug !== entry.item.slug || known.item.classification.effective !== entry.item.classification.effective)) {
       void putLibraryRow(queryClient, entry);
     }
     navigate(detailTarget(entryId, entry, libraryModel.entriesById));
-  }, [libraryModel.entriesById, navigate, queryClient]);
+  }, [libraryModel.entriesById, libraryQuery.data, navigate, queryClient]);
   const openCatalog = useCallback((result: SearchResult) => {
     const existing = findCatalogEntry(result, libraryModel.library);
     if (existing) {
@@ -132,6 +133,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         catalogEntry={catalogEntry}
         detailEntry={detailEntry}
         model={libraryModel}
+        libraryStatus={{ loaded: libraryQuery.data !== undefined, error: libraryQuery.error, onRetry: () => void libraryQuery.refetch() }}
         navigate={navigate}
         onOpenCatalog={openCatalog}
         onOpenDetail={openDetail}

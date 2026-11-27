@@ -24,10 +24,11 @@ export function useAuthenticatedAppData(initialData: AppBootstrap) {
     // Coming back to a tab checks the session, so one that ended shows sign-in before anything is typed.
     refetchOnWindowFocus: true
   });
+  // The whole list, for the screens that still find works in it. The app's first request leaves it out and it is read
+  // beside the first screen, so that screen does not wait for it, and it is usually there by the time one of those opens.
   const libraryQuery = useQuery({
     queryKey: queryKeys.library.all,
-    queryFn: ({ signal }) => listLibrary(signal),
-    initialData: initialData.library
+    queryFn: ({ signal }) => listLibrary(signal)
   });
   const preferencesQuery = useQuery({
     queryKey: queryKeys.preferences,

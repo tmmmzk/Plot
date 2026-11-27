@@ -204,17 +204,14 @@ class NextReleaseApiTests(CalendarTestCase):
         )
         self.client.force_login(self.user)
 
-        for path in ("/api/media/library", "/api/bootstrap"):
-            response = self.client.get(path)
+        response = self.client.get("/api/media/library")
 
-            self.assertEqual(response.status_code, 200)
-            payload = response.json()
-            items = payload if isinstance(payload, list) else payload["library"]
-            by_id = {item["id"]: item for item in items}
-            # The latest playthrough is the card that waits for it.
-            self.assertEqual(by_id[planned.id]["item"]["next_release"]["episode_number"], 5)
-            self.assertIsNone(by_id[self.entry.id]["item"]["next_release"])
-            self.assertIsNone(by_id[paused.id]["item"]["next_release"])
+        self.assertEqual(response.status_code, 200)
+        by_id = {item["id"]: item for item in response.json()}
+        # The latest playthrough is the card that waits for it.
+        self.assertEqual(by_id[planned.id]["item"]["next_release"]["episode_number"], 5)
+        self.assertIsNone(by_id[self.entry.id]["item"]["next_release"])
+        self.assertIsNone(by_id[paused.id]["item"]["next_release"])
 
     def test_next_release_names_every_episode_released_together(self):
         self.media.metadata = {"raw": {"status": "RELEASING"}}

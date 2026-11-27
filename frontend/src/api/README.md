@@ -18,8 +18,8 @@ The common request client sends `X-Plot-Catalog-Contract`, the server's `CATALOG
 (`backend/apps/media/contract.py`) as the snapshot carries it; `npm run catalog:types` writes it into the
 generated types and the browser tests read it from the snapshot. Changed
 catalog and library responses require it. A missing or different value returns
-409 with `code: contract_mismatch` and a refresh notice before reads or writes; `/api/bootstrap`, which
-carries the library rows, checks it too. Other 409 responses keep their own error messages.
+409 with `code: contract_mismatch` and a refresh notice before reads or writes; `/api/bootstrap`, the app's
+first request, checks it too, so an open tab of an older release is told to refresh before it reads anything else. Other 409 responses keep their own error messages.
 
 A refusal raised as `ApiError(status, "code", **params)` answers `{code, params}` (and `field`, the input it marks, when
 raised with one), plus one fixed `detail` telling
@@ -60,8 +60,7 @@ old link that turns into that address.
 
 Records group their fields: `scope` (playthrough, season, parent record and, for a TV series, the
 season it shows), `progress` (value, total, unit) and `dates` (each `null`, `{date}` or
-`{unknown: true}`). A row of the library list (`GET /library`, `/api/bootstrap` and the `library` of
-change responses) is the same record without its notes, plus `item`: the work's summary with its
+`{unknown: true}`). A row of the library list (`GET /library` and the `library` of change responses) is the same record without its notes, plus `item`: the work's summary with its
 `id`, `slug`, `classification`, `release_status`, `duration_minutes` and `next_release` (the work's next
 episode, which screens show on a planned or in-progress series record). Writes take the same groups and omit what they keep. `repeats` remains only in the
 database, historical events, and backups. `classification` separates automatic, override (nullable),

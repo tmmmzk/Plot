@@ -59,6 +59,19 @@ describe("기록 변경 반영", () => {
     expect(invalidated(queryKeys.library.structuresForMedia(12))).toBe(false);
   });
 
+  test("처음 목록을 받는 중 변경 → 오던 목록을 끊고 다시 받아, 변경 전 목록을 새것으로 두지 않음", async () => {
+    // The app reads the list beside the first screen, so a quick step on the home can come before it arrives.
+    cache();
+    const before = later<LibraryRecord[]>();
+    const queryFn = vi.fn().mockReturnValueOnce(before.promise).mockResolvedValue([row(2, 10, 2)]);
+    const unsubscribe = new QueryObserver(client, { queryKey: queryKeys.library.all, queryFn }).subscribe(() => {});
+    await applyTrackingChange(client, change(10, [record(2, 2)], [row(2, 10, 2)]));
+    before.answer([row(2, 10, 1)]);
+    await vi.waitFor(() => expect(library()).toEqual([row(2, 10, 2)]));
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
   test("저장 중 오던 목록/기록 → 옛 값으로 덮지 않고 목록 다시 받기", async () => {
     cache().setQueryData(queryKeys.library.all, [row(2, 10, 1), row(4, 11, 1)]);
     const listFetch = later<LibraryRecord[]>(), recordsFetch = later<TrackingRecord[]>();

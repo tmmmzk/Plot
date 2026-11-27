@@ -664,7 +664,6 @@ class CustomArtworkApiTests(ImageApiTestCase):
         self.assertNotIn("/custom/", images["poster"]["default_url"])
         self.assertNotIn("/custom/", images["backdrop"]["default_url"])
         self.assertEqual(self.client.get("/api/media/library").json()[0]["item"]["images"]["poster"]["url"], images["poster"]["url"])
-        self.assertEqual(self.client.get("/api/bootstrap").json()["library"][0]["item"]["images"]["poster"]["url"], images["poster"]["url"])
 
     def test_uploaded_artwork_gets_point_colors(self):
         images = self.upload_both()

@@ -286,7 +286,7 @@ class TrackingContractTests(TestCase):
         bare.force_login(self.user)
         for path, method, payload in [
             ("/api/media/library", "get", None),
-            # The app's first request carries the library rows too.
+            # The app's first request, so an old tab is told to refresh before reading anything else.
             ("/api/bootstrap", "get", None),
             ("/api/media/timeline", "get", None),
             ("/api/media/library", "post", {"library_category": "book"}),
