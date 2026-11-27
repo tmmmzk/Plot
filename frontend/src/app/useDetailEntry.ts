@@ -3,6 +3,7 @@ import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { getLibraryRecordAt, lookupLibraryRecord, type LibraryAddress } from "../api/library";
 import { queryKeys } from "../lib/queryKeys";
+import { changedSince } from "../lib/trackingCache";
 import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { Screen } from "./routing";
@@ -66,8 +67,9 @@ export function screenCatalogResult(screen: Screen): SearchResult | undefined {
  */
 export function useCatalogEntry(client: QueryClient, screen: Screen) {
   const result = screenCatalogResult(screen);
+  const queryKey = queryKeys.library.lookup(result?.source.provider ?? "", result?.source.id ?? "", result?.media_type ?? "");
   const query = useQuery({
-    queryKey: queryKeys.library.lookup(result?.source.provider ?? "", result?.source.id ?? "", result?.media_type ?? ""),
+    queryKey,
     queryFn: async ({ signal }) => {
       const row = await lookupLibraryRecord(result!, signal);
       if (row) rememberRecordAddress(client, row, { answered: true });
@@ -75,9 +77,10 @@ export function useCatalogEntry(client: QueryClient, screen: Screen) {
     },
     enabled: result !== undefined
   });
-  // An answer read again after a change may be out of date, such as "not in the library" for a work just added, so the
-  // screen waits for the new one rather than offer to add the work twice or open a deleted one.
-  const answered = query.isSuccess && !query.isFetching;
+  // An answer a change made out of date, such as "not in the library" for a work just added, is not used until it is
+  // read again, rather than offer to add the work twice or open a deleted one. An answer only read again in passing,
+  // such as on reconnecting, stays, so the page and a form open on it are kept.
+  const answered = query.isSuccess && !changedSince(client, query.isStale, queryKey);
   return {
     looking: result !== undefined && !answered,
     entry: result && answered ? query.data ?? undefined : undefined,

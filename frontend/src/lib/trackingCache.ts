@@ -17,6 +17,14 @@ function invalidateRecordViews(client: QueryClient, mediaId?: number, { watches 
 }
 
 /**
+ * Whether a change in this tab made a query's answer out of date since it was read, which only a new answer settles.
+ * `stale` is the query's own flag, read so that the screen draws again when it turns.
+ */
+export function changedSince(client: QueryClient, stale: boolean, queryKey: QueryKey) {
+  return stale && Boolean(client.getQueryState(queryKey)?.isInvalidated);
+}
+
+/**
  * Read cached queries again after a change. A read already on its way may have started before the change, and one
  * that is a query's first read would be kept as fresh, so it is cancelled first.
  */

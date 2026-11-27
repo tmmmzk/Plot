@@ -103,7 +103,8 @@ describe("제공처 작품", () => {
     // "Not in the library" from before the work was added must not offer to add it again.
     const screen = catalog();
     const key = queryKeys.library.lookup("tmdb", "30", "tv");
-    client.setQueryData(key, null, { updatedAt: 0 });
+    client.setQueryData(key, null);
+    await client.invalidateQueries({ queryKey: key, refetchType: "none" });
     let answer: (row: typeof harbor) => void = () => {};
     vi.mocked(lookupLibraryRecord).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     const { result } = ask(screen);
@@ -112,6 +113,14 @@ describe("제공처 작품", () => {
     expect(result.current.entry).toBeUndefined();
     answer(harbor);
     await waitFor(() => expect(result.current.entry).toEqual(harbor));
+  });
+
+  test("변경 없이 다시 묻는 중(재연결 등) → 지금 답으로 화면과 열린 창 유지", async () => {
+    client.setQueryData(queryKeys.library.lookup("tmdb", "30", "tv"), null, { updatedAt: 0 });
+    vi.mocked(lookupLibraryRecord).mockReturnValue(new Promise(() => {}));
+    const { result } = ask(catalog());
+    await waitFor(() => expect(lookupLibraryRecord).toHaveBeenCalled());
+    expect(result.current.looking).toBe(false);
   });
 
   test("묻기 실패 → 기다림 유지와 다시 시도할 오류", async () => {

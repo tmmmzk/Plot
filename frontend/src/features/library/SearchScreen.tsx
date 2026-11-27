@@ -1,10 +1,11 @@
 import { useT } from "../../i18n";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { searchMedia } from "../../api/catalog";
+import { changedSince } from "../../lib/trackingCache";
 import { SearchGrid, SearchResultAction } from "../../components/search/SearchLayout";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { SearchResultsSkeleton } from "../../components/search/SearchSkeleton";
@@ -47,8 +48,10 @@ export function SearchScreen({
   useEffect(() => {
     setAddingResult(null);
   }, [query, category, page]);
+  const client = useQueryClient();
+  const searchKey = queryKeys.search.numbered(query, category, preferences.search_sources, page);
   const searchQuery = useQuery({
-    queryKey: queryKeys.search.numbered(query, category, preferences.search_sources, page),
+    queryKey: searchKey,
     queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(query, category, signal, page).then((data) => ({
       ...data, results: data.results.map((result) => result.classification?.basis === "unknown" && category
         ? { ...result, context_category: category } : result)
@@ -66,9 +69,10 @@ export function SearchScreen({
     return true;
   });
   const problems = searchQuery.data?.problems ?? [];
-  // After a change the results are read again, and until then which works are in the library may be out of date, so
-  // their open and add actions wait rather than add a work twice.
-  const revalidating = searchQuery.isFetching && searchQuery.isStale;
+  // A change in the library makes the results' word on which works are in it out of date until they are read again.
+  // Until a new answer arrives, even when reading it fails, the actions wait rather than add a work twice, and a card
+  // opens the provider's page, which asks the library itself.
+  const membershipKnown = !changedSince(client, searchQuery.isStale, searchKey);
   const hasNextPage = searchQuery.data?.pagination.has_next ?? false;
   const hasMixedProviders = new Set(results.map((result) => result.source.provider)).size > 1;
   const scopeLabel = category ? getCategoryLabel(t, category) : t("app.search.all");
@@ -89,13 +93,14 @@ export function SearchScreen({
           {results.map((result) => {
             const summary = getSearchResultSummary(t, result, category, hasMixedProviders);
             // The server says which results are in the library already.
-            const existing = result.library_entry;
+            const owned = result.library_entry;
+            const existing = membershipKnown ? owned : undefined;
             const openResult = () => existing ? onOpenEntry(existing) : onOpenCatalog(result);
             return (
               <SearchResultCard
                 action={(
                   <SearchResultAction variant="primary"
-                    disabled={revalidating}
+                    disabled={!membershipKnown}
                     onClick={() => {
                       if (existing) {
                         onOpenEntry(existing);
@@ -106,8 +111,8 @@ export function SearchScreen({
                     size="compact"
                     type="button"
                   >
-                    {!existing && <FontAwesomeIcon icon={faPlus} />}
-                    {existing ? t("library.search.open") : t("detail.catalog.add")}
+                    {!owned && <FontAwesomeIcon icon={faPlus} />}
+                    {owned ? t("library.search.open") : t("detail.catalog.add")}
                   </SearchResultAction>
                 )}
                 key={workKey(result)}

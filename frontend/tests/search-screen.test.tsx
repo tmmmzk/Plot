@@ -1,7 +1,7 @@
 import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -44,10 +44,37 @@ beforeEach(() => {
 });
 
 describe("검색 화면", () => {
-  test("변경 뒤 결과를 다시 받는 중 → 열기/추가 잠시 멈춤", async () => {
-    // A work added since these results were read must not be added again from them.
+  test.each([
+    ["다시 받는 중", () => new Promise<SearchResponse>(() => {})],
+    ["다시 받기 실패", () => Promise.reject(new Error("검색하지 못했습니다"))]
+  ])("변경 뒤 결과가 오래됨(%s) → 열기/추가는 멈추고 카드는 제공처 화면으로", async (_, refetch) => {
+    // A work deleted since these results were read must not open its old address, nor one added be added again.
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(queryKeys.search.numbered("책", "manga", defaultPreferences.search_sources, 1), answer([{ ...volume("1"), library_entry: null }]), { updatedAt: 0 });
+    const owned = { id: 7, category: "manga" as const, slug: "책-1" };
+    const key = queryKeys.search.numbered("책", "manga", defaultPreferences.search_sources, 1);
+    client.setQueryData(key, answer([{ ...volume("1"), library_entry: owned }]));
+    await client.invalidateQueries({ queryKey: key, refetchType: "none" });
+    vi.mocked(searchMedia).mockImplementation(refetch);
+    const onOpenCatalog = vi.fn();
+    render(
+      <QueryClientProvider client={client}>
+        <SearchScreen category="manga" onOpenCatalog={onOpenCatalog} onOpenDetail={() => {}} onOpenEntry={onOpenEntry} onPageChange={onPageChange}
+          page={1} preferences={defaultPreferences} query="책" />
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(searchMedia).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByRole("button", { name: ko.library.search.open })).toBeDisabled();
+    await userEvent.click(cards()[0]);
+    expect(onOpenCatalog).toHaveBeenCalledOnce();
+    expect(onOpenEntry).not.toHaveBeenCalled();
+  });
+
+  test("변경 없이 오래되기만 한 결과 → 열기/추가 그대로", async () => {
+    // Results kept past their cache lifetime still know what the library held when nothing has changed since.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const owned = { id: 7, category: "manga" as const, slug: "책-1" };
+    client.setQueryData(queryKeys.search.numbered("책", "manga", defaultPreferences.search_sources, 1), answer([{ ...volume("1"), library_entry: owned }]), { updatedAt: 0 });
     vi.mocked(searchMedia).mockReturnValue(new Promise(() => {}));
     render(
       <QueryClientProvider client={client}>
@@ -55,7 +82,8 @@ describe("검색 화면", () => {
           page={1} preferences={defaultPreferences} query="책" />
       </QueryClientProvider>
     );
-    expect(await screen.findByRole("button", { name: ko.detail.catalog.add })).toBeDisabled();
+    await userEvent.click(await screen.findByRole("button", { name: ko.library.search.open }));
+    expect(onOpenEntry).toHaveBeenCalledWith(owned);
   });
 
   test("라이브러리에 있는 결과 → 열기로 내 기록의 주소, 없는 결과 → 추가", async () => {
