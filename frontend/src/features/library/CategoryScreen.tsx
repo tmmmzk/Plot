@@ -1,9 +1,10 @@
 import { useT } from "../../i18n";
 import { useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { updatePreferences } from "../../api/auth";
-import { getLibraryCounts, type LibraryView } from "../../api/library";
+import type { LibraryView } from "../../api/library";
+import { useLibraryCounts } from "../../lib/libraryCounts";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
@@ -51,8 +52,7 @@ export function CategoryScreen({
     query
   };
   const { query: pagesQuery, rows: visible, loadMore, retry, empty } = useLibraryPages(view);
-  const countsQuery = useQuery({ queryKey: queryKeys.library.counts, queryFn: ({ signal }) => getLibraryCounts(signal), refetchOnWindowFocus: true });
-  const count = countsQuery.data?.[category];
+  const count = useLibraryCounts().data?.[category];
   // The cards answer the box's text only once the search has caught up with it and its pages have come.
   const current = query === searchText.trim() && !pagesQuery.isPlaceholderData;
   // The whole category is empty, not just a search of it; a search that finds nothing asks the count.

@@ -1,7 +1,7 @@
 import type { ArtworkFocus } from "../lib/artwork";
-import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
+import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, HomeSection, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
 import type { CatalogCredits, CreditCollection, CreditPage, MediaCategory, SearchResult } from "../types/media";
-import type { UserPreferences } from "../types/preferences";
+import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 import { apiFetch } from "./client";
 
 /** The longest title search the library list takes. */
@@ -27,6 +27,11 @@ export function getLibraryPage({ category, sort, grouping, duplicates, locale, q
   return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
 }
 export function getLibraryCounts(signal?: AbortSignal): Promise<Record<string, LibraryCount>> { return apiFetch("/api/media/library/counts", { signal }); }
+/** The first cards of each built-in section the home draws, in its order; a list's section reads the list. */
+export function getLibraryHome(sections: BuiltinHomeSection[], signal?: AbortSignal): Promise<HomeSection[]> {
+  const params = new URLSearchParams(sections.map(({ key, limit }) => ["section", `${key}:${limit}`]));
+  return apiFetch(`/api/media/library/home?${params.toString()}`, { signal });
+}
 export function getMediaItem(mediaId: number, signal?: AbortSignal): Promise<MediaItem> { return apiFetch(`/api/media/items/${mediaId}`, { signal }); }
 export function listMediaTrackings(mediaId: number, signal?: AbortSignal): Promise<TrackingRecord[]> { return apiFetch(`/api/media/items/${mediaId}/trackings`, { signal }); }
 export function listMediaEvents(mediaId: number, limit = 100, signal?: AbortSignal): Promise<TrackingEvent[]> { return apiFetch(`/api/media/items/${mediaId}/events?limit=${limit}`, { signal }); }

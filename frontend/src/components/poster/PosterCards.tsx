@@ -69,7 +69,8 @@ export function PosterShelf({
   title: string;
   items: LibraryRecord[];
   emptyLabel: string;
-  onOpenDetail: (entryId: number) => void;
+  /** Takes the card's row too, which may be newer than the whole list the detail screen finds works in. */
+  onOpenDetail: (entryId: number, entry: LibraryRecord) => void;
   preferences: UserPreferences;
   quickProgress?: boolean;
   showNextRelease?: boolean;
@@ -89,7 +90,7 @@ export function PosterShelf({
       {!!items.length && (
         <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || t("common.posterCards.workList")}>
           {items.map((item) => (
-            <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showPlaythrough={showPlaythrough} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
+            <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showPlaythrough={showPlaythrough} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id, item)} />
           ))}
         </DragScrollRail>
       )}
