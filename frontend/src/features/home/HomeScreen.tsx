@@ -2,14 +2,16 @@ import { useT } from "../../i18n";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faSliders } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from "../../api/auth";
+import { getLibraryHome } from "../../api/library";
+import { useLibraryCounts } from "../../lib/libraryCounts";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
-import { getHomeSectionItems } from "../../lib/librarySelectors";
 import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefinitions";
 import { PosterShelf } from "../../components/poster/PosterCards";
+import { PosterShelfSkeleton } from "../../components/poster/PosterSkeleton";
 import { LibraryEmptyState } from "../library/LibraryEmptyState";
 import type { HomeSectionKey, UserPreferences } from "../../types/preferences";
 import type { LibraryRecord } from "../../types/library";
@@ -17,7 +19,7 @@ import type { ListItemOpeners } from "../lists/openListItem";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { HomeListSection } from "./HomeListSection";
 import { homeSectionId, isListSection } from "./homeSections";
-import { LoadingState, PageHeading, PageHeadingAction, PageScreen } from "../../components/ui";
+import { ActionButton, LoadingState, Notice, PageHeading, PageHeadingAction, PageScreen } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useOverArtwork } from "../../components/artwork/overArtwork";
 import { cx } from "../../lib/cx";
@@ -78,16 +80,14 @@ function useSectionsOverBackground() {
 }
 
 export function HomeScreen({
-  library,
   onOpenCatalog,
   onOpenDiscover,
   onOpenDetail,
   onOpenWork,
   preferences
 }: ListItemOpeners & {
-  library: LibraryRecord[];
   onOpenDiscover: () => void;
-  onOpenDetail: (entryId: number) => void;
+  onOpenDetail: (entryId: number, entry: LibraryRecord) => void;
   preferences: UserPreferences;
 }) {
   const t = useT();
@@ -97,14 +97,33 @@ export function HomeScreen({
   const sectionClassName = (id: string) => (overArtwork && over.has(id) ? homeStyles.overBackground : undefined);
   const [customizing, setCustomizing] = useState(false);
   const sections = preferences.home_sections ?? defaultPreferences.home_sections;
+  // The built-in sections' first cards, which the server picks and orders for the layout drawn here; a list section
+  // reads its list. Another layout keeps the cards shown until its own come, and a section just added waits.
+  const builtinSections = useMemo(
+    () => sections.filter((section) => !isListSection(section)).map(({ key, limit }) => ({ key, limit })),
+    [sections]
+  );
+  const homeQuery = useQuery({
+    queryKey: queryKeys.library.home(builtinSections),
+    queryFn: ({ signal }) => getLibraryHome(builtinSections, signal),
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
+    // A home of lists alone has no built-in section to ask for.
+    enabled: builtinSections.length > 0
+  });
+  const counts = useLibraryCounts().data;
+  // Empty only once the counts say so, and, with built-in sections, once this layout's own home read finds no card
+  // either: counts read a moment earlier can still be zero after a first work was added on another device.
+  const homeReadEmpty = builtinSections.length === 0
+    || (!!homeQuery.data && !homeQuery.isPlaceholderData && !homeQuery.data.some((section) => section.items.length));
+  const libraryEmpty = !!counts && Object.values(counts).every((count) => !count.cards) && homeReadEmpty;
   const sectionOrderRef = useRef(new Map<HomeSectionKey, number[]>());
   const sectionItems = useMemo(() => {
     const result = new Map<HomeSectionKey, LibraryRecord[]>();
 
     // Built-in sections keep each card in place as records change; a list section shows the list's own order.
-    sections.forEach((section) => {
-      if (isListSection(section)) return;
-      const sortedItems = getHomeSectionItems(library, section);
+    homeQuery.data?.forEach((section) => {
+      const sortedItems = section.items;
       const itemById = new Map(sortedItems.map((item) => [item.id, item]));
       const stableIds = (sectionOrderRef.current.get(section.key) ?? []).filter((id) => itemById.has(id));
       const seenIds = new Set(stableIds);
@@ -121,7 +140,7 @@ export function HomeScreen({
     });
 
     return result;
-  }, [library, sections]);
+  }, [homeQuery.data]);
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: async ({ background, sections }: HomeLayoutUpdate) => {
@@ -142,9 +161,16 @@ export function HomeScreen({
         actions={<PageHeadingAction label={t("home.screen.edit")} onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title={t("home.screen.edit")}><FontAwesomeIcon icon={faSliders} /></PageHeadingAction>}
         title={t("app.nav.home")}
       />
-      {!library.length && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
+      {libraryEmpty && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
+      {/* Also over the cards of an earlier read, which leave a section just added without its own. */}
+      {homeQuery.isError && (
+        <div className={libraryStyles.loadError}>
+          <Notice state="error">{homeQuery.error.message}</Notice>
+          <ActionButton size="compact" onClick={() => void homeQuery.refetch()}>{t("app.retry")}</ActionButton>
+        </div>
+      )}
       {/* A list can hold works outside the library, so its section shows even when the library is empty. */}
-      {sections.filter((section) => library.length || isListSection(section)).map((section) => isListSection(section) ? (
+      {sections.filter((section) => !libraryEmpty || isListSection(section)).map((section) => isListSection(section) ? (
         <HomeListSection
           className={sectionClassName(homeSectionId(section))}
           key={homeSectionId(section)}
@@ -153,6 +179,9 @@ export function HomeScreen({
           onOpenCatalog={onOpenCatalog}
           onOpenWork={onOpenWork}
         />
+      ) : !sectionItems.has(section.key) ? (
+        // Not read yet, or a section just added while the home is read again.
+        !homeQuery.isError && <PosterShelfSkeleton className={sectionClassName(section.key)} heading={<h2>{getHomeSectionLabel(t, section.key)}</h2>} key={section.key} ref={sectionRef(section.key)} />
       ) : (
         <PosterShelf
           className={sectionClassName(section.key)}

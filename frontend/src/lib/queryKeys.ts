@@ -1,6 +1,6 @@
 import type { LibraryView } from "../api/library";
 import type { MediaCategory, StoredMediaType } from "../types/media";
-import type { UserPreferences } from "../types/preferences";
+import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 
 export const queryKeys = {
   app: {
@@ -14,6 +14,9 @@ export const queryKeys = {
     pageRoot: ["library", "page"] as const,
     page: (view: LibraryView) => ["library", "page", view] as const,
     counts: ["library", "counts"] as const,
+    // The home's built-in sections as drawn, so another layout reads its own cards.
+    homeRoot: ["library", "home"] as const,
+    home: (sections: BuiltinHomeSection[]) => ["library", "home", sections] as const,
     // Not under "library": the list's refetch must not take the open work with it.
     item: (mediaId?: number) => mediaId === undefined ? ["media-item"] as const : ["media-item", mediaId] as const,
     trackings: (mediaId?: number) => mediaId === undefined

@@ -5,9 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { getMediaList } from "../../api/lists";
 import { PosterShelfFrame } from "../../components/poster/PosterLayout";
-import { PosterCardSkeleton, PosterHeadingSkeleton } from "../../components/poster/PosterSkeleton";
+import { PosterShelfSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { Notice } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ListHomeSection } from "../../types/preferences";
@@ -27,13 +26,7 @@ export function HomeListSection({ className, onOpenCatalog, onOpenWork, ref, sec
   });
 
   if (listQuery.isPending) {
-    return (
-      <PosterShelfFrame className={className} ref={ref}>
-        <DragScrollRailSkeleton heading={<PosterHeadingSkeleton />} locked reserveControlSpace variant="poster">
-          {Array.from({ length: 7 }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
-        </DragScrollRailSkeleton>
-      </PosterShelfFrame>
-    );
+    return <PosterShelfSkeleton className={className} ref={ref} />;
   }
   // Deleted elsewhere: the preferences, refetched, no longer hold the section.
   if (listQuery.error instanceof ApiError && listQuery.error.status === 404) return null;

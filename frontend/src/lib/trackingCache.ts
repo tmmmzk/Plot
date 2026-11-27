@@ -1,5 +1,5 @@
 import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
-import type { EpisodeWatchChange, ItemChange, LibraryPage, LibraryRecord, TrackingChange } from "../types/library";
+import type { EpisodeWatchChange, HomeSection, ItemChange, LibraryPage, LibraryRecord, TrackingChange } from "../types/library";
 import { cardRecords, getLatestEntries } from "./librarySelectors";
 import { queryKeys } from "./queryKeys";
 
@@ -49,7 +49,7 @@ async function refreshLibraryPages(client: QueryClient, mediaId: number, rows: L
   await client.cancelQueries({ queryKey });
   const cards = cardRecords(rows);
   const records = new Map(cards.map((row) => [row.id, row]));
-  const latest = new Map(getLatestEntries(cards).map((row) => [row.scope.season_number, row]));
+  const latest = latestCards(rows);
   for (const [key, data] of client.getQueriesData<InfiniteData<LibraryPage, number>>({ queryKey })) {
     if (!data) continue;
     const [, , { duplicates }] = key as ReturnType<typeof queryKeys.library.page>;
@@ -66,9 +66,33 @@ async function refreshLibraryPages(client: QueryClient, mediaId: number, rows: L
   void readAgain(client, queryKeys.library.counts);
 }
 
-/** Swap one work's rows of the library list, keeping where they were, and its cards on the library pages loaded so far. */
+/** A work's cards, its own and each season's latest playthrough, by season. */
+function latestCards(rows: LibraryRecord[]) {
+  return new Map(getLatestEntries(cardRecords(rows)).map((row) => [row.scope.season_number, row]));
+}
+
+/**
+ * Put one work's change into the home's sections, and read them again. A card stays where it was as its work's or
+ * season's latest now, so a quick progress step shows at once; which cards each section holds, the server says in the
+ * background. A read on its way left before the change, so it is cancelled first.
+ */
+async function refreshHomeSections(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
+  const queryKey = queryKeys.library.homeRoot;
+  await client.cancelQueries({ queryKey });
+  const latest = latestCards(rows);
+  client.setQueriesData<HomeSection[]>({ queryKey }, (sections) => sections?.map((section) => ({
+    ...section,
+    items: section.items.flatMap((row) => row.item.id !== mediaId ? [row] : latest.get(row.scope.season_number) ?? [])
+  })));
+  void client.invalidateQueries({ queryKey });
+}
+
+/**
+ * Swap one work's rows of the library list, keeping where they were, and its cards on the library pages loaded so far
+ * and on the home.
+ */
 async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
-  await refreshLibraryPages(client, mediaId, rows);
+  await Promise.all([refreshLibraryPages(client, mediaId, rows), refreshHomeSections(client, mediaId, rows)]);
   // Without a loaded list there is nothing to swap rows into, so fetch it with them.
   if (!client.getQueryData(queryKeys.library.all)) {
     void client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });

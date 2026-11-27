@@ -184,6 +184,28 @@ test("다른 탭에서 분류를 바꾼 작품의 시즌 카드를 엶 → 그 �
   expect(library()).toEqual([{ ...series, item: { ...series.item, slug: "new", previous_slugs: ["old"], classification: tv } }, season]);
 });
 
+describe("받아 둔 홈 섹션", () => {
+  const key = queryKeys.library.home([{ key: "in_progress", limit: 12 }, { key: "recent", limit: 12 }]);
+  const home = () => client.getQueryData<{ key: string; items: LibraryRecord[] }[]>(key);
+
+  test("기록 변경 → 그 작품 카드만 그 자리에서 교체, 기록이 다 지워지면 빠지고 홈은 다시 받기", async () => {
+    cache().setQueryData(queryKeys.library.all, []);
+    client.setQueryData(key, [
+      { key: "in_progress", items: [row(1, 9), row(2, 10, 3), row(4, 11)] },
+      { key: "recent", items: [row(2, 10, 3)] }
+    ]);
+    // A quick progress step: the card shows the new count before the home is read again.
+    await applyTrackingChange(client, change(10, [record(2)], [row(2, 10, 4)]));
+    expect(home()).toEqual([
+      { key: "in_progress", items: [row(1, 9), row(2, 10, 4), row(4, 11)] },
+      { key: "recent", items: [row(2, 10, 4)] }
+    ]);
+    expect(invalidated(key)).toBe(true);
+    await applyTrackingChange(client, change(10, [], []));
+    expect(home()?.map((section) => section.items)).toEqual([[row(1, 9), row(4, 11)], []]);
+  });
+});
+
 describe("한 작품의 줄 다시 받기", () => {
   test("다시 받은 줄 → 그 작품 줄만 교체", async () => {
     cache().setQueryData(queryKeys.library.all, [row(1, 9), row(2, 10, 1), row(3, 11)]);

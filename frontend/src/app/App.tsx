@@ -122,7 +122,6 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       activeSearchCategory={activeSearchCategory}
       workCategory={workCategory}
       backgroundFetchCount={backgroundFetchCount}
-      counts={libraryModel.counts}
       onNavigate={navigate}
       preferences={preferences}
       preferencesUpdatedAt={preferencesQuery.dataUpdatedAt}

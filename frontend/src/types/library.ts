@@ -18,6 +18,8 @@ export type LibraryRecord = Schemas["LibraryRecordOut"];
 export type LibraryPage = Schemas["LibraryPageOut"];
 // A category's cards (each work's and season's latest playthrough) and all its records.
 export type LibraryCount = Schemas["LibraryCountOut"];
+// A built-in home section's first cards, as many as it shows.
+export type HomeSection = Schemas["HomeSectionOut"];
 // After a record changes, every record of that work and their library rows; the caller swaps both in.
 export type TrackingChange = Schemas["TrackingChangeOut"];
 export type ItemChange = { item: MediaItem; library: LibraryRecord[] };

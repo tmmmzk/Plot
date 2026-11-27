@@ -68,7 +68,6 @@ export function AppScreens({
       )}
       {screen.kind === "home" && (
         <HomeScreen
-          library={model.cards}
           preferences={preferences}
           onOpenCatalog={onOpenCatalog}
           onOpenDiscover={() => navigate({ kind: "discover", category: "movie" })}

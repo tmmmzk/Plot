@@ -124,7 +124,8 @@ export function DesktopSidebar({
   workCategory
 }: {
   avatar: string;
-  counts: Record<string, number>;
+  /** Each category's cards; none while they load. */
+  counts: Partial<Record<string, number>>;
   onNavigate: Navigate;
   screen: Screen;
   username: string;
@@ -149,7 +150,7 @@ export function DesktopSidebar({
           {mediaCategories(t).map((type) => (
             <SidebarItem item={{ target: { kind: "category", category: type.value } }} key={type.value} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
               <span className={styles.label}><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
-              <span className={styles.count}>{counts[type.value] ?? 0}</span>
+              <span className={styles.count}>{counts[type.value]}</span>
             </SidebarItem>
           ))}
         </div>

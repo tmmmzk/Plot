@@ -1,8 +1,8 @@
 import { t, type Translate } from "../i18n";
 import type { EpisodeWatch, LibraryRecord, TrackingRecord } from "../types/library";
-import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
+import type { UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
-import { getStatusLabel, mediaCategories, progressUnits, seasonNumberLabel } from "./mediaDefinitions";
+import { getStatusLabel, progressUnits, seasonNumberLabel } from "./mediaDefinitions";
 import { isNextReleaseAhead } from "./nextRelease";
 import type { ItemSummary, ProgressUnit, StoredMediaType } from "../types/media";
 
@@ -17,19 +17,6 @@ export function findCatalogEntry(work: Pick<ItemSummary, "source" | "media_type"
 // The next episode a record waits for. A cached row can still name one that is already out.
 export function getNextRelease({ item: { next_release: nextRelease } }: LibraryRecord) {
   return nextRelease && isNextReleaseAhead(nextRelease) ? nextRelease : null;
-}
-export function getMediaCounts(t: Translate, library: LibraryRecord[]) {
-  return mediaCategories(t).reduce<Record<string, number>>((counts, type) => {
-    counts[type.value] = library.filter((row) => row.item.classification.effective === type.value).length;
-    return counts;
-  }, {});
-}
-export function getHomeSectionItems(library: LibraryRecord[], section: BuiltinHomeSection) {
-  const byUpdated = (items: LibraryRecord[]) => [...items].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at));
-  if (["in_progress", "planned", "completed"].includes(section.key)) return byUpdated(library.filter((item) => item.status === section.key));
-  if (section.key === "recent") return byUpdated(library);
-  if (section.key === "highly_rated") return [...library].filter((item) => item.last_score !== null).sort((a, b) => (b.last_score ?? 0) - (a.last_score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
-  return byUpdated(library.filter((row) => row.item.classification.effective === section.key));
 }
 // The records that can be cards: all but a series that groups its seasons, which is no card here or on the server.
 export function cardRecords(entries: LibraryRecord[]) { return entries.filter((row) => row.scope.kind !== "season_group"); }
