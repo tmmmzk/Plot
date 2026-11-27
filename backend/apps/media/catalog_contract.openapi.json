@@ -1642,6 +1642,38 @@
         "title": "LibraryCountOut",
         "type": "object"
       },
+      "LibraryEntryRefOut": {
+        "description": "The user's record of a work, as a link to it needs it: the record and the work's address.",
+        "properties": {
+          "category": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "slug"
+        ],
+        "title": "LibraryEntryRefOut",
+        "type": "object"
+      },
       "LibraryItemOut": {
         "description": "The work a library row belongs to, with what the library screens sort and filter by.",
         "properties": {
@@ -3999,6 +4031,99 @@
           "ended_at"
         ],
         "title": "ScreenFacts",
+        "type": "object"
+      },
+      "SearchHitOut": {
+        "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/CatalogClassificationOut"
+          },
+          "images": {
+            "$ref": "#/components/schemas/CatalogImagesOut"
+          },
+          "library_entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LibraryEntryRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/CatalogPreviewOut"
+          },
+          "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "hour",
+              "page"
+            ],
+            "title": "Progress Unit",
+            "type": "string"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "title",
+          "original_title",
+          "media_type",
+          "release_year",
+          "source",
+          "images",
+          "classification",
+          "total",
+          "preview",
+          "progress_unit",
+          "library_entry"
+        ],
+        "title": "SearchHitOut",
         "type": "object"
       },
       "SearchResultOut": {

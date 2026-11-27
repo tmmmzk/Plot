@@ -10,6 +10,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from plot.test_client import CatalogClient as Client, addition_request
 
+from apps.media.models import MediaItem, TrackingEntry
 from apps.providers.cache import search_cache_namespace
 from apps.providers.discover import DiscoverSection
 from apps.providers.models import ProviderConfig
@@ -84,6 +85,25 @@ class SearchApiTests(CatalogApiTestCase):
         })
         self.assertNotIn("catalog", item)
         self.assertIsNone(item["total"])
+
+    def test_a_result_already_in_the_library_links_the_users_record(self):
+        owned = MediaItem.objects.create(
+            media_type="book", title="Owned Book", primary_provider="open-library", primary_provider_id="/works/OL1W",
+        )
+        # Filed by the user under another category, which the work's address follows.
+        TrackingEntry.objects.create(user=self.user, media=owned, playthrough=1, status="completed", library_category="manga")
+        latest = TrackingEntry.objects.create(user=self.user, media=owned, playthrough=2, status="in_progress", library_category="manga")
+        results = [
+            ProviderSearchResult(provider_key="open-library", provider_name="Open Library", provider_id=provider_id,
+                                 media_type="book", title=title, raw={})
+            for provider_id, title in [("/works/OL1W", "Owned Book"), ("/works/OL2W", "New Book")]
+        ]
+        with self.search_returning(*results):
+            response = self.client.get("/api/media/search", {"query": "book", "media_type": "book"})
+        self.assertEqual(
+            [item["library_entry"] for item in response.json()["results"]],
+            [{"id": latest.id, "category": "manga", "slug": owned.slug}, None],
+        )
 
     def test_national_library_authors_come_without_their_role_words(self):
         author = "저자: 가상 작가 ;역자: 가상 번역가"
