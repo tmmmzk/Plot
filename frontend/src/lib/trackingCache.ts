@@ -93,8 +93,10 @@ async function refreshHomeSections(client: QueryClient, mediaId: number, rows: L
  */
 async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
   await Promise.all([refreshLibraryPages(client, mediaId, rows), refreshHomeSections(client, mediaId, rows)]);
-  // Without a loaded list there is nothing to swap rows into, so fetch it with them.
+  // Without a loaded list there is nothing to swap rows into, so fetch it with them. Its first read may be on its way
+  // from before the change, and a read again would join it rather than start over, so it is cancelled first.
   if (!client.getQueryData(queryKeys.library.all)) {
+    await client.cancelQueries({ queryKey: queryKeys.library.all, exact: true });
     void client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });
     return;
   }
