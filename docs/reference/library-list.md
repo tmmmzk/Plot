@@ -7,8 +7,12 @@
 - `GET /api/media/library/page`: 조건에 맞는 카드를 순서대로 60장씩 준다(`items`, `next_offset`). 다음 페이지가 있는지는 `limit + 1`개를 읽어 판단한다. 조건은 분류, 정렬(최근·제목·발매 연도·진행도), 묶기(상태별·없음), 중복 표시(최근 회차만·모든 회차), 언어, 제목 검색(`q`, 300자까지)이다.
 - `GET /api/media/library/counts`: 분류별 카드 수와 기록 수. 페이지와 따로 받는다. 메뉴 개수, 분류 화면 제목, 홈의 빈 화면 판단이 같이 쓴다(`useLibraryCounts`). 기본 섹션이 있는 홈은 지금 구성의 홈 응답에도 카드가 없어야 비었다고 본다.
 - `GET /api/media/library/home?section=key:limit`: 화면이 그리는 기본 섹션마다 앞쪽 카드를 `limit`개만, 요청한 순서대로 준다. 서버는 설정을 읽지 않고 요청받은 섹션만 계산해서, 카드가 늘 화면의 홈 구성과 맞는다. 리스트 섹션은 리스트를 받는 요청이 따로 맡는다.
+- `GET /api/media/library/address?category=&slug=&season=`: 주소가 가리키는 작품의 기록. 작품 자신의 최근 회차, 없으면 시즌 기록이다. 주소의 첫 부분은 분류이고, 분류가 주소에 쓰이기 전의 링크는 저장 종류다. 같은 slug와 분류(또는 종류) → 그 종류 작품이 내준 옛 slug → 같은 slug 순서로 찾고, 같은 단계에 여럿이면 제목 순이다. 시즌 주소(`season=true`)는 TV 작품만 답한다. 없으면 404다.
+- `GET /api/media/library/entry/{id}`: 옛 기록 ID 링크가 가리킨 바로 그 기록(예전 회차나 시즌 0일 수 있다).
+- `GET /api/media/library/lookup?provider=&provider_id=&media_type=`: 제공처 작품의 내 기록(작품 자신의 최근 회차), 없으면 null.
+- 검색 결과(`GET /api/media/search`)는 결과마다 내 기록 링크(`library_entry`: 기록 ID와 작품 주소)를 준다. 라이브러리에 없으면 null이다.
 - 앱의 첫 요청(`GET /api/bootstrap`)은 사용자와 환경설정만 준다. 아직 전체 목록(`GET /api/media/library`)에서 작품을 찾는 화면은 첫 화면과 나란히 받은 목록을 기다린다.
-- 코드는 `backend/apps/media/library_list.py`, 화면 쪽은 `frontend/src/features/library/useLibraryPages.ts`에 있다.
+- 코드는 `backend/apps/media/library_list.py`(주소와 제공처로 찾기는 `library_lookup.py`), 화면 쪽은 `frontend/src/features/library/useLibraryPages.ts`에 있다.
 
 ## 순서
 
