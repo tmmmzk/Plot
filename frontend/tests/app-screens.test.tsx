@@ -36,20 +36,21 @@ function showScreen(
   </QueryClientProvider>);
 }
 
-test("전체 목록을 쓰는 화면 → 리스트/통계/콜라주/알림 설정, 상세/시즌/검색/제공처/홈/분류/없는 주소는 아님", () => {
+test("전체 목록을 쓰는 화면 → 리스트/콜라주/알림 설정, 상세/시즌/검색/제공처/홈/분류/통계/Replay/없는 주소는 아님", () => {
   const catalogSeason: Screen = { kind: "season", season: "1", target: { kind: "catalog", result: searchResult({ media_type: "tv" }) } };
-  const reads: Screen[] = [{ kind: "lists" }, { kind: "stats" }, { kind: "tools", tool: "collage" }, { kind: "settings", tab: "notifications" }];
+  const reads: Screen[] = [{ kind: "lists" }, { kind: "tools", tool: "collage" }, { kind: "settings", tab: "notifications" }];
   const doesNot: Screen[] = [
     catalogSeason, { kind: "search", query: "ferry", category: "" }, { kind: "catalog", result: searchResult({ media_type: "movie" }) },
     { kind: "detail", category: "movie", slug: "night-ferry" }, { kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "harbor" } },
-    { kind: "home" }, { kind: "category", category: "movie" }, { kind: "settings", tab: "account" }, { kind: "tools" }, { kind: "not-found" }
+    { kind: "home" }, { kind: "category", category: "movie" }, { kind: "settings", tab: "account" }, { kind: "tools" }, { kind: "not-found" },
+    { kind: "stats" }, { kind: "replay" }
   ];
   expect(reads.map(screenReadsLibrary)).toEqual(reads.map(() => true));
   expect(doesNot.map(screenReadsLibrary)).toEqual(doesNot.map(() => false));
 });
 
 test("목록이 오기 전 목록을 쓰는 화면 → 불러오는 중", async () => {
-  showScreen({ kind: "stats" }, { loaded: false, error: null, onRetry: vi.fn() });
+  showScreen({ kind: "lists" }, { loaded: false, error: null, onRetry: vi.fn() });
   // Long enough for a screen loaded on demand, such as the not-found screen, to have shown.
   await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
   expect(screen.queryByRole("heading")).toBeNull();
@@ -59,7 +60,7 @@ test("목록이 오기 전 목록을 쓰는 화면 → 불러오는 중", async 
 
 test("목록 받기 실패 → 다시 시도로 목록만 다시 받기", async () => {
   const onRetry = vi.fn();
-  showScreen({ kind: "stats" }, { loaded: false, error: new Error("라이브러리를 불러오지 못했습니다"), onRetry });
+  showScreen({ kind: "lists" }, { loaded: false, error: new Error("라이브러리를 불러오지 못했습니다"), onRetry });
   expect(screen.getByText("라이브러리를 불러오지 못했습니다")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: ko.app.retry }));
   expect(onRetry).toHaveBeenCalledOnce();

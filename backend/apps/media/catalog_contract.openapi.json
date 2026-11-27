@@ -4395,9 +4395,8 @@
       },
       "StatsRankedRecordOut": {
         "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
+          "record": {
+            "$ref": "#/components/schemas/LibraryRecordOut"
           },
           "score": {
             "title": "Score",
@@ -4405,10 +4404,44 @@
           }
         },
         "required": [
-          "id",
+          "record",
           "score"
         ],
         "title": "StatsRankedRecordOut",
+        "type": "object"
+      },
+      "StatsRankingOut": {
+        "description": "A page of the score ranking, how many works it ranks in all, and where the next page starts when there is more.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StatsRankedRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "next_offset"
+        ],
+        "title": "StatsRankingOut",
         "type": "object"
       },
       "StatsReplayActivityOut": {
@@ -5064,7 +5097,7 @@
         "type": "object"
       },
       "StatsReplayOut": {
-        "description": "A year looked back on: what happened in it, not the library as it is now (that is the summary).\n\nWorks are given by media ID; the screen draws them from the library rows it already has.",
+        "description": "A year looked back on: what happened in it, not the library as it is now (that is the summary).\n\nWorks are given by media ID, and `works` has the library row the screen draws each by, for the works the user\nstill has.",
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/StatsReplayActivityOut"
@@ -5158,6 +5191,13 @@
           "versus": {
             "$ref": "#/components/schemas/StatsReplayVersusOut"
           },
+          "works": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecordOut"
+            },
+            "title": "Works",
+            "type": "array"
+          },
           "year": {
             "title": "Year",
             "type": "integer"
@@ -5189,7 +5229,8 @@
           "taste",
           "still_going",
           "lists",
-          "activity"
+          "activity",
+          "works"
         ],
         "title": "StatsReplayOut",
         "type": "object"
@@ -5712,13 +5753,6 @@
             "title": "Score Distribution",
             "type": "array"
           },
-          "score_ranking": {
-            "items": {
-              "$ref": "#/components/schemas/StatsRankedRecordOut"
-            },
-            "title": "Score Ranking",
-            "type": "array"
-          },
           "status_counts": {
             "items": {
               "$ref": "#/components/schemas/StatsStatusCountOut"
@@ -5737,8 +5771,7 @@
           "average_score",
           "recorded_minutes",
           "status_counts",
-          "score_distribution",
-          "score_ranking"
+          "score_distribution"
         ],
         "title": "StatsSummaryOut",
         "type": "object"

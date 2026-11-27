@@ -172,8 +172,9 @@ export async function applyItemChange(client: QueryClient, change: ItemChange) {
     putChanged(client, queryKeys.library.item(change.item.id), () => change.item),
     replaceLibraryRows(client, change.item.id, change.library)
   ]);
-  // Lists, the timeline and the calendar show the work's poster and category; the stats count by category.
-  return Promise.all([queryKeys.lists.all, queryKeys.lists.detailRoot, queryKeys.timeline, queryKeys.releaseEvents.all, queryKeys.stats.summary]
+  // Lists, the timeline, the calendar, the score ranking and Replay show the work's poster and category; the stats count
+  // by category.
+  return Promise.all([queryKeys.lists.all, queryKeys.lists.detailRoot, queryKeys.timeline, queryKeys.releaseEvents.all, queryKeys.stats.all]
     .map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 

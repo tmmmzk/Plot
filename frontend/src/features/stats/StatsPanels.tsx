@@ -1,14 +1,17 @@
 import { useT, type Translate } from "../../i18n";
-import { useId, useMemo, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
-import { ActionButton, Notice, OverflowText, Select } from "../../components/ui";
+import { getStatsRanking } from "../../api/activity";
+import { ActionButton, LoadingSpinner, Notice, OverflowText, Select } from "../../components/ui";
 import { getTrackingNumber, playthroughLabel } from "../../lib/librarySelectors";
-import { getCategoryLabel, categoryLabels } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, mediaCategories } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
 import type { MediaCategory } from "../../types/media";
-import type { StatsSummary } from "../../types/activity";
+import type { StatsRanking, StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
@@ -21,15 +24,7 @@ type StatsSummaryCardsProps = {
   summary: StatsSummary;
 };
 
-/** A ranked record: the server's score, and the library row that shows the work. */
-type ScoredRecord = {
-  record: LibraryRecord;
-  score: number;
-};
-
-type ScoreRankingPanelProps = {
-  entries: ScoredRecord[];
-};
+type ScoredRecord = StatsRanking["items"][number];
 
 type RankedRecord = ScoredRecord & {
   rank: number;
@@ -49,22 +44,25 @@ export function StatsSummaryCards({ locale, summary }: StatsSummaryCardsProps) {
   );
 }
 
-/** The server's score ranking, filterable by media type. Filtering happens before the ten-item cap. */
-export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
+// The panel shows the first ten; the dialog reads its own longer pages.
+const RANKING_SHOWN = 10;
+const RANKING_PAGE = 50;
+
+/** The server's score ranking, of all categories or one; the categories to pick from are the ones with scores. */
+export function ScoreRankingPanel({ categories }: { categories: MediaCategory[] }) {
   const t = useT();
   const headingId = useId();
   const filterId = useId();
   const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORIES);
   const [rankingDialogOpen, setRankingDialogOpen] = useState(false);
-  const availableCategories = useMemo(() => collectCategories(t, entries), [t, entries]);
-  const category = availableCategories.find((type) => type === selectedCategory) ?? ALL_CATEGORIES;
-  const sortedRanking = useMemo(
-    () => entries.filter(({ record }) => category === ALL_CATEGORIES || record.item.classification.effective === category),
-    [entries, category]
-  );
-  const ranking = useMemo(() => sortedRanking.slice(0, 10), [sortedRanking]);
-  const rankedItems = useMemo(() => addRanks(ranking), [ranking]);
-  const allRankedItems = useMemo(() => addRanks(sortedRanking), [sortedRanking]);
+  const availableCategories = useMemo(() => sortCategories(t, categories), [t, categories]);
+  const category = availableCategories.find((type) => type === selectedCategory) ?? null;
+  const ranking = useQuery({
+    queryKey: queryKeys.stats.ranking(category, "top"),
+    queryFn: ({ signal }) => getStatsRanking(category, 0, RANKING_SHOWN, signal)
+  });
+  const shownItems = useMemo(() => addRanks(ranking.data?.items ?? []), [ranking.data]);
+  const total = ranking.data?.total ?? 0;
 
   return (
     <section aria-labelledby={headingId} className={statsStyles.panel}>
@@ -78,7 +76,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
             disabled={!availableCategories.length}
             id={filterId}
             onChange={(event) => setSelectedCategory(event.target.value)}
-            value={category}
+            value={category ?? ALL_CATEGORIES}
           >
             <option value={ALL_CATEGORIES}>{t("stats.ranking.allCategories")}</option>
             {availableCategories.map((type) => (
@@ -88,27 +86,81 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
         </label>
       </header>
 
-      {ranking.length ? (
+      {ranking.isPending ? (
+        <div className={statsStyles.rankingLoading}><LoadingSpinner label={t("stats.ranking.loading")} /></div>
+      ) : ranking.isError && !ranking.data ? (
+        <RankingError message={ranking.error.message} onRetry={() => void ranking.refetch()} />
+      ) : shownItems.length ? (
         <>
-          <RankingList items={rankedItems} />
-          {sortedRanking.length > ranking.length && (
+          <RankingList items={shownItems} />
+          {total > shownItems.length && (
             <ActionButton
-              aria-label={t("stats.ranking.showAll", { count: sortedRanking.length })}
+              aria-label={t("stats.ranking.showAll", { count: total })}
               className={statsStyles.rankingMore}
               onClick={() => setRankingDialogOpen(true)}
             >{t("stats.ranking.more")}</ActionButton>
           )}
         </>
       ) : (
-        <Notice>{category === ALL_CATEGORIES ? t("stats.ranking.empty") : t("stats.ranking.emptyCategory")}</Notice>
+        <Notice>{category ? t("stats.ranking.emptyCategory") : t("stats.ranking.empty")}</Notice>
       )}
+      {/* A category seen before is read again alone, so its failure is told here rather than by the summary's. */}
+      {ranking.isRefetchError && <RankingError message={ranking.error.message} onRetry={() => void ranking.refetch()} />}
 
-      <DialogPresence>{rankingDialogOpen && (
+      <DialogPresence>{rankingDialogOpen && ranking.data && (
         <DialogFrame className={statsStyles.rankingDialog} onClose={() => setRankingDialogOpen(false)} title={t("stats.ranking.title")}>
-          <RankingList items={allRankedItems} />
+          <RankingPages category={category} first={ranking.data} />
         </DialogFrame>
       )}</DialogPresence>
     </section>
+  );
+}
+
+/**
+ * The dialog's ranking, read in its own pages from the top and dropped once the dialog is gone, so the panel's read
+ * again stays one request. Until the first page comes the panel's rows show. The next page is read as the end comes into
+ * view, after a read again has finished: a page of the new order after pages of the old one can repeat or skip a work.
+ * A failed read stops it until retried.
+ */
+function RankingPages({ category, first }: { category: MediaCategory | null; first: StatsRanking }) {
+  const t = useT();
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const pages = useInfiniteQuery({
+    queryKey: queryKeys.stats.ranking(category, "all"),
+    queryFn: ({ pageParam, signal }) => getStatsRanking(category, pageParam, RANKING_PAGE, signal),
+    initialPageParam: 0,
+    getNextPageParam: (page) => page.next_offset ?? undefined,
+    placeholderData: { pages: [first], pageParams: [0] },
+    gcTime: 0
+  });
+  const items = useMemo(() => addRanks(pages.data?.pages.flatMap((page) => page.items) ?? []), [pages.data]);
+  const { error, fetchNextPage, hasNextPage, isError, isFetching, isFetchingNextPage, isFetchNextPageError, refetch } = pages;
+  useEffect(() => {
+    const end = endRef.current;
+    if (!end || !hasNextPage || isFetching || isError) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
+    }, { rootMargin: "240px" });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isError, isFetching]);
+  return (
+    <>
+      <RankingList items={items} />
+      {isFetchingNextPage && <div className={statsStyles.rankingLoading}><LoadingSpinner label={t("stats.ranking.loading")} /></div>}
+      {isError && <RankingError message={error.message} onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())} />}
+      <div aria-hidden="true" ref={endRef} />
+    </>
+  );
+}
+
+function RankingError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const t = useT();
+  return (
+    <div className={statsStyles.rankingLoading}>
+      <Notice state="error">{message}</Notice>
+      <ActionButton size="compact" onClick={onRetry}>{t("app.retry")}</ActionButton>
+    </div>
   );
 }
 
@@ -170,16 +222,7 @@ function addRanks(items: ScoredRecord[]): RankedRecord[] {
   });
 }
 
-function collectCategories(t: Translate, items: ScoredRecord[]) {
-  const configuredOrder = Object.keys(categoryLabels(t));
-  const available: MediaCategory[] = [...new Set(items.map(({ record }) => record.item.classification.effective).filter(Boolean))];
-  return available.sort((left, right) => {
-    const leftIndex = configuredOrder.indexOf(left);
-    const rightIndex = configuredOrder.indexOf(right);
-    if (leftIndex >= 0 && rightIndex >= 0) return leftIndex - rightIndex;
-    if (leftIndex >= 0) return -1;
-    if (rightIndex >= 0) return 1;
-    return left.localeCompare(right, "ko");
-  });
+/** The categories with scores, in the app's order. */
+function sortCategories(t: Translate, categories: MediaCategory[]) {
+  return mediaCategories(t).map(({ value }) => value).filter((value) => categories.includes(value));
 }
-

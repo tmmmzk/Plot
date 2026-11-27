@@ -2,9 +2,8 @@ import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { describe, expect, test } from "vitest";
 
-import { categoryView, difference, hourName, libraryWorks, releaseColumns, replayPalette, replayRecords, replaySentence } from "../src/features/stats/replayModel";
+import { categoryView, difference, hourName, releaseColumns, replayPalette, replayRecords, replaySentence } from "../src/features/stats/replayModel";
 import type { StatsReplay } from "../src/types/activity";
-import { libraryRecord, workScope } from "./factories";
 
 // Each test reads only some of a year's Replay, so it writes only those parts.
 const replay = (parts: Record<string, unknown>) => ({ year: 2025, ...parts }) as unknown as StatsReplay;
@@ -130,10 +129,4 @@ describe("Replay 문구", () => {
   ])("첫 문장: %s → %s", (_, shown, thisYear, sentence) => {
     expect(replaySentence(t, shown, thisYear, "ko-KR")).toBe(sentence);
   });
-});
-
-test("Replay 작품 → 작품마다 가장 최근 회차의 줄", () => {
-  const row = (id: number, mediaId: number, title: string, playthrough = 1) => libraryRecord({ id, scope: workScope({ playthrough }), item: { id: mediaId, title } });
-  const works = libraryWorks(new Map([[1, row(1, 10, "첫 회차")], [2, row(2, 10, "두 번째 회차", 2)], [3, row(3, 11, "다른 작품")]]));
-  expect([works.get(10)?.item.title, works.get(11)?.item.title]).toEqual(["두 번째 회차", "다른 작품"]);
 });

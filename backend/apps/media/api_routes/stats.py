@@ -1,9 +1,10 @@
 from ninja import Query
 from ninja.security import django_auth
 
-from ..api_schemas import StatsActivityOut, StatsReplayOut, StatsSummaryOut
+from ..api_schemas import StatsActivityOut, StatsRankingOut, StatsReplayOut, StatsSummaryOut
+from ..tracking_schemas import LibraryCategory
 from ..replay import replay_overview
-from ..stats import activity_overview, summary_overview
+from ..stats import activity_overview, score_ranking, summary_overview
 from . import router
 
 
@@ -15,6 +16,16 @@ def stats_activity(request):
 @router.get("/stats/summary", response=StatsSummaryOut, auth=django_auth)
 def stats_summary(request):
     return summary_overview(request.user)
+
+
+@router.get("/stats/ranking", response=StatsRankingOut, auth=django_auth)
+def stats_ranking(
+    request,
+    category: LibraryCategory | None = None,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=100),
+):
+    return score_ranking(request.user, category=category, offset=offset, limit=limit)
 
 
 @router.get("/stats/replay", response=StatsReplayOut, auth=django_auth)

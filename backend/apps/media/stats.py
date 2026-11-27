@@ -17,6 +17,7 @@ from apps.providers.normalization import PROGRESS_UNITS
 
 from .activity import activity_events, completion_entries, has_seasons
 from .categories import effective_category_expression
+from .library_list import library_page_rows
 from .models import EpisodeWatch, TrackingEntry
 
 
@@ -213,11 +214,16 @@ def _recorded_minutes(user) -> float:
     return records.aggregate(total=Sum(Cast("progress", FloatField()) * per_progress))["total"] or 0.0
 
 
+def scored_works(user):
+    """Each work's latest record with a score, seasons aside: what the average, the distribution and the ranking read."""
+    return latest_per_work(TrackingEntry.objects.filter(user=user, season_number__isnull=True, score__isnull=False))
+
+
 def summary_overview(user) -> dict[str, Any]:
     """The stats screen's numbers. Works count once, by their latest record; scores by the latest record with one."""
     works = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
     latest = latest_per_work(works).annotate(category=effective_category_expression())
-    scored = latest_per_work(works.filter(score__isnull=False)).annotate(category=effective_category_expression())
+    scored = scored_works(user).annotate(category=effective_category_expression())
     totals = latest.aggregate(work_count=Count("id"), completed_count=Count("id", filter=Q(status=TrackingEntry.Status.COMPLETED)))
     return {
         **totals,
@@ -227,5 +233,22 @@ def summary_overview(user) -> dict[str, Any]:
         "score_distribution": list(
             scored.values("category", score_point=Cast(Round("score"), IntegerField())).annotate(count=Count("id")).order_by()
         ),
-        "score_ranking": list(scored.order_by("-score", "-updated_at", "-id").values("id", "score")),
+    }
+
+
+def score_ranking(user, *, category: str | None = None, offset: int = 0, limit: int = 10) -> dict[str, Any]:
+    """A page of the works ranked by the user's score, each by its latest record with one, as the summary scores them:
+    highest first, ties to the record changed last. With a category, only that category's works."""
+    scored = scored_works(user)
+    if category:
+        scored = scored.alias(category=effective_category_expression()).filter(category=category)
+    ordered = scored.order_by("-score", "-updated_at", "-id")
+    page = list(ordered.only("id", "media_id", "score")[offset : offset + limit + 1])
+    more = len(page) > limit
+    page = page[:limit]
+    scores = {entry.id: float(entry.score) for entry in page}
+    return {
+        "items": [{"record": row, "score": scores[row["id"]]} for row in library_page_rows(user, page)],
+        "total": ordered.count(),
+        "next_offset": offset + limit if more else None,
     }

@@ -220,7 +220,7 @@ export function AppScreens({
       )}
       {screen.kind === "timeline" && <TimelineScreen onOpenWork={(work, seasonNumber) => navigate(detailScreenForRecord(work, seasonNumber))} preferences={preferences} />}
       {screen.kind === "stats" && (
-        <StatsScreen entriesById={model.entriesById} onOpenReplay={() => navigate({ kind: "replay" })} preferences={preferences} />
+        <StatsScreen onOpenReplay={() => navigate({ kind: "replay" })} preferences={preferences} />
       )}
       {screen.kind === "tools" && !screen.tool && <ToolsScreen onOpenTool={(tool) => navigate({ kind: "tools", tool })} />}
       {screen.kind === "tools" && screen.tool === "collage" && (
@@ -228,7 +228,6 @@ export function AppScreens({
       )}
       {screen.kind === "replay" && (
         <ReplayScreen
-          entriesById={model.entriesById}
           onChangeYear={(year) => navigate({ kind: "replay", year }, true)}
           onOpenWork={(row) => navigate(detailScreenForItem(row.item))}
           preferences={preferences}

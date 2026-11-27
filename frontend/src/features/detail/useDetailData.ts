@@ -50,6 +50,8 @@ export function useLibraryDetailData(work: LibraryItem, requestedGroup: string |
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.credits(mediaId) });
     // Only this work's rows of the library can have changed.
     void refetchLibraryRows(queryClient, mediaId, () => listLibraryRows(mediaId));
+    // The score ranking and Replay draw the work by its row too.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.stats.all });
   }, [mediaId, queryClient, refreshed]);
   const refreshMutation = useMutation({
     mutationFn: () => refreshMediaItem(mediaId),
