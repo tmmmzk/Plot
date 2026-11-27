@@ -197,6 +197,17 @@ test("처음 주소 답을 받는 중 변경 → 오던 답을 끊고 다시 받
   unsubscribe();
 });
 
+test("작품을 지움 → 화면에 없는 그 작품의 주소 답은 버리고, 다른 작품의 답은 남김", async () => {
+  // Going back to the deleted work's season must not draw it while the address is asked again.
+  const season = queryKeys.library.address({ category: "tv", slug: "harbor", season: true });
+  const other = queryKeys.library.address({ category: "movie", slug: "dawn", season: false });
+  cache().setQueryData(season, row(2, 10));
+  client.setQueryData(other, row(5, 11));
+  await applyTrackingChange(client, change(10, [], []));
+  expect(client.getQueryData(season)).toBeUndefined();
+  expect(client.getQueryData(other)).toEqual(row(5, 11));
+});
+
 test("기록 변경 → 상세와 시즌 주소의 답 다시 받기", async () => {
   // A changed category moves the work to another address; a deleted record leaves its address to another one.
   cache().setQueryData(queryKeys.library.address({ category: "anime", slug: "night-ferry", season: false }), row(2, 10));

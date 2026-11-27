@@ -94,7 +94,15 @@ async function refreshHomeSections(client: QueryClient, mediaId: number, rows: L
 async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
   await Promise.all([refreshLibraryPages(client, mediaId, rows), refreshHomeSections(client, mediaId, rows)]);
   // A change can move the work to another address or remove the record an address opened on. A first answer on its
-  // way left before the change, so it is asked again rather than joined.
+  // way left before the change, so it is asked again rather than joined. A deleted work's answers kept for screens
+  // not on show go, so going back to one does not draw the work while it is asked again.
+  if (!rows.length) {
+    client.removeQueries({
+      queryKey: queryKeys.library.addressRoot,
+      type: "inactive",
+      predicate: (query) => (query.state.data as LibraryRecord | undefined)?.item.id === mediaId
+    });
+  }
   void readAgain(client, queryKeys.library.addressRoot);
   // Without a loaded list there is nothing to swap rows into, so fetch it with them. Its first read may be on its way
   // from before the change, and a read again would join it rather than start over, so it is cancelled first.
