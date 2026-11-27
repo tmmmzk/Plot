@@ -33,6 +33,8 @@ type AppScreensProps = {
   catalogEntry?: LibraryRecord;
   detailEntry?: LibraryRecord;
   libraryStatus: { loaded: boolean; error: Error | null; onRetry: () => void };
+  /** The detail or season screen's address: whether it names a library work, and whether the server found none. */
+  detailStatus: { addressed: boolean; missing: boolean; error: Error | null; onRetry: () => void };
   model: AppLibraryModel;
   navigate: Navigate;
   onOpenCatalog: (result: SearchResult) => void;
@@ -45,6 +47,7 @@ type AppScreensProps = {
 export function AppScreens({
   catalogEntry,
   detailEntry,
+  detailStatus,
   libraryStatus,
   model,
   navigate,
@@ -57,13 +60,17 @@ export function AppScreens({
   // Also renews the tab title, which reads the current language, when the language changes.
   const t = useT();
   const seasonEntry = detailEntry ?? catalogEntry;
-  if (screenReadsLibrary(screen) && !libraryStatus.loaded) {
+  // A screen waits for the whole list it still finds works in, or for the record its address opens on; a work the
+  // server did not find shows as missing.
+  const waiting = screenReadsLibrary(screen) && !libraryStatus.loaded ? libraryStatus
+    : detailStatus.addressed && !detailEntry && !detailStatus.missing ? detailStatus : undefined;
+  if (waiting) {
     return <>
       <DocumentTitle title={screenTitle(t, screen)} />
-      {libraryStatus.error ? (
+      {waiting.error ? (
         <Notice state="error">
-          {libraryStatus.error.message}
-          <ActionButton size="compact" onClick={libraryStatus.onRetry}>{t("app.retry")}</ActionButton>
+          {waiting.error.message}
+          <ActionButton size="compact" onClick={waiting.onRetry}>{t("app.retry")}</ActionButton>
         </Notice>
       ) : <LoadingState label={t("app.loading.screen")} screen />}
     </>;

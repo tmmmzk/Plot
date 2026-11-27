@@ -1,4 +1,4 @@
-import type { LibraryView } from "../api/library";
+import type { LibraryAddress, LibraryView } from "../api/library";
 import type { MediaCategory, StoredMediaType } from "../types/media";
 import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 
@@ -17,6 +17,9 @@ export const queryKeys = {
     // The home's built-in sections as drawn, so another layout reads its own cards.
     homeRoot: ["library", "home"] as const,
     home: (sections: BuiltinHomeSection[]) => ["library", "home", sections] as const,
+    // The record each detail or season address opens on.
+    addressRoot: ["library", "address"] as const,
+    address: (address: LibraryAddress) => ["library", "address", address] as const,
     // Not under "library": the list's refetch must not take the open work with it.
     item: (mediaId?: number) => mediaId === undefined ? ["media-item"] as const : ["media-item", mediaId] as const,
     trackings: (mediaId?: number) => mediaId === undefined

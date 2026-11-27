@@ -2,7 +2,7 @@ import { InfiniteQueryObserver, QueryClient, QueryObserver, type QueryKey } from
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { queryKeys } from "../src/lib/queryKeys";
-import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidateTrackingQueries, putLibraryRow, refetchLibraryRows } from "../src/lib/trackingCache";
+import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidateTrackingQueries, refetchLibraryRows } from "../src/lib/trackingCache";
 import type { EpisodeWatch, LibraryRecord, TrackingChange, TrackingRecord } from "../src/types/library";
 import { libraryRecord, mediaItem, trackingRecord, workScope } from "./factories";
 
@@ -179,22 +179,40 @@ test("가져오기처럼 기록 없는 변경 중 처음 오던 개수 → 옛 �
   expect(client.getQueryData(queryKeys.library.counts)).toBeUndefined();
 });
 
-test("라이브러리 페이지에서 연 카드 → 전체 목록의 옛 줄을 바꾸거나 없으면 더하고, 나머지는 다시 받기", async () => {
-  cache().setQueryData(queryKeys.library.all, [row(1, 9), row(2, 10)]);
-  const moved = libraryRecord({ id: 2, item: { id: 10, slug: "moved", media_type: "anime" } });
-  await putLibraryRow(client, moved);
-  await putLibraryRow(client, row(3, 11));
-  expect(library()).toEqual([row(1, 9), moved, row(3, 11)]);
-  expect(invalidated(queryKeys.library.all)).toBe(true);
+test("가져오기처럼 기록 없는 변경 → 상세와 시즌 주소의 답도 다시 받기", async () => {
+  cache().setQueryData(queryKeys.library.address({ category: "book", slug: "dawn", season: false }), row(2, 10));
+  await invalidateTrackingQueries(client);
+  expect(invalidated(queryKeys.library.address({ category: "book", slug: "dawn", season: false }))).toBe(true);
 });
 
-test("다른 탭에서 분류를 바꾼 작품의 시즌 카드를 엶 → 그 작품의 다른 줄도 새 주소를 따르고 나머지 값은 그대로", async () => {
-  const tv = { automatic: "tv", effective: "tv", override: null } as const;
-  const series = libraryRecord({ id: 1, item: { id: 10, slug: "old", media_type: "tv", classification: { ...tv, effective: "anime", override: "anime" } }, status: "completed" });
-  cache().setQueryData(queryKeys.library.all, [series]);
-  const season = libraryRecord({ id: 2, item: { id: 10, slug: "new", previous_slugs: ["old"], media_type: "tv", classification: tv, title: "시즌 줄의 값" } });
-  await putLibraryRow(client, season);
-  expect(library()).toEqual([{ ...series, item: { ...series.item, slug: "new", previous_slugs: ["old"], classification: tv } }, season]);
+test("처음 주소 답을 받는 중 변경 → 오던 답을 끊고 다시 받아, 변경 전 답을 새것으로 두지 않음", async () => {
+  cache();
+  const key = queryKeys.library.address({ category: "anime", slug: "night-ferry", season: false });
+  const before = later<LibraryRecord>();
+  const queryFn = vi.fn().mockReturnValueOnce(before.promise).mockResolvedValue(row(3, 10, 2));
+  const unsubscribe = new QueryObserver(client, { queryKey: key, queryFn }).subscribe(() => {});
+  await applyTrackingChange(client, change(10, [record(3, 2)], [row(3, 10, 2)]));
+  before.answer(row(3, 10, 1));
+  await vi.waitFor(() => expect(client.getQueryData(key)).toEqual(row(3, 10, 2)));
+  unsubscribe();
+});
+
+test("작품을 지움 → 화면에 없는 그 작품의 주소 답은 버리고, 다른 작품의 답은 남김", async () => {
+  // Going back to the deleted work's season must not draw it while the address is asked again.
+  const season = queryKeys.library.address({ category: "tv", slug: "harbor", season: true });
+  const other = queryKeys.library.address({ category: "movie", slug: "dawn", season: false });
+  cache().setQueryData(season, row(2, 10));
+  client.setQueryData(other, row(5, 11));
+  await applyTrackingChange(client, change(10, [], []));
+  expect(client.getQueryData(season)).toBeUndefined();
+  expect(client.getQueryData(other)).toEqual(row(5, 11));
+});
+
+test("기록 변경 → 상세와 시즌 주소의 답 다시 받기", async () => {
+  // A changed category moves the work to another address; a deleted record leaves its address to another one.
+  cache().setQueryData(queryKeys.library.address({ category: "anime", slug: "night-ferry", season: false }), row(2, 10));
+  await applyTrackingChange(client, change(10, [record(3)], [row(3, 10)]));
+  expect(invalidated(queryKeys.library.address({ category: "anime", slug: "night-ferry", season: false }))).toBe(true);
 });
 
 describe("받아 둔 홈 섹션", () => {
