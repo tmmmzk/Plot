@@ -13,13 +13,16 @@ import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import { searchResult } from "./factories";
 
 const settled = { addressed: false, missing: false, error: null, onRetry: vi.fn() };
+const answered = { looking: false, error: null, onRetry: vi.fn() };
 function showScreen(
   shown: Screen,
   libraryStatus: { loaded: boolean; error: Error | null; onRetry: () => void },
-  detailStatus: { addressed: boolean; missing: boolean; error: Error | null; onRetry: () => void } = settled
+  detailStatus: { addressed: boolean; missing: boolean; error: Error | null; onRetry: () => void } = settled,
+  catalogStatus: { looking: boolean; error: Error | null; onRetry: () => void } = answered
 ) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <AppScreens
+      catalogStatus={catalogStatus}
       detailStatus={detailStatus}
       libraryStatus={libraryStatus}
       model={buildAppLibraryModel([])}
@@ -33,10 +36,11 @@ function showScreen(
   </QueryClientProvider>);
 }
 
-test("전체 목록을 쓰는 화면 → 검색/제공처 시즌/리스트/알림 설정 등, 상세/라이브러리 시즌/홈/분류/없는 주소는 아님", () => {
+test("전체 목록을 쓰는 화면 → 리스트/통계/콜라주/알림 설정, 상세/시즌/검색/제공처/홈/분류/없는 주소는 아님", () => {
   const catalogSeason: Screen = { kind: "season", season: "1", target: { kind: "catalog", result: searchResult({ media_type: "tv" }) } };
-  const reads: Screen[] = [catalogSeason, { kind: "search", query: "ferry", category: "" }, { kind: "lists" }, { kind: "tools", tool: "collage" }, { kind: "settings", tab: "notifications" }];
+  const reads: Screen[] = [{ kind: "lists" }, { kind: "stats" }, { kind: "tools", tool: "collage" }, { kind: "settings", tab: "notifications" }];
   const doesNot: Screen[] = [
+    catalogSeason, { kind: "search", query: "ferry", category: "" }, { kind: "catalog", result: searchResult({ media_type: "movie" }) },
     { kind: "detail", category: "movie", slug: "night-ferry" }, { kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "harbor" } },
     { kind: "home" }, { kind: "category", category: "movie" }, { kind: "settings", tab: "account" }, { kind: "tools" }, { kind: "not-found" }
   ];
@@ -45,7 +49,7 @@ test("전체 목록을 쓰는 화면 → 검색/제공처 시즌/리스트/알�
 });
 
 test("목록이 오기 전 목록을 쓰는 화면 → 불러오는 중", async () => {
-  showScreen({ kind: "search", query: "ferry", category: "" }, { loaded: false, error: null, onRetry: vi.fn() });
+  showScreen({ kind: "stats" }, { loaded: false, error: null, onRetry: vi.fn() });
   // Long enough for a screen loaded on demand, such as the not-found screen, to have shown.
   await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
   expect(screen.queryByRole("heading")).toBeNull();
@@ -55,7 +59,7 @@ test("목록이 오기 전 목록을 쓰는 화면 → 불러오는 중", async 
 
 test("목록 받기 실패 → 다시 시도로 목록만 다시 받기", async () => {
   const onRetry = vi.fn();
-  showScreen({ kind: "search", query: "ferry", category: "" }, { loaded: false, error: new Error("라이브러리를 불러오지 못했습니다"), onRetry });
+  showScreen({ kind: "stats" }, { loaded: false, error: new Error("라이브러리를 불러오지 못했습니다"), onRetry });
   expect(screen.getByText("라이브러리를 불러오지 못했습니다")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: ko.app.retry }));
   expect(onRetry).toHaveBeenCalledOnce();
@@ -82,4 +86,19 @@ test("서버가 없다고 한 상세 주소 → 찾을 수 없음", async () => 
   showScreen(ferry, loaded, { ...settled, addressed: true, missing: true });
   expect(await screen.findByRole("heading")).toBeInTheDocument();
   expect(screen.queryByRole("status", { name: ko.app.loading.screen })).toBeNull();
+});
+
+test("제공처 작품이 라이브러리에 있는지 묻는 중 → 추가 버튼 대신 불러오는 중, 실패하면 다시 시도", async () => {
+  const onRetry = vi.fn();
+  const catalog: Screen = { kind: "catalog", result: searchResult({ media_type: "movie" }) };
+  showScreen(catalog, loaded, settled, { looking: true, error: null, onRetry });
+  expect(screen.getByRole("status", { name: ko.app.loading.screen })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: new RegExp(ko.detail.catalog.add) })).toBeNull();
+});
+
+test("제공처 작품 확인 실패 → 다시 시도로 그것만 다시 묻기", async () => {
+  const onRetry = vi.fn();
+  showScreen({ kind: "catalog", result: searchResult({ media_type: "movie" }) }, loaded, settled, { looking: true, error: new Error("확인하지 못했습니다"), onRetry });
+  await userEvent.click(screen.getByRole("button", { name: ko.app.retry }));
+  expect(onRetry).toHaveBeenCalledOnce();
 });

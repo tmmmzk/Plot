@@ -20,6 +20,9 @@ export const queryKeys = {
     // The record each detail or season address opens on.
     addressRoot: ["library", "address"] as const,
     address: (address: LibraryAddress) => ["library", "address", address] as const,
+    // The user's record of a provider's work, which decides whether its catalog page opens the library's instead.
+    lookupRoot: ["library", "lookup"] as const,
+    lookup: (provider: string, providerId: string, mediaType: string) => ["library", "lookup", provider, providerId, mediaType] as const,
     // Not under "library": the list's refetch must not take the open work with it.
     item: (mediaId?: number) => mediaId === undefined ? ["media-item"] as const : ["media-item", mediaId] as const,
     trackings: (mediaId?: number) => mediaId === undefined
@@ -80,6 +83,8 @@ export const queryKeys = {
     searchSourceOptions: ["search-source-options"] as const
   },
   search: {
+    // The search screen's pages, whose results say which works are in the library.
+    numberedRoot: ["search", "numbered"] as const,
     numbered: (
       query: string,
       category: MediaCategory | "",

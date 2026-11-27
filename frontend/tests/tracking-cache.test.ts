@@ -208,6 +208,33 @@ test("작품을 지움 → 화면에 없는 그 작품의 주소 답은 버리�
   expect(client.getQueryData(other)).toEqual(row(5, 11));
 });
 
+test("작품을 더하거나 지움 → 제공처 작품의 답과 검색 결과 다시 받기, 지운 작품의 화면에 없는 답은 버림", async () => {
+  const lookup = queryKeys.library.lookup("tmdb", "10", "movie");
+  const search = queryKeys.search.numbered("ferry", "", {}, 1);
+  cache().setQueryData(lookup, null);
+  client.setQueryData(search, { results: [], problems: [], pagination: { page: 1, total_pages: 1, has_next: false } });
+  await applyTrackingChange(client, change(10, [record(3)], [row(3, 10)]));
+  expect(invalidated(lookup)).toBe(true);
+  expect(invalidated(search)).toBe(true);
+
+  client.setQueryData(lookup, row(3, 10));
+  await applyTrackingChange(client, change(10, [], []));
+  expect(client.getQueryData(lookup)).toBeUndefined();
+});
+
+test("처음 검색 결과를 받는 중 변경 → 오던 결과를 끊고 다시 받아, 변경 전 결과를 새것으로 두지 않음", async () => {
+  cache();
+  const key = queryKeys.search.numbered("ferry", "", {}, 1);
+  const page = (owned: boolean) => ({ results: [], problems: [], pagination: { page: 1, total_pages: owned ? 2 : 1, has_next: false } });
+  const before = later<ReturnType<typeof page>>();
+  const queryFn = vi.fn().mockReturnValueOnce(before.promise).mockResolvedValue(page(true));
+  const unsubscribe = new QueryObserver(client, { queryKey: key, queryFn }).subscribe(() => {});
+  await applyTrackingChange(client, change(10, [record(3)], [row(3, 10)]));
+  before.answer(page(false));
+  await vi.waitFor(() => expect(client.getQueryData(key)).toEqual(page(true)));
+  unsubscribe();
+});
+
 test("기록 변경 → 상세와 시즌 주소의 답 다시 받기", async () => {
   // A changed category moves the work to another address; a deleted record leaves its address to another one.
   cache().setQueryData(queryKeys.library.address({ category: "anime", slug: "night-ferry", season: false }), row(2, 10));

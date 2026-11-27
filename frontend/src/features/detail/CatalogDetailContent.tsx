@@ -67,7 +67,7 @@ export function CatalogDetailContent({
   const [adding, setAdding] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
-  const { credits, displayCatalog, displayTitle, enrichedResult, existing, rows, posterUrl } = model;
+  const { credits, displayCatalog, displayTitle, enrichedResult, rows, posterUrl } = model;
   const { game } = enrichedResult.catalog;
   // An Open Library edition is the same work, so it opens in the category this one shows.
   const openRelated = (work: ItemSummary) => onOpenCatalog({
@@ -86,8 +86,8 @@ export function CatalogDetailContent({
         actions={(
           <>
             {/* Adding takes the category and totals the details give. */}
-            <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} disabled={!existing && loading?.actions} onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
-              {existing ? t("detail.catalog.openRecord") : <><FontAwesomeIcon icon={faPlus} />{addLabel ?? t("detail.catalog.add")}</>}
+            <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} disabled={loading?.actions} onClick={() => setAdding(true)} size="large" type="button">
+              <FontAwesomeIcon icon={faPlus} />{addLabel ?? t("detail.catalog.add")}
             </ActionButton>
             <ActionButton
               aria-label={t("detail.catalog.addToList")}

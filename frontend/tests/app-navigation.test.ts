@@ -3,7 +3,6 @@ import { describe, expect, test } from "vitest";
 import { appRedirect, detailTarget } from "../src/app/appNavigation";
 import { buildAppLibraryModel } from "../src/app/libraryModel";
 import type { Screen } from "../src/app/routing";
-import { findCatalogEntry } from "../src/lib/librarySelectors";
 import type { LibraryItem, LibraryRecord } from "../src/types/library";
 import type { MediaCategory } from "../src/types/media";
 import { libraryRecord, searchResult, workScope } from "./factories";
@@ -50,9 +49,7 @@ describe("앱 라이브러리 모델", () => {
 });
 
 describe("상세 이동", () => {
-  const series = row(10, { kind: "tv", slug: "series" });
   const season = row(11, { kind: "tv", mediaId: 10, slug: "series", season: 1, parent: 10 });
-  const model = buildAppLibraryModel([series, season]);
 
   test("시즌 기록 → 시리즈 주소에 시즌 선택", () => {
     expect(detailTarget(season.id, season)).toEqual({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "series" } });
@@ -60,10 +57,6 @@ describe("상세 이동", () => {
 
   test("기록 없이 ID만 → 서버가 답하는 옛 기록 주소", () => {
     expect(detailTarget(11)).toEqual({ kind: "detail", entryId: 11 });
-  });
-
-  test("검색 결과 → 같은 작품의 라이브러리 기록", () => {
-    expect(findCatalogEntry(searchResult({ media_type: "tv", source: { provider: "tmdb", id: "10", url: "" } }), model.library)?.id).toBe(series.id);
   });
 });
 

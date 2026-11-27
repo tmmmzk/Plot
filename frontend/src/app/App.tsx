@@ -6,7 +6,6 @@ import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { LoadingState } from "../components/ui";
 import { setSignedIn } from "../lib/authSession";
-import { findCatalogEntry } from "../lib/librarySelectors";
 import { catalogCategory } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
 import { useLanguagePreference, useT } from "../i18n";
@@ -17,7 +16,7 @@ import { appRedirect, detailTarget } from "./appNavigation";
 import { AppScreens } from "./AppScreens";
 import { useScreenNavigation } from "./routing";
 import { useAppBootstrap, useAuthenticatedAppData } from "./useAppData";
-import { rememberRecordAddress, useDetailEntry } from "./useDetailEntry";
+import { rememberRecordAddress, screenCatalogResult, useCatalogEntry, useDetailEntry } from "./useDetailEntry";
 
 const SetupScreen = lazy(() => import("../features/setup/SetupScreen").then((module) => ({ default: module.SetupScreen })));
 
@@ -58,9 +57,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     setSignedIn(true);
     return () => setSignedIn(false);
   }, []);
-  const catalogResult = screen.kind === "catalog" ? screen.result
-    : screen.kind === "season" && screen.target.kind === "catalog" ? screen.target.result : undefined;
-  const catalogEntry = catalogResult ? findCatalogEntry(catalogResult, libraryModel.library) : undefined;
+  const catalogResult = screenCatalogResult(screen);
+  const catalog = useCatalogEntry(queryClient, screen);
+  const catalogEntry = catalog.entry;
 
   useEffect(() => {
     const redirect = appRedirect({
@@ -85,14 +84,8 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     if (entry) rememberRecordAddress(queryClient, entry);
     navigate(detailTarget(entryId, entry));
   }, [navigate, queryClient]);
-  const openCatalog = useCallback((result: SearchResult) => {
-    const existing = findCatalogEntry(result, libraryModel.library);
-    if (existing) {
-      openDetail(existing.id, existing);
-      return;
-    }
-    navigate({ kind: "catalog", result });
-  }, [libraryModel.library, navigate, openDetail]);
+  // The catalog page asks whether the work is in the library and moves to its library page when it is.
+  const openCatalog = useCallback((result: SearchResult) => navigate({ kind: "catalog", result }), [navigate]);
 
   if (screen.kind === "setup" || !preferences.setup_completed) {
     return (
@@ -129,6 +122,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         model={libraryModel}
         libraryStatus={{ loaded: libraryQuery.data !== undefined, error: libraryQuery.error, onRetry: () => void libraryQuery.refetch() }}
         detailStatus={detail}
+        catalogStatus={catalog}
         navigate={navigate}
         onOpenCatalog={openCatalog}
         onOpenDetail={openDetail}

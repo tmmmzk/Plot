@@ -19,7 +19,6 @@ import { useCatalogDetailData, useLibraryDetailData } from "./useDetailData";
 type SeasonScreenProps = {
   target: { kind: "library"; work: LibraryItem } | { kind: "catalog"; result: SearchResult };
   season: string;
-  library: LibraryRecord[];
   preferences: UserPreferences;
   onSeasonChanged: (season: string) => void;
   onOpenSeries: () => void;
@@ -88,11 +87,11 @@ function LibrarySeasonScreen({ onOpenCatalog, onOpenSeries, onRemoved, onSeasonC
   );
 }
 
-function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onOpenSeries, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
+function CatalogSeasonScreen({ onOpenCatalog, onOpenDetail, onOpenSeries, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
   const t = useT();
   const { baseQuery, detailQuery, groupCreditsQuery, requestedQuery, structure } = useCatalogDetailData(result, season);
   const current = seasonData(structure, requestedQuery, groupCreditsQuery, season);
-  const model = createCatalogSeasonModel(t, { detail: detailQuery.data, detailFailed: detailQuery.isError, library, preferences, result, seasonData: current });
+  const model = createCatalogSeasonModel(t, { detail: detailQuery.data, detailFailed: detailQuery.isError, preferences, result, seasonData: current });
   if (!structure && requestedQuery.isError && baseQuery.isError) {
     return <SeasonListError message={requestedQuery.error?.message} onRetry={() => { void baseQuery.refetch(); void requestedQuery.refetch(); }} />;
   }

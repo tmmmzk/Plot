@@ -35,6 +35,8 @@ type AppScreensProps = {
   libraryStatus: { loaded: boolean; error: Error | null; onRetry: () => void };
   /** The detail or season screen's address: whether it names a library work, and whether the server found none. */
   detailStatus: { addressed: boolean; missing: boolean; error: Error | null; onRetry: () => void };
+  /** A catalog screen's question whether the work is in the library, which it waits for. */
+  catalogStatus: { looking: boolean; error: Error | null; onRetry: () => void };
   model: AppLibraryModel;
   navigate: Navigate;
   onOpenCatalog: (result: SearchResult) => void;
@@ -46,6 +48,7 @@ type AppScreensProps = {
 
 export function AppScreens({
   catalogEntry,
+  catalogStatus,
   detailEntry,
   detailStatus,
   libraryStatus,
@@ -60,10 +63,11 @@ export function AppScreens({
   // Also renews the tab title, which reads the current language, when the language changes.
   const t = useT();
   const seasonEntry = detailEntry ?? catalogEntry;
-  // A screen waits for the whole list it still finds works in, or for the record its address opens on; a work the
-  // server did not find shows as missing.
+  // A screen waits for the whole list it still finds works in, for the record its address opens on, or, for a
+  // provider's work, for whether the library has it; a work the server did not find shows as missing.
   const waiting = screenReadsLibrary(screen) && !libraryStatus.loaded ? libraryStatus
-    : detailStatus.addressed && !detailEntry && !detailStatus.missing ? detailStatus : undefined;
+    : detailStatus.addressed && !detailEntry && !detailStatus.missing ? detailStatus
+      : catalogStatus.looking ? catalogStatus : undefined;
   if (waiting) {
     return <>
       <DocumentTitle title={screenTitle(t, screen)} />
@@ -119,18 +123,17 @@ export function AppScreens({
           key={JSON.stringify([screen.query, screen.category, preferences.search_sources])}
           page={screen.page || 1}
           onPageChange={(page) => navigate({ kind: "search", query: screen.query, category: screen.category, page })}
-          library={model.library}
           category={screen.category}
           preferences={preferences}
           query={screen.query}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={onOpenDetail}
+          onOpenEntry={(entry) => navigate({ kind: "detail", category: entry.category, slug: entry.slug })}
         />
       )}
       {screen.kind === "catalog" && !catalogEntry && (
         <CatalogDetailScreen
           key={workKey(screen.result)}
-          library={model.library}
           preferences={preferences}
           result={screen.result}
           onOpenCatalog={onOpenCatalog}
@@ -173,7 +176,6 @@ export function AppScreens({
           key={seasonEntry.item.id}
           target={{ kind: "library", work: seasonEntry.item }}
           season={screen.season}
-          library={model.library}
           preferences={preferences}
           onSeasonChanged={(season) => navigate(seasonScreenForItem(seasonEntry.item, season))}
           onOpenSeries={() => navigate(detailScreenForItem(seasonEntry.item))}
@@ -187,7 +189,6 @@ export function AppScreens({
           key={workKey(screen.target.result)}
           target={screen.target}
           season={screen.season}
-          library={model.library}
           preferences={preferences}
           onSeasonChanged={(season) => navigate({ ...screen, season })}
           onOpenSeries={() => screen.target.kind === "catalog" && navigate({ kind: "catalog", result: screen.target.result })}

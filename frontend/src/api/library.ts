@@ -41,6 +41,11 @@ export function getLibraryRecordAt(address: LibraryAddress, signal?: AbortSignal
   const params = new URLSearchParams({ category: address.category, slug: address.slug, season: String(address.season) });
   return apiFetch(`/api/media/library/address?${params.toString()}`, { signal });
 }
+/** The user's record of a provider's work, its latest playthrough, or null when the work is not in the library. */
+export function lookupLibraryRecord(work: Pick<SearchResult, "source" | "media_type">, signal?: AbortSignal): Promise<LibraryRecord | null> {
+  const params = new URLSearchParams({ provider: work.source.provider, provider_id: work.source.id, media_type: work.media_type });
+  return apiFetch(`/api/media/library/lookup?${params.toString()}`, { signal });
+}
 export function getMediaItem(mediaId: number, signal?: AbortSignal): Promise<MediaItem> { return apiFetch(`/api/media/items/${mediaId}`, { signal }); }
 export function listMediaTrackings(mediaId: number, signal?: AbortSignal): Promise<TrackingRecord[]> { return apiFetch(`/api/media/items/${mediaId}/trackings`, { signal }); }
 export function listMediaEvents(mediaId: number, limit = 100, signal?: AbortSignal): Promise<TrackingEvent[]> { return apiFetch(`/api/media/items/${mediaId}/events?limit=${limit}`, { signal }); }

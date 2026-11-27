@@ -10,12 +10,11 @@ import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { SearchResultsSkeleton } from "../../components/search/SearchSkeleton";
 import { ActionButton, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
-import { findCatalogEntry } from "../../lib/librarySelectors";
 import { getCategoryLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "./searchResultSummary";
 import type { LibraryRecord } from "../../types/library";
-import type { MediaCategory, SearchResult, SearchResponse } from "../../types/media";
+import type { LibraryEntryRef, MediaCategory, SearchResult, SearchResponse } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import { Pagination } from "../../components/ui/Pagination";
@@ -28,8 +27,8 @@ export function SearchScreen({
   page = 1,
   onPageChange,
   category,
-  library,
   onOpenCatalog,
+  onOpenEntry,
   preferences,
   onOpenDetail
 }: {
@@ -37,8 +36,9 @@ export function SearchScreen({
   page?: number;
   onPageChange: (page: number) => void;
   category: MediaCategory | "";
-  library: LibraryRecord[];
   onOpenCatalog: (result: SearchResult) => void;
+  /** Opens the user's record of a result, by the work's address the result gives. */
+  onOpenEntry: (entry: LibraryEntryRef) => void;
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   preferences: UserPreferences;
 }) {
@@ -66,6 +66,9 @@ export function SearchScreen({
     return true;
   });
   const problems = searchQuery.data?.problems ?? [];
+  // After a change the results are read again, and until then which works are in the library may be out of date, so
+  // their open and add actions wait rather than add a work twice.
+  const revalidating = searchQuery.isFetching && searchQuery.isStale;
   const hasNextPage = searchQuery.data?.pagination.has_next ?? false;
   const hasMixedProviders = new Set(results.map((result) => result.source.provider)).size > 1;
   const scopeLabel = category ? getCategoryLabel(t, category) : t("app.search.all");
@@ -85,15 +88,17 @@ export function SearchScreen({
         <SearchGrid>
           {results.map((result) => {
             const summary = getSearchResultSummary(t, result, category, hasMixedProviders);
-            const existing = findCatalogEntry(result, library);
-            const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
+            // The server says which results are in the library already.
+            const existing = result.library_entry;
+            const openResult = () => existing ? onOpenEntry(existing) : onOpenCatalog(result);
             return (
               <SearchResultCard
                 action={(
                   <SearchResultAction variant="primary"
+                    disabled={revalidating}
                     onClick={() => {
                       if (existing) {
-                        onOpenDetail(existing.id, existing);
+                        onOpenEntry(existing);
                         return;
                       }
                       setAddingResult(result);

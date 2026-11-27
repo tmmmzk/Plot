@@ -4,16 +4,8 @@ import type { UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
 import { getStatusLabel, progressUnits, seasonNumberLabel } from "./mediaDefinitions";
 import { isNextReleaseAhead } from "./nextRelease";
-import type { ItemSummary, ProgressUnit, StoredMediaType } from "../types/media";
+import type { ProgressUnit, StoredMediaType } from "../types/media";
 
-// The library row of a work another screen points at, matched by its provider identity.
-export function findCatalogEntry(work: Pick<ItemSummary, "source" | "media_type">, library: LibraryRecord[]) {
-  return library.find(
-    (row) => row.item.source.provider === work.source.provider
-      && row.item.source.id === work.source.id
-      && row.item.media_type === work.media_type
-  );
-}
 // The next episode a record waits for. A cached row can still name one that is already out.
 export function getNextRelease({ item: { next_release: nextRelease } }: LibraryRecord) {
   return nextRelease && isNextReleaseAhead(nextRelease) ? nextRelease : null;

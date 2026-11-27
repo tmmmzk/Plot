@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { searchMedia } from "../src/api/catalog";
 import { SearchScreen } from "../src/features/library/SearchScreen";
 import { defaultPreferences, emptyPreview } from "../src/lib/mediaDefinitions";
-import type { CatalogPreview, SearchResponse, SearchResult } from "../src/types/media";
+import { queryKeys } from "../src/lib/queryKeys";
+import type { CatalogPreview, SearchHit, SearchResponse, SearchResult } from "../src/types/media";
 import { searchResult } from "./factories";
 
 vi.mock("../src/api/catalog", () => ({ searchMedia: vi.fn() }));
@@ -18,16 +19,17 @@ const volume = (id: string, provider = "yes24", preview: Partial<CatalogPreview>
   media_type: "book", title: `책 ${id}`, source: { provider, id, url: "" },
   classification: { automatic: "manga", basis: "goodsType" }, preview: { ...emptyPreview, ...preview }
 });
-const answer = (results: SearchResult[], page = 1, total_pages: number | null = 1, has_next = false, problems: SearchResponse["problems"] = []): SearchResponse =>
+const answer = (results: SearchHit[], page = 1, total_pages: number | null = 1, has_next = false, problems: SearchResponse["problems"] = []): SearchResponse =>
   ({ results, problems, pagination: { page, total_pages, has_next } });
 const failing = [{ provider_key: "anilist", provider_name: "AniList", message: "잠시 응답 없음", code: "" as const }];
 
 const onPageChange = vi.fn();
+const onOpenEntry = vi.fn();
 function show(page = 1) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <SearchScreen
-        library={[]} category="manga" onOpenCatalog={() => {}} onOpenDetail={() => {}} onPageChange={onPageChange}
+        category="manga" onOpenCatalog={() => {}} onOpenDetail={() => {}} onOpenEntry={onOpenEntry} onPageChange={onPageChange}
         page={page} preferences={defaultPreferences} query="책"
       />
     </QueryClientProvider>
@@ -37,10 +39,35 @@ const cards = () => screen.queryAllByRole("button", { name: /상세 보기/ });
 
 beforeEach(() => {
   onPageChange.mockReset();
+  onOpenEntry.mockReset();
   vi.mocked(searchMedia).mockReset();
 });
 
 describe("검색 화면", () => {
+  test("변경 뒤 결과를 다시 받는 중 → 열기/추가 잠시 멈춤", async () => {
+    // A work added since these results were read must not be added again from them.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(queryKeys.search.numbered("책", "manga", defaultPreferences.search_sources, 1), answer([{ ...volume("1"), library_entry: null }]), { updatedAt: 0 });
+    vi.mocked(searchMedia).mockReturnValue(new Promise(() => {}));
+    render(
+      <QueryClientProvider client={client}>
+        <SearchScreen category="manga" onOpenCatalog={() => {}} onOpenDetail={() => {}} onOpenEntry={onOpenEntry} onPageChange={onPageChange}
+          page={1} preferences={defaultPreferences} query="책" />
+      </QueryClientProvider>
+    );
+    expect(await screen.findByRole("button", { name: ko.detail.catalog.add })).toBeDisabled();
+  });
+
+  test("라이브러리에 있는 결과 → 열기로 내 기록의 주소, 없는 결과 → 추가", async () => {
+    const owned = { id: 7, category: "manga" as const, slug: "책-1" };
+    vi.mocked(searchMedia).mockResolvedValue(answer([{ ...volume("1"), library_entry: owned }, { ...volume("2"), library_entry: null }]));
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: ko.library.search.open }));
+    expect(onOpenEntry).toHaveBeenCalledWith(owned);
+    expect(screen.getByRole("button", { name: ko.detail.catalog.add })).toBeInTheDocument();
+  });
+
+
   test("요청 → 검색어/종류/페이지 번호만 보냄", async () => {
     vi.mocked(searchMedia).mockResolvedValue(answer([volume("2")], 2, 5, true));
     show(2);
