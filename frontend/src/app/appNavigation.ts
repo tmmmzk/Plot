@@ -16,6 +16,17 @@ function isAtAddress(category: string | undefined, slug: string | undefined, ite
   return category === item.classification.effective && slug === item.slug;
 }
 
+/**
+ * The screens that still find works in the whole library list. It is read beside the first screen rather than before
+ * it, so until it arrives these screens wait for it instead of deciding a work is missing.
+ */
+export function screenReadsLibrary(screen: Screen) {
+  if (screen.kind === "tools") return screen.tool === "collage";
+  // Notification exclusions are picked from the library's works.
+  if (screen.kind === "settings") return screen.tab === "notifications";
+  return ["search", "catalog", "detail", "season", "lists", "stats", "replay"].includes(screen.kind);
+}
+
 export function findDetailEntry(screen: Screen, model: AppLibraryModel) {
   if (screen.kind === "season") {
     const { target } = screen;

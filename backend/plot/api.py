@@ -7,9 +7,7 @@ from apps.core.models import get_user_preferences
 from apps.core.request_text import StorableTextParser
 from apps.core.security_api import router as security_router
 from apps.media.api import router as media_router
-from apps.media.api_schemas import LibraryRecordOut
 from apps.media.contract import catalog_auth
-from apps.media.serializers import library_records_payload
 from apps.notifications.api import router as notifications_router
 from apps.providers.api import router as providers_router
 from django.db import DatabaseError, connection
@@ -71,16 +69,15 @@ api.add_router("/notifications", notifications_router)
 class BootstrapOut(Schema):
     user: UserOut
     preferences: PreferencesOut
-    library: list[LibraryRecordOut]
 
 
-# The library rows follow the catalog contract, so an open tab of an older release is told to refresh.
+# The app's first request checks the catalog contract, so an open tab of an older release is told to refresh before
+# it reads anything else. The library is read by the screens that show it.
 @api.get("/bootstrap", response=BootstrapOut, auth=catalog_auth)
 def bootstrap(request):
     return {
         "user": user_payload(request.user),
         "preferences": preferences_payload(get_user_preferences(request.user)),
-        "library": library_records_payload(request.user),
     }
 
 

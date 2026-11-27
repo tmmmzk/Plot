@@ -2,13 +2,14 @@ import { lazy, Suspense } from "react";
 
 import { workKey } from "../lib/mediaDefinitions";
 import type { AppLibraryModel } from "./libraryModel";
+import { screenReadsLibrary } from "./appNavigation";
 import { detailScreenForItem, detailScreenForRecord, seasonScreenForItem, type Navigate, type Screen } from "./routing";
 import { screenTitle } from "./screenTitle";
 import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";
 import type { UserPreferences } from "../types/preferences";
-import { DocumentTitle, LoadingState } from "../components/ui";
+import { ActionButton, DocumentTitle, LoadingState, Notice } from "../components/ui";
 import { useT } from "../i18n";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
@@ -31,6 +32,7 @@ const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").th
 type AppScreensProps = {
   catalogEntry?: LibraryRecord;
   detailEntry?: LibraryRecord;
+  libraryStatus: { loaded: boolean; error: Error | null; onRetry: () => void };
   model: AppLibraryModel;
   navigate: Navigate;
   onOpenCatalog: (result: SearchResult) => void;
@@ -43,6 +45,7 @@ type AppScreensProps = {
 export function AppScreens({
   catalogEntry,
   detailEntry,
+  libraryStatus,
   model,
   navigate,
   onOpenCatalog,
@@ -54,6 +57,17 @@ export function AppScreens({
   // Also renews the tab title, which reads the current language, when the language changes.
   const t = useT();
   const seasonEntry = detailEntry ?? catalogEntry;
+  if (screenReadsLibrary(screen) && !libraryStatus.loaded) {
+    return <>
+      <DocumentTitle title={screenTitle(t, screen)} />
+      {libraryStatus.error ? (
+        <Notice state="error">
+          {libraryStatus.error.message}
+          <ActionButton size="compact" onClick={libraryStatus.onRetry}>{t("app.retry")}</ActionButton>
+        </Notice>
+      ) : <LoadingState label={t("app.loading.screen")} screen />}
+    </>;
+  }
   return <>
     <DocumentTitle title={screenTitle(t, screen, seasonEntry?.item)} />
     <Suspense fallback={<LoadingState label={t("app.loading.screen")} screen />}>
