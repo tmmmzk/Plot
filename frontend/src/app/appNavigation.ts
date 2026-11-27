@@ -13,8 +13,7 @@ function isAtAddress(category: string | undefined, slug: string | undefined, ite
 export function screenReadsLibrary(screen: Screen) {
   if (screen.kind === "tools") return screen.tool === "collage";
   // Notification exclusions are picked from the library's works.
-  if (screen.kind === "settings") return screen.tab === "notifications";
-  return screen.kind === "lists";
+  return screen.kind === "settings" && screen.tab === "notifications";
 }
 
 /** A record's screen: by its work's address when the record is at hand, else by its ID, which the server answers. */

@@ -296,6 +296,26 @@ button.coverCard.hasCover:active::after {
   align-content: start;
 }
 
+.pickerResults {
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.pickerResults[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+/* The grid's last row: the next page's spinner or its error, and the mark that reads the next page. */
+.pickerStatus,
+.pickerEnd {
+  grid-column: 1 / -1;
+}
+
+.pickerStatus {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
 /* The works heading: its title and the buttons beside it. */
 .sectionHeading {
   display: flex;

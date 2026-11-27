@@ -209,7 +209,6 @@ export function AppScreens({
       {screen.kind === "lists" && (
         <ListsScreen
           key={screen.listId ?? "index"}
-          library={model.library}
           listId={screen.listId}
           preferences={preferences}
           startEditingRules={screen.editRules}

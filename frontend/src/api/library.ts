@@ -26,6 +26,12 @@ export function getLibraryPage({ category, sort, grouping, duplicates, locale, q
   if (query) params.set("q", query);
   return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
 }
+/** The library's works, each its latest playthrough, by title: what a picker of library works looks through. */
+export function getLibraryWorksPage(query: string, locale: UserPreferences["locale"], offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+  const params = new URLSearchParams({ unit: "works", sort: "title", grouping: "none", duplicates: "latest", locale, offset: String(offset) });
+  if (query) params.set("q", query);
+  return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
+}
 export function getLibraryCounts(signal?: AbortSignal): Promise<Record<string, LibraryCount>> { return apiFetch("/api/media/library/counts", { signal }); }
 /** The first cards of each built-in section the home draws, in its order; a list's section reads the list. */
 export function getLibraryHome(sections: BuiltinHomeSection[], signal?: AbortSignal): Promise<HomeSection[]> {
