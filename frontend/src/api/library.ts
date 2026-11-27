@@ -32,6 +32,15 @@ export function getLibraryHome(sections: BuiltinHomeSection[], signal?: AbortSig
   const params = new URLSearchParams(sections.map(({ key, limit }) => ["section", `${key}:${limit}`]));
   return apiFetch(`/api/media/library/home?${params.toString()}`, { signal });
 }
+/** What names a work's record on the detail and season screens: the work's address, a season's address, which only a TV
+ * work answers to, or an old link's record ID. */
+export type LibraryAddress = { category: string; slug: string; season: boolean } | { entryId: number };
+/** The record an address opens on; a 404 when the library has no work there. */
+export function getLibraryRecordAt(address: LibraryAddress, signal?: AbortSignal): Promise<LibraryRecord> {
+  if ("entryId" in address) return apiFetch(`/api/media/library/entry/${address.entryId}`, { signal });
+  const params = new URLSearchParams({ category: address.category, slug: address.slug, season: String(address.season) });
+  return apiFetch(`/api/media/library/address?${params.toString()}`, { signal });
+}
 export function getMediaItem(mediaId: number, signal?: AbortSignal): Promise<MediaItem> { return apiFetch(`/api/media/items/${mediaId}`, { signal }); }
 export function listMediaTrackings(mediaId: number, signal?: AbortSignal): Promise<TrackingRecord[]> { return apiFetch(`/api/media/items/${mediaId}/trackings`, { signal }); }
 export function listMediaEvents(mediaId: number, limit = 100, signal?: AbortSignal): Promise<TrackingEvent[]> { return apiFetch(`/api/media/items/${mediaId}/events?limit=${limit}`, { signal }); }

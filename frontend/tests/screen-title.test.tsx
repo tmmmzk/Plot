@@ -61,7 +61,7 @@ describe("탭 제목", () => {
   });
 
   test("화면 코드를 불러오는 중 → 제목은 바로 바뀜", () => {
-    render(<AppScreens {...{ screen: { kind: "calendar" } } as ComponentProps<typeof AppScreens>} />);
+    render(<AppScreens {...{ screen: { kind: "calendar" }, detailStatus: { addressed: false } } as ComponentProps<typeof AppScreens>} />);
     expect(document.title).toBe("캘린더 - Plot");
   });
 

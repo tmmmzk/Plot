@@ -89,10 +89,13 @@ async function refreshHomeSections(client: QueryClient, mediaId: number, rows: L
 
 /**
  * Swap one work's rows of the library list, keeping where they were, and its cards on the library pages loaded so far
- * and on the home.
+ * and on the home; the addresses a screen opened on are read again.
  */
 async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
   await Promise.all([refreshLibraryPages(client, mediaId, rows), refreshHomeSections(client, mediaId, rows)]);
+  // A change can move the work to another address or remove the record an address opened on. A first answer on its
+  // way left before the change, so it is asked again rather than joined.
+  void readAgain(client, queryKeys.library.addressRoot);
   // Without a loaded list there is nothing to swap rows into, so fetch it with them. Its first read may be on its way
   // from before the change, and a read again would join it rather than start over, so it is cancelled first.
   if (!client.getQueryData(queryKeys.library.all)) {
@@ -107,20 +110,6 @@ async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: Li
     const position = index < 0 ? others.length : current.slice(0, index).filter((entry) => entry.item.id !== mediaId).length;
     return [...others.slice(0, position), ...rows, ...others.slice(position)];
   });
-}
-
-/**
- * A row a library page showed that the whole list does not have yet, or has under an old address, put in it in place
- * of the old one. The address (slug, old slugs, category) is the work's, so the work's other rows take it too. The
- * rest of the list may be as old, so it is read again behind it.
- */
-export async function putLibraryRow(client: QueryClient, row: LibraryRecord) {
-  const { slug, previous_slugs, classification } = row.item;
-  await putChanged<LibraryRecord[]>(client, queryKeys.library.all, (current) => current && [
-    ...current.map((entry) => entry.id === row.id ? row : entry.item.id === row.item.id ? { ...entry, item: { ...entry.item, slug, previous_slugs, classification } } : entry),
-    ...current.some((entry) => entry.id === row.id) ? [] : [row]
-  ]);
-  void client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });
 }
 
 /**

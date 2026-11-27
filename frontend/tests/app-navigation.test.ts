@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { appRedirect, detailTarget, findDetailEntry } from "../src/app/appNavigation";
+import { appRedirect, detailTarget } from "../src/app/appNavigation";
 import { buildAppLibraryModel } from "../src/app/libraryModel";
 import type { Screen } from "../src/app/routing";
 import { findCatalogEntry } from "../src/lib/librarySelectors";
@@ -45,8 +45,7 @@ describe("앱 라이브러리 모델", () => {
   test("TV를 애니로 지정 → 시즌 주소도 애니", () => {
     const anime = { automatic: "tv", override: "anime", effective: "anime" } as const;
     const season = row(11, { kind: "tv", mediaId: 10, season: 0, parent: 10, classification: anime });
-    const asAnime = buildAppLibraryModel([row(10, { kind: "tv", classification: anime }), season]);
-    expect(detailTarget(season.id, undefined, asAnime.entriesById)).toEqual({ kind: "season", season: "0", target: { kind: "library", category: "anime", slug: "entry-10" } });
+    expect(detailTarget(season.id, season)).toEqual({ kind: "season", season: "0", target: { kind: "library", category: "anime", slug: "entry-10" } });
   });
 });
 
@@ -56,31 +55,11 @@ describe("상세 이동", () => {
   const model = buildAppLibraryModel([series, season]);
 
   test("시즌 기록 → 시리즈 주소에 시즌 선택", () => {
-    expect(detailTarget(season.id, undefined, model.entriesById)).toEqual({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "series" } });
+    expect(detailTarget(season.id, season)).toEqual({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "series" } });
   });
 
-  test("작품 주소 → 시리즈 기록", () => {
-    expect(findDetailEntry({ kind: "detail", category: "tv", slug: "series" }, model)?.id).toBe(series.id);
-  });
-
-  test("목록에 시즌 기록만 있는 작품의 주소 → 그 시즌 기록으로 찾음", () => {
-    // A TV work another tab added, whose season card a library page opened before the whole list caught up.
-    const onlySeason = buildAppLibraryModel([row(21, { kind: "tv", mediaId: 30, slug: "new-series", season: 1, parent: 20 })]);
-    const screen = { kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "new-series" } } as const;
-    expect(findDetailEntry(screen, onlySeason)?.item.id).toBe(30);
-    expect(findDetailEntry({ kind: "detail", category: "tv", slug: "new-series" }, onlySeason)?.item.id).toBe(30);
-  });
-
-  test("옛 기록 주소 → 그 기록", () => {
-    expect(findDetailEntry({ kind: "detail", entryId: 11 }, model)?.id).toBe(season.id);
-  });
-
-  test("연 회차를 지움 → 작품의 남은 회차", () => {
-    // The screen names the work, so deleting the playthrough it was opened from leaves the work's other one.
-    const rewatch = row(12, { mediaId: 20, slug: "rewatched", playthrough: 2 });
-    const first = row(13, { mediaId: 20, slug: "rewatched" });
-    const opened = detailTarget(rewatch.id, rewatch, buildAppLibraryModel([rewatch, first]).entriesById);
-    expect(findDetailEntry(opened, buildAppLibraryModel([first]))?.id).toBe(first.id);
+  test("기록 없이 ID만 → 서버가 답하는 옛 기록 주소", () => {
+    expect(detailTarget(11)).toEqual({ kind: "detail", entryId: 11 });
   });
 
   test("검색 결과 → 같은 작품의 라이브러리 기록", () => {
@@ -89,7 +68,7 @@ describe("상세 이동", () => {
 });
 
 describe("주소 바꾸기", () => {
-  const signedIn = { search: "", setupCompleted: true, isStaff: false, libraryLoaded: true, entriesById: new Map<number, LibraryRecord>() };
+  const signedIn = { search: "", setupCompleted: true, isStaff: false };
   const providers: Screen = { kind: "settings", tab: "providers" };
 
   test.each<[string, Parameters<typeof appRedirect>[0], Screen]>([
@@ -104,7 +83,7 @@ describe("주소 바꾸기", () => {
 
   const movie = row(7, { slug: "movie-7" });
   const detail: Screen = { kind: "detail", category: "movie", slug: "movie-7" };
-  const admin = { ...signedIn, isStaff: true, detailEntry: movie, entriesById: new Map([[movie.id, movie]]) };
+  const admin = { ...signedIn, isStaff: true, detailEntry: movie };
 
   test("옛 /library 상세 주소 → 작품 주소", () => {
     expect(appRedirect({ ...admin, pathname: "/library/movie/movie-7", screen: detail })).toEqual(detail);
@@ -115,11 +94,9 @@ describe("주소 바꾸기", () => {
   });
 
   test("기록 주소로 연 시즌 → 시리즈 주소에 시즌 선택", () => {
-    const series = row(10, { kind: "tv", slug: "series" });
     const seasonZero = row(11, { kind: "tv", mediaId: 10, slug: "series", season: 0, parent: 10 });
     expect(appRedirect({
-      ...admin, pathname: "/library/entry/11", screen: { kind: "detail", entryId: 11 },
-      entriesById: new Map([[series.id, series], [seasonZero.id, seasonZero]]), detailEntry: seasonZero
+      ...admin, pathname: "/library/entry/11", screen: { kind: "detail", entryId: 11 }, detailEntry: seasonZero
     })).toEqual({ kind: "season", season: "0", target: { kind: "library", category: "tv", slug: "series" } });
   });
 
@@ -142,36 +119,26 @@ describe("주소 바꾸기", () => {
 });
 
 describe("작품의 옛 주소", () => {
+  // The record the server answers each address with; which work an address names is the server's rule.
   const book = row(1, { kind: "book", slug: "look-back" });
   const anime = renamed(2, "anime", "look-back", "look-back-2024");
   const series = renamed(3, "tv", "harbor", "harbor-2020");
-  const model = buildAppLibraryModel([book, anime, series]);
-  const redirectFrom = (screen: Screen) => appRedirect({
-    pathname: "/old", search: "", screen, setupCompleted: true, isStaff: false, libraryLoaded: true,
-    entriesById: model.entriesById, detailEntry: findDetailEntry(screen, model)
-  });
-
-  test.each<[string, Screen, number]>([
-    ["주소를 내준 작품", { kind: "detail", category: "anime", slug: "look-back" }, 2],
-    ["주소를 유지한 다른 종류의 작품", { kind: "detail", category: "book", slug: "look-back" }, 1],
-    ["새 주소", { kind: "detail", category: "anime", slug: "look-back-2024" }, 2],
-    ["시즌", { kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "harbor" } }, 3]
-  ])("%s → 그 작품", (_, screen, id) => {
-    expect(findDetailEntry(screen, model)?.id).toBe(id);
+  const redirectFrom = (screen: Screen, detailEntry: LibraryRecord) => appRedirect({
+    pathname: "/old", search: "", screen, setupCompleted: true, isStaff: false, detailEntry
   });
 
   test("옛 주소로 연 상세 → 새 주소로 이동", () => {
-    expect(redirectFrom({ kind: "detail", category: "anime", slug: "look-back" }))
+    expect(redirectFrom({ kind: "detail", category: "anime", slug: "look-back" }, anime))
       .toEqual({ kind: "detail", category: "anime", slug: "look-back-2024" });
   });
 
   test("옛 주소로 연 시즌 → 같은 시즌의 새 주소로 이동", () => {
-    expect(redirectFrom({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "harbor" } }))
+    expect(redirectFrom({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "harbor" } }, series))
       .toEqual({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "harbor-2020" } });
   });
 
   test("지금 주소 → 이동 없음", () => {
-    expect(redirectFrom({ kind: "detail", category: "book", slug: "look-back" })).toBeNull();
+    expect(redirectFrom({ kind: "detail", category: "book", slug: "look-back" }, book)).toBeNull();
   });
 });
 
@@ -180,14 +147,11 @@ describe("분류 주소", () => {
   const edgerunners = row(1, { kind: "tv", slug: "edgerunners", classification: anime });
   const harbor = row(2, { kind: "tv", slug: "harbor", classification: { automatic: "tv", override: "anime", effective: "anime" } });
   const dawn = row(3, { kind: "movie", slug: "dawn" });
-  const model = buildAppLibraryModel([edgerunners, harbor, dawn]);
+  const bySlug = new Map([edgerunners, harbor, dawn].map((entry) => [entry.item.slug, entry]));
+  // The server answers an address by the work's slug here; the screen moves to the work's category.
   const redirectFrom = (screen: Screen) => appRedirect({
-    pathname: "/old", search: "", screen, setupCompleted: true, isStaff: false, libraryLoaded: true,
-    entriesById: model.entriesById, detailEntry: findDetailEntry(screen, model)
-  });
-
-  test("분류 주소로 찾기", () => {
-    expect(findDetailEntry({ kind: "detail", category: "anime", slug: "edgerunners" }, model)?.id).toBe(1);
+    pathname: "/old", search: "", screen, setupCompleted: true, isStaff: false,
+    detailEntry: bySlug.get(screen.kind === "season" && screen.target.kind === "library" ? screen.target.slug : screen.kind === "detail" ? screen.slug ?? "" : "")
   });
 
   test("분류 주소 → 이동 없음", () => {
@@ -201,18 +165,5 @@ describe("분류 주소", () => {
     ["틀린 분류", { kind: "detail", category: "book", slug: "dawn" }, { kind: "detail", category: "movie", slug: "dawn" }]
   ])("%s → 분류 주소로 이동", (_, screen, target) => {
     expect(redirectFrom(screen)).toEqual(target);
-  });
-
-  test("다른 분류로 내준 주소 → 앞부분이 맞는 작품", () => {
-    const holder = row(4, { kind: "tv", slug: "look-back", classification: anime });
-    const gaveUp = renamed(5, "book", "look-back", "look-back-2020");
-    const both = buildAppLibraryModel([holder, gaveUp]);
-    expect(findDetailEntry({ kind: "detail", category: "book", slug: "look-back" }, both)?.id).toBe(5);
-    expect(findDetailEntry({ kind: "detail", category: "tv", slug: "look-back" }, both)?.id).toBe(4);
-    expect(findDetailEntry({ kind: "detail", category: "anime", slug: "look-back" }, both)?.id).toBe(4);
-  });
-
-  test("시즌 주소 → TV로 저장한 작품만", () => {
-    expect(findDetailEntry({ kind: "season", season: "1", target: { kind: "library", category: "movie", slug: "dawn" } }, model)).toBeUndefined();
   });
 });

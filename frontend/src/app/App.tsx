@@ -6,7 +6,6 @@ import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { LoadingState } from "../components/ui";
 import { setSignedIn } from "../lib/authSession";
-import { putLibraryRow } from "../lib/trackingCache";
 import { findCatalogEntry } from "../lib/librarySelectors";
 import { catalogCategory } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
@@ -14,10 +13,11 @@ import { useLanguagePreference, useT } from "../i18n";
 import type { AppBootstrap } from "../types/bootstrap";
 import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
-import { appRedirect, detailTarget, findDetailEntry } from "./appNavigation";
+import { appRedirect, detailTarget } from "./appNavigation";
 import { AppScreens } from "./AppScreens";
 import { useScreenNavigation } from "./routing";
 import { useAppBootstrap, useAuthenticatedAppData } from "./useAppData";
+import { rememberRecordAddress, useDetailEntry } from "./useDetailEntry";
 
 const SetupScreen = lazy(() => import("../features/setup/SetupScreen").then((module) => ({ default: module.SetupScreen })));
 
@@ -49,7 +49,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     user
   } = useAuthenticatedAppData(initialData);
   const { navigate, screen } = useScreenNavigation();
-  const detailEntry = findDetailEntry(screen, libraryModel);
+  const queryClient = useQueryClient();
+  const detail = useDetailEntry(queryClient, screen);
+  const detailEntry = detail.entry;
 
   // From here a request refused for having no session means the session ended, and sign-in takes over.
   useEffect(() => {
@@ -67,38 +69,30 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       screen,
       setupCompleted: preferences.setup_completed,
       isStaff: user.is_staff,
-      libraryLoaded: libraryQuery.data !== undefined,
-      entriesById: libraryModel.entriesById,
       detailEntry,
       catalogEntry
     });
     // The same screen under its right address, such as after the work's category changes, stays where it is.
     if (redirect) navigate(redirect, true, { preserveScroll: redirect.kind === screen.kind });
-  }, [catalogEntry, detailEntry, libraryModel.entriesById, libraryQuery.data, navigate, preferences.setup_completed, screen, user.is_staff]);
+  }, [catalogEntry, detailEntry, navigate, preferences.setup_completed, screen, user.is_staff]);
 
   useTheme(preferences.theme ?? "system");
   useLanguagePreference(preferences.language);
   const t = useT();
 
-  const queryClient = useQueryClient();
   const openDetail = useCallback((entryId: number, entry?: LibraryRecord) => {
-    // A library page's card can be newer than the whole list the detail screen still finds works in, such as one added
-    // or moved to another category in another tab; the list takes the card's row, so the screen opens on it at once.
-    const known = libraryModel.entriesById.get(entryId);
-    // Before the list has arrived there is nothing to put the row in, and the card already gives the address.
-    if (entry && libraryQuery.data && (!known || known.item.slug !== entry.item.slug || known.item.classification.effective !== entry.item.classification.effective)) {
-      void putLibraryRow(queryClient, entry);
-    }
-    navigate(detailTarget(entryId, entry, libraryModel.entriesById));
-  }, [libraryModel.entriesById, libraryQuery.data, navigate, queryClient]);
+    // The card's row opens its screen at once, without asking for the address it gives.
+    if (entry) rememberRecordAddress(queryClient, entry);
+    navigate(detailTarget(entryId, entry));
+  }, [navigate, queryClient]);
   const openCatalog = useCallback((result: SearchResult) => {
     const existing = findCatalogEntry(result, libraryModel.library);
     if (existing) {
-      navigate(detailTarget(existing.id, existing, libraryModel.entriesById));
+      openDetail(existing.id, existing);
       return;
     }
     navigate({ kind: "catalog", result });
-  }, [libraryModel.entriesById, libraryModel.library, navigate]);
+  }, [libraryModel.library, navigate, openDetail]);
 
   if (screen.kind === "setup" || !preferences.setup_completed) {
     return (
@@ -134,6 +128,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         detailEntry={detailEntry}
         model={libraryModel}
         libraryStatus={{ loaded: libraryQuery.data !== undefined, error: libraryQuery.error, onRetry: () => void libraryQuery.refetch() }}
+        detailStatus={detail}
         navigate={navigate}
         onOpenCatalog={openCatalog}
         onOpenDetail={openDetail}
