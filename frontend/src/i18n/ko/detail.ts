@@ -1,7 +1,6 @@
 export const detail = {
   catalog: {
     add: "추가",
-    openRecord: "기록 열기",
     addToList: "리스트에 추가"
   },
   loading: {

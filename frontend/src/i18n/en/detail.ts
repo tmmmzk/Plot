@@ -3,7 +3,6 @@ import type { Messages } from "../ko";
 export const detail: Messages["detail"] = {
   catalog: {
     add: "Add",
-    openRecord: "Open entry",
     addToList: "Add to list"
   },
   loading: {

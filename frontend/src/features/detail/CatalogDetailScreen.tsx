@@ -7,8 +7,7 @@ import { CatalogStructureSection } from "./CatalogStructureSection";
 import { workDetailLoading, createCatalogDetailModel } from "./detailModels";
 import { useCatalogDetailData } from "./useDetailData";
 
-export function CatalogDetailScreen({ library, onOpenCatalog, onOpenDetail, onOpenSeason, preferences, result }: {
-  library: LibraryRecord[];
+export function CatalogDetailScreen({ onOpenCatalog, onOpenDetail, onOpenSeason, preferences, result }: {
   onOpenCatalog: (result: SearchResult) => void;
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   onOpenSeason: (season: string) => void;
@@ -17,7 +16,7 @@ export function CatalogDetailScreen({ library, onOpenCatalog, onOpenDetail, onOp
 }) {
   const t = useT();
   const { baseQuery, detailQuery } = useCatalogDetailData(result);
-  const model = createCatalogDetailModel(t, { detail: detailQuery.data, library, preferences, result });
+  const model = createCatalogDetailModel(t, { detail: detailQuery.data, preferences, result });
   return (
     <CatalogDetailContent artworkPointColor={detailQuery.data?.images.point_color}
       error={detailQuery.error?.message} loading={detailQuery.isLoading ? workDetailLoading(result) : undefined}

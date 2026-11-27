@@ -1,21 +1,21 @@
 import { useT } from "../../i18n";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { searchMedia } from "../../api/catalog";
+import { libraryChangeCount, useLibraryChangeCount } from "../../lib/libraryChanges";
 import { SearchGrid, SearchResultAction } from "../../components/search/SearchLayout";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { SearchResultsSkeleton } from "../../components/search/SearchSkeleton";
 import { ActionButton, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
-import { findCatalogEntry } from "../../lib/librarySelectors";
 import { getCategoryLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "./searchResultSummary";
 import type { LibraryRecord } from "../../types/library";
-import type { MediaCategory, SearchResult, SearchResponse } from "../../types/media";
+import type { LibraryEntryRef, MediaCategory, SearchResult, SearchResponse } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import { Pagination } from "../../components/ui/Pagination";
@@ -23,13 +23,16 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { searchProblemsText } from "../../lib/searchProblems";
 
 
+/** A search page, with the library change count it was asked under, which dates its word on which works are mine. */
+type SearchPage = SearchResponse & { asked: number };
+
 export function SearchScreen({
   query,
   page = 1,
   onPageChange,
   category,
-  library,
   onOpenCatalog,
+  onOpenEntry,
   preferences,
   onOpenDetail
 }: {
@@ -37,8 +40,9 @@ export function SearchScreen({
   page?: number;
   onPageChange: (page: number) => void;
   category: MediaCategory | "";
-  library: LibraryRecord[];
   onOpenCatalog: (result: SearchResult) => void;
+  /** Opens the user's record of a result, by the work's address the result gives. */
+  onOpenEntry: (entry: LibraryEntryRef) => void;
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   preferences: UserPreferences;
 }) {
@@ -47,12 +51,17 @@ export function SearchScreen({
   useEffect(() => {
     setAddingResult(null);
   }, [query, category, page]);
+  const client = useQueryClient();
+  const changes = useLibraryChangeCount(client);
   const searchQuery = useQuery({
     queryKey: queryKeys.search.numbered(query, category, preferences.search_sources, page),
-    queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(query, category, signal, page).then((data) => ({
-      ...data, results: data.results.map((result) => result.classification?.basis === "unknown" && category
-        ? { ...result, context_category: category } : result)
-    })),
+    queryFn: ({ signal }): Promise<SearchPage> => {
+      const asked = libraryChangeCount(client);
+      return searchMedia(query, category, signal, page).then((data) => ({
+        ...data, asked, results: data.results.map((result) => result.classification?.basis === "unknown" && category
+          ? { ...result, context_category: category } : result)
+      }));
+    },
     enabled: !!query,
     staleTime: CLIENT_CACHE_TTL_MS,
     gcTime: CLIENT_CACHE_TTL_MS
@@ -66,6 +75,10 @@ export function SearchScreen({
     return true;
   });
   const problems = searchQuery.data?.problems ?? [];
+  // A change in the library in this tab makes the results' word on which works are in it out of date until they are
+  // read again. Until a new answer arrives, even when reading it fails, the actions wait rather than add a work twice,
+  // and a card opens the provider's page, which asks the library itself.
+  const membershipKnown = searchQuery.data?.asked === changes;
   const hasNextPage = searchQuery.data?.pagination.has_next ?? false;
   const hasMixedProviders = new Set(results.map((result) => result.source.provider)).size > 1;
   const scopeLabel = category ? getCategoryLabel(t, category) : t("app.search.all");
@@ -85,15 +98,18 @@ export function SearchScreen({
         <SearchGrid>
           {results.map((result) => {
             const summary = getSearchResultSummary(t, result, category, hasMixedProviders);
-            const existing = findCatalogEntry(result, library);
-            const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
+            // The server says which results are in the library already.
+            const owned = result.library_entry;
+            const existing = membershipKnown ? owned : undefined;
+            const openResult = () => existing ? onOpenEntry(existing) : onOpenCatalog(result);
             return (
               <SearchResultCard
                 action={(
                   <SearchResultAction variant="primary"
+                    disabled={!membershipKnown}
                     onClick={() => {
                       if (existing) {
-                        onOpenDetail(existing.id, existing);
+                        onOpenEntry(existing);
                         return;
                       }
                       setAddingResult(result);
@@ -101,8 +117,8 @@ export function SearchScreen({
                     size="compact"
                     type="button"
                   >
-                    {!existing && <FontAwesomeIcon icon={faPlus} />}
-                    {existing ? t("library.search.open") : t("detail.catalog.add")}
+                    {!owned && <FontAwesomeIcon icon={faPlus} />}
+                    {owned ? t("library.search.open") : t("detail.catalog.add")}
                   </SearchResultAction>
                 )}
                 key={workKey(result)}

@@ -81,7 +81,7 @@ test("상세 응답 실패 → 미리 그린 화면 대신 오류 표시", async
 test("라이브러리 시즌 응답 전 → 작품 제목은 바로 표시", () => {
   holdRequests();
   vi.mocked(getItemStructure).mockReturnValue(new Promise(() => {}));
-  renderScreen(<SeasonScreen target={{ kind: "library", work: libraryItem({ title: "등대지기의 밤", media_type: "tv" }) }} season="1" library={[]}
+  renderScreen(<SeasonScreen target={{ kind: "library", work: libraryItem({ title: "등대지기의 밤", media_type: "tv" }) }} season="1"
     preferences={defaultPreferences} onSeasonChanged={vi.fn()} onOpenSeries={vi.fn()} onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />);
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("등대지기의 밤");
   expect(screen.getByRole("button", { name: t("detail.season.selection", { label: t("media.seasons.number", { number: 1 }) }) })).toBeInTheDocument();

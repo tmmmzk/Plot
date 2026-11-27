@@ -2,7 +2,7 @@
 
 작성일: 2026-11-25, 갱신일: 2026-11-27
 
-상태: 1–6단계(분류 화면, 홈과 메뉴 개수, 가벼운 bootstrap) 완료(#364–#371). 7단계(주소와 내 기록 찾기) 진행 중: 서버 API(#372) 완료, 상세·시즌 화면 전환(7b).
+상태: 1–6단계(분류 화면, 홈과 메뉴 개수, 가벼운 bootstrap) 완료(#364–#371). 7단계(주소와 내 기록 찾기) 진행 중: 서버 API(#372), 상세·시즌 화면(#373) 완료, 작품 누르기·검색(7c).
 
 ## 무엇을 바꾸나
 
@@ -19,8 +19,6 @@
 
 | 쓰는 곳 | 전체 목록으로 하는 일 | 단계 |
 | --- | --- | --- |
-| `App`·`detailModels`·`CatalogDetailScreen`·`SeasonScreen` | 제공처 작품이 이미 라이브러리에 있는지 찾는다(`findCatalogEntry`) | 7 |
-| `SearchScreen` | 결과마다 "열기"와 "추가"를 고른다 | 7 |
 | `StatsScreen`·`ReplayScreen` | 순위·목록의 카드를 전체 목록에서 찾는다 | 8 |
 | `ListItemsEditors`·`WorkShelf`·`collageModel`·`useNotificationSettings` | 라이브러리를 제목·상태·종류로 거르거나, 칸의 기록을 찾는다 | 9 |
 | `trackingCache` | 기록을 바꾸면 전체 목록 캐시의 그 작품 행을 바꿔 끼운다 | 10 |

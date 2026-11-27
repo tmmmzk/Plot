@@ -14,9 +14,7 @@ export function screenReadsLibrary(screen: Screen) {
   if (screen.kind === "tools") return screen.tool === "collage";
   // Notification exclusions are picked from the library's works.
   if (screen.kind === "settings") return screen.tab === "notifications";
-  // A provider's season asks whether the work is in the library; a library season reads its address.
-  if (screen.kind === "season") return screen.target.kind === "catalog";
-  return ["search", "catalog", "lists", "stats", "replay"].includes(screen.kind);
+  return ["lists", "stats", "replay"].includes(screen.kind);
 }
 
 /** A record's screen: by its work's address when the record is at hand, else by its ID, which the server answers. */

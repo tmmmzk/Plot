@@ -47,7 +47,7 @@ beforeEach(() => {
 // Like the app, the page is not remade for another season.
 function CatalogSeason({ initial = "1", onOpenSeries = vi.fn() }: { initial?: string; onOpenSeries?: () => void }) {
   const [season, setSeason] = useState(initial);
-  return <SeasonScreen target={{ kind: "catalog", result }} season={season} library={[]}
+  return <SeasonScreen target={{ kind: "catalog", result }} season={season}
     preferences={defaultPreferences} onSeasonChanged={setSeason} onOpenSeries={onOpenSeries}
     onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />;
 }

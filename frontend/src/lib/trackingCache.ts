@@ -1,6 +1,7 @@
 import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
 import type { EpisodeWatchChange, HomeSection, ItemChange, LibraryPage, LibraryRecord, TrackingChange } from "../types/library";
 import { cardRecords, getLatestEntries } from "./librarySelectors";
+import { markLibraryChanged } from "./libraryChanges";
 import { queryKeys } from "./queryKeys";
 
 /** Views built from a work's records; the work's own records and library rows come with each change. */
@@ -14,6 +15,12 @@ function invalidateRecordViews(client: QueryClient, mediaId?: number, { watches 
     queryKeys.lists.all,
     queryKeys.lists.detailRoot
   ].map((queryKey) => client.invalidateQueries({ queryKey })));
+}
+
+/** The record an address or a provider lookup answered with; a lookup keeps it with the change count it was asked under. */
+function answeredRecord(data: unknown) {
+  const answer = data as LibraryRecord | { record: LibraryRecord | null } | null | undefined;
+  return answer && "record" in answer ? answer.record : answer;
 }
 
 /**
@@ -89,21 +96,27 @@ async function refreshHomeSections(client: QueryClient, mediaId: number, rows: L
 
 /**
  * Swap one work's rows of the library list, keeping where they were, and its cards on the library pages loaded so far
- * and on the home; the addresses a screen opened on are read again.
+ * and on the home; the addresses and provider works screens asked about, and search results, are read again.
  */
 async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
+  markLibraryChanged(client);
   await Promise.all([refreshLibraryPages(client, mediaId, rows), refreshHomeSections(client, mediaId, rows)]);
-  // A change can move the work to another address or remove the record an address opened on. A first answer on its
-  // way left before the change, so it is asked again rather than joined. A deleted work's answers kept for screens
-  // not on show go, so going back to one does not draw the work while it is asked again.
-  if (!rows.length) {
-    client.removeQueries({
-      queryKey: queryKeys.library.addressRoot,
-      type: "inactive",
-      predicate: (query) => (query.state.data as LibraryRecord | undefined)?.item.id === mediaId
-    });
+  // A change can move the work to another address, remove the record an address opened on, or put a provider's work in
+  // the library or take it out. A first answer on its way left before the change, so it is asked again rather than
+  // joined. A deleted work's answers kept for screens not on show go, so going back to one does not draw the work while
+  // it is asked again.
+  for (const queryKey of [queryKeys.library.addressRoot, queryKeys.library.lookupRoot]) {
+    if (!rows.length) {
+      client.removeQueries({
+        queryKey,
+        type: "inactive",
+        predicate: (query) => answeredRecord(query.state.data)?.item.id === mediaId
+      });
+    }
+    void readAgain(client, queryKey);
   }
-  void readAgain(client, queryKeys.library.addressRoot);
+  // Search results say which works are in the library; they are read again when shown.
+  void readAgain(client, queryKeys.search.numberedRoot);
   // Without a loaded list there is nothing to swap rows into, so fetch it with them. Its first read may be on its way
   // from before the change, and a read again would join it rather than start over, so it is cancelled first.
   if (!client.getQueryData(queryKeys.library.all)) {
@@ -166,11 +179,13 @@ export async function applyItemChange(client: QueryClient, change: ItemChange) {
 
 /** For changes whose response does not carry the records, such as an import or a reset; every work without an ID. */
 export function invalidateTrackingQueries(client: QueryClient, mediaId?: number) {
+  markLibraryChanged(client);
   return Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) }),
     ...(mediaId === undefined ? [client.invalidateQueries({ queryKey: queryKeys.library.item() })] : []),
-    // The list, its pages and counts.
+    // The list, its pages and counts, and what addresses and provider works answer.
     readAgain(client, queryKeys.library.all),
+    readAgain(client, queryKeys.search.numberedRoot),
     invalidateRecordViews(client, mediaId)
   ]);
 }

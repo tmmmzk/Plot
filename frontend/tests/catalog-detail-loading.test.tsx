@@ -19,7 +19,7 @@ const film = searchResult({ title: "멀리 간 항해", images: { poster: { url:
 
 function renderDetail(result: SearchResult) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <CatalogDetailScreen library={[]} result={result} preferences={defaultPreferences}
+    <CatalogDetailScreen result={result} preferences={defaultPreferences}
       onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onOpenSeason={vi.fn()} />
   </QueryClientProvider>);
 }

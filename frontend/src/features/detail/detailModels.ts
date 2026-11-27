@@ -1,9 +1,9 @@
 import { type Translate } from "../../i18n";
-import { findCatalogEntry, sortRecords } from "../../lib/librarySelectors";
+import { sortRecords } from "../../lib/librarySelectors";
 import { emptyCatalog, getPublicationTotal, seasonNumberLabel, unloadedCatalogFacts } from "../../lib/mediaDefinitions";
 import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
 import type { Catalog, CatalogDetail, SearchResult } from "../../types/media";
-import type { LibraryItem, LibraryRecord, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
+import type { LibraryItem, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { expectedCreditKind } from "./characterPresentation";
 import type { SeasonLoading } from "./seasonOverview";
@@ -120,13 +120,12 @@ export function createLibraryDetailModel(t: Translate, {
   };
 }
 
-export function createCatalogDetailModel(t: Translate, { detail, library, preferences, result }: {
+// A provider's work the library does not have; one it has opens its library page instead.
+export function createCatalogDetailModel(t: Translate, { detail, preferences, result }: {
   detail?: CatalogDetail;
-  library: LibraryRecord[];
   preferences: UserPreferences;
   result: SearchResult;
 }) {
-  const existing = findCatalogEntry(result, library);
   // The result only previews its card, so the screen shows the work's details once they arrive.
   const catalog = detail?.catalog ?? emptyCatalog;
   const enrichedResult: SearchResult & { catalog: Catalog; source: CatalogDetail["source"] } = {
@@ -150,7 +149,6 @@ export function createCatalogDetailModel(t: Translate, { detail, library, prefer
     displayTitle: result.title,
     posterUrl: result.images.poster.url,
     enrichedResult,
-    existing,
     rows: getCatalogDetailRows(t, enrichedResult, preferences)
   };
 }
