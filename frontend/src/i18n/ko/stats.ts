@@ -132,7 +132,8 @@ export const stats = {
     showAll: "최고 평점 작품 {count}개 보기",
     more: "더 보기",
     empty: "점수가 등록된 작품이 없습니다",
-    emptyCategory: "이 분류에 등록된 점수가 없습니다"
+    emptyCategory: "이 분류에 등록된 점수가 없습니다",
+    loading: "최고 평점 작품을 불러오는 중입니다"
   },
   screen: {
     title: "통계",

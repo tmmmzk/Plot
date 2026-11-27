@@ -1290,10 +1290,21 @@ export interface components {
         };
         /** StatsRankedRecordOut */
         StatsRankedRecordOut: {
-            /** Id */
-            id: number;
+            record: components["schemas"]["LibraryRecordOut"];
             /** Score */
             score: number;
+        };
+        /**
+         * StatsRankingOut
+         * @description A page of the score ranking, how many works it ranks in all, and where the next page starts when there is more.
+         */
+        StatsRankingOut: {
+            /** Items */
+            items: components["schemas"]["StatsRankedRecordOut"][];
+            /** Next Offset */
+            next_offset: number | null;
+            /** Total */
+            total: number;
         };
         /** StatsReplayActivityOut */
         StatsReplayActivityOut: {
@@ -1491,7 +1502,8 @@ export interface components {
          * StatsReplayOut
          * @description A year looked back on: what happened in it, not the library as it is now (that is the summary).
          *
-         *     Works are given by media ID; the screen draws them from the library rows it already has.
+         *     Works are given by media ID, and `works` has the library row the screen draws each by, for the works the user
+         *     still has.
          */
         StatsReplayOut: {
             activity: components["schemas"]["StatsReplayActivityOut"];
@@ -1527,6 +1539,8 @@ export interface components {
             /** Top Works */
             top_works: components["schemas"]["StatsReplayWorkOut"][];
             versus: components["schemas"]["StatsReplayVersusOut"];
+            /** Works */
+            works: components["schemas"]["LibraryRecordOut"][];
             /** Year */
             year: number;
             /** Years */
@@ -1720,8 +1734,6 @@ export interface components {
             recorded_minutes: number;
             /** Score Distribution */
             score_distribution: components["schemas"]["StatsScoreCountOut"][];
-            /** Score Ranking */
-            score_ranking: components["schemas"]["StatsRankedRecordOut"][];
             /** Status Counts */
             status_counts: components["schemas"]["StatsStatusCountOut"][];
             /** Work Count */
@@ -1990,4 +2002,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1";
+export const CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1";

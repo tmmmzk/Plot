@@ -10,7 +10,6 @@ import { mediaCategories, statusChartColors, statusLabels, statusOrder } from ".
 import { queryKeys } from "../../lib/queryKeys";
 import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
 import type { StatsSummary } from "../../types/activity";
-import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, PageHeading, PageScreen } from "../../components/ui";
 import statsStyles from "./stats.module.css";
@@ -29,8 +28,7 @@ const statsMediaColors: Record<string, string> = {
 const mediaSeries = (t: Translate) => (mediaCategories(t).map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] })));
 const statusSeries = (t: Translate) => (statusOrder.map((status) => ({ key: status, label: statusLabels(t)[status], color: statusChartColors[status] })));
 
-export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
-  entriesById: Map<number, LibraryRecord>;
+export function StatsScreen({ onOpenReplay, preferences }: {
   onOpenReplay: () => void;
   preferences: UserPreferences;
 }) {
@@ -44,14 +42,8 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
   };
   const summary = summaryQuery.data;
   const charts = useMemo(() => summary && chartData(t, summary), [t, summary]);
-  // The server ranks the records by its scores; the library list has what each one shows.
-  const ranking = useMemo(
-    () => summary?.score_ranking.flatMap(({ id, score }) => {
-      const record = entriesById.get(id);
-      return record ? [{ record, score }] : [];
-    }) ?? [],
-    [entriesById, summary]
-  );
+  // The ranking's categories are the ones with scores.
+  const scoredCategories = useMemo(() => summary?.score_distribution.map((row) => row.category) ?? [], [summary]);
 
   return (
     <PageScreen className={statsStyles.page} utility>
@@ -74,7 +66,7 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
           <Suspense fallback={<div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.screen.chartsLoading")} /></div>}>
             <StatsCharts {...charts} mediaSeries={mediaSeries(t)} statusSeries={statusSeries(t)} />
           </Suspense>
-          <ScoreRankingPanel entries={ranking} />
+          <ScoreRankingPanel categories={scoredCategories} />
         </>
       )}
     </PageScreen>

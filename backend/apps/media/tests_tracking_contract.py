@@ -289,6 +289,9 @@ class TrackingContractTests(TestCase):
             # The app's first request, so an old tab is told to refresh before reading anything else.
             ("/api/bootstrap", "get", None),
             ("/api/media/timeline", "get", None),
+            ("/api/media/stats/summary", "get", None),
+            ("/api/media/stats/ranking", "get", None),
+            ("/api/media/stats/replay?year=2025", "get", None),
             ("/api/media/library", "post", {"library_category": "book"}),
             ("/api/media/episode-watches/1", "delete", None),
         ]:

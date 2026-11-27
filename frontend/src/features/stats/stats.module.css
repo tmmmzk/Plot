@@ -337,6 +337,14 @@
   font-weight: 600;
 }
 
+.rankingLoading {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 16px 0;
+  color: var(--muted);
+}
+
 .rankingDialog {
   --dialog-width: 640px;
 }

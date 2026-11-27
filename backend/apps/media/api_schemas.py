@@ -611,9 +611,15 @@ class StatsScoreCountOut(Schema):
 
 
 class StatsRankedRecordOut(Schema):
-    # A library record; the screen draws it from the library list.
-    id: int
+    record: LibraryRecordOut
     score: float
+
+
+class StatsRankingOut(Schema):
+    """A page of the score ranking, how many works it ranks in all, and where the next page starts when there is more."""
+    items: list[StatsRankedRecordOut]
+    total: int
+    next_offset: int | None
 
 
 class StatsSummaryOut(Schema):
@@ -625,8 +631,6 @@ class StatsSummaryOut(Schema):
     recorded_minutes: float
     status_counts: list[StatsStatusCountOut]
     score_distribution: list[StatsScoreCountOut]
-    # Highest first; ties go to the record changed last.
-    score_ranking: list[StatsRankedRecordOut]
 
 
 class StatsProgressOut(Schema):
@@ -939,7 +943,8 @@ class StatsReplayListsOut(Schema):
 class StatsReplayOut(Schema):
     """A year looked back on: what happened in it, not the library as it is now (that is the summary).
 
-    Works are given by media ID; the screen draws them from the library rows it already has.
+    Works are given by media ID, and `works` has the library row the screen draws each by, for the works the user
+    still has.
     """
 
     year: int
@@ -971,6 +976,7 @@ class StatsReplayOut(Schema):
     still_going: list[int]
     lists: StatsReplayListsOut
     activity: StatsReplayActivityOut
+    works: list[LibraryRecordOut]
 
 
 class EpisodeWatchOut(Schema):
