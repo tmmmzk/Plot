@@ -17,7 +17,7 @@ from .library_list import (
     card_entries, home_section_cards, home_section_entries, library_counts, library_entries, library_order, library_page,
     library_page_rows, top_level_entries,
 )
-from .models import MediaItem, MediaList, ReleaseEvent, TrackingEntry
+from .models import MediaItem, ReleaseEvent, TrackingEntry
 from .test_support import tv_season
 
 
@@ -401,43 +401,36 @@ class HomeSectionApiTests(LibraryListTestCase):
         self.client = CatalogClient()
         self.client.force_login(self.user)
 
-    def test_the_users_sections_come_in_their_order_with_as_many_cards_as_each_shows(self):
+    def home(self, *sections):
+        return self.client.get("/api/media/library/home", {"section": list(sections)})
+
+    def test_the_named_sections_come_in_the_homes_order_with_as_many_cards_as_each_shows(self):
         ferry = self.record(self.work("Night Ferry"), status="in_progress", score=8, minutes_ago=10)
         orchard = self.record(self.work("Apple Orchard"), status="in_progress", minutes_ago=5)
         self.record(self.work("Quiet Hill"), status="in_progress", minutes_ago=20)
-        favorites = MediaList.objects.create(user=self.user, title="Favorites")
-        preferences = get_user_preferences(self.user)
-        preferences.home_sections = [
-            {"key": "highly_rated", "limit": 12},
-            {"key": "list", "list_id": favorites.id, "limit": 12},
-            {"key": "in_progress", "limit": 2},
-        ]
-        preferences.save()
 
-        sections = self.client.get("/api/media/library/home").json()
+        sections = self.home("highly_rated:12", "in_progress:2").json()
 
-        # A list's section is left to the list's own request; a card in two sections comes in both.
+        # A card in two sections comes in both.
         self.assertEqual([section["key"] for section in sections], ["highly_rated", "in_progress"])
         self.assertEqual([row["id"] for row in sections[0]["items"]], [ferry.id])
         self.assertEqual(sections[0]["items"][0]["last_score"], 8)
         self.assertEqual([row["id"] for row in sections[1]["items"]], [orchard.id, ferry.id])
+        self.assertEqual(self.client.get("/api/media/library/home").json(), [])
 
-    def test_a_user_who_never_arranged_the_home_gets_the_default_sections(self):
-        self.record(self.work("Night Ferry"), status="planned")
-
-        sections = self.client.get("/api/media/library/home").json()
-
-        self.assertEqual([section["key"] for section in sections], ["in_progress", "planned", "recent"])
-        self.assertEqual([len(section["items"]) for section in sections], [0, 1, 1])
+    def test_a_section_the_home_cannot_show_is_refused(self):
+        refused = (
+            ["list:12"], ["comic:12"], ["recent"], ["recent:0"], ["recent:31"], ["recent:１２"], ["recent:12", "recent:6"],
+        )
+        for sections in refused:
+            with self.subTest(sections=sections):
+                response = self.home(*sections)
+                self.assertEqual((response.status_code, response.json()["code"]), (422, "invalid_request"))
 
     def test_home_sections_cost_the_same_few_queries_however_many_cards_they_show(self):
-        preferences = get_user_preferences(self.user)
-        preferences.home_sections = [{"key": key, "limit": 12} for key in ("in_progress", "recent", "highly_rated", "anime")]
-        preferences.save()
-
         def read_home():
             with CaptureQueriesContext(connection) as queries:
-                sections = self.client.get("/api/media/library/home").json()
+                sections = self.home("in_progress:12", "recent:12", "highly_rated:12", "anime:12").json()
             return [len(section["items"]) for section in sections], len(queries)
 
         for number in range(3):

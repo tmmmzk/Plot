@@ -9,8 +9,7 @@ from django.db.models import (
 )
 from django.db.models.functions import Cast, Coalesce, Collate, Concat, Greatest, Least
 
-from apps.core.home_sections import LIST_SECTION_KEY
-from apps.core.models import UserPreferences, get_user_preferences
+from apps.core.models import UserPreferences
 
 from .categories import effective_category_expression
 from .models import MediaItem, TrackingEntry
@@ -206,14 +205,10 @@ def home_section_entries(user, key: str) -> QuerySet[TrackingEntry]:
     return library_entries(card_entries(user), category=key).order_by(*newest)
 
 
-def home_section_cards(user) -> list[dict[str, Any]]:
-    """The first cards of each built-in section the user keeps on the home, as many as it shows. A list's section shows
-    the list, which its own request gives."""
-    sections = [section for section in get_user_preferences(user).home_sections if section["key"] != LIST_SECTION_KEY]
-    picked = {
-        section["key"]: list(home_section_entries(user, section["key"]).only("id", "media_id")[: section["limit"]])
-        for section in sections
-    }
+def home_section_cards(user, sections: list[tuple[str, int]]) -> list[dict[str, Any]]:
+    """The first cards of each built-in section the home asks for, as many as it shows, in its order. The home names
+    the sections it draws, so the cards always answer the layout on screen."""
+    picked = {key: list(home_section_entries(user, key).only("id", "media_id")[:limit]) for key, limit in sections}
     # A card in more than one section is read once.
     page = list({entry.id: entry for entries in picked.values() for entry in entries}.values())
     rows = {row["id"]: row for row in library_page_rows(user, page)}

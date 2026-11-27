@@ -5,6 +5,7 @@ from django.db import transaction
 from ninja import Query
 
 from apps.core.api_errors import ApiError
+from apps.core.home_sections import requested_home_sections
 from apps.core.models import UserPreferences, get_user_preferences
 from apps.media.contract import catalog_auth
 from apps.media.api_schemas import AddLibraryOut, HomeSectionOut, LibraryCountOut, LibraryPageOut, LibraryRecordOut
@@ -67,9 +68,9 @@ def library_counts_view(request):
 
 
 @router.get("/library/home", response=list[HomeSectionOut], auth=catalog_auth)
-def library_home_view(request):
-    """The first cards of each built-in section the user keeps on the home, in the home's order."""
-    return home_section_cards(request.user)
+def library_home_view(request, section: list[str] = Query([])):
+    """The first cards of each built-in section the home names, `key:limit` each, in its order."""
+    return home_section_cards(request.user, requested_home_sections(section))
 
 
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
