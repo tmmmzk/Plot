@@ -138,3 +138,13 @@ test("채우다 실패했는데 그사이 화면을 떠남 → 다른 화면에 
   await act(async () => fail());
   expect(screen.queryByText("채우기 실패")).toBeNull();
 });
+
+test("제공처 없이 복원돼 같은 키를 쓰는 작품들 → 선반에 한 번만", async () => {
+  const restored = (id: number) => libraryRecord({ id, item: { id, title: `복원 ${id}`, media_type: "book", source: { provider: "", id: "", url: "" } } });
+  vi.mocked(getShelfPage).mockImplementation(async (group) => groupOf(group) === "completed"
+    ? { items: [restored(8), restored(9)], next_offset: null, total: 2 }
+    : page([], 0));
+  show();
+  expect(await screen.findByRole("button", { name: t("tools.shelf.add", { title: "복원 8" }) })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: t("tools.shelf.add", { title: "복원 9" }) })).toBeNull();
+});

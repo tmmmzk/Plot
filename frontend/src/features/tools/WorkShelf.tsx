@@ -147,10 +147,11 @@ function LibraryShelfGroup({ fillDisabled, filter, groupKey, label, locale, onFi
   useEffect(() => {
     if (!isPlaceholderData && total !== undefined) onTotal(total);
   }, [isPlaceholderData, onTotal, total]);
-  // A work renamed while the pages were read can come twice; it shows once.
+  // A board holds a work by its key: one renamed while the pages were read, or works restored without their provider
+  // that share a key, show once, as a fill counts them.
   const works = useMemo(() => {
-    const seen = new Set<number>();
-    return (data?.pages ?? []).flatMap((page) => page.items).filter((row) => !seen.has(row.item.id) && !!seen.add(row.item.id)).map((row) => boardWorkFromLibrary(row.item));
+    const seen = new Set<string>();
+    return (data?.pages ?? []).flatMap((page) => page.items).map((row) => boardWorkFromLibrary(row.item)).filter((work) => !seen.has(work.key) && !!seen.add(work.key));
   }, [data]);
   useEffect(() => {
     const end = endRef.current;
