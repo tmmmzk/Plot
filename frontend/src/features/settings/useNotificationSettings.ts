@@ -7,6 +7,7 @@ import {
   excludeNotificationMedia,
   getNotificationSettings,
   includeNotificationMedia,
+  listExcludedNotificationMedia,
   listNotificationChannels,
   testNotificationChannel,
   updateNotificationChannel,
@@ -22,7 +23,6 @@ function replaceChannel(channels: NotificationChannel[] | undefined, updated: No
 
 const enabledMutationKey = ["notification-channel-enabled"] as const;
 const settingsMutationKey = ["notification-settings"] as const;
-const excludedMutationKey = ["notification-excluded"] as const;
 
 export function useNotificationSettings({ onCreated, onDeleted }: {
   onCreated: () => void;
@@ -77,10 +77,7 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
       (current) => current && { ...current, ...patch }
     ),
     onSuccess: (updated) => {
-      // The excluded works are the exclusion requests' to change; an answer to this save leaves them as they are.
-      if (!queued(settingsMutationKey)) queryClient.setQueryData<NotificationSettings>(queryKeys.notifications.settings, (current) => ({
-        ...updated, excluded_media: current?.excluded_media ?? updated.excluded_media
-      }));
+      if (!queued(settingsMutationKey)) queryClient.setQueryData(queryKeys.notifications.settings, updated);
     },
     onError: (error) => {
       showToast(error.message || t("settings.notificationFeedback.saveFailed"), "error");
@@ -104,29 +101,23 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
     }
   });
 
-  // Each work goes on or off the exclusions by itself, so the server never takes back another change. One taken off
-  // leaves the screen at once; one added shows once the server answers with its title. The list is read again
-  // once the last change is done, if any failed.
+  return { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, settingsMutation, settingsQuery, testMutation };
+}
+
+/**
+ * The works left out of notifications, a list of its own beside the settings. Each change sends one work and then
+ * reads the list again, the change's button waiting until then; nothing is changed on the screen ahead of the server.
+ */
+export function useExcludedNotificationMedia() {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const excludedQuery = useQuery({ queryKey: queryKeys.notifications.excluded, queryFn: listExcludedNotificationMedia });
   const excludedMutation = useMutation({
-    mutationKey: excludedMutationKey,
-    scope: { id: "notification-excluded" },
     mutationFn: ({ mediaId, excluded }: { mediaId: number; excluded: boolean }) => excluded ? excludeNotificationMedia(mediaId) : includeNotificationMedia(mediaId),
-    onMutate: ({ mediaId, excluded }) => {
-      if (!excluded) queryClient.setQueryData<NotificationSettings>(queryKeys.notifications.settings, (current) => current && {
-        ...current, excluded_media: current.excluded_media.filter(({ id }) => id !== mediaId)
-      });
-    },
-    onSuccess: (updated) => {
-      if (!queued(excludedMutationKey)) queryClient.setQueryData<NotificationSettings>(queryKeys.notifications.settings, (current) => current && {
-        ...current, excluded_media: updated.excluded_media
-      });
-    },
-    onError: (error) => {
-      showToast(error.message || t("settings.notificationFeedback.saveFailed"), "error");
-      if (!queued(excludedMutationKey)) return queryClient.invalidateQueries({ queryKey: queryKeys.notifications.settings });
-    }
+    onError: (error) => showToast(error.message || t("settings.notificationFeedback.saveFailed"), "error"),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.excluded })
   });
   const changeExcluded = (mediaId: number, excluded: boolean) => excludedMutation.mutateAsync({ mediaId, excluded }).then(() => undefined);
-
-  return { changeExcluded, channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, settingsMutation, settingsQuery, testMutation };
+  return { changeExcluded, changing: excludedMutation.isPending, excludedQuery };
 }

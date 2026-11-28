@@ -8,7 +8,7 @@ import { DialogActions } from "../../components/dialog/DialogActions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { SkeletonBlock } from "../../components/ui/Skeleton";
-import type { NotificationChannel, NotificationProvider, NotificationSettings as Settings, NotificationSettingsPatch } from "../../types/notifications";
+import type { ExcludedNotificationMedia, NotificationChannel, NotificationProvider, NotificationSettings as Settings, NotificationSettingsPatch } from "../../types/notifications";
 import type { UserPreferences } from "../../types/preferences";
 import { LibraryWorkPicker } from "../library/LibraryWorkPicker";
 import pickerStyles from "../library/picker.module.css";
@@ -17,7 +17,7 @@ import { NotificationChannelsSkeleton } from "./SettingsSkeleton";
 import { channelDestinationIdentifier, NotificationChannelDialog } from "./NotificationChannelDialog";
 import { channelDraftIsComplete, channelPayload, emptyChannelDraft, type ChannelDraft } from "./notificationConfig";
 import { leadOptions } from "./notificationOptions";
-import { useNotificationSettings } from "./useNotificationSettings";
+import { useExcludedNotificationMedia, useNotificationSettings } from "./useNotificationSettings";
 import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
@@ -28,7 +28,7 @@ export default function NotificationSettings({ locale }: { locale: UserPreferenc
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
   const [provider, setProvider] = useState<NotificationProvider>("discord");
   const [channelForm, setChannelForm] = useState<ChannelDraft>(() => emptyChannelDraft());
-  const { changeExcluded, channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, settingsMutation, settingsQuery, testMutation } = useNotificationSettings({
+  const { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, settingsMutation, settingsQuery, testMutation } = useNotificationSettings({
     onCreated: () => {
       setChannelForm(emptyChannelDraft(provider));
       setCreating(false);
@@ -56,10 +56,7 @@ export default function NotificationSettings({ locale }: { locale: UserPreferenc
     setSelectedChannelId(channelId);
   };
 
-  const loadError = settingsQuery.error && <div className={notificationStyles.loadError}>
-    <Notice state="error">{settingsQuery.error.message}</Notice>
-    <ActionButton onClick={() => void settingsQuery.refetch()} size="compact">{t("app.retry")}</ActionButton>
-  </div>;
+  const loadError = settingsQuery.error && <LoadError message={settingsQuery.error.message} onRetry={() => void settingsQuery.refetch()} />;
 
   return <div className={cx(settingsStyles.tabPanel, notificationStyles.settings)}>
     <SettingsSection
@@ -79,9 +76,10 @@ export default function NotificationSettings({ locale }: { locale: UserPreferenc
       </ul>}
     </SettingsSection>
 
-    {/* A read that fails once settings are shown leaves them and the open dialog as they are, each with a retry. */}
+    {/* A read that fails once settings are shown leaves them as they are, with a retry. */}
     {loadError}
-    {!(settingsQuery.error && !settingsQuery.data) && <NotificationKinds changeExcluded={changeExcluded} loadError={loadError} locale={locale} onChange={(patch) => settingsMutation.mutate(patch)} settings={settingsQuery.data} />}
+    {!(settingsQuery.error && !settingsQuery.data) && <NotificationKinds onChange={(patch) => settingsMutation.mutate(patch)} settings={settingsQuery.data} />}
+    <ExcludedWorks locale={locale} />
 
     <DialogPresence>{creating && <NotificationConnectionDialog
       draft={channelForm}
@@ -129,19 +127,14 @@ function NotificationChannelListItem({ channel, onEnabledChange, onManage }: {
   </li>;
 }
 
-function NotificationKinds({ changeExcluded, loadError, locale, onChange, settings }: {
-  changeExcluded: (mediaId: number, excluded: boolean) => Promise<void>;
-  /** A failed read of the settings with its retry, shown in the dialog too, as the screen behind it cannot be used. */
-  loadError: ReactNode;
-  locale: UserPreferences["locale"];
+function NotificationKinds({ onChange, settings }: {
   onChange: (patch: NotificationSettingsPatch) => void;
   /** Missing while loading; the sections keep their place with placeholders. */
   settings?: Settings;
 }) {
   const t = useT();
-  const [picking, setPicking] = useState(false);
   const placeholder = <SkeletonBlock className={notificationStyles.kindSkeleton} />;
-  return <>
+  return (
     <SettingsSection className={notificationStyles.kinds} title={t("settings.notifications.kinds")}>
       <SettingsRows>
         <SettingsRow description={t("settings.notifications.releaseDescription")} label={t("settings.notifications.release")}>
@@ -160,18 +153,40 @@ function NotificationKinds({ changeExcluded, loadError, locale, onChange, settin
         </SettingsRow>
       </SettingsRows>
     </SettingsSection>
+  );
+}
+
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const t = useT();
+  return <div className={notificationStyles.loadError}>
+    <Notice state="error">{message}</Notice>
+    <ActionButton onClick={onRetry} size="compact">{t("app.retry")}</ActionButton>
+  </div>;
+}
+
+/** The works left out of notifications: their chips, and a dialog that picks more from the library. */
+function ExcludedWorks({ locale }: { locale: UserPreferences["locale"] }) {
+  const t = useT();
+  const [picking, setPicking] = useState(false);
+  const { changeExcluded, changing, excludedQuery } = useExcludedNotificationMedia();
+  const excluded = excludedQuery.data;
+  // Shown in the dialog too, as the screen behind it cannot be used while it is open.
+  const loadError = excludedQuery.error && <LoadError message={excludedQuery.error.message} onRetry={() => void excludedQuery.refetch()} />;
+  return <>
     <SettingsSection
-      headingActions={settings && <ActionButton onClick={() => setPicking(true)} size="compact"><FontAwesomeIcon icon={faPlus} />{t("settings.notifications.addWork")}</ActionButton>}
+      headingActions={excluded && <ActionButton onClick={() => setPicking(true)} size="compact"><FontAwesomeIcon icon={faPlus} />{t("settings.notifications.addWork")}</ActionButton>}
       title={t("settings.notifications.excluded")}
     >
-      {!settings ? <SkeletonBlock className={notificationStyles.exclusionSkeleton} />
-        : settings.excluded_media.length ? <TokenList
-          tokens={settings.excluded_media.map(({ id, title }) => ({ label: title, value: id }))}
+      {loadError}
+      {excludedQuery.isPending ? <SkeletonBlock className={notificationStyles.exclusionSkeleton} />
+        : excluded && (excluded.length ? <TokenList
+          disabled={changing}
+          tokens={excluded.map(({ id, title }) => ({ label: title, value: id }))}
           onRemove={(mediaId) => void changeExcluded(mediaId, false).catch(() => undefined)}
-        /> : <Notice>{t("settings.notifications.noExcluded")}</Notice>}
+        /> : <Notice>{t("settings.notifications.noExcluded")}</Notice>)}
     </SettingsSection>
-    <DialogPresence>{picking && settings && <ExcludeWorksDialog
-      excluded={settings.excluded_media}
+    <DialogPresence>{picking && excluded && <ExcludeWorksDialog
+      excluded={excluded}
       loadError={loadError}
       locale={locale}
       onAdd={(mediaId) => changeExcluded(mediaId, true)}
@@ -182,7 +197,7 @@ function NotificationKinds({ changeExcluded, loadError, locale, onChange, settin
 
 /** Library works to leave out of notifications, each saved as it is picked; the dialog stays open for more. */
 function ExcludeWorksDialog({ excluded, loadError, locale, onAdd, onClose }: {
-  excluded: Settings["excluded_media"];
+  excluded: ExcludedNotificationMedia[];
   loadError: ReactNode;
   locale: UserPreferences["locale"];
   onAdd: (mediaId: number) => Promise<void>;

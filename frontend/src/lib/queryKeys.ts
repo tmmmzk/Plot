@@ -64,7 +64,8 @@ export const queryKeys = {
   },
   notifications: {
     channels: ["notification-channels"] as const,
-    settings: ["notification-settings"] as const
+    settings: ["notification-settings"] as const,
+    excluded: ["notification-excluded"] as const
   },
   providers: {
     all: ["providers"] as const,

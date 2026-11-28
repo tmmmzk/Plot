@@ -294,6 +294,7 @@ class TrackingContractTests(TestCase):
             ("/api/media/stats/replay?year=2025", "get", None),
             ("/api/notifications/settings", "get", None),
             ("/api/notifications/settings/excluded", "post", {"media_id": 1}),
+            ("/api/notifications/settings/excluded", "get", None),
             ("/api/media/library", "post", {"library_category": "book"}),
             ("/api/media/episode-watches/1", "delete", None),
         ]:

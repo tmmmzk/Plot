@@ -102,7 +102,7 @@ class ChannelApiTests(NotificationTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
-            "release_enabled": True, "lead_minutes": 180, "digest_enabled": True, "digest_time": "08:30", "excluded_media": [],
+            "release_enabled": True, "lead_minutes": 180, "digest_enabled": True, "digest_time": "08:30",
         })
         self.assertEqual(self.client.get("/api/notifications/settings").json(), response.json())
 
@@ -119,11 +119,12 @@ class ChannelApiTests(NotificationTestCase):
         response = self.exclude(self.media.id)
         # Each change keeps the others, and adding a work already excluded changes nothing.
         self.assertEqual(self.exclude(other.id).json(), response.json())
-        self.assertEqual(response.json()["excluded_media"], sorted(
+        self.assertEqual(response.json(), sorted(
             [{"id": other.id, "title": "Excluded Movie"}, {"id": self.media.id, "title": self.media.title}], key=lambda media: media["id"]
         ))
         removed = self.client.delete(f"/api/notifications/settings/excluded/{other.id}")
-        self.assertEqual(removed.json()["excluded_media"], [{"id": self.media.id, "title": self.media.title}])
+        self.assertEqual(removed.json(), [{"id": self.media.id, "title": self.media.title}])
+        self.assertEqual(self.client.get("/api/notifications/settings/excluded").json(), removed.json())
 
     def test_settings_are_made_for_a_user_without_any(self):
         self.client.force_login(self.user)
@@ -305,9 +306,9 @@ class ChannelApiTests(NotificationTestCase):
         self.client.force_login(self.user)
 
         # Its chip keeps the work's title though the library no longer has it.
-        self.assertEqual(self.client.get("/api/notifications/settings").json()["excluded_media"], [{"id": self.media.id, "title": self.media.title}])
+        self.assertEqual(self.client.get("/api/notifications/settings/excluded").json(), [{"id": self.media.id, "title": self.media.title}])
         response = self.client.delete(f"/api/notifications/settings/excluded/{self.media.id}")
-        self.assertEqual((response.status_code, response.json()["excluded_media"]), (200, []))
+        self.assertEqual((response.status_code, response.json()), (200, []))
         # Once off the list, a work outside the library cannot go back on it.
         self.assertEqual(self.exclude(self.media.id).status_code, 400)
 

@@ -396,7 +396,10 @@ export interface components {
             /** Media Id */
             media_id: number;
         };
-        /** ExcludedMediaOut */
+        /**
+         * ExcludedMediaOut
+         * @description A work left out of notifications, with its title kept for a work since taken out of the library.
+         */
         ExcludedMediaOut: {
             /** Id */
             id: number;
@@ -721,8 +724,6 @@ export interface components {
             digest_enabled: boolean;
             /** Digest Time */
             digest_time: string;
-            /** Excluded Media */
-            excluded_media: components["schemas"]["ExcludedMediaOut"][];
             /** Lead Minutes */
             lead_minutes: number;
             /** Release Enabled */

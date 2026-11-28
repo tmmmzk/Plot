@@ -1344,6 +1344,7 @@
         "type": "object"
       },
       "ExcludedMediaOut": {
+        "description": "A work left out of notifications, with its title kept for a work since taken out of the library.",
         "properties": {
           "id": {
             "title": "Id",
@@ -2350,13 +2351,6 @@
             "title": "Digest Time",
             "type": "string"
           },
-          "excluded_media": {
-            "items": {
-              "$ref": "#/components/schemas/ExcludedMediaOut"
-            },
-            "title": "Excluded Media",
-            "type": "array"
-          },
           "lead_minutes": {
             "title": "Lead Minutes",
             "type": "integer"
@@ -2370,8 +2364,7 @@
           "release_enabled",
           "lead_minutes",
           "digest_enabled",
-          "digest_time",
-          "excluded_media"
+          "digest_time"
         ],
         "title": "NotificationSettingsOut",
         "type": "object"

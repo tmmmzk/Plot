@@ -20,7 +20,7 @@ const channel: NotificationChannel = {
   id: 1, name: "알림", provider: "discord", provider_label: "Discord", enabled: true, destination_label: "Discord", config: {}, stored_secrets: ["webhook_url"],
   last_tested_at: null, last_test_success: null, last_error: "", created_at: "", updated_at: ""
 };
-const settings: NotificationSettings = { release_enabled: true, lead_minutes: 60, digest_enabled: false, digest_time: "09:00", excluded_media: [{ id: 3, title: "등대지기" }] };
+const settings: NotificationSettings = { release_enabled: true, lead_minutes: 60, digest_enabled: false, digest_time: "09:00" };
 
 describe("서버 알림 정의와 일치", () => {
   // Read from the backend source when the test runs; the frontend image is built without it.

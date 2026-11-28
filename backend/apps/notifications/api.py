@@ -68,6 +68,7 @@ class NotificationSettingsPatchIn(Schema):
 
 
 class ExcludedMediaOut(Schema):
+    """A work left out of notifications, with its title kept for a work since taken out of the library."""
     id: int
     title: str
 
@@ -77,8 +78,6 @@ class NotificationSettingsOut(Schema):
     lead_minutes: int
     digest_enabled: bool
     digest_time: str
-    # The works left out of notifications with their titles, kept for a work since taken out of the library.
-    excluded_media: list[ExcludedMediaOut]
 
 
 class ExcludedMediaIn(Schema):
@@ -145,8 +144,11 @@ def settings_payload(notification_settings: NotificationSettings) -> dict[str, A
         "lead_minutes": notification_settings.lead_minutes,
         "digest_enabled": notification_settings.digest_enabled,
         "digest_time": notification_settings.digest_time.strftime("%H:%M"),
-        "excluded_media": list(notification_settings.excluded_media.order_by("id").values("id", "title")),
     }
+
+
+def excluded_payload(notification_settings: NotificationSettings) -> list[dict[str, Any]]:
+    return list(notification_settings.excluded_media.order_by("id").values("id", "title"))
 
 
 def user_channel(request, channel_id: int) -> NotificationChannel:
@@ -290,20 +292,28 @@ def update_notification_settings(request, payload: NotificationSettingsPatchIn):
     return settings_payload(notification_settings)
 
 
-# The exclusions change one work at a time, so a screen holding an older list never takes back another change.
-@router.post("/settings/excluded", response=NotificationSettingsOut, auth=catalog_auth)
+# The excluded works are a list of their own beside the settings, changed one work at a time, so a screen holding an
+# older list never takes back another change.
+@router.get("/settings/excluded", response=list[ExcludedMediaOut], auth=catalog_auth)
+def list_excluded_media(request):
+    return excluded_payload(user_settings(request.user))
+
+
+@router.post("/settings/excluded", response=list[ExcludedMediaOut], auth=catalog_auth)
 def add_excluded_media(request, payload: ExcludedMediaIn):
     require_csrf(request)
-    notification_settings = user_settings(request.user)
-    if not notification_settings.excluded_media.filter(id=payload.media_id).exists():
-        _check_excluded_addition(request.user, notification_settings, payload.media_id)
-        notification_settings.excluded_media.add(payload.media_id)
-    return settings_payload(notification_settings)
+    with transaction.atomic():
+        # The settings row is locked, so two additions at once cannot both find room under the cap.
+        notification_settings = NotificationSettings.objects.select_for_update().get(pk=user_settings(request.user).pk)
+        if not notification_settings.excluded_media.filter(id=payload.media_id).exists():
+            _check_excluded_addition(request.user, notification_settings, payload.media_id)
+            notification_settings.excluded_media.add(payload.media_id)
+    return excluded_payload(notification_settings)
 
 
-@router.delete("/settings/excluded/{media_id}", response=NotificationSettingsOut, auth=catalog_auth)
+@router.delete("/settings/excluded/{media_id}", response=list[ExcludedMediaOut], auth=catalog_auth)
 def remove_excluded_media(request, media_id: int):
     require_csrf(request)
     notification_settings = user_settings(request.user)
     notification_settings.excluded_media.remove(media_id)
-    return settings_payload(notification_settings)
+    return excluded_payload(notification_settings)
