@@ -1,16 +1,19 @@
 import { useT } from "../../i18n";
 import { useDraggable } from "@dnd-kit/core";
-import { useQuery } from "@tanstack/react-query";
-import { useId, useMemo, useState } from "react";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { getShelfPage, type ShelfGroupFilter, type ShelfSort } from "../../api/library";
 import { getMediaList, listMediaLists } from "../../api/lists";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterGridFrame } from "../../components/poster/PosterLayout";
-import { ActionButton, LoadingState, Notice, Select, TextInput } from "../../components/ui";
+import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
+import { ActionButton, LoadingSpinner, LoadingState, Notice, Select, TextInput } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibraryRecord } from "../../types/library";
-import { type BoardWork, libraryShelfGroups, listShelfGroup, type ShelfGrouping, type ShelfSort } from "./workShelfModel";
+import { useSearchQuery } from "../../lib/searchQuery";
+import type { UserPreferences } from "../../types/preferences";
+import { type BoardWork, boardWorkFromLibrary, libraryShelfGroups, listShelfGroup, type ShelfGrouping } from "./workShelfModel";
 import { FoldSection } from "./FoldSection";
 import styles from "./collage.module.css";
 
@@ -19,37 +22,45 @@ type ShelfView = ShelfGrouping | `list:${number}`;
 
 /**
  * The library's or a list's works, filtered by title, to place on a board. Pressing a work adds it or takes it off,
- * dragging places it, and each group fills the empty cells in the order it shows.
+ * dragging places it, and each group fills the empty cells in the order it shows. A library group reads its works
+ * page by page and asks the server for its fill, as it may not have read them all; a list's works are all at hand.
+ * Filling waits while another fill is on its way and while the search has not caught up with the box.
  */
-export function WorkShelf({ className, library, onFill, onToggle, placedKeys }: {
+export function WorkShelf({ className, filling, locale, onFillGroup, onFillWorks, onToggle, placedKeys }: {
   className?: string;
-  library: LibraryRecord[];
-  onFill: (works: BoardWork[]) => void;
+  filling: boolean;
+  locale: UserPreferences["locale"];
+  onFillGroup: (group: ShelfGroupFilter, sort: ShelfSort, query: string) => void;
+  onFillWorks: (works: BoardWork[]) => void;
   onToggle: (work: BoardWork) => void;
   placedKeys: Set<string>;
 }) {
   const t = useT();
-  const [query, setQuery] = useState("");
+  const [text, setText] = useState("");
+  const query = useSearchQuery(text);
   const [view, setView] = useState<ShelfView>("status");
   const [sort, setSort] = useState<ShelfSort>("score");
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const listId = view.startsWith("list:") ? Number(view.slice(5)) : null;
   const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
   const listQuery = useQuery({ queryKey: queryKeys.lists.detail(listId ?? undefined), queryFn: ({ signal }) => getMediaList(listId!, signal), enabled: listId !== null });
-  const groups = useMemo(() => listId !== null
-    ? listQuery.data ? [listShelfGroup(listQuery.data, query)] : []
-    : libraryShelfGroups(t, library, view as ShelfGrouping, sort, query), [t, library, listId, listQuery.data, query, sort, view]);
-  const term = query.trim();
+  const listGroup = useMemo(() => listId !== null && listQuery.data ? listShelfGroup(listQuery.data, query) : null, [listId, listQuery.data, query]);
+  const groups = listId === null ? libraryShelfGroups(t, view as ShelfGrouping) : [];
+  const fillDisabled = filling || query !== text.trim();
+  // How many works each group has under the search and order shown, so the shelf can say when none has any.
+  const [totals, setTotals] = useState<Record<string, number>>({});
+  const countKey = (key: string) => JSON.stringify([key, sort, query]);
+  const report = useCallback((key: string, total: number) => setTotals((current) => current[key] === total ? current : { ...current, [key]: total }), []);
+  const empty = groups.length > 0 && groups.every((group) => totals[countKey(group.key)] === 0);
   const grid = (works: BoardWork[]) => (
     <PosterGridFrame className={styles.shelfGrid} compact>
       {works.map((work) => <ShelfItem key={work.key} onToggle={onToggle} placed={placedKeys.has(work.key)} work={work} />)}
     </PosterGridFrame>
   );
 
-  const fillButton = (works: BoardWork[]) => <ActionButton onClick={() => onFill(works)} size="compact">{t("tools.shelf.fill")}</ActionButton>;
-
   return (
     <section aria-label={t("common.posterCards.workList")} className={cx(styles.shelf, className)}>
-      <TextInput aria-label={t("tools.shelf.search")} placeholder={t("lists.items.searchTitle")} type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <TextInput aria-label={t("tools.shelf.search")} placeholder={t("lists.items.searchTitle")} type="search" value={text} onChange={(event) => setText(event.target.value)} />
       <div className={styles.shelfFilters}>
         <Select aria-label={t("tools.shelf.group")} value={view} onChange={(event) => setView(event.target.value as ShelfView)}>
           <option value="status">{t("tools.shelf.byStatus")}</option>
@@ -67,18 +78,119 @@ export function WorkShelf({ className, library, onFill, onToggle, placedKeys }: 
           </Select>
         )}
       </div>
-      <div className={styles.shelfScroll}>
+      <div className={styles.shelfScroll} ref={scrollRef}>
         {listId !== null && (listQuery.isPending ? <LoadingState label={t("app.loading.list")} />
           : listQuery.error && <Notice state="error">{listQuery.error.message}</Notice>)}
-        {groups.map((group) => (
-          <FoldSection action={group.works.length > 0 && fillButton(group.works)} count={group.works.length} key={group.key} title={group.label}>
-            {group.works.length ? grid(group.works) : <Notice>{term ? t("tools.shelf.noMatches") : t("tools.shelf.emptyList")}</Notice>}
+        {listGroup && (
+          <FoldSection
+            action={listGroup.works.length > 0 && <ActionButton disabled={fillDisabled} onClick={() => onFillWorks(listGroup.works)} size="compact">{t("tools.shelf.fill")}</ActionButton>}
+            count={listGroup.works.length}
+            title={listGroup.label}
+          >
+            {listGroup.works.length ? grid(listGroup.works) : <Notice>{query ? t("tools.shelf.noMatches") : t("tools.shelf.emptyList")}</Notice>}
           </FoldSection>
+        )}
+        {groups.map((group) => (
+          <LibraryShelfGroup
+            fillDisabled={fillDisabled}
+            filter={group.filter}
+            key={group.key}
+            label={group.label}
+            locale={locale}
+            onFill={() => onFillGroup(group.filter, sort, query)}
+            onToggle={onToggle}
+            onTotal={(total) => report(countKey(group.key), total)}
+            placedKeys={placedKeys}
+            query={query}
+            scrollRef={scrollRef}
+            sort={sort}
+            groupKey={group.key}
+          />
         ))}
-        {listId === null && !groups.length && !term && <Notice>{t("tools.shelf.emptyLibrary")}</Notice>}
-        {listId === null && !groups.length && term && <Notice>{t("tools.shelf.noMatches")}</Notice>}
+        {empty && <Notice>{query ? t("tools.shelf.noMatches") : t("tools.shelf.emptyLibrary")}</Notice>}
       </div>
     </section>
+  );
+}
+
+/**
+ * A library group's works, read page by page as the end of the group comes into view, hidden when it has none. The
+ * pages are dropped once the shelf is gone, and read again when a record changes. Another search or order keeps the
+ * works shown, dimmed, until its own come.
+ */
+function LibraryShelfGroup({ fillDisabled, filter, groupKey, label, locale, onFill, onToggle, onTotal, placedKeys, query, scrollRef, sort }: {
+  fillDisabled: boolean;
+  filter: ShelfGroupFilter;
+  groupKey: string;
+  label: string;
+  locale: UserPreferences["locale"];
+  onFill: () => void;
+  onToggle: (work: BoardWork) => void;
+  onTotal: (total: number) => void;
+  placedKeys: Set<string>;
+  query: string;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  sort: ShelfSort;
+}) {
+  const t = useT();
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const pages = useInfiniteQuery({
+    queryKey: queryKeys.library.shelf(groupKey, sort, query, locale),
+    queryFn: ({ pageParam, signal }) => getShelfPage(filter, sort, query, locale, pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: (page) => page.next_offset ?? undefined,
+    placeholderData: keepPreviousData,
+    gcTime: 0
+  });
+  const { data, error, fetchNextPage, hasNextPage, isError, isFetching, isFetchingNextPage, isFetchNextPageError, isPending, isPlaceholderData, refetch } = pages;
+  const total = data?.pages[0]?.total ?? undefined;
+  useEffect(() => {
+    if (!isPlaceholderData && total !== undefined) onTotal(total);
+  }, [isPlaceholderData, onTotal, total]);
+  // A work renamed while the pages were read can come twice; it shows once.
+  const works = useMemo(() => {
+    const seen = new Set<number>();
+    return (data?.pages ?? []).flatMap((page) => page.items).filter((row) => !seen.has(row.item.id) && !!seen.add(row.item.id)).map((row) => boardWorkFromLibrary(row.item));
+  }, [data]);
+  useEffect(() => {
+    const end = endRef.current;
+    if (!end || !hasNextPage || isFetching || isError) return;
+    // The shelf scrolls by itself beside the board; on a phone the page scrolls it, so the window is watched instead.
+    const scroller = scrollRef.current;
+    const root = scroller && getComputedStyle(scroller).overflowY !== "visible" ? scroller : null;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage({ cancelRefetch: false });
+    }, { root, rootMargin: "240px" });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isError, isFetching, scrollRef]);
+  if (!isPlaceholderData && total === 0) return null;
+  return (
+    <FoldSection
+      // While another search's or order's works stand in, a fill would go by the one not shown yet.
+      action={works.length > 0 && <ActionButton disabled={fillDisabled || isPlaceholderData} onClick={onFill} size="compact">{t("tools.shelf.fill")}</ActionButton>}
+      count={total}
+      title={label}
+    >
+      {isPending ? <PosterGridSkeleton className={styles.shelfGrid} compact count={6} /> : !data && error ? (
+        <div className={styles.shelfStatus}>
+          <Notice state="error">{error.message}</Notice>
+          <ActionButton onClick={() => void refetch()} size="compact">{t("app.retry")}</ActionButton>
+        </div>
+      ) : (
+        <PosterGridFrame aria-busy={isPlaceholderData || undefined} className={cx(styles.shelfGrid, styles.shelfResults)} compact>
+          {works.map((work) => <ShelfItem key={work.key} onToggle={onToggle} placed={placedKeys.has(work.key)} work={work} />)}
+          {isFetchingNextPage && <div className={styles.shelfStatus}><LoadingSpinner label={t("lists.items.loadingLibrary")} /></div>}
+          {isError && (
+            <div className={styles.shelfStatus}>
+              <Notice state="error">{error.message}</Notice>
+              <ActionButton onClick={() => void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch())} size="compact">{t("app.retry")}</ActionButton>
+            </div>
+          )}
+          <div aria-hidden="true" className={styles.shelfStatus} ref={endRef} />
+        </PosterGridFrame>
+      )}
+    </FoldSection>
   );
 }
 

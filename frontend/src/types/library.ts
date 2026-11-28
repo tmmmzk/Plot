@@ -16,6 +16,8 @@ export type LibraryItem = Schemas["LibraryItemOut"];
 export type LibraryRecord = Schemas["LibraryRecordOut"];
 // A page of a library view, and where in the view the next one starts.
 export type LibraryPage = Schemas["LibraryPageOut"];
+// A collage shelf group's works for a board's empty cells, and how many could go in all.
+export type ShelfFill = Schemas["ShelfFillOut"];
 // A category's cards (each work's and season's latest playthrough) and all its records.
 export type LibraryCount = Schemas["LibraryCountOut"];
 // A built-in home section's first cards, as many as it shows.

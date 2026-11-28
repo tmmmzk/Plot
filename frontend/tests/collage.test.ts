@@ -6,7 +6,7 @@ import { loadCollageDraft, saveCollageDraft } from "../src/features/tools/collag
 import { exportScale, wrapTitle } from "../src/features/tools/collageImage";
 import { collageLayout, textColorOn } from "../src/features/tools/collageLayout";
 import { cellRecords, defaultCollageSettings, emptyCollageCells, fillCells, placeWork, swapCells, trimCells } from "../src/features/tools/collageModel";
-import { type BoardWork, libraryShelfGroups, listShelfGroup } from "../src/features/tools/workShelfModel";
+import { type BoardWork, listShelfGroup } from "../src/features/tools/workShelfModel";
 import { storedMediaType } from "../src/lib/mediaDefinitions";
 import type { MediaListItem } from "../src/types/lists";
 import { libraryRecord, workScope } from "./factories";
@@ -42,33 +42,9 @@ describe("콜라주 판", () => {
     expect(placeWork(cells, 1, work("harbor")).slice(0, 2).map((cell) => cell?.key ?? null)).toEqual([null, "harbor"]);
   });
 
-  test("종류별 묶음 → 그 종류만, 평점 순은 점수 없는 작품을 뒤로", () => {
-    const row = (id: number, mediaType: "anime" | "movie", score: number | null, updatedAt: string) => libraryRecord({
-      score, updated_at: updatedAt,
-      item: { id, title: `작품 ${id}`, media_type: mediaType, source: { provider: "anilist", id: String(id), url: "" } }
-    });
-    const library = [
-      row(1, "anime", null, "2026-03-01T00:00:00Z"), row(2, "anime", 8, "2026-01-01T00:00:00Z"),
-      row(3, "movie", 10, "2026-02-01T00:00:00Z"), row(4, "anime", 9.5, "2026-02-01T00:00:00Z")
-    ];
-    const anime = (sort: "score" | "recent") => libraryShelfGroups(t, library, "type", sort, "").find((group) => group.key === "anime")?.works.map((item) => item.title);
-    expect(anime("score")).toEqual(["작품 4", "작품 2", "작품 1"]);
-    expect(anime("recent")).toEqual(["작품 1", "작품 4", "작품 2"]);
-  });
 });
 
 describe("작품 목록", () => {
-  const library = [
-    libraryRecord({ status: "completed", score: 7, item: { id: 1, title: "새벽 정류장", media_type: "movie", source: { provider: "tmdb", id: "1", url: "" } } }),
-    libraryRecord({ status: "in_progress", item: { id: 2, title: "밤의 항구", media_type: "anime", source: { provider: "anilist", id: "2", url: "" } } }),
-    libraryRecord({ status: "completed", score: 9, item: { id: 3, title: "등대지기", media_type: "anime", source: { provider: "anilist", id: "3", url: "" } } })
-  ];
-  const summary = (groups: ReturnType<typeof libraryShelfGroups>) => groups.map((group) => [group.label, group.works.map((item) => item.title)]);
-
-  test("상태별 → 라이브러리 순서대로, 빈 상태는 뺌", () => {
-    expect(summary(libraryShelfGroups(t, library, "status", "score", ""))).toEqual([[ko.media.statuses.inProgress, ["밤의 항구"]], [ko.media.statuses.completed, ["등대지기", "새벽 정류장"]]]);
-  });
-
   test("리스트 → 리스트 순서 그대로 한 묶음, 제목 검색도 적용", () => {
     const listed = (id: number, title: string): MediaListItem => ({
       id, slug: "listed", title, original_title: null, media_type: storedMediaType("movie"), release_year: null, total: null, progress_unit: "item",
@@ -78,24 +54,6 @@ describe("작품 목록", () => {
     const items = [listed(5, "밤의 항구"), listed(6, "등대지기"), listed(7, "항구 마을")];
     const group = listShelfGroup({ id: 3, title: "겨울에 볼 것", items }, "항구");
     expect([group.label, group.works.map((item) => item.title)]).toEqual(["겨울에 볼 것", ["밤의 항구", "항구 마을"]]);
-  });
-
-  test("종류별과 제목 검색", () => {
-    expect(summary(libraryShelfGroups(t, library, "type", "score", "항구"))).toEqual([[ko.media.categories.anime, ["밤의 항구"]]]);
-  });
-
-  test("여러 감상 기록이 있는 작품 → 최신 기록의 상태와 점수로 한 번만 표시", () => {
-    const item = library[0].item;
-    const rows = [
-      libraryRecord({ item, status: "completed", score: 10, updated_at: "2026-01-01T00:00:00Z" }),
-      libraryRecord({ item, status: "in_progress", score: 5, updated_at: "2026-03-01T00:00:00Z" }),
-      libraryRecord({ item, status: "completed", score: 9, updated_at: "2026-02-01T00:00:00Z" }),
-      libraryRecord({ item: library[2].item, status: "in_progress", score: 7 })
-    ];
-    expect(summary(libraryShelfGroups(t, rows, "status", "score", ""))).toEqual([
-      [ko.media.statuses.inProgress, ["등대지기", "새벽 정류장"]]
-    ]);
-    expect(libraryShelfGroups(t, rows, "type", "recent", "").flatMap((group) => group.works)).toHaveLength(2);
   });
 
   test("칸의 기록 → 라이브러리 카드 문구와 마지막 점수, 진행 중은 상태를 앞에, 같은 작품은 최근 기록", () => {

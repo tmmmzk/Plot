@@ -1,7 +1,8 @@
 import type { ArtworkFocus } from "../lib/artwork";
-import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, HomeSection, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
+import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, HomeSection, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, ShelfFill, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
 import type { CatalogCredits, CreditCollection, CreditPage, MediaCategory, SearchResult } from "../types/media";
 import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
+import type { TrackingStatus } from "../lib/mediaDefinitions";
 import { apiFetch } from "./client";
 
 /** The longest title search the library list takes. */
@@ -31,6 +32,29 @@ export function getLibraryWorksPage(query: string, locale: UserPreferences["loca
   const params = new URLSearchParams({ unit: "works", sort: "title", grouping: "none", duplicates: "latest", locale, offset: String(offset) });
   if (query) params.set("q", query);
   return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
+}
+/** A collage shelf group: the library's works of one status or one category. */
+export type ShelfGroupFilter = { status: TrackingStatus } | { category: MediaCategory };
+export type ShelfSort = "score" | "recent";
+/** A shelf group's page of works, each its latest playthrough; the first page says how many there are in all. */
+export const SHELF_PAGE_SIZE = 30;
+export function getShelfPage(
+  group: ShelfGroupFilter, sort: ShelfSort, query: string, locale: UserPreferences["locale"], offset: number, signal?: AbortSignal
+): Promise<LibraryPage> {
+  const params = new URLSearchParams({
+    unit: "works", sort, grouping: "none", duplicates: "latest", locale, offset: String(offset), limit: String(SHELF_PAGE_SIZE)
+  });
+  if ("status" in group) params.set("status", group.status);
+  else params.set("category", group.category);
+  if (query) params.set("q", query);
+  if (!offset) params.set("with_total", "true");
+  return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
+}
+/** A shelf group's works not on the board yet, as many as `limit` empty cells take, and how many there are in all. */
+export function fillFromShelf(
+  group: ShelfGroupFilter, sort: ShelfSort, query: string, locale: UserPreferences["locale"], placed: string[], limit: number
+): Promise<ShelfFill> {
+  return apiFetch("/api/media/library/shelf-fill", { method: "POST", body: JSON.stringify({ ...group, sort, q: query, locale, placed, limit }) });
 }
 export function getLibraryCounts(signal?: AbortSignal): Promise<Record<string, LibraryCount>> { return apiFetch("/api/media/library/counts", { signal }); }
 /** The first cards of each built-in section the home draws, in its order; a list's section reads the list. */

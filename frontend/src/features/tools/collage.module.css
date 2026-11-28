@@ -70,6 +70,23 @@
   gap: 16px 8px;
 }
 
+.shelfResults {
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+/* Another search's or order's works, kept until this one's come. */
+.shelfResults[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+/* A group's last row: the next page's spinner or its error, and the mark that reads the next page. */
+.shelfStatus {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: center;
+  gap: 8px;
+}
+
 .shelfItem {
   cursor: pointer;
   touch-action: manipulation;

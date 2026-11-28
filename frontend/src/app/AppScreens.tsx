@@ -223,7 +223,7 @@ export function AppScreens({
       )}
       {screen.kind === "tools" && !screen.tool && <ToolsScreen onOpenTool={(tool) => navigate({ kind: "tools", tool })} />}
       {screen.kind === "tools" && screen.tool === "collage" && (
-        <CollageScreen library={model.library} userId={user.id} />
+        <CollageScreen library={model.library} locale={preferences.locale} userId={user.id} />
       )}
       {screen.kind === "replay" && (
         <ReplayScreen

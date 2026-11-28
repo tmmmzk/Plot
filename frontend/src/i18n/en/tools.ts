@@ -25,6 +25,7 @@ export const tools: Messages["tools"] = {
     noSpaceHint: "No empty slots left. Increase the board size or remove a title.",
     noSpace: "No empty slots",
     nothingNew: "No new titles to add",
+    fillFailed: "Could not fill the board",
     partiallyFilled: "Added {added} of {total} titles",
     filled: "Added {added} titles",
     sidePanel: "Source list",

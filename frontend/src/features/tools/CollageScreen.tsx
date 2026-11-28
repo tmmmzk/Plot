@@ -1,6 +1,6 @@
 import { useT } from "../../i18n";
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, type DragStartEvent, useSensor, useSensors } from "@dnd-kit/core";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -8,7 +8,9 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Description, FormField, FormFieldGroup, PageHeading, PageScreen, SegmentedControl, Select, Slider, TextInput } from "../../components/ui";
 import { cx } from "../../lib/cx";
+import { fillFromShelf, type ShelfGroupFilter, type ShelfSort } from "../../api/library";
 import type { LibraryRecord } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { CellPoster, CollageBoard } from "./CollageBoard";
 import { CollageExportDialog } from "./CollageExportDialog";
@@ -19,7 +21,7 @@ import {
   cellRecords, clearCell, collageRanges, emptyCollageCells, fillCells, placeWork, removeWork, swapCells, trimCells
 } from "./collageModel";
 import { WorkShelf } from "./WorkShelf";
-import type { BoardWork } from "./workShelfModel";
+import { type BoardWork, boardWorkFromLibrary } from "./workShelfModel";
 import styles from "./collage.module.css";
 
 type CollageDialog = { kind: "export" } | { kind: "clear" } | null;
@@ -29,7 +31,7 @@ type RangeKey = Exclude<keyof typeof collageRanges, "grid">;
 
 const gridSizes = Array.from({ length: collageRanges.grid.max - collageRanges.grid.min + 1 }, (_, index) => collageRanges.grid.min + index);
 
-export function CollageScreen({ library, userId }: { library: LibraryRecord[]; userId: number }) {
+export function CollageScreen({ library, locale, userId }: { library: LibraryRecord[]; locale: UserPreferences["locale"]; userId: number }) {
   const t = useT();
   const { showToast } = useToast();
   const [draft] = useState(() => loadCollageDraft(userId));
@@ -40,6 +42,16 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
   const [dragging, setDragging] = useState<BoardWork | null>(null);
   useEffect(() => saveCollageDraft(userId, { settings, cells }), [cells, settings, userId]);
   const visible = settings.columns * settings.rows;
+  // Counts the board's changes, so a fill answered after the board changed is dropped rather than put over it.
+  const boardVersion = useRef(0);
+  useEffect(() => {
+    boardVersion.current += 1;
+  }, [cells, visible]);
+  // A fill answered after the screen closed has no board to go on.
+  useEffect(() => () => {
+    boardVersion.current += 1;
+  }, []);
+  const [filling, setFilling] = useState(false);
   const visibleCells = useMemo(() => cells.slice(0, visible), [cells, visible]);
   const placedKeys = useMemo(() => new Set(cells.flatMap((cell) => cell ? [cell.key] : [])), [cells]);
   const layout = collageLayout(settings);
@@ -80,12 +92,29 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
     }
     setCells((current) => placeWork(current, target, work));
   };
-  // A group fills the empty cells in view in its order, skipping works already there.
-  const fill = (works: BoardWork[]) => {
+  // A group fills the empty cells in view in its order, skipping works already there; `total` is how many it had for
+  // them in all.
+  const fill = (works: BoardWork[], total?: number) => {
     const { cells: next, added, leftOver } = fillCells(cells, visible, works);
+    const missed = total === undefined ? leftOver : total - added;
     setCells(next);
-    if (!added) showToast(leftOver ? t("tools.collage.noSpace") : t("tools.collage.nothingNew"), "error");
-    else showToast(leftOver ? t("tools.collage.partiallyFilled", { total: added + leftOver, added: added }) : t("tools.collage.filled", { added: added }));
+    if (!added) showToast(missed ? t("tools.collage.noSpace") : t("tools.collage.nothingNew"), "error");
+    else showToast(missed ? t("tools.collage.partiallyFilled", { total: added + missed, added: added }) : t("tools.collage.filled", { added: added }));
+  };
+  // A library group may not have read all its works, so the server picks them: those not on the board, as many as
+  // there are empty cells. One fill goes at a time.
+  const fillGroup = async (group: ShelfGroupFilter, sort: ShelfSort, query: string) => {
+    const version = boardVersion.current;
+    setFilling(true);
+    try {
+      const empty = visibleCells.filter((cell) => !cell).length;
+      const answer = await fillFromShelf(group, sort, query, locale, [...placedKeys], empty);
+      if (boardVersion.current === version) fill(answer.items.map((row) => boardWorkFromLibrary(row.item)), answer.total);
+    } catch (error) {
+      showToast((error instanceof Error && error.message) || t("tools.collage.fillFailed"), "error");
+    } finally {
+      setFilling(false);
+    }
   };
   const handleDragStart = ({ active }: DragStartEvent) => setDragging((active.data.current as DragData | undefined)?.work ?? null);
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -115,8 +144,10 @@ export function CollageScreen({ library, userId }: { library: LibraryRecord[]; u
           />
           <WorkShelf
             className={cx(styles.shelfPanel, sidePanel !== "works" && styles.sideHidden)}
-            library={library}
-            onFill={fill}
+            filling={filling}
+            locale={locale}
+            onFillGroup={(group, sort, query) => void fillGroup(group, sort, query)}
+            onFillWorks={(works) => fill(works)}
             onToggle={toggle}
             placedKeys={placedKeys}
           />

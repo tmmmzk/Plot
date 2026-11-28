@@ -23,6 +23,7 @@ export const tools = {
     noSpaceHint: "빈 칸이 없습니다. 판 크기를 늘리거나 기존 작품을 제거해 주세요.",
     noSpace: "빈 칸이 없습니다",
     nothingNew: "새로 넣을 작품이 없습니다",
+    fillFailed: "작품을 채우지 못했습니다",
     partiallyFilled: "{total}개 중 {added}개를 채웠습니다",
     filled: "{added}개를 채웠습니다",
     sidePanel: "표시할 목록",

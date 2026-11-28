@@ -115,8 +115,10 @@ async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: Li
     }
     void readAgain(client, queryKey);
   }
-  // Search results say which works are in the library; they are read again when shown.
+  // Search results say which works are in the library, and the collage shelf groups works by status and score; they
+  // are read again when shown.
   void readAgain(client, queryKeys.search.numberedRoot);
+  void readAgain(client, queryKeys.library.shelfRoot);
   // Without a loaded list there is nothing to swap rows into, so fetch it with them. Its first read may be on its way
   // from before the change, and a read again would join it rather than start over, so it is cancelled first.
   if (!client.getQueryData(queryKeys.library.all)) {

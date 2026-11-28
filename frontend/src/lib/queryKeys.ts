@@ -15,6 +15,9 @@ export const queryKeys = {
     page: (view: LibraryView) => ["library", "page", view] as const,
     // A picker's library works by title; what refetches the whole list refetches them too.
     works: (query: string, locale: UserPreferences["locale"]) => ["library", "works", query, locale] as const,
+    // A collage shelf group's works; read again when a record changes, as the pages are.
+    shelfRoot: ["library", "shelf"] as const,
+    shelf: (group: string, sort: string, query: string, locale: UserPreferences["locale"]) => ["library", "shelf", group, sort, query, locale] as const,
     counts: ["library", "counts"] as const,
     // The home's built-in sections as drawn, so another layout reads its own cards.
     homeRoot: ["library", "home"] as const,
