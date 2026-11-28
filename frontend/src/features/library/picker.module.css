@@ -1,0 +1,70 @@
+/* A dialog that picks works: a search over a grid of cards that scrolls inside the dialog, which keeps its height. */
+.pickerDialog {
+  --dialog-height: min(800px, calc(100dvh - 48px));
+  --dialog-overflow: hidden;
+  --dialog-header-space: 0;
+  --dialog-actions-space: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.pickerBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.pickerBody > :not(.pickerScroll) {
+  flex-shrink: 0;
+}
+
+.pickerDialog .pickerScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  align-content: start;
+  padding: 4px;
+}
+
+/* Cards keep their own height in the picker's grid rows. */
+.pickerSlot {
+  align-content: start;
+}
+
+.pickerResults {
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.pickerResults[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+/* The grid takes focus for keyboard scrolling; its ring is drawn inside, as the dialog clips anything past its box. */
+.pickerResults:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+/* The grid's last row: the next page's spinner or its error, and the mark that reads the next page. */
+.pickerStatus,
+.pickerEnd {
+  grid-column: 1 / -1;
+}
+
+.pickerStatus {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .pickerDialog {
+    --dialog-max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    --dialog-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    --dialog-padding: 20px;
+  }
+}
