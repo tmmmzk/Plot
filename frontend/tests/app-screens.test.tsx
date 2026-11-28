@@ -36,13 +36,13 @@ function showScreen(
   </QueryClientProvider>);
 }
 
-test("전체 목록을 쓰는 화면 → 콜라주/알림 설정, 리스트/상세/시즌/검색/제공처/홈/분류/통계/Replay/없는 주소는 아님", () => {
+test("전체 목록을 쓰는 화면 → 콜라주, 알림 설정/리스트/상세/시즌/검색/제공처/홈/분류/통계/Replay/없는 주소는 아님", () => {
   const catalogSeason: Screen = { kind: "season", season: "1", target: { kind: "catalog", result: searchResult({ media_type: "tv" }) } };
-  const reads: Screen[] = [{ kind: "tools", tool: "collage" }, { kind: "settings", tab: "notifications" }];
+  const reads: Screen[] = [{ kind: "tools", tool: "collage" }];
   const doesNot: Screen[] = [
     { kind: "lists" }, catalogSeason, { kind: "search", query: "ferry", category: "" }, { kind: "catalog", result: searchResult({ media_type: "movie" }) },
     { kind: "detail", category: "movie", slug: "night-ferry" }, { kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "harbor" } },
-    { kind: "home" }, { kind: "category", category: "movie" }, { kind: "settings", tab: "account" }, { kind: "tools" }, { kind: "not-found" },
+    { kind: "home" }, { kind: "category", category: "movie" }, { kind: "settings", tab: "account" }, { kind: "settings", tab: "notifications" }, { kind: "tools" }, { kind: "not-found" },
     { kind: "stats" }, { kind: "replay" }
   ];
   expect(reads.map(screenReadsLibrary)).toEqual(reads.map(() => true));

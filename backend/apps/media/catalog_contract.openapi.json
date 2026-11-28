@@ -1330,6 +1330,38 @@
         "title": "EpisodeWatchOut",
         "type": "object"
       },
+      "ExcludedMediaIn": {
+        "properties": {
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "ExcludedMediaIn",
+        "type": "object"
+      },
+      "ExcludedMediaOut": {
+        "description": "A work left out of notifications, with its title kept for a work since taken out of the library.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "ExcludedMediaOut",
+        "type": "object"
+      },
       "GameFacts": {
         "additionalProperties": false,
         "properties": {
@@ -2307,6 +2339,85 @@
           "airs_at"
         ],
         "title": "NextReleaseOut",
+        "type": "object"
+      },
+      "NotificationSettingsOut": {
+        "properties": {
+          "digest_enabled": {
+            "title": "Digest Enabled",
+            "type": "boolean"
+          },
+          "digest_time": {
+            "title": "Digest Time",
+            "type": "string"
+          },
+          "lead_minutes": {
+            "title": "Lead Minutes",
+            "type": "integer"
+          },
+          "release_enabled": {
+            "title": "Release Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "release_enabled",
+          "lead_minutes",
+          "digest_enabled",
+          "digest_time"
+        ],
+        "title": "NotificationSettingsOut",
+        "type": "object"
+      },
+      "NotificationSettingsPatchIn": {
+        "properties": {
+          "digest_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest Enabled"
+          },
+          "digest_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest Time"
+          },
+          "lead_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Minutes"
+          },
+          "release_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Enabled"
+          }
+        },
+        "title": "NotificationSettingsPatchIn",
         "type": "object"
       },
       "OverviewFacts": {
@@ -6628,7 +6739,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1"
+    "version": "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1"
   },
   "openapi": "3.1.0",
   "paths": {}

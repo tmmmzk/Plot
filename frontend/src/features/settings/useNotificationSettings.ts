@@ -1,21 +1,21 @@
 import { useT } from "../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
 
 import {
   createNotificationChannel,
   deleteNotificationChannel,
+  excludeNotificationMedia,
   getNotificationSettings,
+  includeNotificationMedia,
+  listExcludedNotificationMedia,
   listNotificationChannels,
   testNotificationChannel,
   updateNotificationChannel,
   updateNotificationSettings
 } from "../../api/notifications";
-import { listLibrary } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { queryKeys } from "../../lib/queryKeys";
 import type { NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationSettings, NotificationSettingsPatch } from "../../types/notifications";
-import { latestNotificationMedia } from "./notificationOptions";
 
 function replaceChannel(channels: NotificationChannel[] | undefined, updated: NotificationChannel) {
   return channels?.map((channel) => channel.id === updated.id ? updated : channel);
@@ -33,8 +33,6 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
   const { showToast } = useToast();
   const channelsQuery = useQuery({ queryKey: queryKeys.notifications.channels, queryFn: listNotificationChannels });
   const settingsQuery = useQuery({ queryKey: queryKeys.notifications.settings, queryFn: getNotificationSettings });
-  const libraryQuery = useQuery({ queryKey: queryKeys.library.all, queryFn: () => listLibrary() });
-  const mediaOptions = useMemo(() => latestNotificationMedia(libraryQuery.data), [libraryQuery.data]);
 
   const createMutation = useMutation({
     mutationFn: (payload: NotificationChannelCreate) => createNotificationChannel(payload),
@@ -103,5 +101,23 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
     }
   });
 
-  return { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, mediaOptions, settingsMutation, settingsQuery, testMutation };
+  return { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, settingsMutation, settingsQuery, testMutation };
+}
+
+/**
+ * The works left out of notifications, a list of its own beside the settings. Each change sends one work and then
+ * reads the list again, the change's button waiting until then; nothing is changed on the screen ahead of the server.
+ */
+export function useExcludedNotificationMedia() {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const excludedQuery = useQuery({ queryKey: queryKeys.notifications.excluded, queryFn: listExcludedNotificationMedia });
+  const excludedMutation = useMutation({
+    mutationFn: ({ mediaId, excluded }: { mediaId: number; excluded: boolean }) => excluded ? excludeNotificationMedia(mediaId) : includeNotificationMedia(mediaId),
+    onError: (error) => showToast(error.message || t("settings.notificationFeedback.saveFailed"), "error"),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.excluded })
+  });
+  const changeExcluded = (mediaId: number, excluded: boolean) => excludedMutation.mutateAsync({ mediaId, excluded }).then(() => undefined);
+  return { changeExcluded, changing: excludedMutation.isPending, excludedQuery };
 }

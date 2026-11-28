@@ -391,6 +391,21 @@ export interface components {
             /** Watched At Unknown */
             watched_at_unknown: boolean;
         };
+        /** ExcludedMediaIn */
+        ExcludedMediaIn: {
+            /** Media Id */
+            media_id: number;
+        };
+        /**
+         * ExcludedMediaOut
+         * @description A work left out of notifications, with its title kept for a work since taken out of the library.
+         */
+        ExcludedMediaOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+        };
         /** GameFacts */
         GameFacts: {
             /** Game Type */
@@ -702,6 +717,28 @@ export interface components {
             release_date?: string | null;
             /** Season Number */
             season_number: number | null;
+        };
+        /** NotificationSettingsOut */
+        NotificationSettingsOut: {
+            /** Digest Enabled */
+            digest_enabled: boolean;
+            /** Digest Time */
+            digest_time: string;
+            /** Lead Minutes */
+            lead_minutes: number;
+            /** Release Enabled */
+            release_enabled: boolean;
+        };
+        /** NotificationSettingsPatchIn */
+        NotificationSettingsPatchIn: {
+            /** Digest Enabled */
+            digest_enabled?: boolean | null;
+            /** Digest Time */
+            digest_time?: string | null;
+            /** Lead Minutes */
+            lead_minutes?: number | null;
+            /** Release Enabled */
+            release_enabled?: boolean | null;
         };
         /**
          * OverviewFacts
@@ -2002,4 +2039,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1";
+export const CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1";

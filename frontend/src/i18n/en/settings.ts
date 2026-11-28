@@ -160,10 +160,13 @@ export const settings: Messages["settings"] = {
     digestTime: "Daily digest time",
     digestEnabled: "Enable daily digest",
     excluded: "Excluded titles",
-    addExcluded: "Add excluded title",
-    noMoreWorks: "No more titles to add",
-    missingWork: "Title {mediaId}",
-    addWork: "Add title…"
+    noExcluded: "No excluded titles",
+    addExcluded: "Add excluded titles",
+    emptyLibrary: "Your library is empty",
+    excludeTitle: "Exclude {title} from notifications",
+    alreadyExcluded: "{title}: already excluded",
+    excludedMark: "Excluded",
+    addWork: "Add title"
   },
   providers: {
     tmdbDescription: "Uses either an API key or a read access token.",
