@@ -132,18 +132,14 @@ test("검색어를 고치는 중 → 이전 검색의 안내는 바로 내리고
   await waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeNull());
 });
 
-test("한글을 조합하는 동안 멈춤 → 조합이 끝난 뒤에야 검색", async () => {
+test("한글 마지막 글자가 조합 중인 채로 멈춤 → 조합이 끝나길 기다리지 않고 보이는 그대로 검색", async () => {
   const { lastPage } = server([lighthouse]);
   const box = renderScreen();
   await screen.findByText("등대지기의 밤");
+  // A Korean input method keeps the last syllable composing until another key is pressed.
   fireEvent.compositionStart(box());
-  fireEvent.change(box(), { target: { value: "드" } });
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  expect(lastPage()?.searchParams.has("q")).toBe(false);
-
-  fireEvent.change(box(), { target: { value: "등" } });
-  fireEvent.compositionEnd(box());
-  await waitFor(() => expect(lastPage()?.searchParams.get("q")).toBe("등"));
+  fireEvent.change(box(), { target: { value: "등대" } });
+  await waitFor(() => expect(lastPage()?.searchParams.get("q")).toBe("등대"));
 });
 
 test("맞는 작품이 없음 → 검색 칸의 상태 줄이 읽어 줌", async () => {

@@ -1,6 +1,5 @@
 import { useT } from "../../i18n";
 import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
-import { useState } from "react";
 
 import { LIBRARY_SEARCH_MAX_LENGTH } from "../../api/library";
 import { TextInput } from "../../components/ui";
@@ -15,7 +14,6 @@ export type LibrarySearch = {
   value: string;
   status: string;
   onChange: (value: string) => void;
-  onComposingChange: (composing: boolean) => void;
 };
 
 /**
@@ -24,9 +22,8 @@ export type LibrarySearch = {
  * pauses.
  */
 export function useLibrarySearch(label: string, text: string, onTextChange: (text: string) => void) {
-  const [composing, setComposing] = useState(false);
-  const query = useSearchQuery(text, composing);
-  const box = { label, value: text, onChange: onTextChange, onComposingChange: setComposing };
+  const query = useSearchQuery(text);
+  const box = { label, value: text, onChange: onTextChange };
   return { box, query };
 }
 
@@ -44,8 +41,6 @@ export function LibrarySearchField({ search }: { search: LibrarySearch }) {
         type="search"
         value={search.value}
         onChange={(event) => search.onChange(event.target.value)}
-        onCompositionEnd={() => search.onComposingChange(false)}
-        onCompositionStart={() => search.onComposingChange(true)}
       />
       <span className="srOnly" role="status">{search.status}</span>
     </label>

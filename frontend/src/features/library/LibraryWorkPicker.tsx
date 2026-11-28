@@ -1,7 +1,7 @@
 import { useT } from "../../i18n";
 import { faCheck, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { getLibraryWorksPage, LIBRARY_SEARCH_MAX_LENGTH } from "../../api/library";
 import { PosterButton } from "../../components/poster/PosterCards";
@@ -28,8 +28,7 @@ export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, on
   onTextChange: (text: string) => void; pendingKey: string; text: string;
 }) {
   const t = useT();
-  const [composing, setComposing] = useState(false);
-  const query = useSearchQuery(text, composing);
+  const query = useSearchQuery(text);
   const endRef = useRef<HTMLDivElement | null>(null);
   const pages = useInfiniteQuery({
     queryKey: queryKeys.library.works(query, locale),
@@ -76,8 +75,6 @@ export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, on
         placeholder={t("lists.items.searchTitle")}
         value={text}
         onChange={(event) => onTextChange(event.target.value)}
-        onCompositionEnd={() => setComposing(false)}
-        onCompositionStart={() => setComposing(true)}
       />
       {isSuccess && !isPlaceholderData && !rows.length && <Notice>{query ? t("lists.items.noResults") : emptyLabel}</Notice>}
       {isPending ? <PosterGridSkeleton className={pickerStyles.pickerScroll} count={6} showAction slotClassName={pickerStyles.pickerSlot} /> : (
