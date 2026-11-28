@@ -111,7 +111,8 @@ export function CollageScreen({ library, locale, userId }: { library: LibraryRec
       const answer = await fillFromShelf(group, sort, query, locale, [...placedKeys], empty);
       if (boardVersion.current === version) fill(answer.items.map((row) => boardWorkFromLibrary(row.item)), answer.total);
     } catch (error) {
-      showToast((error instanceof Error && error.message) || t("tools.collage.fillFailed"), "error");
+      // A failure on a board that has since changed or closed is not news to the screen shown now.
+      if (boardVersion.current === version) showToast((error instanceof Error && error.message) || t("tools.collage.fillFailed"), "error");
     } finally {
       setFilling(false);
     }

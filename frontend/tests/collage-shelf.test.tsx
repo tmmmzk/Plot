@@ -127,3 +127,14 @@ test("채우는 동안 화면을 떠남 → 늦게 온 결과로 채웠다고 �
   await act(async () => answer());
   expect(screen.queryByText(t("tools.collage.filled", { added: 1 }))).toBeNull();
 });
+
+test("채우다 실패했는데 그사이 화면을 떠남 → 다른 화면에 오류를 띄우지 않음", async () => {
+  let fail = () => {};
+  vi.mocked(fillFromShelf).mockImplementation(() => new Promise((_resolve, reject) => { fail = () => reject(new Error("채우기 실패")); }));
+  show();
+  await screen.findByRole("button", { name: placeLabel(1) });
+  await userEvent.click(fillButtonOf(ko.media.statuses.completed));
+  await userEvent.click(screen.getByRole("button", { name: "leave" }));
+  await act(async () => fail());
+  expect(screen.queryByText("채우기 실패")).toBeNull();
+});
