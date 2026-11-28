@@ -78,6 +78,13 @@ test("전체 검색 탭에 다녀옴 → 라이브러리 검색어가 남음", a
   expect(screen.queryByText("강")).toBeNull();
 });
 
+test("보이는 작품이 모두 담김 → 결과 목록이 포커스를 받아 키보드로 내릴 수 있음", async () => {
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([work(1, "강")], 60));
+  show([libraryItem({ id: 1, title: "강", source: { provider: "tmdb", id: "1", url: "" } }) as unknown as MediaListItem]);
+  expect(await screen.findByRole("button", { name: t("lists.items.alreadyAdded", { title: "강" }) })).toBeDisabled();
+  expect(screen.getByRole("region", { name: ko.lists.items.libraryResults })).toHaveAttribute("tabindex", "0");
+});
+
 test("검색 없이 작품 없음 → 라이브러리가 비었다는 안내", async () => {
   vi.mocked(getLibraryWorksPage).mockResolvedValue(page([]));
   show();

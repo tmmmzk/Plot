@@ -304,6 +304,11 @@ button.coverCard.hasCover:active::after {
   opacity: 0.6;
 }
 
+/* The grid takes focus for keyboard scrolling; its ring is drawn inside, as the dialog clips anything past its box. */
+.pickerResults:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
 /* The grid's last row: the next page's spinner or its error, and the mark that reads the next page. */
 .pickerStatus,
 .pickerEnd {

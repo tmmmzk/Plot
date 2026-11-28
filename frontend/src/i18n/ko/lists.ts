@@ -16,6 +16,7 @@ export const lists = {
     searchAll: "전체 검색",
     searchLibrary: "라이브러리 작품 검색",
     searchTitle: "제목 검색",
+    libraryResults: "라이브러리 작품 목록",
     loadingLibrary: "라이브러리 작품을 불러오는 중입니다",
     noResults: "검색 결과가 없습니다",
     emptyLibrary: "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다.",

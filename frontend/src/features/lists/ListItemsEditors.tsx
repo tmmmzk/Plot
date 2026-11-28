@@ -169,7 +169,9 @@ function LibraryWorks({ added, locale, onAdd, onTextChange, pendingKey, text }: 
       />
       {isSuccess && !isPlaceholderData && !rows.length && <Notice>{query ? t("lists.items.noResults") : t("lists.items.emptyLibrary")}</Notice>}
       {isPending ? <PosterGridSkeleton className={styles.pickerScroll} count={6} showAction slotClassName={styles.pickerSlot} /> : (
-        <PosterGridFrame aria-busy={!current || undefined} className={cx(styles.pickerScroll, styles.pickerResults)}>
+        // The grid takes focus for keyboard scrolling, so its later pages load even when every work shown is already added
+        // and no card can take focus; Safari gives a scrolling box no focus of its own.
+        <PosterGridFrame aria-busy={!current || undefined} aria-label={t("lists.items.libraryResults")} className={cx(styles.pickerScroll, styles.pickerResults)} role="region" tabIndex={0}>
           {rows.map(({ item }) => <MediaPickerItem
             added={added.has(item.id)}
             key={item.id}
