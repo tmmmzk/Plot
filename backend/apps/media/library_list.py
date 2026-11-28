@@ -52,6 +52,16 @@ def top_level_entries(user) -> QuerySet[TrackingEntry]:
     return TrackingEntry.objects.filter(user=user, season_number__isnull=True)
 
 
+def latest_works(user) -> QuerySet[TrackingEntry]:
+    """Each work's own latest playthrough, without its seasons': the record no later playthrough of the work follows.
+    Read as a NOT EXISTS rather than among `latest_ids`, whose DISTINCT ON the planner reads as a few rows, so a search
+    matching many works beside a status scanned the IDs once per work."""
+    later = TrackingEntry.objects.filter(
+        user=OuterRef("user"), media_id=OuterRef("media_id"), season_number__isnull=True, playthrough__gt=OuterRef("playthrough")
+    )
+    return top_level_entries(user).exclude(Exists(later))
+
+
 def latest_ids(entries: QuerySet[TrackingEntry]) -> QuerySet:
     """Of the records, the IDs of each work's latest playthrough, a TV season's its own. A work or a season numbers its
     playthroughs once each, so the highest one is the latest."""
@@ -141,8 +151,11 @@ def library_view(
 ) -> QuerySet[TrackingEntry]:
     """The records a library view shows, unordered. Which playthrough a work shows is picked before the status and the
     search narrow the view, as the screens do."""
-    entries = card_entries(user) if unit == "cards" else top_level_entries(user)
-    entries = library_entries(entries, category=category, duplicates=duplicates)
+    if unit == "works" and duplicates == DuplicateDisplay.LATEST:
+        entries = library_entries(latest_works(user), category=category, duplicates=DuplicateDisplay.ALL)
+    else:
+        entries = card_entries(user) if unit == "cards" else top_level_entries(user)
+        entries = library_entries(entries, category=category, duplicates=duplicates)
     if status:
         entries = entries.filter(status=status)
     if query.strip():
