@@ -18,7 +18,6 @@ import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../.
 import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibraryRecord } from "../../types/library";
 import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -39,8 +38,7 @@ type ListDialog =
   | { kind: "share" }
   | { kind: "rules" };
 
-export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: ListItemOpeners & {
-  library: LibraryRecord[];
+export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: ListItemOpeners & {
   listId?: number;
   onNavigate: (listId?: number, options?: { editRules?: boolean }) => void;
   preferences: UserPreferences;
@@ -197,7 +195,6 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     dialogElement = <AddListItemsDialog
       key={dialogKey}
       current={selectedList.items}
-      library={library}
       preferences={preferences}
       pendingKey={addLibraryMutation.isPending
         ? `media:${addLibraryMutation.variables?.mediaId}`

@@ -17,6 +17,8 @@ export const lists: Messages["lists"] = {
     searchAll: "All titles",
     searchLibrary: "Search library titles",
     searchTitle: "Search by title",
+    libraryResults: "Library titles",
+    loadingLibrary: "Loading library titles",
     noResults: "No search results",
     emptyLibrary: "Your library is empty. Switch to All titles to search and add titles.",
     searchHint: "You can also search and add titles that are not in your library.",

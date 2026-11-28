@@ -13,6 +13,8 @@ export const queryKeys = {
     // Under "library", so what refetches the whole list refetches the pages and counts too.
     pageRoot: ["library", "page"] as const,
     page: (view: LibraryView) => ["library", "page", view] as const,
+    // A picker's library works by title; what refetches the whole list refetches them too.
+    works: (query: string, locale: UserPreferences["locale"]) => ["library", "works", query, locale] as const,
     counts: ["library", "counts"] as const,
     // The home's built-in sections as drawn, so another layout reads its own cards.
     homeRoot: ["library", "home"] as const,

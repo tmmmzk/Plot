@@ -34,7 +34,7 @@ function show(listId: number | undefined, cached: MediaList[] = []) {
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <ListsScreen library={[]} listId={listId} onNavigate={onNavigate} onOpenCatalog={() => {}} onOpenWork={() => {}} preferences={defaultPreferences} />
+        <ListsScreen listId={listId} onNavigate={onNavigate} onOpenCatalog={() => {}} onOpenWork={() => {}} preferences={defaultPreferences} />
       </ToastProvider>
     </QueryClientProvider>
   );

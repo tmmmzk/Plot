@@ -4,22 +4,22 @@ import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, ty
 import { restrictToWindowEdges } from "@dnd-kit/modifiers";
 import { arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS as DndCss } from "@dnd-kit/utilities";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { searchMedia } from "../../api/catalog";
+import { getLibraryWorksPage, LIBRARY_SEARCH_MAX_LENGTH } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterPresentation, PosterSummary } from "../../components/poster/PosterLayout";
 import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
 import { SearchResultAction } from "../../components/search/SearchLayout";
-import { ActionButton, ButtonRow, IconButton, Notice, SegmentedControl, TextInput } from "../../components/ui";
+import { ActionButton, ButtonRow, IconButton, LoadingSpinner, Notice, SegmentedControl, TextInput } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { catalogCategory, getCategoryLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibraryRecord } from "../../types/library";
 import type { MediaListItem } from "../../types/lists";
 import type { MediaCategory, SearchResponse, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -27,11 +27,11 @@ import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
 import { DialogActions } from "../../components/dialog/DialogActions";
 import { searchProblemsText } from "../../lib/searchProblems";
+import { useSearchQuery } from "../../lib/searchQuery";
 
 export function AddListItemsDialog({
   current,
   error,
-  library,
   onAddCatalog,
   onAddLibrary,
   onClose,
@@ -40,7 +40,6 @@ export function AddListItemsDialog({
 }: {
   current: MediaListItem[];
   error?: string;
-  library: LibraryRecord[];
   onAddCatalog: (result: SearchResult) => Promise<void>;
   onAddLibrary: (mediaId: number) => Promise<void>;
   onClose: () => void;
@@ -49,13 +48,12 @@ export function AddListItemsDialog({
 }) {
   const t = useT();
   const [source, setSource] = useState<"library" | "search">("library");
-  const [libraryQuery, setLibraryQuery] = useState("");
+  // The library search stays while the other tab is shown, as the catalog search does.
+  const [libraryText, setLibraryText] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [category, setCategory] = useState<MediaCategory | "">("");
   const currentMediaIds = useMemo(() => new Set(current.map((item) => item.id)), [current]);
   const currentProviderKeys = useMemo(() => new Set(current.map(workKey)), [current]);
-  const normalizedLibraryQuery = libraryQuery.trim().toLocaleLowerCase();
-  const filteredLibrary = library.filter((row) => !normalizedLibraryQuery || `${row.item.title} ${row.item.release_year ?? ""}`.toLocaleLowerCase().includes(normalizedLibraryQuery));
   const catalogQuery = useQuery({
     queryKey: queryKeys.lists.pickerSearch(searchTerm, category, preferences.search_sources),
     queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(searchTerm, category, signal),
@@ -75,22 +73,7 @@ export function AddListItemsDialog({
     <DialogFrame className={styles.itemsDialog} closeDisabled={!!pendingKey} onClose={onClose} title={t("lists.items.add")}>
       <SegmentedControl ariaLabel={t("lists.items.source")} className={styles.sourceControl} options={[{ label: t("lists.items.library"), value: "library" }, { label: t("lists.items.searchAll"), value: "search" }]} value={source} onChange={setSource} />
       {source === "library" ? (
-        <div className={styles.pickerBody}>
-          <TextInput aria-label={t("lists.items.searchLibrary")} placeholder={t("lists.items.searchTitle")} value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />
-          {!filteredLibrary.length && <Notice>{library.length ? t("lists.items.noResults") : t("lists.items.emptyLibrary")}</Notice>}
-          <PosterGridFrame className={styles.pickerScroll}>
-            {filteredLibrary.map(({ item }) => <MediaPickerItem
-              added={currentMediaIds.has(item.id)}
-              key={item.id}
-              meta={[item.release_year, getCategoryLabel(t, item.classification.effective)].filter(Boolean).join(" · ")}
-              pending={pendingKey === `media:${item.id}`}
-              disabled={!!pendingKey}
-              posterUrl={item.images.poster.url}
-              title={item.title}
-              onAdd={() => onAddLibrary(item.id)}
-            />)}
-          </PosterGridFrame>
-        </div>
+        <LibraryWorks added={currentMediaIds} locale={preferences.locale} onAdd={onAddLibrary} onTextChange={setLibraryText} pendingKey={pendingKey} text={libraryText} />
       ) : (
         <div className={styles.pickerBody}>
           <TopSearchBar inline activeCategory={category} initialQuery={searchTerm} onSearch={(query, type) => { setSearchTerm(query); setCategory(type); }} />
@@ -120,6 +103,96 @@ export function AddListItemsDialog({
       {error && <Notice className={styles.dialogNotice} state="error">{error}</Notice>}
       <DialogActions><ActionButton data-dialog-close disabled={!!pendingKey}>{t("common.dialogFrame.close")}</ActionButton></DialogActions>
     </DialogFrame>
+  );
+}
+
+/**
+ * The library's works by title, searched and read page by page as the end of the grid comes into view. They are
+ * dropped once the tab or the dialog is gone, so another opening reads the library as it is then. A failed read stops
+ * the pages until retried.
+ */
+function LibraryWorks({ added, locale, onAdd, onTextChange, pendingKey, text }: {
+  added: Set<number>; locale: UserPreferences["locale"]; onAdd: (mediaId: number) => Promise<void>;
+  onTextChange: (text: string) => void; pendingKey: string; text: string;
+}) {
+  const t = useT();
+  const [composing, setComposing] = useState(false);
+  const query = useSearchQuery(text, composing);
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const pages = useInfiniteQuery({
+    queryKey: queryKeys.library.works(query, locale),
+    queryFn: ({ pageParam, signal }) => getLibraryWorksPage(query, locale, pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: (page) => page.next_offset ?? undefined,
+    // Another search keeps the works shown until its own arrive.
+    placeholderData: keepPreviousData,
+    gcTime: 0
+  });
+  const { data, error, fetchNextPage, hasNextPage, isError, isFetching, isFetchingNextPage, isFetchNextPageError, isPending, isPlaceholderData, isSuccess, refetch } = pages;
+  // A work renamed while the pages were read can come twice; it shows once.
+  const rows = useMemo(() => {
+    const seen = new Set<number>();
+    return (data?.pages ?? []).flatMap((page) => page.items).filter((row) => !seen.has(row.item.id) && !!seen.add(row.item.id));
+  }, [data]);
+  // Another search's works, kept until this one's come, are dimmed so the wait shows.
+  const current = query === text.trim() && !isPlaceholderData;
+  // Another search's works start at the top of the grid once they come, so its first works show rather than where the
+  // last ones were scrolled to.
+  const shownQuery = useRef(query);
+  useEffect(() => {
+    if (isPlaceholderData || shownQuery.current === query) return;
+    shownQuery.current = query;
+    const grid = endRef.current?.parentElement;
+    if (grid) grid.scrollTop = 0;
+  }, [isPlaceholderData, query]);
+  useEffect(() => {
+    const end = endRef.current;
+    if (!end || !hasNextPage || isFetching || isError) return;
+    // The grid scrolls inside the dialog, so the end is watched coming into the grid's view.
+    const observer = new IntersectionObserver((entries) => {
+      // A read again that started since this render finishes first, as the library screens' pages do.
+      if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage({ cancelRefetch: false });
+    }, { root: end.parentElement, rootMargin: "240px" });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isError, isFetching]);
+  return (
+    <div className={styles.pickerBody}>
+      <TextInput
+        aria-label={t("lists.items.searchLibrary")}
+        maxLength={LIBRARY_SEARCH_MAX_LENGTH}
+        placeholder={t("lists.items.searchTitle")}
+        value={text}
+        onChange={(event) => onTextChange(event.target.value)}
+        onCompositionEnd={() => setComposing(false)}
+        onCompositionStart={() => setComposing(true)}
+      />
+      {isSuccess && !isPlaceholderData && !rows.length && <Notice>{query ? t("lists.items.noResults") : t("lists.items.emptyLibrary")}</Notice>}
+      {isPending ? <PosterGridSkeleton className={styles.pickerScroll} count={6} showAction slotClassName={styles.pickerSlot} /> : (
+        // The grid takes focus for keyboard scrolling, so its later pages load even when every work shown is already added
+        // and no card can take focus; Safari gives a scrolling box no focus of its own.
+        <PosterGridFrame aria-busy={!current || undefined} aria-label={t("lists.items.libraryResults")} className={cx(styles.pickerScroll, styles.pickerResults)} role="region" tabIndex={0}>
+          {rows.map(({ item }) => <MediaPickerItem
+            added={added.has(item.id)}
+            key={item.id}
+            meta={[item.release_year, getCategoryLabel(t, item.classification.effective)].filter(Boolean).join(" · ")}
+            pending={pendingKey === `media:${item.id}`}
+            disabled={!!pendingKey}
+            posterUrl={item.images.poster.url}
+            title={item.title}
+            onAdd={() => onAdd(item.id)}
+          />)}
+          {isFetchingNextPage && <div className={styles.pickerStatus}><LoadingSpinner label={t("lists.items.loadingLibrary")} /></div>}
+          {isError && (
+            <div className={styles.pickerStatus}>
+              <Notice state="error">{error.message}</Notice>
+              <ActionButton size="compact" onClick={() => void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch())}>{t("app.retry")}</ActionButton>
+            </div>
+          )}
+          <div aria-hidden="true" className={styles.pickerEnd} ref={endRef} />
+        </PosterGridFrame>
+      )}
+    </div>
   );
 }
 

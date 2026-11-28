@@ -1,15 +1,16 @@
 import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { getStatsRanking, getStatsSummary } from "../src/api/activity";
 import { ScoreRankingPanel } from "../src/features/stats/StatsPanels";
 import { StatsScreen } from "../src/features/stats/StatsScreen";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import { queryKeys } from "../src/lib/queryKeys";
+import { endInView } from "./endInView";
 import type { StatsRanking, StatsSummary } from "../src/types/activity";
 import type { LibraryRecord } from "../src/types/library";
 import { libraryRecord, workScope } from "./factories";
@@ -125,28 +126,6 @@ describe("최고 평점", () => {
     await animeOnly();
     expect(screen.getByRole("button", { name: t("stats.ranking.showAll", { count: 11 }) })).toBeInTheDocument();
   });
-
-  // The end of the dialog's list is in view from the start, or from when the test scrolls to it.
-  function endInView(fromStart = true) {
-    let inView = fromStart;
-    const watching = new Set<{ seen: IntersectionObserverCallback; target: Element }>();
-    const Observer = globalThis.IntersectionObserver;
-    globalThis.IntersectionObserver = class {
-      private watched?: { seen: IntersectionObserverCallback; target: Element };
-      constructor(private readonly seen: IntersectionObserverCallback) {}
-      observe(target: Element) {
-        this.watched = { seen: this.seen, target };
-        watching.add(this.watched);
-        this.seen([{ isIntersecting: inView, target } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
-      }
-      disconnect() { if (this.watched) watching.delete(this.watched); }
-    } as unknown as typeof IntersectionObserver;
-    onTestFinished(() => { globalThis.IntersectionObserver = Observer; });
-    return () => act(() => {
-      inView = true;
-      for (const { seen, target } of watching) seen([{ isIntersecting: true, target } as IntersectionObserverEntry], {} as IntersectionObserver);
-    });
-  }
 
   // Sixty anime in pairs of equal scores; the 50th and 51st tie across the dialog's first page.
   const many = Array.from({ length: 60 }, (_, index) => ({ record: record(index + 1, `긴 작품 ${index + 1}`, "anime"), score: 10 - Math.floor((index + 1) / 2) / 10 }));
