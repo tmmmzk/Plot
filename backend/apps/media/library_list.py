@@ -17,6 +17,9 @@ from .serializers import library_rows, with_work
 
 # A page of the library screen, as many cards as a few screens show.
 PAGE_SIZE = 60
+# The collage shelf's order, beside the library screens' sorts: the highest score first, a work without its own score by
+# its last given one, then the newest changes; ties end on the title and the record.
+SHELF_SCORE = "score"
 
 LibrarySort = UserPreferences.LibrarySort
 LibraryGrouping = UserPreferences.LibraryGrouping
@@ -110,6 +113,9 @@ def library_order(
     elif sort == LibrarySort.PROGRESS:
         entries = entries.alias(progress_percent=progress_percent())
         keys = [F("progress_percent").desc(), "-updated_at", "-id"]
+    elif sort == SHELF_SCORE:
+        entries = entries.alias(shelf_score=Coalesce("score", last_score()))
+        keys = [F("shelf_score").desc(nulls_last=True), "-updated_at", title.asc(), "id"]
     else:
         keys = ["-updated_at", "-id"]
     if grouping == LibraryGrouping.STATUS:
@@ -122,6 +128,26 @@ def title_search():
     """What the library search looks in: the title and the release year, as the screens show them together."""
     year = Coalesce(Cast("media__release_year", CharField()), Value(""))
     return Concat("media__title", Value(" "), year, output_field=CharField())
+
+
+def library_view(
+    user,
+    *,
+    unit: str = "cards",
+    category: str | None = None,
+    status: str | None = None,
+    query: str = "",
+    duplicates: str = DuplicateDisplay.LATEST,
+) -> QuerySet[TrackingEntry]:
+    """The records a library view shows, unordered. Which playthrough a work shows is picked before the status and the
+    search narrow the view, as the screens do."""
+    entries = card_entries(user) if unit == "cards" else top_level_entries(user)
+    entries = library_entries(entries, category=category, duplicates=duplicates)
+    if status:
+        entries = entries.filter(status=status)
+    if query.strip():
+        entries = entries.alias(search=title_search()).filter(search__icontains=query.strip())
+    return entries
 
 
 def library_page(
@@ -137,22 +163,68 @@ def library_page(
     locale: str = UserPreferences.Locale.KOREAN,
     offset: int = 0,
     limit: int = PAGE_SIZE,
+    with_total: bool = False,
 ) -> dict[str, Any]:
     """A page of a library view, cut by its place in the view's order, and where the next page starts. The order is
     total, so the pages put together are the whole view while it stays as it was; a screen that changes a record reads
-    its pages again from the start. Which playthrough a work shows is picked before the status and the search narrow
-    the view, as the screens do."""
-    entries = card_entries(user) if unit == "cards" else top_level_entries(user)
-    entries = library_entries(entries, category=category, duplicates=duplicates)
-    if status:
-        entries = entries.filter(status=status)
-    if query.strip():
-        entries = entries.alias(search=title_search()).filter(search__icontains=query.strip())
+    its pages again from the start. `with_total` adds how many records the whole view has."""
+    entries = library_view(user, unit=unit, category=category, status=status, query=query, duplicates=duplicates)
     ordered = library_order(entries, sort=sort, grouping=grouping, locale=locale)
     # The page's records; the rows read them again with their works.
     page = list(ordered.only("id", "media_id")[offset : offset + limit + 1])
     more = len(page) > limit
-    return {"items": library_page_rows(user, page[:limit]), "next_offset": offset + limit if more else None}
+    result: dict[str, Any] = {"items": library_page_rows(user, page[:limit]), "next_offset": offset + limit if more else None}
+    if with_total:
+        # A first page that holds the whole view is its count.
+        result["total"] = len(page) if offset == 0 and not more else entries.count()
+    return result
+
+
+def placed_work_filter(keys: list[str]) -> Q | None:
+    """The works a board holds, by the key a board keeps for each (`provider:media_type:id`, as stored), so a work is
+    the same only where all three are. A work restored without its provider keeps empty parts, as its key does."""
+    matches = Q()
+    for key in keys:
+        if key.count(":") < 2:
+            continue
+        provider, media_type, provider_id = key.split(":", 2)
+        matches |= Q(media__primary_provider=provider, media__media_type=media_type, media__primary_provider_id=provider_id)
+    return matches or None
+
+
+def shelf_fill(
+    user,
+    *,
+    category: str | None = None,
+    status: str | None = None,
+    query: str = "",
+    sort: str = SHELF_SCORE,
+    locale: str = UserPreferences.Locale.KOREAN,
+    placed: list[str],
+    limit: int,
+) -> dict[str, Any]:
+    """What a collage shelf group puts into a board's empty cells: of the group's works in its order, the ones not on
+    the board yet, as many as there are empty cells, and how many there are in all, so the board can say how many did
+    not fit."""
+    entries = library_view(user, unit="works", category=category, status=status, query=query)
+    on_board = placed_work_filter(placed)
+    if on_board is not None:
+        entries = entries.exclude(on_board)
+    ordered = library_order(entries, sort=sort, grouping=LibraryGrouping.NONE, locale=locale)
+    # A board holds a key once, and works restored without their provider can share one, so the candidates are counted
+    # and cut by key, the first in the group's order standing for it.
+    key_fields = ("media__primary_provider", "media__media_type", "media__primary_provider_id")
+    page, keys = [], set()
+    if limit:
+        for entry in ordered.select_related("media").only("id", "media_id", *key_fields).iterator(chunk_size=limit + 20):
+            key = (entry.media.primary_provider, entry.media.media_type, entry.media.primary_provider_id)
+            if key not in keys:
+                keys.add(key)
+                page.append(entry)
+                if len(page) == limit:
+                    break
+    total = len(page) if len(page) < limit else entries.values(*key_fields).distinct().count()
+    return {"total": total, "items": library_page_rows(user, page)}
 
 
 def library_counts(user) -> dict[str, dict[str, int]]:

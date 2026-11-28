@@ -549,6 +549,8 @@ export interface components {
             items: components["schemas"]["LibraryRecordOut"][];
             /** Next Offset */
             next_offset: number | null;
+            /** Total */
+            total?: number | null;
         };
         /**
          * LibraryRecordOut
@@ -1255,6 +1257,44 @@ export interface components {
              *     }
              */
             poster: components["schemas"]["PosterIn"];
+        };
+        /**
+         * ShelfFillIn
+         * @description A collage shelf group (a status or a category, with its search and order), the works already on the board, and
+         *     how many cells are empty, as many as a board has at most.
+         */
+        ShelfFillIn: {
+            /** Category */
+            category?: ("movie" | "tv" | "anime" | "manga" | "game" | "book") | null;
+            /** Limit */
+            limit: number;
+            /** Locale */
+            locale?: ("ko-KR" | "en-US" | "ja-JP") | null;
+            /** Placed */
+            placed?: string[];
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /**
+             * Sort
+             * @default score
+             * @enum {string}
+             */
+            sort: "score" | "recent";
+            /** Status */
+            status?: ("planned" | "in_progress" | "completed" | "paused" | "dropped") | null;
+        };
+        /**
+         * ShelfFillOut
+         * @description A collage shelf group's works for a board's empty cells, in the group's order, and how many could go in all.
+         */
+        ShelfFillOut: {
+            /** Items */
+            items: components["schemas"]["LibraryRecordOut"][];
+            /** Total */
+            total: number;
         };
         /** SourceIn */
         SourceIn: {
@@ -2039,4 +2079,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1";
+export const CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1";

@@ -15,7 +15,7 @@ from apps.core.models import UserPreferences, get_user_preferences
 
 from .library_list import (
     card_entries, home_section_cards, home_section_entries, library_counts, library_entries, library_order, library_page,
-    library_page_rows, top_level_entries,
+    library_page_rows, shelf_fill, top_level_entries,
 )
 from .models import MediaItem, ReleaseEvent, TrackingEntry
 from .test_support import tv_season
@@ -288,7 +288,7 @@ class LibraryPageApiTests(LibraryListTestCase):
         self.assertEqual([row["id"] for row in page["items"]], [work.id])
 
     def test_a_view_the_screens_do_not_offer_is_refused(self):
-        refused = ({"sort": "score"}, {"limit": 0}, {"offset": -1}, {"unit": "seasons"}, {"category": "comic"}, {"locale": "fr-FR"})
+        refused = ({"sort": "rating"}, {"limit": 0}, {"offset": -1}, {"unit": "seasons"}, {"category": "comic"}, {"locale": "fr-FR"})
         for view in refused:
             with self.subTest(view=view):
                 response = self.client.get("/api/media/library/page", view)
@@ -472,3 +472,90 @@ class OneCategoryPerWorkMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class CollageShelfTests(LibraryListTestCase):
+    def test_the_score_order_reads_a_work_without_its_own_score_by_its_last_one_then_newest_then_title(self):
+        rated = self.record(self.work("Night Ferry"), status="completed", score=9, minutes_ago=30)
+        reread = self.work("Paper Lanterns")
+        self.record(reread, playthrough=1, status="completed", score=7, minutes_ago=60)
+        # Its latest playthrough has no score yet, so its last given one places it.
+        rereading = self.record(reread, playthrough=2, status="in_progress", minutes_ago=5)
+        unrated = self.record(self.work("Ash Garden"), status="planned", minutes_ago=1)
+        tied_b = self.record(self.work("Birch Lane"), status="completed", score=8, minutes_ago=20)
+        tied_a = self.record(self.work("Amber Field"), status="completed", score=8, minutes_ago=20)
+
+        page = library_page(self.user, unit="works", grouping="none", sort="score")
+        self.assertEqual([row["id"] for row in page["items"]], [rated.id, tied_a.id, tied_b.id, rereading.id, unrated.id])
+
+    def test_a_group_reads_each_works_latest_playthrough_before_its_status(self):
+        reread = self.work("Paper Lanterns")
+        self.record(reread, playthrough=1, status="completed", minutes_ago=60)
+        rereading = self.record(reread, playthrough=2, status="in_progress", minutes_ago=5)
+
+        # Its first read was completed, but the work is in progress now.
+        completed = library_page(self.user, unit="works", status="completed", grouping="none", with_total=True)
+        self.assertEqual((completed["items"], completed["total"]), ([], 0))
+        in_progress = library_page(self.user, unit="works", status="in_progress", grouping="none", with_total=True)
+        self.assertEqual(([row["id"] for row in in_progress["items"]], in_progress["total"]), ([rereading.id], 1))
+
+    def test_a_page_counts_its_view_only_when_asked(self):
+        for index in range(3):
+            self.record(self.work(f"Lantern {index}"), status="planned", minutes_ago=index)
+        self.record(self.work("Elsewhere"), status="completed")
+
+        self.assertNotIn("total", library_page(self.user, unit="works", status="planned", limit=2))
+        first = library_page(self.user, unit="works", status="planned", limit=2, with_total=True)
+        self.assertEqual((len(first["items"]), first["total"]), (2, 3))
+        whole = library_page(self.user, unit="works", status="planned", limit=5, with_total=True)
+        self.assertEqual(whole["total"], 3)
+
+    def test_filling_skips_the_board_works_by_their_full_key_and_counts_the_rest(self):
+        movie = self.work("Twin Harbor", MediaItem.MediaType.MOVIE)
+        # The same TMDB number as a series is another work.
+        series = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.TV, title="Twin Harbor", primary_provider="tmdb", primary_provider_id=movie.primary_provider_id
+        )
+        on_board = self.record(movie, status="completed", score=9)
+        same_number = self.record(series, status="completed", score=8)
+        others = [self.record(self.work(f"Field {index}"), status="completed", score=7 - index) for index in range(3)]
+
+        filled = shelf_fill(self.user, status="completed", placed=[f"tmdb:movie:{movie.primary_provider_id}", "broken"], limit=2)
+        self.assertEqual(filled["total"], 4)
+        self.assertEqual([row["id"] for row in filled["items"]], [same_number.id, others[0].id])
+        self.assertNotIn(on_board.id, [row["id"] for row in filled["items"]])
+        # A full board still learns whether anything new is left.
+        self.assertEqual(shelf_fill(self.user, status="completed", placed=[], limit=0), {"total": 5, "items": []})
+
+    def test_a_work_restored_without_its_provider_is_skipped_by_its_key_too(self):
+        restored = MediaItem.objects.create(media_type=MediaItem.MediaType.BOOK, title="Old Notebook", primary_provider="", primary_provider_id="")
+        self.record(restored, status="completed", score=9)
+        other = self.record(self.work("New Notebook", MediaItem.MediaType.BOOK), status="completed", score=8)
+
+        filled = shelf_fill(self.user, status="completed", placed=[":book:"], limit=1)
+        self.assertEqual((filled["total"], [row["id"] for row in filled["items"]]), (1, [other.id]))
+
+    def test_works_restored_without_their_provider_fill_one_cell_as_their_shared_key_does(self):
+        first = MediaItem.objects.create(media_type=MediaItem.MediaType.BOOK, title="Old Notebook", primary_provider="", primary_provider_id="")
+        second = MediaItem.objects.create(media_type=MediaItem.MediaType.BOOK, title="Older Notebook", primary_provider="", primary_provider_id="")
+        kept = self.record(first, status="completed", score=10)
+        self.record(second, status="completed", score=9)
+        other = self.record(self.work("New Notebook", MediaItem.MediaType.BOOK), status="completed", score=8)
+
+        filled = shelf_fill(self.user, status="completed", placed=[], limit=2)
+        self.assertEqual((filled["total"], [row["id"] for row in filled["items"]]), (2, [kept.id, other.id]))
+        self.assertEqual(shelf_fill(self.user, status="completed", placed=[], limit=5)["total"], 2)
+
+    def test_the_fill_api_answers_a_group_in_its_order(self):
+        client = CatalogClient()
+        client.force_login(self.user)
+        picked = self.record(self.work("Kite Hill", MediaItem.MediaType.MANGA), status="planned", score=6)
+        self.record(self.work("Kite Hill", MediaItem.MediaType.BOOK), status="planned", score=9)
+
+        response = client.post(
+            "/api/media/library/shelf-fill", {"category": "manga", "q": "kite", "placed": [], "limit": 5}, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual((response.json()["total"], [row["id"] for row in response.json()["items"]]), (1, [picked.id]))
+        too_many = client.post("/api/media/library/shelf-fill", {"limit": 101}, content_type="application/json")
+        self.assertEqual(too_many.status_code, 422)

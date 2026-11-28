@@ -1841,6 +1841,17 @@
               }
             ],
             "title": "Next Offset"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
           }
         },
         "required": [
@@ -4353,6 +4364,120 @@
         "title": "SeedImagesIn",
         "type": "object"
       },
+      "ShelfFillIn": {
+        "description": "A collage shelf group (a status or a category, with its search and order), the works already on the board, and\nhow many cells are empty, as many as a board has at most.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ko-KR",
+                  "en-US",
+                  "ja-JP"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
+          "placed": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Placed",
+            "type": "array"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Q",
+            "type": "string"
+          },
+          "sort": {
+            "default": "score",
+            "enum": [
+              "score",
+              "recent"
+            ],
+            "title": "Sort",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "planned",
+                  "in_progress",
+                  "completed",
+                  "paused",
+                  "dropped"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "title": "ShelfFillIn",
+        "type": "object"
+      },
+      "ShelfFillOut": {
+        "description": "A collage shelf group's works for a board's empty cells, in the group's order, and how many could go in all.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "ShelfFillOut",
+        "type": "object"
+      },
       "SourceIn": {
         "properties": {
           "id": {
@@ -6739,7 +6864,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1"
+    "version": "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1"
   },
   "openapi": "3.1.0",
   "paths": {}

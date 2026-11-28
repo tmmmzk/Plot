@@ -254,6 +254,14 @@ class LibraryPageOut(Schema):
     """A page of a library view, and where in the view the next one starts when there is more."""
     items: list[LibraryRecordOut]
     next_offset: int | None
+    # How many records the whole view has, when the request asks for it.
+    total: int | None = None
+
+
+class ShelfFillOut(Schema):
+    """A collage shelf group's works for a board's empty cells, in the group's order, and how many could go in all."""
+    total: int
+    items: list[LibraryRecordOut]
 
 
 class LibraryCountOut(Schema):

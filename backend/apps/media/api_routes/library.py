@@ -2,16 +2,16 @@ from typing import Any, Literal
 
 import httpx
 from django.db import transaction
-from ninja import Query
+from ninja import Field, Query, Schema
 
 from apps.core.api_errors import ApiError
 from apps.core.home_sections import requested_home_sections
 from apps.core.models import UserPreferences, get_user_preferences
 from apps.media.contract import catalog_auth
-from apps.media.api_schemas import AddLibraryOut, HomeSectionOut, LibraryCountOut, LibraryPageOut, LibraryRecordOut
+from apps.media.api_schemas import AddLibraryOut, HomeSectionOut, LibraryCountOut, LibraryPageOut, LibraryRecordOut, ShelfFillOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_storage import promote_media_images
-from apps.media.library_list import PAGE_SIZE, home_section_cards, library_counts, library_page
+from apps.media.library_list import PAGE_SIZE, SHELF_SCORE, home_section_cards, library_counts, library_page, shelf_fill
 from apps.media.library_lookup import provider_records, record_at_address, record_row
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload, validate_add_payload
 from apps.media.details import backdrop_source
@@ -31,6 +31,9 @@ from . import router
 
 TrackingStatusName = Literal[tuple(TrackingEntry.Status.values)]
 LibrarySortName = Literal[tuple(UserPreferences.LibrarySort.values)]
+# The page reads the collage shelf's score order too; the library screens' sort setting does not offer it.
+LibraryPageSortName = Literal[(*UserPreferences.LibrarySort.values, SHELF_SCORE)]
+ShelfSortName = Literal[SHELF_SCORE, UserPreferences.LibrarySort.RECENT.value]
 LibraryGroupingName = Literal[tuple(UserPreferences.LibraryGrouping.values)]
 DuplicateDisplayName = Literal[tuple(UserPreferences.DuplicateDisplay.values)]
 LocaleName = Literal[tuple(UserPreferences.Locale.values)]
@@ -49,18 +52,41 @@ def library_page_view(
     category: LibraryCategory | None = None,
     status: TrackingStatusName | None = None,
     q: str = Query("", max_length=300),
-    sort: LibrarySortName = "recent",
+    sort: LibraryPageSortName = "recent",
     grouping: LibraryGroupingName = "status",
     duplicates: DuplicateDisplayName = "latest",
     locale: LocaleName | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(PAGE_SIZE, ge=1, le=200),
+    with_total: bool = False,
 ):
     """A page of the user's library in a view; the next page starts at `next_offset`. Titles compare in the language
     the screen names, so every page of a view is cut from one order, or else in the user's own."""
     return library_page(
         request.user, unit=unit, category=category, status=status, query=q, sort=sort, grouping=grouping,
         duplicates=duplicates, locale=locale or get_user_preferences(request.user).locale, offset=offset, limit=limit,
+        with_total=with_total,
+    )
+
+
+class ShelfFillIn(Schema):
+    """A collage shelf group (a status or a category, with its search and order), the works already on the board, and
+    how many cells are empty, as many as a board has at most."""
+    category: LibraryCategory | None = None
+    status: TrackingStatusName | None = None
+    q: str = Field("", max_length=300)
+    sort: ShelfSortName = SHELF_SCORE
+    locale: LocaleName | None = None
+    placed: list[str] = Field(default_factory=list, max_length=100)
+    limit: int = Field(..., ge=0, le=100)
+
+
+@router.post("/library/shelf-fill", response=ShelfFillOut, auth=catalog_auth)
+def library_shelf_fill_view(request, payload: ShelfFillIn):
+    """Reads only; a POST so the board's works go in the body."""
+    return shelf_fill(
+        request.user, category=payload.category, status=payload.status, query=payload.q, sort=payload.sort,
+        locale=payload.locale or get_user_preferences(request.user).locale, placed=payload.placed, limit=payload.limit,
     )
 
 
