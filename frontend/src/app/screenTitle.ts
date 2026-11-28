@@ -19,7 +19,6 @@ export function screenTitle(t: Translate, screen: Screen, work?: { title: string
     case "timeline": return t("app.nav.timeline");
     case "stats": return t("app.nav.stats");
     case "replay": return t("app.titles.replay", { year: screen.year ?? new Date().getFullYear() });
-    case "tools": return screen.tool === "collage" ? t("app.titles.collage") : t("app.nav.tools");
     case "settings": return screen.tab === "info" ? t("settings.tabs.info") : t("app.titles.settings", { tab: t(`settings.tabs.${screen.tab}`) });
     default: return undefined;
   }

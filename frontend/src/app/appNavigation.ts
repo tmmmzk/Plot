@@ -6,14 +6,6 @@ function isAtAddress(category: string | undefined, slug: string | undefined, ite
   return category === item.classification.effective && slug === item.slug;
 }
 
-/**
- * The screens that still find works in the whole library list. It is read beside the first screen rather than before
- * it, so until it arrives these screens wait for it instead of deciding a work is missing.
- */
-export function screenReadsLibrary(screen: Screen) {
-  return screen.kind === "tools" && screen.tool === "collage";
-}
-
 /** A record's screen: by its work's address when the record is at hand, else by its ID, which the server answers. */
 export function detailTarget(entryId: number, entry?: LibraryRecord): Extract<Screen, { kind: "detail" | "season" }> {
   return entry ? detailScreenForRecord(entry.item, entry.scope.season_number) : { kind: "detail", entryId };

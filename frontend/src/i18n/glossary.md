@@ -24,7 +24,6 @@
 | 메모 | notes | 기록 메모. "노트"로 쓰지 않는다 |
 | 활동 내역 / 활동 기록 | activity / activity history | 타임라인 및 기록 변경 이력 |
 | 설정 | settings | |
-| 판 (콜라주) | board | 콜라주 격자 영역 |
 
 ## 한국어(`ko/`) 문체 기준
 

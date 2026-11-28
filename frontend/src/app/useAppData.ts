@@ -46,7 +46,6 @@ export function useAuthenticatedAppData(initialData: AppBootstrap) {
   return {
     backgroundFetchCount,
     libraryModel,
-    libraryQuery,
     preferences: preferencesQuery.data ?? defaultPreferences,
     preferencesQuery,
     user: userQuery.data

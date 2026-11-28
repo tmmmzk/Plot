@@ -13,7 +13,6 @@ export const app = {
     calendar: "캘린더",
     timeline: "타임라인",
     stats: "통계",
-    tools: "도구",
     settings: "설정",
     // Labels of navigation landmarks, read by screen readers only.
     sidebar: "Plot 탐색",
@@ -45,7 +44,6 @@ export const app = {
   titles: {
     search: "검색",
     searchResults: "{query} 검색 결과",
-    collage: "콜라주",
     settings: "{tab} 설정",
     replay: "{year} Replay",
     // A work whose address carries no title yet.

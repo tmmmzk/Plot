@@ -42,7 +42,6 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   const {
     backgroundFetchCount,
     libraryModel,
-    libraryQuery,
     preferences,
     preferencesQuery,
     user
@@ -120,7 +119,6 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         catalogEntry={catalogEntry}
         detailEntry={detailEntry}
         model={libraryModel}
-        libraryStatus={{ loaded: libraryQuery.data !== undefined, error: libraryQuery.error, onRetry: () => void libraryQuery.refetch() }}
         detailStatus={detail}
         catalogStatus={catalog}
         navigate={navigate}

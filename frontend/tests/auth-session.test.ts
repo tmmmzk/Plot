@@ -23,7 +23,7 @@ describe("로그인/로그아웃 뒤", () => {
   });
 
   test("탭에 남긴 작업 → 다음 계정에 남기지 않음", () => {
-    sessionStorage.setItem("plot-collage-draft", "{}");
+    sessionStorage.setItem("plot-tab-work", "{}");
     completeAuthTransition("/");
     expect(sessionStorage.length).toBe(0);
   });
@@ -44,12 +44,12 @@ describe("쓰는 도중 끝난 세션", () => {
 
   test("로그인한 화면 → 탭에 남긴 작업을 지우고 이유를 남겨 새로고침, 여러 번 와도 한 번", async () => {
     const session = await freshModule();
-    sessionStorage.setItem("plot-collage-draft", "{}");
+    sessionStorage.setItem("plot-tab-work", "{}");
     session.setSignedIn(true);
     session.endSession();
     session.endSession();
     expect(location.reload).toHaveBeenCalledOnce();
-    expect(sessionStorage.getItem("plot-collage-draft")).toBeNull();
+    expect(sessionStorage.getItem("plot-tab-work")).toBeNull();
     expect(session.sessionEnded()).toBe(true);
     session.forgetSessionEnded();
     expect(session.sessionEnded()).toBe(false);
@@ -73,7 +73,7 @@ describe("다른 탭과 되살린 문서", () => {
   const pageshow = (persisted: boolean) => window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
 
   test("다른 탭의 로그인 표식 → 탭에 남긴 작업을 지우고 새로고침, 다시 알리지 않음", () => {
-    sessionStorage.setItem("plot-collage-draft", "{}");
+    sessionStorage.setItem("plot-tab-work", "{}");
     storage("plot-auth-session");
     expect(sessionStorage.length).toBe(0);
     expect(location.reload).toHaveBeenCalledOnce();

@@ -9,9 +9,6 @@ import { t } from "../i18n";
 
 export type CalendarView = "grid" | "list";
 type NavigationOptions = { preserveScroll?: boolean };
-export type Tool = "collage";
-
-const tools = new Set<Tool>(["collage"]);
 
 export type Screen =
   | { kind: "home" }
@@ -31,8 +28,6 @@ export type Screen =
   | { kind: "stats" }
   /** Without a year, this year. */
   | { kind: "replay"; year?: number }
-  /** Without a tool, the page that lists them. */
-  | { kind: "tools"; tool?: Tool }
   | { kind: "settings"; tab: SettingsTab };
 
 const mediaCategories = new Set<MediaCategory>(["movie", "tv", "anime", "manga", "game", "book"]);
@@ -240,8 +235,6 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     if (year && year <= 9998) return { kind: "replay", year };
   }
   if (parts[0] === "timeline" && parts.length === 1) return { kind: "timeline" };
-  if (parts[0] === "tools" && parts.length === 1) return { kind: "tools" };
-  if (parts[0] === "tools" && parts.length === 2 && tools.has(parts[1] as Tool)) return { kind: "tools", tool: parts[1] as Tool };
   if (parts[0] === "settings" && parts.length <= 2) {
     if (parts.length === 1) return { kind: "settings", tab: "account" };
     const tab = settingsTabFromPath(parts[1]);
@@ -269,7 +262,6 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "stats") return "/stats";
   if (screen.kind === "replay") return screen.year ? `/stats/replay/${screen.year}` : "/stats/replay";
   if (screen.kind === "timeline") return "/timeline";
-  if (screen.kind === "tools") return screen.tool ? `/tools/${screen.tool}` : "/tools";
   if (screen.kind === "lists") return screen.listId ? `/lists/${screen.listId}` : "/lists";
   if (screen.kind === "calendar") {
     const params = new URLSearchParams();
