@@ -28,8 +28,6 @@ describe("화면 제목", () => {
     ["리스트 목록", { kind: "lists" }, ko.app.nav.lists],
     ["캘린더", { kind: "calendar" }, ko.app.nav.calendar],
     ["연도가 있는 Replay", { kind: "replay", year: 2025 }, ko.app.titles.replay.replace("{year}", "2025")],
-    ["도구 목록", { kind: "tools" }, ko.app.nav.tools],
-    ["콜라주", { kind: "tools", tool: "collage" }, ko.app.titles.collage],
     ["설정 탭", { kind: "settings", tab: "login-screen" }, ko.app.titles.settings.replace("{tab}", ko.settings.tabs["login-screen"])],
     ["정보 탭", { kind: "settings", tab: "info" }, ko.settings.tabs.info],
     ["기록에 없는 작품", { kind: "catalog", result }, "별빛 항로"],

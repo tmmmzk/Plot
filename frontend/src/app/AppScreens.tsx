@@ -2,7 +2,6 @@ import { lazy, Suspense } from "react";
 
 import { workKey } from "../lib/mediaDefinitions";
 import type { AppLibraryModel } from "./libraryModel";
-import { screenReadsLibrary } from "./appNavigation";
 import { detailScreenForItem, detailScreenForRecord, seasonScreenForItem, type Navigate, type Screen } from "./routing";
 import { screenTitle } from "./screenTitle";
 import type { LibraryRecord } from "../types/library";
@@ -25,14 +24,11 @@ const SeasonScreen = lazy(() => import("../features/detail/SeasonScreen").then((
 const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
 const StatsScreen = lazy(() => import("../features/stats/StatsScreen").then((module) => ({ default: module.StatsScreen })));
 const ReplayScreen = lazy(() => import("../features/stats/ReplayScreen").then((module) => ({ default: module.ReplayScreen })));
-const ToolsScreen = lazy(() => import("../features/tools/ToolsScreen").then((module) => ({ default: module.ToolsScreen })));
-const CollageScreen = lazy(() => import("../features/tools/CollageScreen").then((module) => ({ default: module.CollageScreen })));
 const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").then((module) => ({ default: module.NotFoundScreen })));
 
 type AppScreensProps = {
   catalogEntry?: LibraryRecord;
   detailEntry?: LibraryRecord;
-  libraryStatus: { loaded: boolean; error: Error | null; onRetry: () => void };
   /** The detail or season screen's address: whether it names a library work, and whether the server found none. */
   detailStatus: { addressed: boolean; missing: boolean; error: Error | null; onRetry: () => void };
   /** A catalog screen's question whether the work is in the library, which it waits for. */
@@ -51,7 +47,6 @@ export function AppScreens({
   catalogStatus,
   detailEntry,
   detailStatus,
-  libraryStatus,
   model,
   navigate,
   onOpenCatalog,
@@ -63,11 +58,10 @@ export function AppScreens({
   // Also renews the tab title, which reads the current language, when the language changes.
   const t = useT();
   const seasonEntry = detailEntry ?? catalogEntry;
-  // A screen waits for the whole list it still finds works in, for the record its address opens on, or, for a
-  // provider's work, for whether the library has it; a work the server did not find shows as missing.
-  const waiting = screenReadsLibrary(screen) && !libraryStatus.loaded ? libraryStatus
-    : detailStatus.addressed && !detailEntry && !detailStatus.missing ? detailStatus
-      : catalogStatus.looking ? catalogStatus : undefined;
+  // A screen waits for the record its address opens on or, for a provider's work, for whether the library has it;
+  // a work the server did not find shows as missing.
+  const waiting = detailStatus.addressed && !detailEntry && !detailStatus.missing ? detailStatus
+    : catalogStatus.looking ? catalogStatus : undefined;
   if (waiting) {
     return <>
       <DocumentTitle title={screenTitle(t, screen)} />
@@ -220,10 +214,6 @@ export function AppScreens({
       {screen.kind === "timeline" && <TimelineScreen onOpenWork={(work, seasonNumber) => navigate(detailScreenForRecord(work, seasonNumber))} preferences={preferences} />}
       {screen.kind === "stats" && (
         <StatsScreen onOpenReplay={() => navigate({ kind: "replay" })} preferences={preferences} />
-      )}
-      {screen.kind === "tools" && !screen.tool && <ToolsScreen onOpenTool={(tool) => navigate({ kind: "tools", tool })} />}
-      {screen.kind === "tools" && screen.tool === "collage" && (
-        <CollageScreen library={model.library} userId={user.id} />
       )}
       {screen.kind === "replay" && (
         <ReplayScreen

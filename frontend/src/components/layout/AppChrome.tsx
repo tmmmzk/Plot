@@ -10,7 +10,6 @@ import {
   faHouse,
   faListUl,
   faMagnifyingGlass,
-  faToolbox,
   type IconDefinition
 } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -37,19 +36,17 @@ export const utilityNavigation: NavigationItem[] = [
   { label: "app.nav.calendar", icon: faCalendarDays, target: { kind: "calendar" } },
   { label: "app.nav.timeline", icon: faClockRotateLeft, target: { kind: "timeline" } },
   { label: "app.nav.stats", icon: faChartSimple, target: { kind: "stats" } },
-  { label: "app.nav.tools", icon: faToolbox, target: { kind: "tools" } },
   { label: "app.nav.settings", icon: faGear, target: { kind: "settings", tab: "account" } }
 ];
 
 // Whether a menu item stands for the screen shown; a work stays under the category it is shown in, which its address
-// and the provider's kind of record do not decide, Replay under stats, and each tool under tools.
+// and the provider's kind of record do not decide, and Replay under stats.
 export function isNavigationActive(target: Screen, screen: Screen, workCategory: MediaCategory | "") {
   if (target.kind === "category") {
     if (screen.kind === "category") return screen.category === target.category;
     return ["catalog", "detail", "season"].includes(screen.kind) && workCategory === target.category;
   }
   if (target.kind === "stats") return screen.kind === "stats" || screen.kind === "replay";
-  if (target.kind === "tools") return screen.kind === "tools";
   return screen.kind === target.kind;
 }
 
