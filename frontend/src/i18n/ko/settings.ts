@@ -161,10 +161,13 @@ export const settings = {
     digestTime: "하루 요약 시각",
     digestEnabled: "하루 요약 사용",
     excluded: "제외 작품",
+    noExcluded: "제외한 작품이 없습니다",
     addExcluded: "제외 작품 추가",
-    noMoreWorks: "더 추가할 작품이 없습니다",
-    missingWork: "작품 {mediaId}",
-    addWork: "작품 추가…"
+    emptyLibrary: "라이브러리에 작품이 없습니다",
+    excludeTitle: "{title} 알림에서 제외",
+    alreadyExcluded: "{title}: 이미 제외된 작품",
+    excludedMark: "제외됨",
+    addWork: "작품 추가"
   },
   providers: {
     tmdbDescription: "API 키 또는 읽기 액세스 토큰 중 하나를 사용합니다.",

@@ -64,7 +64,11 @@ class NotificationSettingsPatchIn(Schema):
     lead_minutes: int | None = None
     digest_enabled: bool | None = None
     digest_time: time | None = None
-    excluded_media_ids: list[int] | None = None
+
+
+class ExcludedMediaOut(Schema):
+    id: int
+    title: str
 
 
 class NotificationSettingsOut(Schema):
@@ -72,7 +76,12 @@ class NotificationSettingsOut(Schema):
     lead_minutes: int
     digest_enabled: bool
     digest_time: str
-    excluded_media_ids: list[int]
+    # The works left out of notifications with their titles, kept for a work since taken out of the library.
+    excluded_media: list[ExcludedMediaOut]
+
+
+class ExcludedMediaIn(Schema):
+    media_id: int
 
 
 class DeleteOut(Schema):
@@ -101,29 +110,13 @@ def _lead_minutes(value: Any) -> int:
     return value
 
 
-def _excluded_media_ids(user, value: Any, current_ids: set[int]) -> list[int]:
-    """Check a new exclusion list against the one stored. Only added works must be in the library, so a work
-    removed from it can still be taken off the list, and a list already over the cap can still shrink."""
-    if not isinstance(value, list):
-        raise ApiError(400, "invalid_request")
-    if any(not isinstance(media_id, int) or isinstance(media_id, bool) or media_id < 1 for media_id in value):
-        raise ApiError(400, "invalid_request")
-    media_ids = list(dict.fromkeys(value))
-    if len(media_ids) > MAX_EXCLUDED_MEDIA and len(media_ids) > len(current_ids):
+def _check_excluded_addition(user, notification_settings: NotificationSettings, media_id: int) -> None:
+    """A work added to the exclusions must be one of the library's works, and the list must have room. Taking one off
+    is always allowed, so a work since removed from the library, or a list over the cap, can still shrink."""
+    if notification_settings.excluded_media.count() >= MAX_EXCLUDED_MEDIA:
         raise ApiError(400, "notification_excluded_full", max_count=MAX_EXCLUDED_MEDIA)
-    added_ids = set(media_ids) - current_ids
-    if not added_ids:
-        return media_ids
-    owned_ids = set(
-        TrackingEntry.objects.filter(
-            user=user,
-            season_number__isnull=True,
-            media_id__in=added_ids,
-        ).values_list("media_id", flat=True)
-    )
-    if owned_ids != added_ids:
+    if not TrackingEntry.objects.filter(user=user, season_number__isnull=True, media_id=media_id).exists():
         raise ApiError(400, "notification_excluded_not_in_library")
-    return media_ids
 
 
 def channel_payload(channel: NotificationChannel) -> dict[str, Any]:
@@ -151,7 +144,7 @@ def settings_payload(notification_settings: NotificationSettings) -> dict[str, A
         "lead_minutes": notification_settings.lead_minutes,
         "digest_enabled": notification_settings.digest_enabled,
         "digest_time": notification_settings.digest_time.strftime("%H:%M"),
-        "excluded_media_ids": list(notification_settings.excluded_media.order_by("id").values_list("id", flat=True)),
+        "excluded_media": list(notification_settings.excluded_media.order_by("id").values("id", "title")),
     }
 
 
@@ -287,15 +280,28 @@ def update_notification_settings(request, payload: NotificationSettingsPatchIn):
         raise ApiError(400, "invalid_request")
     if "lead_minutes" in values:
         _lead_minutes(values["lead_minutes"])
-    excluded_ids = values.pop("excluded_media_ids", None)
     notification_settings = user_settings(request.user)
-    if excluded_ids is not None:
-        current_ids = set(notification_settings.excluded_media.values_list("id", flat=True))
-        excluded_ids = _excluded_media_ids(request.user, excluded_ids, current_ids)
     for name, value in values.items():
         setattr(notification_settings, name, value)
     # Only the fields sent, so two saves at once each keep what the other changed.
     notification_settings.save(update_fields=[*values, "updated_at"])
-    if excluded_ids is not None:
-        notification_settings.excluded_media.set(excluded_ids)
+    return settings_payload(notification_settings)
+
+
+# The exclusions change one work at a time, so a screen holding an older list never takes back another change.
+@router.post("/settings/excluded", response=NotificationSettingsOut, auth=django_auth)
+def add_excluded_media(request, payload: ExcludedMediaIn):
+    require_csrf(request)
+    notification_settings = user_settings(request.user)
+    if not notification_settings.excluded_media.filter(id=payload.media_id).exists():
+        _check_excluded_addition(request.user, notification_settings, payload.media_id)
+        notification_settings.excluded_media.add(payload.media_id)
+    return settings_payload(notification_settings)
+
+
+@router.delete("/settings/excluded/{media_id}", response=NotificationSettingsOut, auth=django_auth)
+def remove_excluded_media(request, media_id: int):
+    require_csrf(request)
+    notification_settings = user_settings(request.user)
+    notification_settings.excluded_media.remove(media_id)
     return settings_payload(notification_settings)

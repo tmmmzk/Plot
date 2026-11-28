@@ -11,9 +11,7 @@ function isAtAddress(category: string | undefined, slug: string | undefined, ite
  * it, so until it arrives these screens wait for it instead of deciding a work is missing.
  */
 export function screenReadsLibrary(screen: Screen) {
-  if (screen.kind === "tools") return screen.tool === "collage";
-  // Notification exclusions are picked from the library's works.
-  return screen.kind === "settings" && screen.tab === "notifications";
+  return screen.kind === "tools" && screen.tool === "collage";
 }
 
 /** A record's screen: by its work's address when the record is at hand, else by its ID, which the server answers. */

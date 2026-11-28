@@ -1,14 +1,17 @@
 import { useT } from "../../i18n";
 import { faPenToSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 
-import { ActionButton, Notice, OverflowText, Select, SettingsRow, SettingsRows, SettingsSection, Switch, TextInput, TokenSelect } from "../../components/ui";
+import { ActionButton, Notice, OverflowText, Select, SettingsRow, SettingsRows, SettingsSection, Switch, TextInput, TokenList } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { DialogActions } from "../../components/dialog/DialogActions";
+import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { SkeletonBlock } from "../../components/ui/Skeleton";
-import { categoryLabels } from "../../lib/mediaDefinitions";
-import type { LibraryRecord } from "../../types/library";
-import type { NotificationChannel, NotificationMediaType, NotificationProvider, NotificationSettings as Settings, NotificationSettingsPatch } from "../../types/notifications";
+import type { NotificationChannel, NotificationProvider, NotificationSettings as Settings, NotificationSettingsPatch } from "../../types/notifications";
+import type { UserPreferences } from "../../types/preferences";
+import { LibraryWorkPicker } from "../library/LibraryWorkPicker";
+import pickerStyles from "../library/picker.module.css";
 import { NotificationConnectionDialog } from "./NotificationConnectionDialog";
 import { NotificationChannelsSkeleton } from "./SettingsSkeleton";
 import { channelDestinationIdentifier, NotificationChannelDialog } from "./NotificationChannelDialog";
@@ -19,13 +22,13 @@ import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 
-export default function NotificationSettings() {
+export default function NotificationSettings({ locale }: { locale: UserPreferences["locale"] }) {
   const t = useT();
   const [creating, setCreating] = useState(false);
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
   const [provider, setProvider] = useState<NotificationProvider>("discord");
   const [channelForm, setChannelForm] = useState<ChannelDraft>(() => emptyChannelDraft());
-  const { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, mediaOptions, settingsMutation, settingsQuery, testMutation } = useNotificationSettings({
+  const { changeExcluded, channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, settingsMutation, settingsQuery, testMutation } = useNotificationSettings({
     onCreated: () => {
       setChannelForm(emptyChannelDraft(provider));
       setCreating(false);
@@ -53,6 +56,11 @@ export default function NotificationSettings() {
     setSelectedChannelId(channelId);
   };
 
+  const loadError = settingsQuery.error && <div className={notificationStyles.loadError}>
+    <Notice state="error">{settingsQuery.error.message}</Notice>
+    <ActionButton onClick={() => void settingsQuery.refetch()} size="compact">{t("app.retry")}</ActionButton>
+  </div>;
+
   return <div className={cx(settingsStyles.tabPanel, notificationStyles.settings)}>
     <SettingsSection
       headingActions={<ActionButton variant="primary" onClick={openCreate} size="compact"><FontAwesomeIcon icon={faPlus} />{t("settings.notifications.add")}</ActionButton>}
@@ -71,9 +79,9 @@ export default function NotificationSettings() {
       </ul>}
     </SettingsSection>
 
-    {settingsQuery.error
-      ? <Notice state="error">{settingsQuery.error.message}</Notice>
-      : <NotificationKinds mediaOptions={mediaOptions} onChange={(patch) => settingsMutation.mutate(patch)} settings={settingsQuery.data} />}
+    {/* A read that fails once settings are shown leaves them and the open dialog as they are, each with a retry. */}
+    {loadError}
+    {!(settingsQuery.error && !settingsQuery.data) && <NotificationKinds changeExcluded={changeExcluded} loadError={loadError} locale={locale} onChange={(patch) => settingsMutation.mutate(patch)} settings={settingsQuery.data} />}
 
     <DialogPresence>{creating && <NotificationConnectionDialog
       draft={channelForm}
@@ -121,13 +129,17 @@ function NotificationChannelListItem({ channel, onEnabledChange, onManage }: {
   </li>;
 }
 
-function NotificationKinds({ mediaOptions, onChange, settings }: {
-  mediaOptions: LibraryRecord[];
+function NotificationKinds({ changeExcluded, loadError, locale, onChange, settings }: {
+  changeExcluded: (mediaId: number, excluded: boolean) => Promise<void>;
+  /** A failed read of the settings with its retry, shown in the dialog too, as the screen behind it cannot be used. */
+  loadError: ReactNode;
+  locale: UserPreferences["locale"];
   onChange: (patch: NotificationSettingsPatch) => void;
   /** Missing while loading; the sections keep their place with placeholders. */
   settings?: Settings;
 }) {
   const t = useT();
+  const [picking, setPicking] = useState(false);
   const placeholder = <SkeletonBlock className={notificationStyles.kindSkeleton} />;
   return <>
     <SettingsSection className={notificationStyles.kinds} title={t("settings.notifications.kinds")}>
@@ -148,20 +160,64 @@ function NotificationKinds({ mediaOptions, onChange, settings }: {
         </SettingsRow>
       </SettingsRows>
     </SettingsSection>
-    <SettingsSection title={t("settings.notifications.excluded")}>
-      {settings ? <TokenSelect
-        ariaLabel={t("settings.notifications.addExcluded")}
-        emptyLabel={t("settings.notifications.noMoreWorks")}
-        missingLabel={(mediaId) => t("settings.notifications.missingWork", { mediaId })}
-        options={mediaOptions.map(({ item }) => ({
-          label: item.title,
-          value: item.id,
-          detail: categoryLabels(t)[item.classification.effective as NotificationMediaType]
-        }))}
-        placeholder={t("settings.notifications.addWork")}
-        values={settings.excluded_media_ids}
-        onChange={(excludedMediaIds) => onChange({ excluded_media_ids: excludedMediaIds })}
-      /> : <SkeletonBlock className={notificationStyles.exclusionSkeleton} />}
+    <SettingsSection
+      headingActions={settings && <ActionButton onClick={() => setPicking(true)} size="compact"><FontAwesomeIcon icon={faPlus} />{t("settings.notifications.addWork")}</ActionButton>}
+      title={t("settings.notifications.excluded")}
+    >
+      {!settings ? <SkeletonBlock className={notificationStyles.exclusionSkeleton} />
+        : settings.excluded_media.length ? <TokenList
+          tokens={settings.excluded_media.map(({ id, title }) => ({ label: title, value: id }))}
+          onRemove={(mediaId) => void changeExcluded(mediaId, false).catch(() => undefined)}
+        /> : <Notice>{t("settings.notifications.noExcluded")}</Notice>}
     </SettingsSection>
+    <DialogPresence>{picking && settings && <ExcludeWorksDialog
+      excluded={settings.excluded_media}
+      loadError={loadError}
+      locale={locale}
+      onAdd={(mediaId) => changeExcluded(mediaId, true)}
+      onClose={() => setPicking(false)}
+    />}</DialogPresence>
   </>;
+}
+
+/** Library works to leave out of notifications, each saved as it is picked; the dialog stays open for more. */
+function ExcludeWorksDialog({ excluded, loadError, locale, onAdd, onClose }: {
+  excluded: Settings["excluded_media"];
+  loadError: ReactNode;
+  locale: UserPreferences["locale"];
+  onAdd: (mediaId: number) => Promise<void>;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [text, setText] = useState("");
+  const [adding, setAdding] = useState<number | null>(null);
+  const added = useMemo(() => new Set(excluded.map(({ id }) => id)), [excluded]);
+  const add = async (mediaId: number) => {
+    setAdding(mediaId);
+    try {
+      await onAdd(mediaId);
+    } finally {
+      setAdding(null);
+    }
+  };
+  return (
+    <DialogFrame className={pickerStyles.pickerDialog} closeDisabled={adding !== null} onClose={onClose} title={t("settings.notifications.addExcluded")}>
+      {loadError}
+      <LibraryWorkPicker
+        added={added}
+        emptyLabel={t("settings.notifications.emptyLibrary")}
+        labels={{
+          add: (title) => t("settings.notifications.excludeTitle", { title }),
+          alreadyAdded: (title) => t("settings.notifications.alreadyExcluded", { title }),
+          added: t("settings.notifications.excludedMark")
+        }}
+        locale={locale}
+        onAdd={add}
+        onTextChange={setText}
+        pendingKey={adding !== null ? `media:${adding}` : ""}
+        text={text}
+      />
+      <DialogActions><ActionButton data-dialog-close disabled={adding !== null}>{t("common.dialogFrame.close")}</ActionButton></DialogActions>
+    </DialogFrame>
+  );
 }

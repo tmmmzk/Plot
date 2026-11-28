@@ -7,7 +7,6 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
-import { listLibrary } from "../src/api/library";
 import { getNotificationSettings, listNotificationChannels, updateNotificationSettings } from "../src/api/notifications";
 import { ToastProvider } from "../src/components/feedback/Toast";
 import { addressConfigKeys, channelDraftIsComplete, channelDraftTouched, channelEditDraft, channelEditIsComplete, channelEditPayload, channelPayload, droppedSecretKeys, emptyChannelDraft, keptSecretKeys, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
@@ -16,13 +15,12 @@ import { queryKeys } from "../src/lib/queryKeys";
 import type { NotificationChannel, NotificationSettings } from "../src/types/notifications";
 
 vi.mock("../src/api/notifications");
-vi.mock("../src/api/library", () => ({ listLibrary: vi.fn() }));
 
 const channel: NotificationChannel = {
   id: 1, name: "알림", provider: "discord", provider_label: "Discord", enabled: true, destination_label: "Discord", config: {}, stored_secrets: ["webhook_url"],
   last_tested_at: null, last_test_success: null, last_error: "", created_at: "", updated_at: ""
 };
-const settings: NotificationSettings = { release_enabled: true, lead_minutes: 60, digest_enabled: false, digest_time: "09:00", excluded_media_ids: [3] };
+const settings: NotificationSettings = { release_enabled: true, lead_minutes: 60, digest_enabled: false, digest_time: "09:00", excluded_media: [{ id: 3, title: "등대지기" }] };
 
 describe("서버 알림 정의와 일치", () => {
   // Read from the backend source when the test runs; the frontend image is built without it.
@@ -142,7 +140,6 @@ test("알림 설정 저장 → 바로 화면에, 실패하면 서버 값으로 �
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   vi.mocked(listNotificationChannels).mockResolvedValue([channel]);
   vi.mocked(getNotificationSettings).mockResolvedValue(settings);
-  vi.mocked(listLibrary).mockResolvedValue([]);
   let fail: (error: Error) => void = () => {};
   vi.mocked(updateNotificationSettings)
     .mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }))
@@ -166,7 +163,6 @@ test("연달아 바꿈 → 앞 저장의 응답이 뒤 값을 덮지 않음", as
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   vi.mocked(listNotificationChannels).mockResolvedValue([channel]);
   vi.mocked(getNotificationSettings).mockResolvedValue(settings);
-  vi.mocked(listLibrary).mockResolvedValue([]);
   const answers: Array<() => void> = [];
   vi.mocked(updateNotificationSettings).mockImplementation((patch) => new Promise((resolve) => {
     answers.push(() => resolve({ ...settings, ...patch }));

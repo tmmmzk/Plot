@@ -177,6 +177,14 @@
   border-radius: var(--radius-control);
 }
 
+/* A failed read of the settings: its message and the retry beside it. */
+.loadError {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
 .exclusionSkeleton {
   height: var(--button-height);
   border-radius: var(--radius-control);

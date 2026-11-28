@@ -1,21 +1,20 @@
 import { useT } from "../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
 
 import {
   createNotificationChannel,
   deleteNotificationChannel,
+  excludeNotificationMedia,
   getNotificationSettings,
+  includeNotificationMedia,
   listNotificationChannels,
   testNotificationChannel,
   updateNotificationChannel,
   updateNotificationSettings
 } from "../../api/notifications";
-import { listLibrary } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { queryKeys } from "../../lib/queryKeys";
 import type { NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationSettings, NotificationSettingsPatch } from "../../types/notifications";
-import { latestNotificationMedia } from "./notificationOptions";
 
 function replaceChannel(channels: NotificationChannel[] | undefined, updated: NotificationChannel) {
   return channels?.map((channel) => channel.id === updated.id ? updated : channel);
@@ -23,6 +22,7 @@ function replaceChannel(channels: NotificationChannel[] | undefined, updated: No
 
 const enabledMutationKey = ["notification-channel-enabled"] as const;
 const settingsMutationKey = ["notification-settings"] as const;
+const excludedMutationKey = ["notification-excluded"] as const;
 
 export function useNotificationSettings({ onCreated, onDeleted }: {
   onCreated: () => void;
@@ -33,8 +33,6 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
   const { showToast } = useToast();
   const channelsQuery = useQuery({ queryKey: queryKeys.notifications.channels, queryFn: listNotificationChannels });
   const settingsQuery = useQuery({ queryKey: queryKeys.notifications.settings, queryFn: getNotificationSettings });
-  const libraryQuery = useQuery({ queryKey: queryKeys.library.all, queryFn: () => listLibrary() });
-  const mediaOptions = useMemo(() => latestNotificationMedia(libraryQuery.data), [libraryQuery.data]);
 
   const createMutation = useMutation({
     mutationFn: (payload: NotificationChannelCreate) => createNotificationChannel(payload),
@@ -79,7 +77,10 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
       (current) => current && { ...current, ...patch }
     ),
     onSuccess: (updated) => {
-      if (!queued(settingsMutationKey)) queryClient.setQueryData(queryKeys.notifications.settings, updated);
+      // The excluded works are the exclusion requests' to change; an answer to this save leaves them as they are.
+      if (!queued(settingsMutationKey)) queryClient.setQueryData<NotificationSettings>(queryKeys.notifications.settings, (current) => ({
+        ...updated, excluded_media: current?.excluded_media ?? updated.excluded_media
+      }));
     },
     onError: (error) => {
       showToast(error.message || t("settings.notificationFeedback.saveFailed"), "error");
@@ -103,5 +104,29 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
     }
   });
 
-  return { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, mediaOptions, settingsMutation, settingsQuery, testMutation };
+  // Each work goes on or off the exclusions by itself, so the server never takes back another change. One taken off
+  // leaves the screen at once; one added shows once the server answers with its title. The list is read again
+  // once the last change is done, if any failed.
+  const excludedMutation = useMutation({
+    mutationKey: excludedMutationKey,
+    scope: { id: "notification-excluded" },
+    mutationFn: ({ mediaId, excluded }: { mediaId: number; excluded: boolean }) => excluded ? excludeNotificationMedia(mediaId) : includeNotificationMedia(mediaId),
+    onMutate: ({ mediaId, excluded }) => {
+      if (!excluded) queryClient.setQueryData<NotificationSettings>(queryKeys.notifications.settings, (current) => current && {
+        ...current, excluded_media: current.excluded_media.filter(({ id }) => id !== mediaId)
+      });
+    },
+    onSuccess: (updated) => {
+      if (!queued(excludedMutationKey)) queryClient.setQueryData<NotificationSettings>(queryKeys.notifications.settings, (current) => current && {
+        ...current, excluded_media: updated.excluded_media
+      });
+    },
+    onError: (error) => {
+      showToast(error.message || t("settings.notificationFeedback.saveFailed"), "error");
+      if (!queued(excludedMutationKey)) return queryClient.invalidateQueries({ queryKey: queryKeys.notifications.settings });
+    }
+  });
+  const changeExcluded = (mediaId: number, excluded: boolean) => excludedMutation.mutateAsync({ mediaId, excluded }).then(() => undefined);
+
+  return { changeExcluded, channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, settingsMutation, settingsQuery, testMutation };
 }

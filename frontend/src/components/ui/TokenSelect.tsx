@@ -51,13 +51,26 @@ export function TokenSelect<T extends string | number>({
         <option value="">{full ? t("common.tokenSelect.maxSelected", { maxValues }) : available.length ? placeholder : emptyLabel}</option>
         {available.map((option) => <option key={option.value} value={option.value}>{option.detail ? `${option.label} · ${option.detail}` : option.label}</option>)}
       </Select>
-      {values.length > 0 && <div className={styles.values}>
-        {values.map((value) => (
-          <button aria-label={t("common.tokenSelect.remove", { value: labelFor(value) })} className={styles.token} disabled={disabled} key={value} onClick={() => onChange(values.filter((item) => item !== value))} type="button">
-            <span>{labelFor(value)}</span><FontAwesomeIcon icon={faXmark} />
-          </button>
-        ))}
-      </div>}
+      <TokenList disabled={disabled} tokens={values.map((value) => ({ label: labelFor(value), value }))} onRemove={(value) => onChange(values.filter((item) => item !== value))} />
+    </div>
+  );
+}
+
+/** Chosen values as tokens, each removed with a click; nothing when there are none. */
+export function TokenList<T extends string | number>({ disabled, onRemove, tokens }: {
+  disabled?: boolean;
+  onRemove: (value: T) => void;
+  tokens: Array<{ label: string; value: T }>;
+}) {
+  const t = useT();
+  if (!tokens.length) return null;
+  return (
+    <div className={styles.values}>
+      {tokens.map(({ label, value }) => (
+        <button aria-label={t("common.tokenSelect.remove", { value: label })} className={styles.token} disabled={disabled} key={value} onClick={() => onRemove(value)} type="button">
+          <span>{label}</span><FontAwesomeIcon icon={faXmark} />
+        </button>
+      ))}
     </div>
   );
 }

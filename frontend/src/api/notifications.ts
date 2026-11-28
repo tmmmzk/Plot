@@ -14,3 +14,9 @@ export function getNotificationSettings(): Promise<NotificationSettings> { retur
 export function updateNotificationSettings(patch: NotificationSettingsPatch): Promise<NotificationSettings> {
   return apiFetch("/api/notifications/settings", { method: "PATCH", body: JSON.stringify(patch) });
 }
+export function excludeNotificationMedia(mediaId: number): Promise<NotificationSettings> {
+  return apiFetch("/api/notifications/settings/excluded", { method: "POST", body: JSON.stringify({ media_id: mediaId }) });
+}
+export function includeNotificationMedia(mediaId: number): Promise<NotificationSettings> {
+  return apiFetch(`/api/notifications/settings/excluded/${mediaId}`, { method: "DELETE" });
+}
