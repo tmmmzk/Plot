@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { type HTMLAttributes, type ReactNode, useId } from "react";
 import { cx } from "../../lib/cx";
 import { Description } from "./Description";
 import { Select } from "./FormField";
@@ -36,23 +36,25 @@ export function SettingsRows({ children, className = "" }: { children: ReactNode
 }
 
 /** A label on the left and its control on the right; on a phone the control drops below. */
-export function SettingsRow({ as: Element = "div", children, className = "", description, label }: {
-  as?: "div" | "label";
+export function SettingsRow({ children, className = "", description, descriptionId, label, labelId }: {
   children: ReactNode;
   className?: string;
   description?: ReactNode;
+  /** IDs a control in the row names itself and its description by. */
+  descriptionId?: string;
   label: string;
+  labelId?: string;
 }) {
   return (
-    <Element className={cx(styles.row, className)}>
+    <div className={cx(styles.row, className)}>
       {description ? (
         <span className={styles.rowCopy}>
-          <strong className={styles.rowLabel}>{label}</strong>
-          <Description as="span">{description}</Description>
+          <strong className={styles.rowLabel} id={labelId}>{label}</strong>
+          <Description as="span" id={descriptionId}>{description}</Description>
         </span>
-      ) : <strong className={styles.rowLabel}>{label}</strong>}
+      ) : <strong className={styles.rowLabel} id={labelId}>{label}</strong>}
       {children}
-    </Element>
+    </div>
   );
 }
 
@@ -71,9 +73,18 @@ export function SettingsSelectRow({
   options: ReadonlyArray<readonly [string, string]>;
   value: string;
 }) {
+  // The row is no label: hovering a label hovers its control, so the select would light up under the row's text.
+  const id = useId();
   return (
-    <SettingsRow as="label" description={description} label={label}>
-      <Select className={styles.select} disabled={disabled} onChange={(event) => onChange(event.target.value)} value={value}>
+    <SettingsRow description={description} descriptionId={`${id}-description`} label={label} labelId={`${id}-label`}>
+      <Select
+        aria-describedby={description ? `${id}-description` : undefined}
+        aria-labelledby={`${id}-label`}
+        className={styles.select}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        value={value}
+      >
         {options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}
       </Select>
     </SettingsRow>

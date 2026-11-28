@@ -252,6 +252,11 @@ textarea {
   letter-spacing: 0;
 }
 
+/* A select opens like a button, so the pointer says so too. */
+select {
+  cursor: pointer;
+}
+
 button {
   appearance: none;
   cursor: pointer;
