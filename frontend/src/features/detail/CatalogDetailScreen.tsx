@@ -9,7 +9,7 @@ import { useCatalogDetailData } from "./useDetailData";
 
 export function CatalogDetailScreen({ onOpenCatalog, onOpenDetail, onOpenSeason, preferences, result }: {
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryRecord, replace?: boolean) => void;
   onOpenSeason: (season: string) => void;
   preferences: UserPreferences;
   result: SearchResult;

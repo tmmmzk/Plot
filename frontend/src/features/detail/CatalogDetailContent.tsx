@@ -59,7 +59,8 @@ export function CatalogDetailContent({
   model: ReturnType<typeof createCatalogDetailModel>;
   nextRelease?: CatalogDetail["next_release"];
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
+  // `replace` opens the library's screen in place of this one, as for a work just added from it.
+  onOpenDetail: (entryId: number, entry?: LibraryRecord, replace?: boolean) => void;
   preferences: UserPreferences;
   result: SearchResult;
 }) {
@@ -161,7 +162,8 @@ export function CatalogDetailContent({
         <AddTrackingDialog
           preferences={preferences}
           result={enrichedResult}
-          onAdded={(entry) => onOpenDetail(entry.id, entry)}
+          // The catalog page of a work in the library moves to the library's own, so going back must not land on it.
+          onAdded={(entry) => onOpenDetail(entry.id, entry, true)}
           onClose={() => setAdding(false)}
         />
       )}</DialogPresence>

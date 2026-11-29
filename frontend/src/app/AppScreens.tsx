@@ -34,7 +34,7 @@ type AppScreensProps = {
   catalogStatus: { looking: boolean; error: Error | null; onRetry: () => void };
   navigate: Navigate;
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryRecord, replace?: boolean) => void;
   preferences: UserPreferences;
   screen: Screen;
   user: User;
@@ -182,7 +182,7 @@ export function AppScreens({
           onSeasonChanged={(season) => navigate({ ...screen, season })}
           onOpenSeries={() => screen.target.kind === "catalog" && navigate({ kind: "catalog", result: screen.target.result })}
           onOpenCatalog={onOpenCatalog}
-          onOpenDetail={(entryId, added) => added ? navigate(seasonScreenForItem(added.item, screen.season)) : onOpenDetail(entryId)}
+          onOpenDetail={(entryId, added, replace) => added ? navigate(seasonScreenForItem(added.item, screen.season), replace) : onOpenDetail(entryId)}
           onRemoved={() => navigate({ kind: "home" }, true)}
         />
       )}

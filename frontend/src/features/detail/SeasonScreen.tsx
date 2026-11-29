@@ -23,7 +23,7 @@ type SeasonScreenProps = {
   onSeasonChanged: (season: string) => void;
   onOpenSeries: () => void;
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryRecord, replace?: boolean) => void;
   onRemoved: () => void;
 };
 

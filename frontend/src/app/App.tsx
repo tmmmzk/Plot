@@ -77,10 +77,10 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   useLanguagePreference(preferences.language);
   const t = useT();
 
-  const openDetail = useCallback((entryId: number, entry?: LibraryRecord) => {
+  const openDetail = useCallback((entryId: number, entry?: LibraryRecord, replace = false) => {
     // The card's row opens its screen at once, without asking for the address it gives.
     if (entry) rememberRecordAddress(queryClient, entry);
-    navigate(detailTarget(entryId, entry));
+    navigate(detailTarget(entryId, entry), replace);
   }, [navigate, queryClient]);
   // The catalog page asks whether the work is in the library and moves to its library page when it is.
   const openCatalog = useCallback((result: SearchResult) => navigate({ kind: "catalog", result }), [navigate]);

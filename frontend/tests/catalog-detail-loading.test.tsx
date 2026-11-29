@@ -1,26 +1,29 @@
 import { setLanguage, t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { getCatalogDetail, getCatalogStructure } from "../src/api/catalog";
+import { addToLibrary } from "../src/api/library";
 import { CatalogDetailScreen } from "../src/features/detail/CatalogDetailScreen";
 import { emptyCatalog, defaultPreferences } from "../src/lib/mediaDefinitions";
 import type { CatalogDetail, SearchResult } from "../src/types/media";
-import { catalogDetail, searchResult } from "./factories";
+import { catalogDetail, libraryRecord, mediaItem, searchResult } from "./factories";
 
 vi.mock("../src/api/catalog", async (original) => ({
   ...await original<typeof import("../src/api/catalog")>(),
   getCatalogDetail: vi.fn(), getCatalogStructure: vi.fn()
 }));
+vi.mock("../src/api/library", async (original) => ({ ...await original<typeof import("../src/api/library")>(), addToLibrary: vi.fn() }));
 
 const film = searchResult({ title: "멀리 간 항해", images: { poster: { url: "/voyage.jpg" }, backdrop: { url: "" } } });
 
-function renderDetail(result: SearchResult) {
+function renderDetail(result: SearchResult, onOpenDetail = vi.fn()) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <CatalogDetailScreen result={result} preferences={defaultPreferences}
-      onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onOpenSeason={vi.fn()} />
+      onOpenCatalog={vi.fn()} onOpenDetail={onOpenDetail} onOpenSeason={vi.fn()} />
   </QueryClientProvider>);
 }
 
@@ -55,6 +58,19 @@ test("상세 응답 도착 → 같은 화면에서 내용과 추가 버튼 활�
   expect(screen.getByRole("heading", { level: 1 }).closest("header")).toBe(hero);
   expect(screen.getByRole("button", { name: ko.detail.catalog.add })).toBeEnabled();
   expect(screen.queryByRole("heading", { level: 2, name: ko.detail.credits.cast })).not.toBeInTheDocument();
+});
+
+test("추가 → 이 화면 대신 라이브러리 화면으로, 뒤로 가도 이 화면에 다시 오지 않음", async () => {
+  const added = libraryRecord({ id: 4, item: { id: 2 } });
+  vi.mocked(getCatalogDetail).mockResolvedValue(catalogDetail());
+  vi.mocked(addToLibrary).mockResolvedValue({ media_id: 2, entry_id: 4, trackings: [], library: [added], synced_season_count: 0, item: mediaItem({ id: 2 }) });
+  const onOpenDetail = vi.fn();
+  renderDetail(film, onOpenDetail);
+  const add = screen.getByRole("button", { name: ko.detail.catalog.add });
+  await waitFor(() => expect(add).toBeEnabled());
+  await userEvent.click(add);
+  await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: ko.common.artworkFocusStage.save }));
+  await waitFor(() => expect(onOpenDetail).toHaveBeenCalledExactlyOnceWith(4, added, true));
 });
 
 test("AniList 작품 → 캐릭터 자리", () => {
