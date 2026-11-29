@@ -30,14 +30,18 @@ export type TooltipTriggerProps = {
 type TooltipPhase = "closed" | "open" | "closing";
 
 // Supplemental information on hover/focus. Keep essential information in visible UI or accessible labels too.
+// `canOpen` is asked when the tooltip is about to open and while it is open, for a condition that costs a layout read
+// to know, such as whether text is cut off; asking it then rather than on every render keeps long lists cheap to draw.
 export function Tooltip({
   announce = true,
+  canOpen,
   children,
   content,
   disabled = false,
   toggleOnTouch = false
 }: {
   announce?: boolean;
+  canOpen?: () => boolean;
   children: (props: TooltipTriggerProps) => ReactNode;
   content: ReactNode;
   disabled?: boolean;
@@ -85,21 +89,24 @@ export function Tooltip({
     setPhase("closing");
   }, [clearCloseTimer, clearOpenTimer, phase]);
 
+  const allowed = useCallback(() => !canOpen || canOpen(), [canOpen]);
+
   const requestOpen = useCallback((immediate = false) => {
     if (disabled || dismissedRef.current) return;
     clearCloseTimer();
     if (phase === "open") return;
     if (immediate || phase === "closing") {
       clearOpenTimer();
-      setPhase("open");
+      if (allowed()) setPhase("open");
       return;
     }
     if (openTimerRef.current !== null) return;
+    // A pointer passing over is gone before the delay ends, so `canOpen` is asked only once it does.
     openTimerRef.current = window.setTimeout(() => {
       openTimerRef.current = null;
-      setPhase("open");
+      if (allowed()) setPhase("open");
     }, 300);
-  }, [clearCloseTimer, clearOpenTimer, disabled, phase]);
+  }, [allowed, clearCloseTimer, clearOpenTimer, disabled, phase]);
 
   const requestClose = useCallback(() => {
     clearOpenTimer();
@@ -116,9 +123,16 @@ export function Tooltip({
     setPosition(tooltipPosition(anchor.getBoundingClientRect(), tooltip.getBoundingClientRect()));
   }, []);
 
+  // An open tooltip whose condition no longer holds, such as text that now fits, closes; otherwise it follows its anchor.
+  const recheck = useCallback(() => {
+    if (allowed()) updatePosition();
+    else hide();
+  }, [allowed, hide, updatePosition]);
+
+  // Asked again when the content or the condition changes too, which need not change the anchor's size.
   useLayoutEffect(() => {
-    if (phase === "open") updatePosition();
-  }, [phase, updatePosition]);
+    if (phase === "open") recheck();
+  }, [content, phase, recheck]);
 
   useEffect(() => {
     if (phase !== "open") return;
@@ -132,19 +146,19 @@ export function Tooltip({
     };
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onOutsidePointerDown, true);
-    window.addEventListener("resize", updatePosition);
+    window.addEventListener("resize", recheck);
     document.addEventListener("scroll", updatePosition, true);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updatePosition);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(recheck);
     if (anchorRef.current) observer?.observe(anchorRef.current);
     if (tooltipRef.current) observer?.observe(tooltipRef.current);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onOutsidePointerDown, true);
-      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("resize", recheck);
       document.removeEventListener("scroll", updatePosition, true);
       observer?.disconnect();
     };
-  }, [hide, phase, toggleOnTouch, updatePosition]);
+  }, [hide, phase, recheck, toggleOnTouch, updatePosition]);
 
   useEffect(() => {
     if (disabled) hide();
@@ -190,7 +204,7 @@ export function Tooltip({
       if (disabled || !touchActivation) return;
       if (pinnedRef.current) {
         hide(true);
-      } else {
+      } else if (allowed()) {
         dismissedRef.current = false;
         pinnedRef.current = true;
         requestOpen(true);

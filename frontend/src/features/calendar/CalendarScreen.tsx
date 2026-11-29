@@ -9,7 +9,7 @@ import {
   faWandMagicSparkles
 } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 
 import { getReleaseEvents, refreshReleaseSchedules } from "../../api/releaseSchedules";
 import { CalendarSubscriptionDialog } from "./CalendarSubscriptionDialog";
@@ -19,7 +19,7 @@ import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, EmptyState, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, useClipped } from "../../components/ui";
+import { ActionButton, EmptyState, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, isClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -166,7 +166,8 @@ function CalendarEventButton({
   return <CalendarGridEvent details={details} event={event} onOpenWork={onOpenWork} time={time} />;
 }
 
-// A month cell's event, whose tooltip spells out the title and details only once either line is cut off.
+// A month cell's event, whose tooltip spells out the title and details only once either line is cut off, which is read
+// when it would open.
 function CalendarGridEvent({
   details,
   event,
@@ -180,10 +181,11 @@ function CalendarGridEvent({
 }) {
   const t = useT();
   const descriptor = eventDescriptor(t, event, true);
-  const [titleRef, titleClipped] = useClipped(event.item.title);
-  const [metaRef, metaClipped] = useClipped(`${descriptor} ${time ?? ""}`);
+  const titleRef = useRef<HTMLElement>(null);
+  const metaRef = useRef<HTMLSpanElement>(null);
+  const canOpen = useCallback(() => isClipped(titleRef.current) || isClipped(metaRef.current), []);
   return (
-    <Tooltip announce={false} content={`${event.item.title} · ${details}`} disabled={!titleClipped && !metaClipped}>
+    <Tooltip announce={false} canOpen={canOpen} content={`${event.item.title} · ${details}`}>
       {(triggerProps) => (
         <button
           {...triggerProps}
