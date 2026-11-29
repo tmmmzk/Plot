@@ -11,7 +11,7 @@ from apps.media.contract import catalog_auth
 from apps.media.api_schemas import AddLibraryOut, HomeSectionOut, LibraryCountOut, LibraryPageOut, LibraryRecordOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_storage import promote_media_images
-from apps.media.library_list import PAGE_SIZE, home_section_cards, library_counts, library_page
+from apps.media.library_list import PAGE_SIZE, home_section_cards, library_counts, library_page, poster_wall
 from apps.media.library_lookup import provider_records, record_at_address, record_row
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload, validate_add_payload
 from apps.media.details import backdrop_source
@@ -73,6 +73,12 @@ def library_counts_view(request):
 def library_home_view(request, section: list[str] = Query([])):
     """The first cards of each built-in section the home names, `key:limit` each, in its order."""
     return home_section_cards(request.user, requested_home_sections(section))
+
+
+@router.get("/library/posters", response=list[LibraryRecordOut], auth=catalog_auth)
+def library_posters_view(request):
+    """The works the not-found screen shows posters of, the high scores first."""
+    return poster_wall(request.user)
 
 
 @router.get("/library/address", response=LibraryRecordOut, auth=catalog_auth)

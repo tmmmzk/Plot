@@ -6,8 +6,8 @@ from plot.test_client import CatalogClient as Client
 
 from apps.providers.models import ProviderConfig
 
-from .models import MediaExternalId, MediaItem, MediaStructureSnapshot, TrackingEntry
-from .test_support import MediaApiTestCase
+from .models import MediaExternalId, MediaItem, MediaStructureSnapshot, TrackingEntry, UserMediaArtwork
+from .test_support import MediaApiTestCase, tv_season
 
 
 def enable_tmdb():
@@ -134,6 +134,46 @@ class LibraryReadApiTests(MediaApiTestCase):
         rows = self.client.get("/api/media/library", {"media_id": self.media.id}).json()
         self.assertEqual({(row["item"]["id"], row["scope"]["playthrough"]) for row in rows}, {(self.media.id, 1), (self.media.id, 2)})
         self.assertEqual(len(self.client.get("/api/media/library").json()), 3)
+
+
+class PosterWallApiTests(MediaApiTestCase):
+    def work(self, title, *, poster=True, media_type="movie", **fields):
+        media = MediaItem.objects.create(
+            media_type=media_type, title=title, primary_provider="tmdb", primary_provider_id=title,
+            poster_url=f"https://image.tmdb.org/t/p/w500/{title}.jpg" if poster else "",
+        )
+        return TrackingEntry.objects.create(user=self.user, media=media, **fields)
+
+    def wall(self):
+        return [(row["item"]["title"], row["scope"]["playthrough"]) for row in self.client.get("/api/media/library/posters").json()]
+
+    def test_the_high_scores_come_first_then_the_newest(self):
+        older = self.work("older")
+        newer = self.work("newer")
+        self.work("low", score=6)
+        rewatched = self.work("rewatched", score=9)
+        # The latest playthrough stands for the work, with the score given before it.
+        TrackingEntry.objects.create(user=self.user, media=rewatched.media, playthrough=2)
+        TrackingEntry.objects.filter(pk=older.pk).update(updated_at="2026-01-01T00:00:00Z")
+        TrackingEntry.objects.filter(pk=newer.pk).update(updated_at="2026-02-01T00:00:00Z")
+        self.assertEqual(self.wall(), [("rewatched", 2), ("low", 1), ("newer", 1), ("older", 1)])
+
+    def test_only_works_with_a_poster_each_once(self):
+        self.work("pictured")
+        unpictured = self.work("unpictured", poster=False)
+        own = self.work("own", poster=False)
+        UserMediaArtwork.objects.create(user=self.user, media=own.media, poster_revision="0123456789abcdef0123")
+        UserMediaArtwork.objects.create(user=self.other_user, media=unpictured.media, poster_revision="0123456789abcdef0123")
+        series = self.work("series", media_type="tv", kind=TrackingEntry.Kind.TV_SERIES)
+        tv_season(self.user, series.media, 1, score=10)
+        other = MediaItem.objects.create(media_type="movie", title="someone else's", poster_url="https://image.tmdb.org/t/p/w500/x.jpg")
+        TrackingEntry.objects.create(user=self.other_user, media=other, score=10)
+        self.assertCountEqual(self.wall(), [("pictured", 1), ("own", 1), ("series", 1)])
+
+    def test_at_most_twenty(self):
+        for index in range(22):
+            self.work(f"work {index}")
+        self.assertEqual(len(self.wall()), 20)
 
 
 @patch("apps.media.structures.fetch_provider_structure")
