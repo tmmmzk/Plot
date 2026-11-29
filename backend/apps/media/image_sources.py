@@ -10,7 +10,7 @@ import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 from PIL import Image, UnidentifiedImageError
@@ -206,7 +206,22 @@ def auth_poster_revision(poster_path: str) -> str:
     return source_revision(auth_poster_source_url(poster_path))
 
 
-def normalize_remote_image_url(source_url: str) -> str:
+def _host_allowed(hostname: str, allowed_hosts) -> bool:
+    for value in allowed_hosts:
+        allowed = str(value).strip().lower().rstrip(".")
+        if not allowed:
+            continue
+        if allowed.startswith("*."):
+            if hostname.endswith(f".{allowed.removeprefix('*.')}"):
+                return True
+        elif hostname == allowed:
+            return True
+    return False
+
+
+def normalize_remote_image_url(source_url: str, *, extra_hosts=()) -> str:
+    """A remote image's address, as the proxy fetches it, from an allowed host only; `extra_hosts` adds the hosts a
+    redirect from one may go to."""
     source = unwrap_proxy_image_url(source_url)
     try:
         parsed = urlsplit(source)
@@ -232,17 +247,7 @@ def normalize_remote_image_url(source_url: str) -> str:
     else:
         raise ImageSourceError("IP image hosts are not allowed")
 
-    exact_hosts: set[str] = set()
-    wildcard_hosts: set[str] = set()
-    for value in settings.PLOT_IMAGE_ALLOWED_HOSTS:
-        allowed = str(value).strip().lower().rstrip(".")
-        if not allowed:
-            continue
-        if allowed.startswith("*."):
-            wildcard_hosts.add(allowed.removeprefix("*."))
-        else:
-            exact_hosts.add(allowed)
-    if hostname not in exact_hosts and not any(hostname.endswith(f".{allowed}") for allowed in wildcard_hosts):
+    if not _host_allowed(hostname, [*settings.PLOT_IMAGE_ALLOWED_HOSTS, *extra_hosts]):
         raise ImageSourceError("Image host is not allowed")
 
     return urlunsplit(("https", hostname, parsed.path or "/", parsed.query, ""))
@@ -300,33 +305,54 @@ def _get_upstream_client() -> httpx.Client:
     return _upstream_client
 
 
+# Redirects followed for one image; each one must stay on a host its first address allows.
+MAX_IMAGE_REDIRECTS = 3
+REDIRECT_STATUSES = {301, 302, 303, 307, 308}
+
+
+def _redirect_target(origin_host: str, current: str, location: str) -> str:
+    extra_hosts = settings.PLOT_IMAGE_REDIRECT_HOSTS.get(origin_host, ())
+    try:
+        return normalize_remote_image_url(urljoin(current, location), extra_hosts=extra_hosts)
+    except (ImageSourceError, ValueError) as exc:
+        raise ImageFetchError("Upstream image redirected to an address that is not allowed") from exc
+
+
+def _read_image(response: httpx.Response) -> DownloadedImage:
+    if response.status_code != 200:
+        raise ImageFetchError(f"Upstream image returned {response.status_code}")
+    declared_length = response.headers.get("content-length")
+    if declared_length:
+        try:
+            if int(declared_length) > settings.PLOT_IMAGE_DOWNLOAD_MAX_BYTES:
+                raise ImageFetchError("Image response is too large")
+        except ValueError:
+            raise ImageFetchError("Invalid image content length") from None
+    content = bytearray()
+    for chunk in response.iter_bytes():
+        content.extend(chunk)
+        if len(content) > settings.PLOT_IMAGE_DOWNLOAD_MAX_BYTES:
+            raise ImageFetchError("Image response is too large")
+    content_type, extension = _validate_downloaded_image(bytes(content), response.headers.get("content-type", ""))
+    return DownloadedImage(bytes(content), content_type, extension)
+
+
 def download_remote_image(source_url: str) -> DownloadedImage:
     source = normalize_remote_image_url(source_url)
+    origin_host = urlsplit(source).hostname or ""
     timeout_seconds = settings.PLOT_IMAGE_DOWNLOAD_TIMEOUT_SECONDS
     timeout = httpx.Timeout(timeout_seconds, connect=min(timeout_seconds, 5))
     try:
         client = _get_upstream_client()
-        with client.stream("GET", source, timeout=timeout) as response:
-            if response.status_code != 200:
-                raise ImageFetchError(f"Upstream image returned {response.status_code}")
-            declared_length = response.headers.get("content-length")
-            if declared_length:
-                try:
-                    if int(declared_length) > settings.PLOT_IMAGE_DOWNLOAD_MAX_BYTES:
-                        raise ImageFetchError("Image response is too large")
-                except ValueError:
-                    raise ImageFetchError("Invalid image content length") from None
-            content = bytearray()
-            for chunk in response.iter_bytes():
-                content.extend(chunk)
-                if len(content) > settings.PLOT_IMAGE_DOWNLOAD_MAX_BYTES:
-                    raise ImageFetchError("Image response is too large")
-            content_type, extension = _validate_downloaded_image(
-                bytes(content),
-                response.headers.get("content-type", ""),
-            )
+        # Redirects are followed here rather than by the client, so every address is checked before it is fetched.
+        for _ in range(MAX_IMAGE_REDIRECTS + 1):
+            with client.stream("GET", source, timeout=timeout) as response:
+                location = response.headers.get("location")
+                if response.status_code not in REDIRECT_STATUSES or not location:
+                    return _read_image(response)
+            source = _redirect_target(origin_host, source, location)
     except ImageFetchError:
         raise
     except httpx.HTTPError as exc:
         raise ImageFetchError("Could not fetch upstream image") from exc
-    return DownloadedImage(bytes(content), content_type, extension)
+    raise ImageFetchError("Upstream image redirected too many times")
