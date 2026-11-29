@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
@@ -17,6 +18,9 @@ from .image_processing import normalize_home_background, artwork_point_color
 from .image_sources import (
     DownloadedImage,
     ImageFetchError,
+    ImageSourceError,
+    download_remote_image,
+    normalize_remote_image_url,
     public_image_url,
     source_revision,
     unwrap_proxy_image_url,
@@ -270,6 +274,68 @@ class ImageDeliveryTests(TestCase):
         self.assertEqual(replacement.status_code, 200)
         self.assertEqual(b"".join(replacement.streaming_content), b"first-poster")
         self.assertEqual(replacement["Cache-Control"], "private, max-age=300")
+
+
+class ImageDownloadRedirectTests(TestCase):
+    """The proxy follows an upstream redirect itself, checking each address before it asks for it."""
+
+    def download(self, source, routes):
+        requested = []
+
+        def handler(request):
+            url = str(request.url)
+            requested.append(url)
+            status, location = routes.get(url, (200, None))
+            if location:
+                return httpx.Response(status, headers={"location": location})
+            return httpx.Response(200, headers={"content-type": "image/png"}, content=make_image_bytes((20, 30)))
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False)
+        with patch("apps.media.image_sources._get_upstream_client", return_value=client):
+            try:
+                return download_remote_image(source), requested
+            except ImageFetchError as error:
+                return error, requested
+
+    def test_an_open_library_cover_follows_the_internet_archive(self):
+        cover = "https://covers.openlibrary.org/b/id/1-L.jpg"
+        archive = "https://archive.org/download/l_covers_0000/l_covers_0000_00.zip/0000000001-L.jpg"
+        data_server = "https://ia800100.us.archive.org/view_archive.php?archive=/5/items/l_covers_0000&file=0000000001-L.jpg"
+        image, requested = self.download(cover, {cover: (302, archive), archive: (302, data_server)})
+        self.assertIsInstance(image, DownloadedImage)
+        self.assertEqual(image.content_type, "image/png")
+        self.assertEqual(requested, [cover, archive, data_server])
+
+    def test_a_redirect_to_a_host_its_first_address_does_not_allow_is_not_followed(self):
+        for source, target in [
+            ("https://image.tmdb.org/t/p/w500/a.jpg", "https://archive.org/download/a.jpg"),
+            ("https://covers.openlibrary.org/b/id/1-L.jpg", "https://example.com/a.jpg"),
+            ("https://covers.openlibrary.org/b/id/1-L.jpg", "http://archive.org/download/a.jpg"),
+            ("https://covers.openlibrary.org/b/id/1-L.jpg", "https://127.0.0.1/a.jpg"),
+            ("https://covers.openlibrary.org/b/id/1-L.jpg", "https://[archive.org/a.jpg"),
+        ]:
+            with self.subTest(target=target):
+                error, requested = self.download(source, {source: (302, target)})
+                self.assertIsInstance(error, ImageFetchError)
+                self.assertEqual(requested, [source])
+
+    def test_a_relative_redirect_stays_on_its_host(self):
+        source = "https://covers.openlibrary.org/b/id/1-L.jpg"
+        image, requested = self.download(source, {source: (301, "/b/id/1-M.jpg")})
+        self.assertIsInstance(image, DownloadedImage)
+        self.assertEqual(requested, [source, "https://covers.openlibrary.org/b/id/1-M.jpg"])
+
+    def test_redirects_stop_after_three(self):
+        hops = [f"https://archive.org/{index}.jpg" for index in range(5)]
+        source = "https://covers.openlibrary.org/b/id/1-L.jpg"
+        routes = {source: (302, hops[0]), **{hop: (302, hops[index + 1]) for index, hop in enumerate(hops[:-1])}}
+        error, requested = self.download(source, routes)
+        self.assertIsInstance(error, ImageFetchError)
+        self.assertEqual(len(requested), 4)
+
+    def test_a_redirect_host_alone_is_not_an_allowed_image_address(self):
+        with self.assertRaises(ImageSourceError):
+            normalize_remote_image_url("https://archive.org/download/a.jpg")
 
 
 class ImageApiTestCase(TestCase):
