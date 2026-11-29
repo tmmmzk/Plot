@@ -1,7 +1,6 @@
 import { lazy, Suspense } from "react";
 
 import { workKey } from "../lib/mediaDefinitions";
-import type { AppLibraryModel } from "./libraryModel";
 import { detailScreenForItem, detailScreenForRecord, seasonScreenForItem, type Navigate, type Screen } from "./routing";
 import { screenTitle } from "./screenTitle";
 import type { LibraryRecord } from "../types/library";
@@ -33,7 +32,6 @@ type AppScreensProps = {
   detailStatus: { addressed: boolean; missing: boolean; error: Error | null; onRetry: () => void };
   /** A catalog screen's question whether the work is in the library, which it waits for. */
   catalogStatus: { looking: boolean; error: Error | null; onRetry: () => void };
-  model: AppLibraryModel;
   navigate: Navigate;
   onOpenCatalog: (result: SearchResult) => void;
   onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
@@ -47,7 +45,6 @@ export function AppScreens({
   catalogStatus,
   detailEntry,
   detailStatus,
-  model,
   navigate,
   onOpenCatalog,
   onOpenDetail,
@@ -78,7 +75,6 @@ export function AppScreens({
     <Suspense fallback={<LoadingState label={t("app.loading.screen")} screen />}>
       {screen.kind === "not-found" && (
         <NotFoundScreen
-          posterItems={model.library}
           onOpenDetail={onOpenDetail}
           onOpenCatalog={onOpenCatalog}
           onBack={() => window.history.back()}
@@ -148,7 +144,6 @@ export function AppScreens({
       {(screen.kind === "detail" || screen.kind === "season" && screen.target.kind === "library") && !detailEntry && (
         <NotFoundScreen
           kind="library-item"
-          posterItems={model.library}
           onOpenDetail={onOpenDetail}
           onOpenCatalog={onOpenCatalog}
           onBack={() => window.history.back()}

@@ -145,3 +145,9 @@ class MediaApiTestCase(TestCase):
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
+
+
+def library_list(client, user) -> list[dict]:
+    """Every work's library rows, a work at a time as the one-work route gives them, the works by title."""
+    media_ids = TrackingEntry.objects.filter(user=user).order_by("media__title", "media_id").values_list("media_id", flat=True)
+    return [row for media_id in dict.fromkeys(media_ids) for row in client.get("/api/media/library", {"media_id": media_id}).json()]

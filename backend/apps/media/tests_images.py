@@ -23,6 +23,7 @@ from .image_sources import (
 )
 from .image_storage import _point_color_from_path, clear_proxy_image_cache, ensure_media_point_color, remote_artwork_point_color
 from .models import MediaItem, TrackingEntry, UserMediaArtwork
+from .test_support import library_list
 
 
 def make_image_bytes(size=(1200, 1800), image_format="PNG") -> bytes:
@@ -178,7 +179,7 @@ class ImageDeliveryTests(TestCase):
         )
         TrackingEntry.objects.create(user=self.user, media=media)
 
-        response = self.client.get("/api/media/library")
+        response = self.client.get("/api/media/library", {"media_id": media.id})
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()[0]["item"]["images"]["poster"]["url"], "")
@@ -194,7 +195,7 @@ class ImageDeliveryTests(TestCase):
             poster_url="https://images.example.com/posters/private.jpg",
         )
         TrackingEntry.objects.create(user=self.user, media=media)
-        library_payload = self.client.get("/api/media/library").json()[0]
+        library_payload = library_list(self.client, self.user)[0]
         path = library_payload["item"]["images"]["poster"]["url"]
 
         response = self.client.get(path)
@@ -255,13 +256,13 @@ class ImageDeliveryTests(TestCase):
             poster_url="https://images.example.com/posters/first.jpg",
         )
         TrackingEntry.objects.create(user=self.user, media=media)
-        first_path = self.client.get("/api/media/library").json()[0]["item"]["images"]["poster"]["url"]
+        first_path = library_list(self.client, self.user)[0]["item"]["images"]["poster"]["url"]
         first = self.client.get(first_path)
         self.assertEqual(b"".join(first.streaming_content), b"first-poster")
 
         media.poster_url = "https://images.example.com/posters/replacement.jpg"
         media.save(update_fields=["poster_url", "updated_at"])
-        replacement_path = self.client.get("/api/media/library").json()[0]["item"]["images"]["poster"]["url"]
+        replacement_path = library_list(self.client, self.user)[0]["item"]["images"]["poster"]["url"]
         download.side_effect = ImageFetchError("upstream unavailable")
 
         replacement = self.client.get(replacement_path)
@@ -663,7 +664,7 @@ class CustomArtworkApiTests(ImageApiTestCase):
         self.assertIn(f"/images/media/{self.media.id}/custom/backdrop/", images["backdrop"]["url"])
         self.assertNotIn("/custom/", images["poster"]["default_url"])
         self.assertNotIn("/custom/", images["backdrop"]["default_url"])
-        self.assertEqual(self.client.get("/api/media/library").json()[0]["item"]["images"]["poster"]["url"], images["poster"]["url"])
+        self.assertEqual(library_list(self.client, self.user)[0]["item"]["images"]["poster"]["url"], images["poster"]["url"])
 
     def test_uploaded_artwork_gets_point_colors(self):
         images = self.upload_both()

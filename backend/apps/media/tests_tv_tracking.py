@@ -22,7 +22,7 @@ from .image_storage import public_structure_payload
 from .activity import user_events
 from .models import MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from .structures import store_structure_snapshot, structure_revision
-from .test_support import OLD_TV_CASES, MediaApiTestCase, kept_values, stored_details
+from .test_support import OLD_TV_CASES, MediaApiTestCase, kept_values, library_list, stored_details
 from .tracking_rows import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .tracking_totals import reconcile_entry_totals
@@ -547,7 +547,7 @@ class SeriesStatusApiTests(TvApiTestCase):
         self.assertFalse(season_one.episode_watches.exists())
 
     def library_row(self, entry):
-        return next(row for row in self.client.get("/api/media/library").json() if row["id"] == entry.id)
+        return next(row for row in library_list(self.client, self.user) if row["id"] == entry.id)
 
     def test_the_library_names_the_season_the_quick_control_moves(self, fetch_structure):
         fetch_structure.return_value = {"groups": [season(1, 10), season(2, 10)]}

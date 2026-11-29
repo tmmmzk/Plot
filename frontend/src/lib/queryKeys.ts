@@ -9,13 +9,15 @@ export const queryKeys = {
   },
   preferences: ["preferences"] as const,
   library: {
-    all: ["library"] as const,
-    // Under "library", so what refetches the whole list refetches the pages and counts too.
+    // What the library's views share and nothing is stored at, so a change that may touch any of them reads them all again.
+    root: ["library"] as const,
     pageRoot: ["library", "page"] as const,
     page: (view: LibraryView) => ["library", "page", view] as const,
-    // A picker's library works by title; what refetches the whole list refetches them too.
+    // A picker's library works by title.
     works: (query: string, locale: UserPreferences["locale"]) => ["library", "works", query, locale] as const,
     counts: ["library", "counts"] as const,
+    // The not-found screen's posters of the user's works.
+    posters: ["library", "posters"] as const,
     // The home's built-in sections as drawn, so another layout reads its own cards.
     homeRoot: ["library", "home"] as const,
     home: (sections: BuiltinHomeSection[]) => ["library", "home", sections] as const,
@@ -25,7 +27,7 @@ export const queryKeys = {
     // The user's record of a provider's work, which decides whether its catalog page opens the library's instead.
     lookupRoot: ["library", "lookup"] as const,
     lookup: (provider: string, providerId: string, mediaType: string) => ["library", "lookup", provider, providerId, mediaType] as const,
-    // Not under "library": the list's refetch must not take the open work with it.
+    // Not under "library": reading the library again must not take the open work with it.
     item: (mediaId?: number) => mediaId === undefined ? ["media-item"] as const : ["media-item", mediaId] as const,
     trackings: (mediaId?: number) => mediaId === undefined
       ? ["media-trackings"] as const

@@ -41,7 +41,6 @@ function App() {
 function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   const {
     backgroundFetchCount,
-    libraryModel,
     preferences,
     preferencesQuery,
     user
@@ -118,7 +117,6 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       <AppScreens
         catalogEntry={catalogEntry}
         detailEntry={detailEntry}
-        model={libraryModel}
         detailStatus={detail}
         catalogStatus={catalog}
         navigate={navigate}

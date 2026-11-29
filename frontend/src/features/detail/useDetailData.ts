@@ -3,12 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { getCatalogDetail, getCatalogGroupCredits } from "../../api/catalog";
-import { getItemGroupCredits, getMediaItem, listLibraryRows, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
+import { getItemGroupCredits, getMediaItem, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
 import { untilNextReleaseEnds } from "../../lib/nextRelease";
 import { queryKeys } from "../../lib/queryKeys";
-import { applyItemChange, refetchLibraryRows } from "../../lib/trackingCache";
+import { applyItemChange, readLibraryAgain } from "../../lib/trackingCache";
 import type { LibraryItem, MediaItem } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import { libraryItemPreview } from "./detailModels";
@@ -48,8 +48,8 @@ export function useLibraryDetailData(work: LibraryItem, requestedGroup: string |
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
     // The refreshed credits are another list; old cursors would only be refused.
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.credits(mediaId) });
-    // Only this work's rows of the library can have changed.
-    void refetchLibraryRows(queryClient, mediaId, () => listLibraryRows(mediaId));
+    // The work's cards on every library view may show another title, picture or category.
+    void readLibraryAgain(queryClient);
     // The score ranking and Replay draw the work by its row too.
     void queryClient.invalidateQueries({ queryKey: queryKeys.stats.all });
   }, [mediaId, queryClient, refreshed]);

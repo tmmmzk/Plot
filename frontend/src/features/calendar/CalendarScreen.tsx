@@ -226,7 +226,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
     onSuccess: (result) => {
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.releaseEvents.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.library.all })
+        queryClient.invalidateQueries({ queryKey: queryKeys.library.root })
       ]);
       showToast(
         result.media_count

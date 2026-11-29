@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 
 import { appRedirect, detailTarget } from "../src/app/appNavigation";
-import { buildAppLibraryModel } from "../src/app/libraryModel";
 import type { Screen } from "../src/app/routing";
 import type { LibraryItem, LibraryRecord } from "../src/types/library";
 import type { MediaCategory } from "../src/types/media";
@@ -18,41 +17,23 @@ function row(id: number, { mediaId = id, kind = "movie", slug = `entry-${mediaId
     item: { id: mediaId, slug, media_type: kind, source: { provider: "tmdb", id: String(mediaId), url: "" }, ...(classification ? { classification } : {}) }
   });
 }
-const ids = (rows: LibraryRecord[]) => rows.map((item) => item.id);
 /** A work that gave up `old` as its address to a work of another type. */
 function renamed(id: number, kind: MediaCategory, old: string, slug: string) {
   const record = row(id, { kind, slug });
   return { ...record, item: { ...record.item, previous_slugs: [old] } };
 }
 
-describe("앱 라이브러리 모델", () => {
-  const model = buildAppLibraryModel([
-    row(1, { mediaId: 100 }), row(2, { mediaId: 100, playthrough: 2 }),
-    row(10, { kind: "tv", grouping: true }),
-    row(11, { kind: "tv", mediaId: 10, season: 1, parent: 10 }),
-    row(12, { kind: "tv", mediaId: 10, season: 1, parent: 10, playthrough: 2 }),
-    row(13, { kind: "tv", mediaId: 10, season: 2, parent: 10 }),
-    row(14, { kind: "tv", mediaId: 10, season: 0, parent: 10 }),
-    row(20, { kind: "tv" }),
-    row(30, { kind: "tv" }), row(31, { kind: "tv", mediaId: 30, season: 0, parent: 30 })
-  ]);
-
-  test("작품 목록 → 작품마다 하나", () => {
-    expect(ids(model.library)).toEqual([2, 10, 20, 30]);
-  });
-
-  test("TV를 애니로 지정 → 시즌 주소도 애니", () => {
-    const anime = { automatic: "tv", override: "anime", effective: "anime" } as const;
-    const season = row(11, { kind: "tv", mediaId: 10, season: 0, parent: 10, classification: anime });
-    expect(detailTarget(season.id, season)).toEqual({ kind: "season", season: "0", target: { kind: "library", category: "anime", slug: "entry-10" } });
-  });
-});
-
 describe("상세 이동", () => {
   const season = row(11, { kind: "tv", mediaId: 10, slug: "series", season: 1, parent: 10 });
 
   test("시즌 기록 → 시리즈 주소에 시즌 선택", () => {
     expect(detailTarget(season.id, season)).toEqual({ kind: "season", season: "1", target: { kind: "library", category: "tv", slug: "series" } });
+  });
+
+  test("TV를 애니로 지정 → 시즌 주소도 애니", () => {
+    const anime = { automatic: "tv", override: "anime", effective: "anime" } as const;
+    const special = row(14, { kind: "tv", mediaId: 10, season: 0, parent: 10, classification: anime });
+    expect(detailTarget(special.id, special)).toEqual({ kind: "season", season: "0", target: { kind: "library", category: "anime", slug: "entry-10" } });
   });
 
   test("기록 없이 ID만 → 서버가 답하는 옛 기록 주소", () => {

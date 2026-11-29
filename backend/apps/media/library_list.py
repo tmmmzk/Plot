@@ -12,11 +12,13 @@ from django.db.models.functions import Cast, Coalesce, Collate, Concat, Greatest
 from apps.core.models import UserPreferences
 
 from .categories import effective_category_expression
-from .models import MediaItem, TrackingEntry
+from .models import MediaItem, TrackingEntry, UserMediaArtwork
 from .serializers import library_rows, with_work
 
 # A page of the library screen, as many cards as a few screens show.
 PAGE_SIZE = 60
+# The works the not-found screen picks its posters from.
+POSTER_WALL_SIZE = 20
 
 LibrarySort = UserPreferences.LibrarySort
 LibraryGrouping = UserPreferences.LibraryGrouping
@@ -215,3 +217,20 @@ def home_section_cards(user, sections: list[tuple[str, int]]) -> list[dict[str, 
     return [
         {"key": key, "items": [rows[entry.id] for entry in entries if entry.id in rows]} for key, entries in picked.items()
     ]
+
+
+def poster_wall(user, limit: int = POSTER_WALL_SIZE) -> list[dict[str, Any]]:
+    """The works the not-found screen shows posters of: each work's latest playthrough with a poster, its own or the
+    one the user put in, the highest last scores first and the rest newest first."""
+    own_poster = UserMediaArtwork.objects.filter(user=OuterRef("user"), media_id=OuterRef("media_id")).exclude(
+        poster_revision=""
+    )
+    entries = (
+        library_entries(top_level_entries(user))
+        .alias(own_poster=Exists(own_poster), last_score=last_score())
+        .filter(~Q(media__poster_url="") | Q(own_poster=True))
+        .order_by(F("last_score").desc(nulls_last=True), "-updated_at", "-id")
+    )
+    rows = library_page_rows(user, list(entries.only("id", "media_id")[:limit]))
+    # A stored address the image service no longer serves gives no picture.
+    return [row for row in rows if row["item"]["images"]["poster"]["url"]]
