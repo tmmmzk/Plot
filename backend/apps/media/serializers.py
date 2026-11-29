@@ -380,11 +380,9 @@ def library_record_payload(
     }
 
 
-def library_records_payload(user, *, media_id: int | None = None) -> list[dict[str, Any]]:
-    """The user's library list, or the part of it for one work."""
-    entries = TrackingEntry.objects.filter(user=user)
-    if media_id is not None:
-        entries = entries.filter(media_id=media_id)
+def library_records_payload(user, *, media_id: int) -> list[dict[str, Any]]:
+    """One work's rows of the user's library, its seasons' and earlier playthroughs' included."""
+    entries = TrackingEntry.objects.filter(user=user, media_id=media_id)
     entries = list(with_work(entries).defer("notes").order_by("media__title", "playthrough", "id"))
     return library_rows(user, entries)
 

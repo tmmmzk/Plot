@@ -127,13 +127,14 @@ class LibraryReadApiTests(MediaApiTestCase):
         rows = self.client.get("/api/media/library", {"media_id": self.media.id}).json()
         self.assertEqual(rows[0]["item"]["previous_slugs"], ["a-book"])
 
-    def test_the_library_list_can_be_read_for_one_work(self):
+    def test_the_library_rows_are_read_one_work_at_a_time(self):
         other = MediaItem.objects.create(media_type="movie", title="다른 영화", primary_provider="tmdb", primary_provider_id="9")
         TrackingEntry.objects.create(user=self.user, media=other)
         TrackingEntry.objects.create(user=self.user, media=self.media, playthrough=2)
         rows = self.client.get("/api/media/library", {"media_id": self.media.id}).json()
         self.assertEqual({(row["item"]["id"], row["scope"]["playthrough"]) for row in rows}, {(self.media.id, 1), (self.media.id, 2)})
-        self.assertEqual(len(self.client.get("/api/media/library").json()), 3)
+        # The screens read the library by pages; the whole list is no longer given.
+        self.assertEqual(self.client.get("/api/media/library").status_code, 422)
 
 
 class PosterWallApiTests(MediaApiTestCase):

@@ -92,7 +92,7 @@ class NinjaRefusalTests(TestCase):
 
     def test_a_request_without_a_session_asks_to_sign_in(self):
         # A plain session check and the catalog's own, which also checks the page's release.
-        for response in (Client().get("/api/auth/me"), Client().get("/api/media/library")):
+        for response in (Client().get("/api/auth/me"), Client().get("/api/media/library?media_id=1")):
             self.assertEqual(response.status_code, 401)
             self.assertEqual(response.json()["code"], "authentication_required")
 

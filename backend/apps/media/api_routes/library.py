@@ -37,8 +37,8 @@ LocaleName = Literal[tuple(UserPreferences.Locale.values)]
 
 
 @router.get("/library", response=list[LibraryRecordOut], auth=catalog_auth)
-def library(request, media_id: int | None = None):
-    # One work's rows, for a screen that saw the work's details change.
+def library(request, media_id: int):
+    """One work's rows, its seasons' and earlier playthroughs' included; the screens read the library by pages."""
     return library_records_payload(request.user, media_id=media_id)
 
 

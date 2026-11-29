@@ -14,6 +14,7 @@ from apps.media.models import MediaItem, TrackingEntry
 
 from .models import UserPreferences, get_user_preferences
 from .test_support import SettingsApiTestCase, make_image_bytes, refused_field
+from apps.media.test_support import library_list
 
 
 class PreferencesApiTests(SettingsApiTestCase):
@@ -92,7 +93,7 @@ class PreferencesApiTests(SettingsApiTestCase):
         self.assertEqual(payload["preferences"]["locale"], "ja-JP")
         # The library is read by the screens that show it, so the first request stays the same size however large it is.
         self.assertNotIn("library", payload)
-        rows = self.client.get("/api/media/library").json()
+        rows = library_list(self.client, self.user)
         self.assertEqual(rows[0]["id"], entry.id)
         self.assertEqual(rows[0]["progress"]["unit"], "page")
         self.assertNotIn("description", rows[0])

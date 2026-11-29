@@ -71,14 +71,25 @@ export async function signIn(request: APIRequestContext, email: string) {
 export class PlotApi {
   constructor(private readonly request: APIRequestContext) {}
 
-  private async all(): Promise<Entry[]> {
-    const response = await this.request.get("/api/media/library");
-    expect(response.ok()).toBe(true);
-    return await response.json() as Entry[];
-  }
-
+  /** Every record of the works with this title, seasons and earlier playthroughs included: the works are found by a
+   * title search of the library's pages, then each work's rows are read. */
   async entries(title: string): Promise<Entry[]> {
-    return (await this.all()).filter((entry) => entry.item.title === title);
+    const works = new Set<number>();
+    for (let offset: number | null = 0; offset !== null;) {
+      const params = new URLSearchParams({ unit: "works", grouping: "none", q: title, limit: "200", offset: String(offset) });
+      const response = await this.request.get(`/api/media/library/page?${params}`);
+      expect(response.ok(), await response.text()).toBe(true);
+      const page = await response.json() as { items: Entry[]; next_offset: number | null };
+      for (const entry of page.items) if (entry.item.title === title) works.add(entry.item.id);
+      offset = page.next_offset;
+    }
+    const entries: Entry[] = [];
+    for (const mediaId of works) {
+      const response = await this.request.get(`/api/media/library?media_id=${mediaId}`);
+      expect(response.ok(), await response.text()).toBe(true);
+      entries.push(...await response.json() as Entry[]);
+    }
+    return entries;
   }
 
   /** Old repetition counts live in backups, independently of the current record's playthrough. */
@@ -114,7 +125,7 @@ export class PlotApi {
       headers: { "X-CSRFToken": await csrfToken(this.request) }
     });
     expect(response.status(), await response.text()).toBe(200);
-    const updated = (await this.all()).find((item) => item.id === entry.id);
+    const updated = (await response.json() as { library: Entry[] }).library.find((item) => item.id === entry.id);
     if (!updated) throw new Error(`Record ${entry.id} disappeared while it was reset`);
     return updated;
   }
@@ -126,7 +137,7 @@ export class PlotApi {
       headers: { "X-CSRFToken": await csrfToken(this.request) }
     });
     expect(response.status(), await response.text()).toBe(200);
-    const updated = (await this.all()).find((item) => item.id === entry.id);
+    const updated = (await response.json() as { library: Entry[] }).library.find((item) => item.id === entry.id);
     if (!updated) throw new Error(`Record ${entry.id} disappeared while its work's category was reset`);
     return updated;
   }

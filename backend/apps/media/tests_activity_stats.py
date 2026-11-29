@@ -11,7 +11,7 @@ from plot.test_client import CatalogClient
 from .details import ingest_details
 from .models import EpisodeWatch, MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .replay import _category_trend, _grown_category, _longest_streak, _named_works, _peak_hour
-from .test_support import tv_season
+from .test_support import library_list, tv_season
 
 
 @override_settings(TIME_ZONE="Asia/Seoul")
@@ -282,7 +282,7 @@ class StatsSummaryTests(StatsRecords, TestCase):
         self.record(pinned, library_category="game")
         self.record(self.work("movie", "분류가 없는 영화"))
 
-        rows = self.client.get("/api/media/library").json()
+        rows = library_list(self.client, self.user)
         summary = self.client.get("/api/media/stats/summary").json()
 
         library = sorted((row["item"]["classification"]["effective"], row["status"]) for row in rows)

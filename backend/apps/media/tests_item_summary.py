@@ -14,6 +14,7 @@ from apps.media.tracking_events import record_created_event
 from apps.providers.types import ProviderSearchResult
 
 from .models import MediaItem, MediaList, MediaListItem, MediaStructureSnapshot, ReleaseEvent, TrackingEntry
+from .test_support import library_list
 
 SUMMARY_KEYS = {"title", "original_title", "media_type", "release_year", "source", "images"}
 FLAT_KEYS = {"provider_key", "provider_name", "provider_id", "external_url", "poster_url", "backdrop_url", "year", "media_id"}
@@ -143,7 +144,7 @@ class LibraryRecordShapeTests(TestCase):
 
         # The records request fills in an empty total first, so the list is read after it.
         record = self.client.get(f"/api/media/items/{media.id}/trackings").json()[0]
-        row = self.client.get("/api/media/library").json()[0]
+        row = library_list(self.client, self.user)[0]
 
         self.assertEqual({key: value for key, value in record.items() if key != "notes"}, {key: value for key, value in row.items() if key != "item"})
         self.assertTrue(SUMMARY_KEYS <= row["item"].keys())
@@ -175,7 +176,7 @@ class ResponseTitleTests(TestCase):
         )
 
         titles = {
-            "library": client.get("/api/media/library").json()[0]["item"]["title"],
+            "library": client.get("/api/media/library", {"media_id": series.id}).json()[0]["item"]["title"],
             "work": client.get(f"/api/media/items/{series.id}").json()["title"],
             "timeline": client.get("/api/media/timeline").json()["items"][0]["title"],
             "calendar": release_event_payload(event, entry)["item"]["title"],
