@@ -18,8 +18,8 @@ export type LibraryView = {
   query: string;
 };
 
-export function listLibrary(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library", { signal }); }
-export function listLibraryRows(mediaId: number): Promise<LibraryRecord[]> { return apiFetch(`/api/media/library?media_id=${mediaId}`); }
+/** The works the not-found screen shows posters of: at most 20, the high scores first and the rest newest first. */
+export function listLibraryPosters(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library/posters", { signal }); }
 export function getLibraryPage({ category, sort, grouping, duplicates, locale, query }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
   // The language goes along too: a page cut in another language's order would leave titles out between pages.
   const params = new URLSearchParams({ category, sort, grouping, duplicates, locale, offset: String(offset) });

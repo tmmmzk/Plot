@@ -69,7 +69,7 @@ export function PosterShelf({
   title: string;
   items: LibraryRecord[];
   emptyLabel: string;
-  /** Takes the card's row too, which may be newer than the whole list the detail screen finds works in. */
+  /** Takes the card's row too, so the detail screen draws it before its address answers. */
   onOpenDetail: (entryId: number, entry: LibraryRecord) => void;
   preferences: UserPreferences;
   quickProgress?: boolean;

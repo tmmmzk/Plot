@@ -95,8 +95,8 @@ async function refreshHomeSections(client: QueryClient, mediaId: number, rows: L
 }
 
 /**
- * Swap one work's rows of the library list, keeping where they were, and its cards on the library pages loaded so far
- * and on the home; the addresses and provider works screens asked about, and search results, are read again.
+ * Swap one work's cards on the library pages loaded so far and on the home; the addresses and provider works screens
+ * asked about, the not-found screen's posters and search results are read again.
  */
 async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
   markLibraryChanged(client);
@@ -115,38 +115,23 @@ async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: Li
     }
     void readAgain(client, queryKey);
   }
-  // Search results say which works are in the library; they are read again when shown.
+  // Search results say which works are in the library; they are read again when shown. The posters' scores and pictures
+  // may have changed, or the work left. A not-found screen's posters kept while it is not on show go when one of them is
+  // a record the change deleted, so going back to it does not open that record.
   void readAgain(client, queryKeys.search.numberedRoot);
-  // Without a loaded list there is nothing to swap rows into, so fetch it with them. Its first read may be on its way
-  // from before the change, and a read again would join it rather than start over, so it is cancelled first.
-  if (!client.getQueryData(queryKeys.library.all)) {
-    await client.cancelQueries({ queryKey: queryKeys.library.all, exact: true });
-    void client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });
-    return;
-  }
-  await putChanged<LibraryRecord[]>(client, queryKeys.library.all, (current) => {
-    if (!current) return current;
-    const index = current.findIndex((entry) => entry.item.id === mediaId);
-    const others = current.filter((entry) => entry.item.id !== mediaId);
-    const position = index < 0 ? others.length : current.slice(0, index).filter((entry) => entry.item.id !== mediaId).length;
-    return [...others.slice(0, position), ...rows, ...others.slice(position)];
+  const kept = new Set(rows.map((row) => row.id));
+  client.removeQueries({
+    queryKey: queryKeys.library.posters,
+    type: "inactive",
+    predicate: (query) => (query.state.data as LibraryRecord[] | undefined)?.some((row) => row.item.id === mediaId && !kept.has(row.id)) ?? false
   });
+  void readAgain(client, queryKeys.library.posters);
 }
 
-/**
- * One work's library rows fetched again. A change saved while they were on the way has already put
- * newer rows in the list, so then the whole list is fetched again instead of putting back older rows.
- */
-export async function refetchLibraryRows(client: QueryClient, mediaId: number, fetchRows: () => Promise<LibraryRecord[]>) {
-  // Counted rather than timed, so two writes in the same millisecond still differ.
-  const before = client.getQueryState(queryKeys.library.all)?.dataUpdateCount;
-  const rows = await fetchRows().catch(() => null);
-  if (rows && client.getQueryState(queryKeys.library.all)?.dataUpdateCount === before) {
-    await replaceLibraryRows(client, mediaId, rows);
-    return;
-  }
-  // The list, and the pages and counts read from the same records.
-  await readAgain(client, queryKeys.library.all);
+/** A work's details fetched again from its provider, which its title, picture or category on every view may follow. */
+export function readLibraryAgain(client: QueryClient) {
+  markLibraryChanged(client);
+  return Promise.all([readAgain(client, queryKeys.library.root), readAgain(client, queryKeys.search.numberedRoot)]);
 }
 
 export async function applyTrackingChange(client: QueryClient, change: TrackingChange) {
@@ -184,8 +169,8 @@ export function invalidateTrackingQueries(client: QueryClient, mediaId?: number)
   return Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) }),
     ...(mediaId === undefined ? [client.invalidateQueries({ queryKey: queryKeys.library.item() })] : []),
-    // The list, its pages and counts, and what addresses and provider works answer.
-    readAgain(client, queryKeys.library.all),
+    // The library's pages, counts, home, posters, and what addresses and provider works answer.
+    readAgain(client, queryKeys.library.root),
     readAgain(client, queryKeys.search.numberedRoot),
     invalidateRecordViews(client, mediaId)
   ]);

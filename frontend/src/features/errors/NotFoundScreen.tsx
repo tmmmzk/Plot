@@ -3,18 +3,17 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getAuthPosterManifest } from "../../api/admin";
+import { listLibraryPosters } from "../../api/library";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { ActionButton, DocumentTitle } from "../../components/ui";
 import { storedMediaType, summaryToSearchResult, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { useT } from "../../i18n";
-import type { LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import styles from "./NotFoundScreen.module.css";
 
 type NotFoundScreenProps = {
   kind?: "page" | "library-item";
-  posterItems: Pick<LibraryRecord, "id" | "last_score" | "item">[];
   onOpenDetail: (entryId: number) => void;
   onOpenCatalog: (result: SearchResult) => void;
   onBack: () => void;
@@ -71,33 +70,32 @@ function Poster({ src, title, style, onClick, onError }: {
   );
 }
 
-export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpenCatalog, onBack, onGoHome }: NotFoundScreenProps) {
+export function NotFoundScreen({ kind = "page", onOpenDetail, onOpenCatalog, onBack, onGoHome }: NotFoundScreenProps) {
   const t = useT();
   const isLibraryItem = kind === "library-item";
   const [posterLayout] = useState(createPosterLayout);
   const [failedSources, setFailedSources] = useState<string[]>([]);
+  // The user's works, the high scores first; each part is shuffled on its own so a score still puts a work ahead.
+  const libraryQuery = useQuery({ queryKey: queryKeys.library.posters, queryFn: ({ signal }) => listLibraryPosters(signal) });
   const libraryCandidates = useMemo(() => {
-    const available = posterItems.filter((row) => Boolean(row.item.images.poster.url));
-    const ranked = [...available]
-      .filter((item) => item.last_score !== null)
-      .sort((left, right) => (right.last_score ?? 0) - (left.last_score ?? 0))
-      .slice(0, 20);
-    const rankedIds = new Set(ranked.map((item) => item.id));
+    const available = (libraryQuery.data ?? []).filter((row) => Boolean(row.item.images.poster.url));
     return [
-      ...shuffled(ranked),
-      ...shuffled(available.filter((item) => !rankedIds.has(item.id)))
+      ...shuffled(available.filter((row) => row.last_score !== null)),
+      ...shuffled(available.filter((row) => row.last_score === null))
     ];
-  }, [posterItems]);
+  }, [libraryQuery.data]);
+  // The login screen's posters fill the slots left once the user's have answered, or failed to.
+  const libraryAnswered = !libraryQuery.isPending;
   // Keep the random order stable when a failed image is replaced.
   const libraryPosters = libraryCandidates.filter((row) => !failedSources.includes(row.item.images.poster.url)).slice(0, 8);
   const posterQuery = useQuery({
     queryKey: queryKeys.authPosters.public,
     queryFn: getAuthPosterManifest,
-    enabled: libraryPosters.length < 8
+    enabled: libraryAnswered && libraryPosters.length < 8
   });
   const authCandidates = useMemo(() => shuffled(posterQuery.data?.items ?? []), [posterQuery.data?.items]);
   const usedWorks = new Set(libraryPosters.map((row) => workKey(row.item)));
-  const authPosters = authCandidates.filter((item) => (
+  const authPosters = !libraryAnswered ? [] : authCandidates.filter((item) => (
     !failedSources.includes(item.image_url) && !usedWorks.has(`tmdb:${item.media_type}:${item.tmdb_id}`)
   )).slice(0, 8 - libraryPosters.length);
   const failPoster = (src: string) => setFailedSources((current) => current.includes(src) ? current : [...current, src]);

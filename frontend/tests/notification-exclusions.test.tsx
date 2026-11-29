@@ -5,7 +5,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { getLibraryWorksPage, listLibrary } from "../src/api/library";
+import { getLibraryWorksPage } from "../src/api/library";
 import {
   excludeNotificationMedia, getNotificationSettings, includeNotificationMedia, listExcludedNotificationMedia, listNotificationChannels
 } from "../src/api/notifications";
@@ -16,7 +16,7 @@ import type { ExcludedNotificationMedia } from "../src/types/notifications";
 import { libraryRecord } from "./factories";
 
 vi.mock("../src/api/notifications");
-vi.mock("../src/api/library", async (original) => ({ ...await original(), getLibraryWorksPage: vi.fn(), listLibrary: vi.fn() }));
+vi.mock("../src/api/library", async (original) => ({ ...await original(), getLibraryWorksPage: vi.fn() }));
 
 const titles: Record<number, string> = { 3: "등대지기", 5: "바다 건너", 7: "새벽 열차" };
 const work = (id: number) => libraryRecord({ id, item: { id, title: titles[id], source: { provider: "tmdb", id: String(id), url: "" } } });
@@ -34,7 +34,6 @@ beforeEach(() => {
   vi.mocked(getLibraryWorksPage).mockResolvedValue({ items: [work(3), work(5), work(7)], next_offset: null });
   vi.mocked(excludeNotificationMedia).mockReset();
   vi.mocked(includeNotificationMedia).mockReset();
-  vi.mocked(listLibrary).mockReset();
 });
 
 const chip = (title: string) => screen.queryByRole("button", { name: t("common.tokenSelect.remove", { value: title }) });
@@ -46,10 +45,9 @@ async function openPicker() {
   await screen.findByRole("button", { name: t("settings.notifications.alreadyExcluded", { title: "등대지기" }) });
 }
 
-test("제외 작품 → 저장된 제목으로 칩, 라이브러리 전체 목록은 안 받음", async () => {
+test("제외 작품 → 저장된 제목으로 칩", async () => {
   show();
   expect(await screen.findByRole("button", { name: t("common.tokenSelect.remove", { value: "등대지기" }) })).toBeInTheDocument();
-  expect(listLibrary).not.toHaveBeenCalled();
 });
 
 test("작품 추가 → 그 작품 하나만 보내고 목록을 다시 받아 칩, 그동안 다른 작품도 창 닫기도 못 함", async () => {

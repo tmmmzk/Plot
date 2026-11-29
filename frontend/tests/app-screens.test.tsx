@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
 import { AppScreens } from "../src/app/AppScreens";
-import { buildAppLibraryModel } from "../src/app/libraryModel";
 import type { Screen } from "../src/app/routing";
 import { ko } from "../src/i18n/ko";
 import type { User } from "../src/types/auth";
@@ -22,7 +21,6 @@ function showScreen(
     <AppScreens
       catalogStatus={catalogStatus}
       detailStatus={detailStatus}
-      model={buildAppLibraryModel([])}
       navigate={vi.fn()}
       onOpenCatalog={vi.fn()}
       onOpenDetail={vi.fn()}
