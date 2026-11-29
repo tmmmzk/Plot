@@ -151,6 +151,68 @@ describe("잘린 글자 툴팁", () => {
     expect(open()).toBe(true);
   });
 
+  test("여러 개를 그림 → 재지 않고, 지나가기만 해도 재지 않음, 머문 하나만 잼", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+    render(<>{Array.from({ length: 50 }, (_, index) => <OverflowText key={index} tooltip={`제목 ${index}`}>{`제목 ${index}`}</OverflowText>)}</>);
+    expect(width).not.toHaveBeenCalled();
+    const passing = on(screen.getByText("제목 3"));
+    passing.enter();
+    passing.leave();
+    await wait();
+    expect(width).not.toHaveBeenCalled();
+    on(screen.getByText("제목 7")).enter();
+    await wait();
+    expect(open()).toBe(true);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent("제목 7");
+  });
+
+  test("부모 버튼은 다 들어가고 안의 글자만 잘림 + 키보드 포커스 → 바로 열림", () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.tagName === "BUTTON" ? 100 : 200;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+    render(<button type="button"><OverflowText focusParent tooltip="전체 제목">전체 제목</OverflowText></button>);
+    on(screen.getByRole("button")).focus(true);
+    expect(open()).toBe(true);
+  });
+
+  test("열린 뒤 창이 넓어져 다 보임 → 닫힘", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+    render(<OverflowText tooltip="전체 제목">전체 제목</OverflowText>);
+    on(screen.getByText("전체 제목")).enter();
+    await wait();
+    expect(open()).toBe(true);
+    width.mockReturnValue(100);
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    expect(open()).toBe(false);
+  });
+
+  test("열린 동안 글자가 바뀌어 다 보임 → 닫힘", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+    const view = render(<OverflowText tooltip="아주 긴 전체 제목">아주 긴 전체 제목</OverflowText>);
+    on(screen.getByText("아주 긴 전체 제목")).enter();
+    await wait();
+    expect(open()).toBe(true);
+    width.mockReturnValue(100);
+    view.rerender(<OverflowText tooltip="짧은 제목">짧은 제목</OverflowText>);
+    expect(open()).toBe(false);
+  });
+
+  test("열린 동안 보이는 글자만 바뀌어 다 보임 → 닫힘", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+    const view = render(<OverflowText tooltip="영화 · 2024 · 감독 이름">영화 · 2024 · 감독 이름</OverflowText>);
+    on(screen.getByText("영화 · 2024 · 감독 이름")).enter();
+    await wait();
+    expect(open()).toBe(true);
+    width.mockReturnValue(100);
+    view.rerender(<OverflowText tooltip="영화 · 2024 · 감독 이름">영화 · 2024</OverflowText>);
+    expect(open()).toBe(false);
+  });
+
   test("잘림 + 부모 버튼 클릭 → 열리려던 툴팁 취소", async () => {
     const { text, parent } = title(true);
     text.enter();

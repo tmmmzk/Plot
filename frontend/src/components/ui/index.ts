@@ -10,7 +10,7 @@ export { IconButton } from "./IconButton";
 export { BackgroundRefreshIndicator, LoadingSpinner, LoadingState } from "./LoadingSpinner";
 export { FormError, Notice } from "./Notice";
 export { OverflowText } from "./OverflowText";
-export { useClipped } from "./useClipped";
+export { isClipped, useClipped } from "./useClipped";
 export { PageHeading, PageHeadingAction, PageScreen } from "./PageHeading";
 export { PasswordField } from "./PasswordField";
 export { Popover, type PopoverPanel, usePopover } from "./Popover";

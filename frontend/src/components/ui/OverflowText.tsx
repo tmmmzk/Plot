@@ -3,15 +3,14 @@ import {
   type ElementType,
   type HTMLAttributes,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
-  useLayoutEffect,
-  useRef,
-  useState
+  useRef
 } from "react";
 
 import { Tooltip, type TooltipTriggerProps } from "./Tooltip";
-import { useClipped } from "./useClipped";
+import { isClipped } from "./useClipped";
 import { cx } from "../../lib/cx";
 import styles from "./ui.module.css";
 
@@ -36,20 +35,24 @@ export function OverflowText({
   tooltip,
   ...props
 }: OverflowTextProps) {
-  const [overflowed, setOverflowed] = useState(false);
+  const elementRef = useRef<HTMLElement | null>(null);
+  // Whether the text is cut off is read only when the tooltip would open, so a long list of these draws without a
+  // layout read for each. It changes with the shown text too, so an open tooltip asks again when only that changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const canOpen = useCallback(() => isClipped(elementRef.current, lines), [children, lines]);
 
   return (
-    <Tooltip announce={false} content={tooltip} disabled={!overflowed}>
+    <Tooltip announce={false} canOpen={canOpen} content={tooltip}>
       {(triggerProps) => (
         <OverflowTextElement
           {...props}
           as={as}
           className={className}
+          elementRef={elementRef}
           focusParent={focusParent}
           lines={lines}
           style={style}
           triggerProps={triggerProps}
-          onOverflowChange={setOverflowed}
         >
           {children}
         </OverflowTextElement>
@@ -62,31 +65,26 @@ function OverflowTextElement({
   as,
   children,
   className,
+  elementRef,
   focusParent,
   lines,
-  onOverflowChange,
   style,
   triggerProps,
   ...props
 }: Omit<OverflowTextProps, "as" | "focusParent" | "lines" | "tooltip"> & {
   as: NonNullable<OverflowTextProps["as"]>;
+  elementRef: RefObject<HTMLElement | null>;
   focusParent: boolean;
   lines: number;
-  onOverflowChange: (overflowed: boolean) => void;
   triggerProps: TooltipTriggerProps;
 }) {
-  const elementRef = useRef<HTMLElement | null>(null);
   const { ref: triggerRef, onFocus, onBlur, onPointerDown } = triggerProps;
   const Component = as as ElementType;
-  const [clipRef, clipped] = useClipped(children, lines);
-
-  useLayoutEffect(() => onOverflowChange(clipped), [clipped, onOverflowChange]);
 
   const setRef = useCallback((element: HTMLElement | null) => {
     elementRef.current = element;
-    clipRef(element);
     triggerRef(element);
-  }, [clipRef, triggerRef]);
+  }, [elementRef, triggerRef]);
 
   useEffect(() => {
     const element = elementRef.current;
@@ -103,7 +101,7 @@ function OverflowTextElement({
       focusParentElement.removeEventListener("blur", onBlur);
       focusParentElement.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [focusParent, onFocus, onBlur, onPointerDown]);
+  }, [elementRef, focusParent, onFocus, onBlur, onPointerDown]);
 
   const lineStyle = lines > 1
     ? {
