@@ -19,7 +19,15 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: updatePreferences,
-    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated),
+    onSuccess: (updated, patch) => {
+      queryClient.setQueryData(queryKeys.preferences, updated);
+      // Titles sort by the region's collation, so the library and the lists read their order again.
+      if (patch.locale) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.library.root });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.lists.all });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.lists.detailRoot });
+      }
+    },
     onError: (error) => showToast(error.message, "error")
   });
   const patchPreferences = (patch: UserPreferencesPatch) => preferencesMutation.mutate(patch);

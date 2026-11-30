@@ -94,6 +94,11 @@ def status_rank():
     )
 
 
+def collated_title(locale: str) -> Collate:
+    """A record's work title, compared as the screen language's ICU collation does."""
+    return Collate("media__title", TITLE_COLLATIONS.get(locale, TITLE_COLLATIONS[UserPreferences.Locale.KOREAN]))
+
+
 def library_order(
     entries: QuerySet[TrackingEntry],
     *,
@@ -103,7 +108,7 @@ def library_order(
 ) -> QuerySet[TrackingEntry]:
     """The records in the view's order. Records a sort leaves tied keep a work's cards together, its seasons and
     playthroughs in order, where the sort is by the work; every order ends on the record, so it is total."""
-    title = Collate("media__title", TITLE_COLLATIONS.get(locale, TITLE_COLLATIONS[UserPreferences.Locale.KOREAN]))
+    title = collated_title(locale)
     by_work = [title.asc(), "media_id", F("season_number").asc(nulls_first=True), "playthrough", "id"]
     if sort == LibrarySort.TITLE:
         keys = by_work

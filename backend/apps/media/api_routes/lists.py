@@ -42,6 +42,7 @@ from ..image_storage import prune_list_cover, store_list_cover
 from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from ..smart_lists import (
     SmartListRuleError,
+    owner_locale,
     public_rules,
     set_list_kind,
     smart_list_media_ids,
@@ -57,7 +58,7 @@ MAX_COVER_BYTES = 15_728_640
 
 def _list_media_ids(media_list: MediaList) -> list[int]:
     if media_list.kind == MediaList.Kind.SMART:
-        return smart_list_media_ids(media_list.user_id, media_list.rules)
+        return smart_list_media_ids(media_list.user_id, media_list.rules, owner_locale(media_list.user_id))
     return list(media_list.items.order_by("position", "id").values_list("media_id", flat=True))
 
 
@@ -143,12 +144,13 @@ def _list_summary_payloads(user) -> list[dict]:
             cover_media_id=Subquery(first_media),
         )
     )
-    for media_list in media_lists:
-        if media_list.kind == MediaList.Kind.SMART:
-            # One query gives both the capped count and the first item for the automatic cover.
-            media_ids = smart_list_media_ids(user, media_list.rules)
-            media_list.annotated_item_count = len(media_ids)
-            media_list.cover_media_id = media_ids[0] if media_ids else None
+    smart_lists = [media_list for media_list in media_lists if media_list.kind == MediaList.Kind.SMART]
+    locale = owner_locale(user) if smart_lists else ""
+    for media_list in smart_lists:
+        # One query gives both the capped count and the first item for the automatic cover.
+        media_ids = smart_list_media_ids(user, media_list.rules, locale)
+        media_list.annotated_item_count = len(media_ids)
+        media_list.cover_media_id = media_ids[0] if media_ids else None
     cover_media_ids = {media_list.cover_media_id for media_list in media_lists if media_list.cover_media_id}
     cover_media = {
         media.id: media
@@ -365,7 +367,7 @@ def convert_media_list(request, list_id: int, payload: MediaListKindIn):
     if payload.kind == media_list.kind:
         return _fresh_payload(request.user, list_id)
     # A list turned manual keeps what its conditions currently show, in the same order.
-    media_ids = smart_list_media_ids(request.user, media_list.rules) if payload.kind == MediaList.Kind.MANUAL else ()
+    media_ids = smart_list_media_ids(request.user, media_list.rules, owner_locale(request.user)) if payload.kind == MediaList.Kind.MANUAL else ()
     media_list.updated_at = timezone.now()
     set_list_kind(media_list, payload.kind, media_ids=media_ids, also_save=["updated_at"])
     return _fresh_payload(request.user, list_id)

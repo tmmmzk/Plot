@@ -14,6 +14,7 @@ from plot.test_client import addition_request, seed_request, media_seed
 
 from apps.core.data_transfer import export_user_data, import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
+from apps.core.models import UserPreferences
 from apps.media.credits import set_credits
 from apps.media.library_service import upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, metadata_from_media, update_media_from_detail
@@ -517,7 +518,7 @@ class PublicationPersistenceTests(TestCase):
     def test_language_filters_include_all_edition_languages(self):
         saved = self.add("open-library", FIXTURE[0]["raw"], provider_id="/works/OL1W")
         rules = {"conditions": [{"field": "language", "values": ["fr"]}], "sort": "title", "limit": None}
-        self.assertEqual(smart_list_media_ids(self.user, rules), [saved["media_id"]])
+        self.assertEqual(smart_list_media_ids(self.user, rules, UserPreferences.Locale.KOREAN), [saved["media_id"]])
         self.assertEqual(smart_list_options(self.user)["language"], [{"value": "en", "count": 1}, {"value": "fr", "count": 1}])
 
     def test_current_and_old_backups_work_without_fetching_or_overwriting_shared_media(self):
