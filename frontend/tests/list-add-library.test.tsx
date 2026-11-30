@@ -1,20 +1,23 @@
 import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
+import { searchMedia } from "../src/api/catalog";
 import { getLibraryWorksPage } from "../src/api/library";
 import { DialogPresence } from "../src/components/dialog/DialogPresence";
 import { AddListItemsDialog } from "../src/features/lists/ListItemsEditors";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import type { LibraryPage } from "../src/types/library";
 import type { MediaListItem } from "../src/types/lists";
+import type { SearchResponse } from "../src/types/media";
 import { endInView } from "./endInView";
-import { libraryItem, libraryRecord } from "./factories";
+import { libraryItem, libraryRecord, searchResult } from "./factories";
 
 vi.mock("../src/api/library", async (original) => ({ ...await original(), getLibraryWorksPage: vi.fn() }));
+vi.mock("../src/api/catalog", async (original) => ({ ...await original(), searchMedia: vi.fn() }));
 
 const work = (id: number, title: string) => libraryRecord({ id, item: { id, title, source: { provider: "tmdb", id: String(id), url: "" } } });
 const page = (items: ReturnType<typeof work>[], nextOffset: number | null = null): LibraryPage => ({ items, next_offset: nextOffset });
@@ -33,6 +36,7 @@ function show(current: MediaListItem[] = []) {
 
 beforeEach(() => {
   vi.mocked(getLibraryWorksPage).mockReset();
+  vi.mocked(searchMedia).mockReset();
 });
 
 test("내 라이브러리 → 작품을 화면 언어의 제목순으로 묻고, 이미 담긴 작품은 담김", async () => {
@@ -102,4 +106,93 @@ test("끝이 보임 → 다음 페이지를 이어 받고, 실패하면 다시 �
   await userEvent.click(retry);
   expect(await screen.findByText("바다")).toBeInTheDocument();
   expect(asked()).toEqual([["", defaultPreferences.locale, 0], ["", defaultPreferences.locale, 60], ["", defaultPreferences.locale, 60]]);
+});
+
+test("전체 검색의 끝이 보임 → 다음 페이지를 이어 받아 붙임", async () => {
+  const scrollToEnd = endInView(false);
+  const film = (id: number, title: string) => searchResult({ title, source: { provider: "tmdb", id: String(id), url: "" } });
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([]));
+  vi.mocked(searchMedia)
+    .mockResolvedValueOnce({ pagination: { page: 1, total_pages: 2, has_next: true }, results: [film(1, "등대 1부")], problems: [] })
+    .mockResolvedValueOnce({ pagination: { page: 2, total_pages: 2, has_next: false }, results: [film(2, "등대 2부")], problems: [] });
+  show();
+  await userEvent.click(screen.getByRole("button", { name: ko.lists.items.searchAll }));
+  await userEvent.type(screen.getByRole("textbox", { name: ko.app.search.label }), "등대{Enter}");
+  await screen.findByText("등대 1부");
+  await scrollToEnd();
+  expect(await screen.findByText("등대 2부")).toBeInTheDocument();
+  expect(screen.getByText("등대 1부")).toBeInTheDocument();
+  expect(vi.mocked(searchMedia).mock.calls.map(([query, , , pageNumber]) => [query, pageNumber])).toEqual([["등대", 1], ["등대", 2]]);
+});
+
+const lighthouse = (id: number, title: string) => searchResult({ title, source: { provider: "tmdb", id: String(id), url: "" } });
+const searchPage = (pageNumber: number, results: ReturnType<typeof lighthouse>[], hasNext: boolean, problems: SearchResponse["problems"] = []): SearchResponse =>
+  ({ pagination: { page: pageNumber, total_pages: null, has_next: hasNext }, results, problems });
+const searchedPages = () => vi.mocked(searchMedia).mock.calls.map(([, , , pageNumber]) => pageNumber);
+
+async function searchAll(text: string) {
+  await userEvent.click(screen.getByRole("button", { name: ko.lists.items.searchAll }));
+  await userEvent.type(screen.getByRole("textbox", { name: ko.app.search.label }), `${text}{Enter}`);
+}
+
+test("전체 검색에서 탭을 다녀옴 → 다시 그린 목록의 끝을 지켜봄", async () => {
+  const watched: Element[] = [];
+  const Observer = globalThis.IntersectionObserver;
+  globalThis.IntersectionObserver = class { observe(target: Element) { watched.push(target); } disconnect() {} } as unknown as typeof IntersectionObserver;
+  onTestFinished(() => { globalThis.IntersectionObserver = Observer; });
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([]));
+  vi.mocked(searchMedia).mockResolvedValue(searchPage(1, [lighthouse(1, "등대 1부")], true));
+  show();
+  await searchAll("등대");
+  await screen.findByText("등대 1부");
+  await userEvent.click(screen.getByRole("button", { name: ko.lists.items.library }));
+  await userEvent.click(screen.getByRole("button", { name: ko.lists.items.searchAll }));
+  await waitFor(() => expect(watched[watched.length - 1]?.isConnected).toBe(true));
+});
+
+test("일치하는 작품이 없는 페이지 → 저절로 더 읽지 않고, 더 찾아보기로 이어 읽음", async () => {
+  endInView();
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([]));
+  vi.mocked(searchMedia)
+    .mockResolvedValueOnce(searchPage(1, [], true))
+    .mockResolvedValueOnce(searchPage(2, [lighthouse(2, "등대 2부")], false));
+  show();
+  await searchAll("등대");
+  expect(await screen.findByText(ko.lists.items.noMatchesYet)).toBeInTheDocument();
+  expect(screen.queryByText(ko.lists.items.noResults)).toBeNull();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(searchedPages()).toEqual([1]);
+  await userEvent.click(screen.getByRole("button", { name: ko.lists.items.searchMore }));
+  expect(await screen.findByText("등대 2부")).toBeInTheDocument();
+  expect(searchedPages()).toEqual([1, 2]);
+});
+
+test("제공처가 결과를 빠뜨림 → 경고의 다시 시도로 다시 물음", async () => {
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([]));
+  vi.mocked(searchMedia)
+    .mockResolvedValueOnce(searchPage(1, [lighthouse(1, "등대 1부")], false, [{ provider_key: "anilist", provider_name: "AniList", code: "late", message: "" }]))
+    .mockResolvedValueOnce(searchPage(1, [lighthouse(1, "등대 1부"), lighthouse(3, "등대 외전")], false));
+  show();
+  await searchAll("등대");
+  await userEvent.click(await screen.findByRole("button", { name: ko.app.retry }));
+  expect(await screen.findByText("등대 외전")).toBeInTheDocument();
+  expect(searchedPages()).toEqual([1, 1]);
+});
+
+test("받아 둔 다른 검색으로 바꿈 → 목록을 새로 그려 맨 위부터", async () => {
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([]));
+  vi.mocked(searchMedia).mockImplementation(async (query) => searchPage(1, [lighthouse(query === "등대" ? 1 : 2, `${query} 결과`)], false));
+  show();
+  await searchAll("등대");
+  await screen.findByText("등대 결과");
+  const field = screen.getByRole("textbox", { name: ko.app.search.label });
+  await userEvent.clear(field);
+  await userEvent.type(field, "항구{Enter}");
+  await screen.findByText("항구 결과");
+  const harbour = screen.getByRole("region", { name: ko.lists.items.searchResults });
+  await userEvent.clear(field);
+  await userEvent.type(field, "등대{Enter}");
+  await screen.findByText("등대 결과");
+  expect(screen.getByRole("region", { name: ko.lists.items.searchResults })).not.toBe(harbour);
+  expect(searchedPages()).toEqual([1, 1]);
 });

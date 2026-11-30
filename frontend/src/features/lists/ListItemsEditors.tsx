@@ -4,7 +4,7 @@ import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, ty
 import { restrictToWindowEdges } from "@dnd-kit/modifiers";
 import { arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS as DndCss } from "@dnd-kit/utilities";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { searchMedia } from "../../api/catalog";
@@ -22,7 +22,7 @@ import type { MediaCategory, SearchResponse, SearchResult } from "../../types/me
 import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
-import { LibraryWorkPicker, MediaPickerItem, type PickerLabels } from "../library/LibraryWorkPicker";
+import { LibraryWorkPicker, MediaPickerItem, PickerPagesEnd, type PickerLabels } from "../library/LibraryWorkPicker";
 import pickerStyles from "../library/picker.module.css";
 import { DialogActions } from "../../components/dialog/DialogActions";
 import { searchProblemsText } from "../../lib/searchProblems";
@@ -55,20 +55,37 @@ export function AddListItemsDialog({
   };
   const currentMediaIds = useMemo(() => new Set(current.map((item) => item.id)), [current]);
   const currentProviderKeys = useMemo(() => new Set(current.map(workKey)), [current]);
-  const catalogQuery = useQuery({
+  // The search reads on page by page as the end of its grid comes into view, as the library tab does.
+  const catalogQuery = useInfiniteQuery({
     queryKey: queryKeys.lists.pickerSearch(searchTerm, category, preferences.search_sources),
-    queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(searchTerm, category, signal),
+    queryFn: ({ pageParam, signal }): Promise<SearchResponse> => searchMedia(searchTerm, category, signal, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (page) => page.pagination.has_next ? page.pagination.page + 1 : undefined,
     enabled: source === "search" && !!searchTerm,
     staleTime: CLIENT_CACHE_TTL_MS,
     gcTime: CLIENT_CACHE_TTL_MS
   });
+  const pages = catalogQuery.data?.pages ?? [];
+  // A work can come on more than one page or from more than one provider; it shows once.
   const seen = new Set<string>();
-  const results = (catalogQuery.data?.results ?? []).filter((result) => {
-    const key = workKey(result);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const results: SearchResult[] = [];
+  let lastPageAdded = 0;
+  for (const page of pages) {
+    lastPageAdded = 0;
+    for (const result of page.results) {
+      const key = workKey(result);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push(result);
+      lastPageAdded += 1;
+    }
+  }
+  // A page that adds no works, such as one whose works are all of another category, stops the reading on until more is
+  // asked for, so a search with few matches does not read through every page by itself.
+  const paused = pages.length > 0 && lastPageAdded === 0;
+  // Each provider that left results out of any page read so far, once.
+  const problems = pages.flatMap((page) => page.problems)
+    .filter((problem, index, all) => all.findIndex((other) => other.provider_key === problem.provider_key) === index);
 
   return (
     <DialogFrame className={pickerStyles.pickerDialog} closeDisabled={!!pendingKey} onClose={onClose} title={t("lists.items.add")}>
@@ -78,12 +95,20 @@ export function AddListItemsDialog({
       ) : (
         <div className={pickerStyles.pickerBody}>
           <TopSearchBar inline activeCategory={category} initialQuery={searchTerm} onSearch={(query, type) => { setSearchTerm(query); setCategory(type); }} />
-          {catalogQuery.error && <Notice state="error">{catalogQuery.error.message}</Notice>}
           {!searchTerm && <Notice>{t("lists.items.searchHint")}</Notice>}
-          {!catalogQuery.isLoading && searchTerm && !catalogQuery.error && !results.length && <Notice>{t("lists.items.noResults")}</Notice>}
-          {!!catalogQuery.data?.problems.length && <Notice state="warning">{searchProblemsText(t, catalogQuery.data.problems)}</Notice>}
-          {catalogQuery.isLoading ? <PosterGridSkeleton className={pickerStyles.pickerScroll} count={6} showAction slotClassName={pickerStyles.pickerSlot} /> : (
-            <PosterGridFrame className={pickerStyles.pickerScroll}>
+          {catalogQuery.isSuccess && !results.length && !problems.length && (
+            <Notice>{catalogQuery.hasNextPage ? t("lists.items.noMatchesYet") : t("lists.items.noResults")}</Notice>
+          )}
+          {/* A provider that left results out is asked again for every page read so far, as the search screen does. */}
+          {!!problems.length && (
+            <Notice state="warning">{searchProblemsText(t, problems)}
+              <ActionButton size="compact" onClick={() => void catalogQuery.refetch()} disabled={catalogQuery.isFetching}>{t("app.retry")}</ActionButton>
+            </Notice>
+          )}
+          {catalogQuery.isLoading ? <PosterGridSkeleton className={pickerStyles.pickerScroll} count={6} showAction slotClassName={pickerStyles.pickerSlot} /> : !!searchTerm && (
+            // The grid takes focus for keyboard scrolling, so its later pages load even when every work shown is already added.
+            // Another search starts a grid of its own, at the top, rather than where the last one was scrolled to.
+            <PosterGridFrame aria-label={t("lists.items.searchResults")} className={pickerStyles.pickerScroll} key={JSON.stringify([searchTerm, category])} role="region" tabIndex={0}>
               {results.map((result) => {
                 const key = workKey(result);
                 return <MediaPickerItem
@@ -98,6 +123,7 @@ export function AddListItemsDialog({
                   onAdd={() => onAddCatalog(result)}
                 />;
               })}
+              <PickerPagesEnd loadingLabel={t("common.searchSkeleton.loading")} more={paused ? t("lists.items.searchMore") : undefined} pages={catalogQuery} />
             </PosterGridFrame>
           )}
         </div>

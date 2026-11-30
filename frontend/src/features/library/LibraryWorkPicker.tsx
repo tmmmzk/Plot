@@ -1,6 +1,6 @@
 import { useT } from "../../i18n";
 import { faCheck, faPlus } from "@fortawesome/free-solid-svg-icons";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, type UseInfiniteQueryResult, useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 
 import { getLibraryWorksPage, LIBRARY_SEARCH_MAX_LENGTH } from "../../api/library";
@@ -29,7 +29,7 @@ export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, on
 }) {
   const t = useT();
   const query = useSearchQuery(text);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const pages = useInfiniteQuery({
     queryKey: queryKeys.library.works(query, locale),
     queryFn: ({ pageParam, signal }) => getLibraryWorksPage(query, locale, pageParam, signal),
@@ -39,7 +39,7 @@ export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, on
     placeholderData: keepPreviousData,
     gcTime: 0
   });
-  const { data, error, fetchNextPage, hasNextPage, isError, isFetching, isFetchingNextPage, isFetchNextPageError, isPending, isPlaceholderData, isSuccess, refetch } = pages;
+  const { data, isPending, isPlaceholderData, isSuccess } = pages;
   // A work renamed while the pages were read can come twice; it shows once.
   const rows = useMemo(() => {
     const seen = new Set<number>();
@@ -53,20 +53,8 @@ export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, on
   useEffect(() => {
     if (isPlaceholderData || shownQuery.current === query) return;
     shownQuery.current = query;
-    const grid = endRef.current?.parentElement;
-    if (grid) grid.scrollTop = 0;
+    if (gridRef.current) gridRef.current.scrollTop = 0;
   }, [isPlaceholderData, query]);
-  useEffect(() => {
-    const end = endRef.current;
-    if (!end || !hasNextPage || isFetching || isError) return;
-    // The grid scrolls inside the dialog, so the end is watched coming into the grid's view.
-    const observer = new IntersectionObserver((entries) => {
-      // A read again that started since this render finishes first, as the library screens' pages do.
-      if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage({ cancelRefetch: false });
-    }, { root: end.parentElement, rootMargin: "240px" });
-    observer.observe(end);
-    return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isError, isFetching]);
   return (
     <div className={pickerStyles.pickerBody}>
       <TextInput
@@ -80,7 +68,7 @@ export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, on
       {isPending ? <PosterGridSkeleton className={pickerStyles.pickerScroll} count={6} showAction slotClassName={pickerStyles.pickerSlot} /> : (
         // The grid takes focus for keyboard scrolling, so its later pages load even when every work shown is already added
         // and no card can take focus; Safari gives a scrolling box no focus of its own.
-        <PosterGridFrame aria-busy={!current || undefined} aria-label={t("lists.items.libraryResults")} className={cx(pickerStyles.pickerScroll, pickerStyles.pickerResults)} role="region" tabIndex={0}>
+        <PosterGridFrame aria-busy={!current || undefined} ref={gridRef} aria-label={t("lists.items.libraryResults")} className={cx(pickerStyles.pickerScroll, pickerStyles.pickerResults)} role="region" tabIndex={0}>
           {rows.map(({ item }) => <MediaPickerItem
             added={added.has(item.id)}
             labels={labels}
@@ -92,18 +80,49 @@ export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, on
             title={item.title}
             onAdd={() => onAdd(item.id)}
           />)}
-          {isFetchingNextPage && <div className={pickerStyles.pickerStatus}><LoadingSpinner label={t("lists.items.loadingLibrary")} /></div>}
-          {isError && (
-            <div className={pickerStyles.pickerStatus}>
-              <Notice state="error">{error.message}</Notice>
-              <ActionButton size="compact" onClick={() => void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch())}>{t("app.retry")}</ActionButton>
-            </div>
-          )}
-          <div aria-hidden="true" className={pickerStyles.pickerEnd} ref={endRef} />
+          <PickerPagesEnd loadingLabel={t("lists.items.loadingLibrary")} pages={pages} />
         </PosterGridFrame>
       )}
     </div>
   );
+}
+
+type PickerPages = Pick<UseInfiniteQueryResult, "error" | "fetchNextPage" | "hasNextPage" | "isError" | "isFetching" | "isFetchingNextPage" | "isFetchNextPageError" | "refetch">;
+
+/**
+ * A picker grid's last row, which reads the next page as it comes into the grid's view: the next page's spinner or a
+ * failed read with its retry, which stops the pages until retried. Given `more`, the pages wait for its button instead.
+ */
+export function PickerPagesEnd({ loadingLabel, more, pages }: { loadingLabel: string; more?: string; pages: PickerPages }) {
+  const t = useT();
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const { error, fetchNextPage, hasNextPage, isError, isFetching, isFetchingNextPage, isFetchNextPageError, refetch } = pages;
+  useEffect(() => {
+    const end = endRef.current;
+    if (!end || !hasNextPage || isFetching || isError || more) return;
+    // The grid scrolls inside the dialog, so the end is watched coming into the grid's view.
+    const observer = new IntersectionObserver((entries) => {
+      // A read again that started since this render finishes first, as the library screens' pages do.
+      if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage({ cancelRefetch: false });
+    }, { root: end.parentElement, rootMargin: "240px" });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isError, isFetching, more]);
+  return <>
+    {isFetchingNextPage && <div className={pickerStyles.pickerStatus}><LoadingSpinner label={loadingLabel} /></div>}
+    {more && hasNextPage && !isFetching && !isError && (
+      <div className={pickerStyles.pickerStatus}>
+        <ActionButton size="compact" onClick={() => void fetchNextPage({ cancelRefetch: false })}>{more}</ActionButton>
+      </div>
+    )}
+    {isError && (
+      <div className={pickerStyles.pickerStatus}>
+        <Notice state="error">{error?.message}</Notice>
+        <ActionButton size="compact" onClick={() => void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch())}>{t("app.retry")}</ActionButton>
+      </div>
+    )}
+    <div aria-hidden="true" className={pickerStyles.pickerEnd} ref={endRef} />
+  </>;
 }
 
 /** What adding means where a picker is shown: a work's add and already-added names, and the added mark. */
