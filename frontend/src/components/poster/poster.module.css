@@ -172,6 +172,26 @@
     line-height: var(--line-height-none);
   }
 
+  /* The circle stays small, but a finger needs more: each button reaches 20px in over the count between them, not out
+     to the next card, and down to the rail's edge, not up into the poster, which opens the work. */
+  .quickProgress {
+    position: relative;
+  }
+
+  .quickProgress::before {
+    content: "";
+    position: absolute;
+    inset: -4px 0 -8px;
+  }
+
+  .quickProgress:first-child::before {
+    right: -20px;
+  }
+
+  .quickProgress:last-child::before {
+    left: -20px;
+  }
+
   .quickProgress:hover:not(:disabled) {
     color: var(--text);
   }
