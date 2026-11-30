@@ -462,7 +462,7 @@ function DateField({ label, locale, onChange, onUnknown, unknown, value }: {
         {/* What was done has already happened; the server holds the same line. */}
         <TextInput disabled={unknown} id={controlId} lang={locale} max={localDateValue(new Date())} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
         <label className={cx(styles.unknownDateToggle, unknown && styles.active)} title={t("tracking.form.unknownLabel", { label: label })}>
-          <input checked={unknown} onChange={(event) => onUnknown(event.target.checked)} type="checkbox" />
+          <input aria-label={t("tracking.form.unknownLabel", { label })} checked={unknown} onChange={(event) => onUnknown(event.target.checked)} type="checkbox" />
           <span><FontAwesomeIcon icon={faCalendarXmark} />{t("tracking.form.unknown")}</span>
         </label>
       </div>

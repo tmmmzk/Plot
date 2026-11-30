@@ -54,6 +54,15 @@ export function LibraryRecordsSection({
 }) {
   const t = useT();
   const label = getRecordSectionLabel(item.media_type);
+  // Each card's button names the record it edits, as its card shows it, so the buttons are told apart.
+  const editLabel = (entry: TrackingRecord) => t("detail.records.edit", {
+    label,
+    record: [
+      getStatusLabel(t, entry.status),
+      entry.scope.playthrough > 1 ? playthroughLabel(t, item.media_type, entry.scope.playthrough) : "",
+      formatRecordDates(entry.dates, preferences)
+    ].filter(Boolean).join(", ")
+  });
 
   return (
     <DetailSection className={detailStyles.recordsSection}>
@@ -82,7 +91,7 @@ export function LibraryRecordsSection({
           isGame ? (
             <article className={cx(detailStyles.recordCard, detailStyles.gameRecordCard)} key={entry.id}>
               <button
-                aria-label={t("detail.records.edit", { label })}
+                aria-label={editLabel(entry)}
                 className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"
@@ -106,7 +115,7 @@ export function LibraryRecordsSection({
           ) : (
             <article className={detailStyles.recordCard} key={entry.id}>
               <button
-                aria-label={t("detail.records.edit", { label })}
+                aria-label={editLabel(entry)}
                 className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"

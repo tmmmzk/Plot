@@ -154,7 +154,7 @@ export const detail = {
     refreshing: "작품 정보 새로고침 중",
     editRecent: "최근 {label} 수정",
     activity: "활동 내역",
-    edit: "{label} 수정",
+    edit: "{label} 수정: {record}",
     empty: "아직 기록이 없습니다",
     refreshed: "작품 정보를 새로고침했습니다",
     refreshFailed: "작품 정보를 새로고침하지 못했습니다"

@@ -147,3 +147,19 @@ test("TV 시리즈 기록 카드 → 상태만, 시즌과 회차 없음", () => 
   expect(card).not.toHaveTextContent("시즌");
   expect(card).not.toHaveTextContent("회차");
 });
+
+test("기록 카드가 여럿 → 수정 버튼 이름에 그 기록의 상태와 회차", () => {
+  const first = trackingRecord({ id: 1, status: "completed", scope: workScope({ playthrough: 1 }) });
+  const second = trackingRecord({ id: 2, status: "in_progress", scope: workScope({ playthrough: 2 }) });
+  render(
+    <LibraryRecordsSection
+      createDisabled={false} isGame={false} item={mediaItem({ media_type: "movie" })} preferences={preferences} records={[second, first]}
+      onCreate={() => {}} onEdit={() => {}} onOpenActivity={() => {}} onRetry={() => {}}
+    />
+  );
+  const names = screen.getAllByRole("button", { name: new RegExp(`^${ko.common.librarySelectors.watchRecords} 수정: `) }).map((button) => button.getAttribute("aria-label"));
+  expect(new Set(names).size).toBe(2);
+  expect(names[0]).toContain(ko.media.statuses.inProgress);
+  expect(names[0]).toContain("2회차");
+  expect(names[1]).toContain(ko.media.statuses.completed);
+});

@@ -214,3 +214,9 @@ describe("라이브러리에 추가", () => {
     expect(sent().library_category_override).toBe("manga");
   });
 });
+
+test("시작과 종료 날짜의 미상 → 어느 날짜의 것인지 이름으로 구분", () => {
+  edit(finishedBook);
+  expect(screen.getByRole("checkbox", { name: `${ko.tracking.form.startedOn} 미상` })).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: `${ko.tracking.form.finishedOn} 미상` })).toBeInTheDocument();
+});

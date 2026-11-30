@@ -152,7 +152,7 @@ export const detail: Messages["detail"] = {
     refreshing: "Refreshing details",
     editRecent: "{label}: edit latest entry",
     activity: "Activity",
-    edit: "{label}: edit entry",
+    edit: "{label}: edit entry ({record})",
     empty: "No entries yet",
     refreshed: "Refreshed title details",
     refreshFailed: "Could not refresh title details"
