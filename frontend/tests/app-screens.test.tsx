@@ -53,12 +53,11 @@ test("서버가 없다고 한 상세 주소 → 찾을 수 없음", async () => 
   expect(screen.queryByRole("status", { name: ko.app.loading.screen })).toBeNull();
 });
 
-test("제공처 작품이 라이브러리에 있는지 묻는 중 → 추가 버튼 대신 불러오는 중, 실패하면 다시 시도", async () => {
-  const onRetry = vi.fn();
-  const catalog: Screen = { kind: "catalog", result: searchResult({ media_type: "movie" }) };
-  showScreen(catalog, settled, { looking: true, error: null, onRetry });
-  expect(screen.getByRole("status", { name: ko.app.loading.screen })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: new RegExp(ko.detail.catalog.add) })).toBeNull();
+test("제공처 작품이 라이브러리에 있는지 묻는 중 → 검색 결과의 제목은 바로, 추가는 막음", async () => {
+  const catalog: Screen = { kind: "catalog", result: searchResult({ media_type: "movie", title: "멀리 간 항해" }) };
+  showScreen(catalog, settled, { looking: true, error: null, onRetry: vi.fn() });
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("멀리 간 항해");
+  expect(screen.getByRole("button", { name: ko.detail.catalog.add })).toBeDisabled();
 });
 
 test("제공처 작품 확인 실패 → 다시 시도로 그것만 다시 묻기", async () => {

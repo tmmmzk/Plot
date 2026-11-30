@@ -75,19 +75,21 @@ export function useLibraryDetailData(work: LibraryItem, requestedGroup: string |
   return { eventsQuery, groupCreditsQuery, itemQuery, refreshMutation, trackingsQuery, ...structureData };
 }
 
-export function useCatalogDetailData(result: SearchResult, season?: string) {
+// `enabled: false` holds the provider's reads until the page may ask, such as while the library may still have the work.
+export function useCatalogDetailData(result: SearchResult, season?: string, { enabled = true } = {}) {
   const detailQuery = useQuery({
     queryKey: queryKeys.providers.catalogDetail(result.source.provider, result.source.id, result.media_type, result.images.poster.url),
     queryFn: ({ signal }) => getCatalogDetail(result, signal),
+    enabled,
     staleTime: (query) => untilNextReleaseEnds(catalogCacheTtl(query.state.data?.catalog), query.state.data?.next_release),
     gcTime: MEDIA_GC_TIME_MS
   });
   const groupCreditsQuery = useQuery({
     queryKey: queryKeys.providers.catalogGroupCredits(result.source.provider, result.source.id, result.media_type, season ?? ""),
     queryFn: ({ signal }) => getCatalogGroupCredits(result, season!, signal),
-    enabled: season !== undefined,
+    enabled: enabled && season !== undefined,
     staleTime: catalogCacheTtl(detailQuery.data?.catalog),
     gcTime: MEDIA_GC_TIME_MS
   });
-  return { detailQuery, groupCreditsQuery, ...useCatalogDetailStructure(result, detailQuery.data?.catalog, season) };
+  return { detailQuery, groupCreditsQuery, ...useCatalogDetailStructure(result, detailQuery.data?.catalog, season, enabled) };
 }

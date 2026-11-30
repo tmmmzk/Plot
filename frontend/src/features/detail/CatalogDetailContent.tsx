@@ -162,6 +162,7 @@ export function CatalogDetailContent({
         <AddTrackingDialog
           preferences={preferences}
           result={enrichedResult}
+          submitDisabled={loading?.actions}
           // The catalog page of a work in the library moves to the library's own, so going back must not land on it.
           onAdded={(entry) => onOpenDetail(entry.id, entry, true)}
           onClose={() => setAdding(false)}

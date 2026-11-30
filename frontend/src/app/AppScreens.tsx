@@ -56,9 +56,9 @@ export function AppScreens({
   const t = useT();
   const seasonEntry = detailEntry ?? catalogEntry;
   // A screen waits for the record its address opens on or, for a provider's work, for whether the library has it;
-  // a work the server did not find shows as missing.
+  // a work the server did not find shows as missing. A catalog page draws what its search result gives meanwhile.
   const waiting = detailStatus.addressed && !detailEntry && !detailStatus.missing ? detailStatus
-    : catalogStatus.looking ? catalogStatus : undefined;
+    : catalogStatus.looking && (screen.kind !== "catalog" || catalogStatus.error) ? catalogStatus : undefined;
   if (waiting) {
     return <>
       <DocumentTitle title={screenTitle(t, screen)} />
@@ -126,6 +126,7 @@ export function AppScreens({
           key={workKey(screen.result)}
           preferences={preferences}
           result={screen.result}
+          waiting={catalogStatus.looking}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={onOpenDetail}
           onOpenSeason={(season) => navigate({ kind: "season", season, target: { kind: "catalog", result: screen.result } })}

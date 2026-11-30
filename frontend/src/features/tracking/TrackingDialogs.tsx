@@ -275,12 +275,15 @@ export function AddTrackingDialog({
   onAdded,
   onClose,
   preferences,
-  result
+  result,
+  submitDisabled = false
 }: {
   onAdded: (entry: LibraryRecord) => void;
   onClose: () => void;
   preferences: UserPreferences;
   result: SearchResult;
+  // While whether the library has the work is asked again, the form keeps what was entered but cannot add it.
+  submitDisabled?: boolean;
 }) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -319,6 +322,7 @@ export function AddTrackingDialog({
         progressUnit={result.progress_unit}
         pending={mutation.isPending}
         preferences={preferences}
+        submitDisabled={submitDisabled}
         onSubmit={() => mutation.mutate()}
       />
     </DialogFrame>

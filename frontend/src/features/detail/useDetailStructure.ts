@@ -10,8 +10,9 @@ import { queryKeys } from "../../lib/queryKeys";
 
 // A work's structure is read as its default view plus, when another group is asked for, that group. The list of
 // groups and the related works describe the work and come with either; a group's items come only with its own.
-function useGroupedStructure({ baseKey, fetchGroup, groupKey, requestedGroup, staleTime }: {
+function useGroupedStructure({ baseKey, enabled = true, fetchGroup, groupKey, requestedGroup, staleTime }: {
   baseKey: QueryKey;
+  enabled?: boolean;
   fetchGroup: (group: string, signal: AbortSignal) => Promise<MediaStructure>;
   groupKey: (group: string) => QueryKey;
   requestedGroup?: string;
@@ -20,6 +21,7 @@ function useGroupedStructure({ baseKey, fetchGroup, groupKey, requestedGroup, st
   const baseQuery = useQuery({
     queryKey: baseKey,
     queryFn: ({ signal }) => fetchGroup("", signal),
+    enabled,
     staleTime,
     gcTime: MEDIA_GC_TIME_MS
   });
@@ -27,7 +29,7 @@ function useGroupedStructure({ baseKey, fetchGroup, groupKey, requestedGroup, st
   const groupQuery = useQuery({
     queryKey: groupKey(selectedGroup),
     queryFn: ({ signal }) => fetchGroup(selectedGroup, signal),
-    enabled: !!selectedGroup && selectedGroup !== baseQuery.data?.selected_group,
+    enabled: enabled && !!selectedGroup && selectedGroup !== baseQuery.data?.selected_group,
     staleTime,
     gcTime: MEDIA_GC_TIME_MS
   });
@@ -59,10 +61,11 @@ export function useLibraryDetailStructure(mediaId: number, item: MediaItem | und
   });
 }
 
-export function useCatalogDetailStructure(result: SearchResult, catalog: Parameters<typeof catalogCacheTtl>[0], requestedGroup?: string) {
+export function useCatalogDetailStructure(result: SearchResult, catalog: Parameters<typeof catalogCacheTtl>[0], requestedGroup?: string, enabled = true) {
   const key = (group: string) => queryKeys.providers.catalogStructureDetail(result.source.provider, result.source.id, result.media_type, group);
   return useGroupedStructure({
     baseKey: key(""),
+    enabled,
     fetchGroup: (group, signal) => getCatalogStructure(result, signal, group),
     groupKey: key,
     requestedGroup,
