@@ -37,7 +37,8 @@ export function LibraryRecordsSection({
   records,
   onCreate,
   onEdit,
-  onOpenActivity
+  onOpenActivity,
+  onRetry
 }: {
   createDisabled: boolean;
   error?: string;
@@ -49,6 +50,7 @@ export function LibraryRecordsSection({
   onCreate: () => void;
   onEdit: (record: TrackingRecord) => void;
   onOpenActivity: () => void;
+  onRetry: () => void;
 }) {
   const t = useT();
   const label = getRecordSectionLabel(item.media_type);
@@ -57,11 +59,12 @@ export function LibraryRecordsSection({
     <DetailSection className={detailStyles.recordsSection}>
       <DragScrollRail
         actions={
+          // Records that could not be read are not known to be none, so adding one or reading their history waits for a retry.
           <div className={detailStyles.headingActions}>
-            <ActionButton className={cx(detailStyles.headingButton, detailStyles.activityHistoryButton)} onClick={onOpenActivity}>
+            <ActionButton className={cx(detailStyles.headingButton, detailStyles.activityHistoryButton)} disabled={!!error} onClick={onOpenActivity}>
               {t("detail.records.activity")}</ActionButton>
             {!isGame && (
-              <IconButton className={detailStyles.headingButton} disabled={createDisabled || loading} label={t("detail.records.add")} onClick={onCreate}>
+              <IconButton className={detailStyles.headingButton} disabled={createDisabled || loading || !!error} label={t("detail.records.add")} onClick={onCreate}>
                 <FontAwesomeIcon icon={faPlus} />
               </IconButton>
             )}
@@ -128,8 +131,8 @@ export function LibraryRecordsSection({
           )
         )}
       </DragScrollRail>
-      {error && <Notice state="error">{error}</Notice>}
-      {!loading && !records.length && (
+      {error && <Notice state="error">{error}<ActionButton onClick={onRetry}>{t("detail.retry")}</ActionButton></Notice>}
+      {!loading && !error && !records.length && (
         <Notice>{t("detail.records.empty")}</Notice>
       )}
     </DetailSection>

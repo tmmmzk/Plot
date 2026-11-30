@@ -332,13 +332,19 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
           </div>
         </div>
 
-        {calendarQuery.error && <Notice className={styles.notice} state="error">{calendarQuery.error.message}</Notice>}
+        {calendarQuery.error && (
+          <Notice className={styles.notice} state="error">
+            {calendarQuery.error.message}
+            <ActionButton disabled={calendarQuery.isFetching} onClick={() => void calendarQuery.refetch()}>{t("app.retry")}</ActionButton>
+          </Notice>
+        )}
         {!calendarQuery.error && refreshMutation.error && !calendarQuery.data?.events.length && (
           <Notice className={styles.notice} state="error">{refreshMutation.error.message}</Notice>
         )}
-        {calendarQuery.isLoading || isInitialSync ? (
+        {/* A month not read yet, such as while offline, waits; one that could not be read shows no days rather than empty ones. */}
+        {calendarQuery.isPending || isInitialSync ? (
           <div className={styles.loading}><LoadingSpinner label={t("calendar.screen.loading")} /></div>
-        ) : resolvedView === "grid" ? (
+        ) : !calendarQuery.data ? null : resolvedView === "grid" ? (
           <div className={styles.gridViewport}>
             <div className={styles.weekdays} role="row">
               {weekdayHeaders.map((header, index) => <span key={`${header}-${index}`} role="columnheader">{header}</span>)}

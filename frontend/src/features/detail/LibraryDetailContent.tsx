@@ -176,6 +176,7 @@ export function LibraryDetailContent({
             onCreate={() => setCreatingRecord(true)}
             onEdit={openTrackingEditor}
             onOpenActivity={() => onActivityOpenChange(true)}
+            onRetry={() => void trackingsQuery.refetch()}
           />
 
           {hasTimeToBeat && <GameTimeToBeatSection game={item.catalog.game} />}

@@ -1,8 +1,9 @@
 import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { getItemStructure, getMediaItem, listMediaTrackings } from "../src/api/library";
 import { ToastProvider } from "../src/components/feedback/Toast";
@@ -68,6 +69,31 @@ test("기록 없는 작품 → 응답 뒤에만 빈 기록 안내 표시", async
   answerItem(mediaItem({ refreshed: false }));
   answerRecords([]);
   expect(await screen.findByText(ko.detail.records.empty)).toBeInTheDocument();
+});
+
+test("기록 응답 실패 → 빈 기록 안내 대신 오류와 다시 시도", async () => {
+  vi.mocked(getMediaItem).mockResolvedValue(mediaItem({ refreshed: false }));
+  vi.mocked(listMediaTrackings).mockRejectedValueOnce(new Error("기록을 불러오지 못했습니다")).mockResolvedValueOnce([trackingRecord({ status: "completed" })]);
+  renderScreen(detail);
+  expect(await screen.findByText("기록을 불러오지 못했습니다")).toBeInTheDocument();
+  expect(screen.queryByText(ko.detail.records.empty)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: ko.detail.records.add })).toBeDisabled();
+  expect(screen.getByRole("button", { name: ko.detail.records.activity })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: ko.detail.retry }));
+  expect(await screen.findByRole("button", { name: t("detail.records.editRecent", { label: ko.common.librarySelectors.watchRecords }) })).toBeInTheDocument();
+  expect(screen.queryByText("기록을 불러오지 못했습니다")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: ko.detail.records.add })).toBeEnabled();
+});
+
+test("오프라인이라 기록을 아직 묻지 못함 → 빈 기록 안내 대신 기다림", async () => {
+  onlineManager.setOnline(false);
+  onTestFinished(() => onlineManager.setOnline(true));
+  vi.mocked(getMediaItem).mockResolvedValue(mediaItem({ refreshed: false }));
+  vi.mocked(listMediaTrackings).mockResolvedValue([]);
+  renderScreen(detail);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.queryByText(ko.detail.records.empty)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: ko.detail.records.add })).toBeDisabled();
 });
 
 test("상세 응답 실패 → 미리 그린 화면 대신 오류 표시", async () => {

@@ -72,7 +72,7 @@ function LibrarySeasonScreen({ onOpenCatalog, onOpenSeries, onRemoved, onSeasonC
       artworkEditable={false}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season} workTitles={[item.title, item.original_title]} />}
       createDisabled={false} createWhenEmpty creditGroup={season} data={data} item={item} model={model}
-      loading={libraryDetailLoading(item, { details: itemQuery.isPlaceholderData, records: trackingsQuery.isLoading, season: model.loading })}
+      loading={libraryDetailLoading(item, { details: itemQuery.isPlaceholderData, records: trackingsQuery.isPending, season: model.loading })}
       onOpenCatalog={onOpenCatalog} onOpenSeries={onOpenSeries} onRemoved={onRemoved} preferences={preferences}
       recordCreation={{ parentEntryId: model.seriesRecord?.id, initialTotal: model.facts.total, seasonNumber: number }}
     >

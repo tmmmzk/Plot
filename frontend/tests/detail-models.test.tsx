@@ -139,7 +139,7 @@ test("TV 시리즈 기록 카드 → 상태만, 시즌과 회차 없음", () => 
   render(
     <LibraryRecordsSection
       createDisabled={false} isGame={false} item={mediaItem({ media_type: "tv" })} preferences={preferences} records={[parent]}
-      onCreate={() => {}} onEdit={() => {}} onOpenActivity={() => {}}
+      onCreate={() => {}} onEdit={() => {}} onOpenActivity={() => {}} onRetry={() => {}}
     />
   );
   const card = screen.getByRole("article");

@@ -32,7 +32,7 @@ export function DetailScreen({ onOpenCatalog, onRemoved, onOpenSeason, preferenc
       activityOpen={activityOpen} onActivityOpenChange={setActivityOpen}
       createDisabled={item.media_type === "tv" && !model.seasonOptions.length}
       data={data} item={item} model={model} preferences={preferences}
-      loading={libraryDetailLoading(item, { details: itemQuery.isPlaceholderData, records: trackingsQuery.isLoading })}
+      loading={libraryDetailLoading(item, { details: itemQuery.isPlaceholderData, records: trackingsQuery.isPending })}
       onOpenCatalog={onOpenCatalog} onRemoved={onRemoved}
       recordCreation={{ parentEntryId: model.seriesRecord?.id, seasonOptions: model.seasonOptions }}
     >
