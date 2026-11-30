@@ -56,6 +56,7 @@ export function SidebarProfile({ avatar, topBar = false, username }: { avatar: s
   const [menuMounted, setMenuMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: () => completeAuthTransition("/login")
@@ -85,8 +86,18 @@ export function SidebarProfile({ avatar, topBar = false, username }: { avatar: s
   };
 
   return (
-    <div className={cx(styles.profile, topBar && styles.topBar)} ref={rootRef}>
-      <button aria-expanded={open} aria-label={t("app.account.menu", { username })} className={styles.trigger} onClick={toggleMenu} type="button">
+    <div
+      className={cx(styles.profile, topBar && styles.topBar)}
+      ref={rootRef}
+      // Escape closes the menu and gives focus back to its button, as the app's popovers do.
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }}
+    >
+      <button aria-expanded={open} aria-label={t("app.account.menu", { username })} className={styles.trigger} onClick={toggleMenu} ref={triggerRef} type="button">
         <UserAvatar avatar={avatar} username={username} />
         <OverflowText className={styles.triggerName} focusParent tooltip={username}>{username}</OverflowText>
         <FontAwesomeIcon className={cx(styles.chevron, open && styles.open)} icon={faChevronRight} />

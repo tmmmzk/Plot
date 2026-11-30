@@ -115,3 +115,14 @@ test("로그아웃 → 로그인 화면으로 새 문서", async () => {
   await userEvent.click(await screen.findByRole("button", { name: ko.app.account.logout }));
   await waitFor(() => expect(completeAuthTransition).toHaveBeenCalledExactlyOnceWith("/login"));
 });
+
+test("계정 메뉴에서 Esc → 메뉴를 닫고 계정 버튼으로 포커스", async () => {
+  show(<SidebarProfile avatar="" username="사용자" />);
+  const trigger = screen.getByRole("button", { name: ko.app.account.menu.replace("{username}", "사용자") });
+  await userEvent.click(trigger);
+  await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "true"));
+  (await screen.findByRole("button", { name: ko.app.account.logout })).focus();
+  await userEvent.keyboard("{Escape}");
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(trigger).toHaveFocus();
+});
