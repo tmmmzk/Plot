@@ -81,8 +81,9 @@ export const lists = {
     title: "리스트",
     // Section heading.
     works: "작품",
-    empty: "만든 리스트가 없습니다. 새 리스트를 만들어 주세요.",
-    smartPrefix: "스마트 · ",
+    emptyTitle: "만든 리스트가 없습니다",
+    emptyDescription: "작품을 원하는 순서로 직접 모으거나, 조건에 맞는 작품으로 자동으로 채워지는 리스트를 만들 수 있습니다.",
+    smartMark: "스마트",
     sort: "정렬",
     all: "모든 리스트",
     share: "공유",

@@ -80,8 +80,9 @@ export const lists: Messages["lists"] = {
   view: {
     title: "Lists",
     works: "Titles",
-    empty: "You have no lists yet. Create a new list to get started.",
-    smartPrefix: "Smart · ",
+    emptyTitle: "No lists yet",
+    emptyDescription: "Collect titles in your own order, or make a list that fills itself with the titles matching its rules.",
+    smartMark: "Smart",
     sort: "Sort",
     all: "All lists",
     share: "Share",

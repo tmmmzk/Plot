@@ -119,3 +119,9 @@ test("리스트 삭제 → 창을 닫고 모든 리스트로 이동", async () =
   await waitFor(() => expect(onNavigate).toHaveBeenCalledExactlyOnceWith());
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+test("리스트가 없음 → 무엇을 만들 수 있는지 안내", async () => {
+  show(undefined);
+  expect(await screen.findByText(ko.lists.view.emptyTitle)).toBeInTheDocument();
+  expect(screen.getByText(ko.lists.view.emptyDescription)).toBeInTheDocument();
+});
