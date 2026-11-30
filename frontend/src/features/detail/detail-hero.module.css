@@ -661,7 +661,7 @@ button.ratingSiteSummary {
 }
 
 .actions > .status,
-.actions > .libraryAddToListButton,
+.actions > .addToListButton,
 .actions > .metadataRefreshButton {
   height: var(--button-height-large);
   min-height: var(--button-height-large);
@@ -669,14 +669,7 @@ button.ratingSiteSummary {
   white-space: nowrap;
 }
 
-.actions > .catalogAddToListButton {
-  --button-min-width: var(--button-height-large);
-  --button-padding-inline-large: 0;
-  flex: 0 0 var(--button-height-large);
-  width: var(--button-height-large);
-}
-
-.libraryAddToListButton,
+.addToListButton,
 .metadataRefreshButton {
   --surface: rgb(var(--panel-rgb) / 0.86);
   display: grid;

@@ -110,7 +110,7 @@ export function LibraryDetailContent({
               )
             )}
             <IconButton
-              className={heroStyles.libraryAddToListButton}
+              className={heroStyles.addToListButton}
               disabled={loading?.actions}
               label={t("detail.catalog.addToList")}
               onClick={() => setAddingToList(true)}

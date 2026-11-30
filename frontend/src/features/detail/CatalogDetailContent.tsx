@@ -17,7 +17,7 @@ import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibraryRecord } from "../../types/library";
 import type { CatalogDetail, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, DetailSection, Notice } from "../../components/ui";
+import { ActionButton, DetailSection, IconButton, Notice } from "../../components/ui";
 import { LoadingAnnouncement } from "../../components/ui/Skeleton";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
@@ -90,18 +90,16 @@ export function CatalogDetailContent({
             <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} disabled={loading?.actions} onClick={() => setAdding(true)} size="large" type="button">
               <FontAwesomeIcon icon={faPlus} />{addLabel ?? t("detail.catalog.add")}
             </ActionButton>
-            <ActionButton
-              aria-label={t("detail.catalog.addToList")}
-              className={heroStyles.catalogAddToListButton}
+            {/* The same button as on a library work's page, so adding to the library stays the one primary action. */}
+            <IconButton
+              className={heroStyles.addToListButton}
               disabled={loading?.actions}
+              label={t("detail.catalog.addToList")}
               onClick={() => setAddingToList(true)}
-              size="large"
               title={t("detail.catalog.addToList")}
-              type="button"
-              variant="primary"
             >
               <FontAwesomeIcon icon={faListUl} />
-            </ActionButton>
+            </IconButton>
           </>
         )}
         artworkPointColor={artworkPointColor}
