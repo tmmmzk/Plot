@@ -7,7 +7,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
-import { getNotificationSettings, listNotificationChannels, testNotificationChannel, updateNotificationChannel, updateNotificationSettings } from "../src/api/notifications";
+import { createNotificationChannel, deleteNotificationChannel, getNotificationSettings, listNotificationChannels, testNotificationChannel, updateNotificationChannel, updateNotificationSettings } from "../src/api/notifications";
 import { ToastProvider } from "../src/components/feedback/Toast";
 import { addressConfigKeys, channelDraftIsComplete, channelDraftTouched, channelEditDraft, channelEditIsComplete, channelEditPayload, channelPayload, droppedSecretKeys, emptyChannelDraft, keptSecretKeys, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
 import { useNotificationSettings } from "../src/features/settings/useNotificationSettings";
@@ -289,5 +289,66 @@ test("테스트 알림 → 채널을 다시 읽어 올 때까지 테스트가 �
   expect(result.current.testMutation.isPending).toBe(true);
   await act(async () => answerReading());
   await waitFor(() => expect(result.current.testMutation.isPending).toBe(false));
+  client.clear();
+});
+
+test("읽기가 오는 중에 채널 삭제 → 늦게 온 옛 목록이 지운 채널을 되살리지 않고, 다시 읽을 때까지 삭제가 진행 중", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const other = { ...channel, id: 2, name: "다른 알림" };
+  vi.mocked(getNotificationSettings).mockResolvedValue(settings);
+  let answerOld = () => {};
+  let answerNew = () => {};
+  vi.mocked(listNotificationChannels)
+    .mockReset()
+    .mockResolvedValueOnce([channel, other])
+    .mockImplementationOnce(() => new Promise((resolve) => { answerOld = () => resolve([channel, other]); }))
+    .mockImplementationOnce(() => new Promise((resolve) => { answerNew = () => resolve([other]); }));
+  vi.mocked(deleteNotificationChannel).mockReset().mockResolvedValue({ ok: true });
+  const onDeleted = vi.fn();
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ToastProvider>{children}</ToastProvider></QueryClientProvider>;
+  const { result } = renderHook(() => useNotificationSettings({ onCreated() {}, onDeleted }), { wrapper });
+  await waitFor(() => expect(result.current.channelsQuery.data).toEqual([channel, other]));
+
+  act(() => { void result.current.channelsQuery.refetch(); });
+  await waitFor(() => expect(listNotificationChannels).toHaveBeenCalledTimes(2));
+  act(() => { result.current.deleteMutation.mutate(1); });
+  await waitFor(() => expect(listNotificationChannels).toHaveBeenCalledTimes(3));
+  expect(onDeleted).not.toHaveBeenCalled();
+  expect(result.current.deleteMutation.isPending).toBe(true);
+
+  await act(async () => answerOld());
+  await act(async () => answerNew());
+  await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
+  expect(result.current.channelsQuery.data).toEqual([other]);
+  client.clear();
+});
+
+test("스위치 저장 중에 채널 추가 → 저장이 끝난 뒤 다시 읽어 새 채널과 스위치 새 값이 함께 보임", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const created = { ...channel, id: 2, name: "새 알림" };
+  vi.mocked(getNotificationSettings).mockResolvedValue(settings);
+  vi.mocked(listNotificationChannels).mockReset().mockResolvedValue([channel]);
+  let landSwitch = () => {};
+  vi.mocked(updateNotificationChannel).mockReset().mockImplementationOnce((_id, patch) => new Promise((resolve) => { landSwitch = () => resolve({ ...channel, ...patch }); }));
+  vi.mocked(createNotificationChannel).mockReset().mockResolvedValue(created);
+  const onCreated = vi.fn();
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ToastProvider>{children}</ToastProvider></QueryClientProvider>;
+  const { result } = renderHook(() => useNotificationSettings({ onCreated, onDeleted() {} }), { wrapper });
+  await waitFor(() => expect(result.current.channelsQuery.data).toEqual([channel]));
+
+  act(() => { result.current.enabledMutation.mutate({ channelId: 1, enabled: false }); });
+  await waitFor(() => expect(updateNotificationChannel).toHaveBeenCalledTimes(1));
+  act(() => { result.current.createMutation.mutate({ name: "새 알림", provider: "discord", enabled: true, config: {} }); });
+  await waitFor(() => expect(createNotificationChannel).toHaveBeenCalledTimes(1));
+  await act(async () => {});
+  expect(listNotificationChannels).toHaveBeenCalledTimes(1);
+  expect(result.current.channelsQuery.data).toEqual([{ ...channel, enabled: false }]);
+  expect(onCreated).not.toHaveBeenCalled();
+
+  vi.mocked(listNotificationChannels).mockResolvedValue([{ ...channel, enabled: false }, created]);
+  await act(async () => landSwitch());
+  await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
+  expect(listNotificationChannels).toHaveBeenCalledTimes(2);
+  expect(result.current.channelsQuery.data).toEqual([{ ...channel, enabled: false }, created]);
   client.clear();
 });
