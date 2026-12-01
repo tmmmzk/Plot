@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, type ReactNode, useState } from "react";
 
 import {
-  addCatalogMediaToList, addLibraryMediaToList, convertMediaList, createMediaList, deleteMediaList,
+  convertMediaList, createMediaList, deleteMediaList,
   deleteMediaListCover, getMediaList, listMediaLists, saveMediaListItems,
   updateMediaList, updateMediaListCoverFocus, updateSmartListRules, uploadMediaListCover
 } from "../../api/lists";
@@ -16,13 +16,12 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, DocumentTitle, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
-import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
-import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
+import { useListItemChange, useListPicks } from "./listMembership";
 import { type ListCoverUpdate } from "./listMetadataChanges";
 import { ListMetadataDialog } from "./ListMetadataDialog";
 import { ListDetailView, ListIndexView } from "./ListViews";
@@ -130,20 +129,8 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
       void removeMediaList(queryClient, deletedId);
     }
   });
-  const addLibraryMutation = useMutation({
-    mutationFn: ({ targetListId, mediaId }: { targetListId: number; mediaId: number }) => addLibraryMediaToList(targetListId, mediaId),
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated);
-      void invalidateListMemberships(queryClient);
-    }
-  });
-  const addCatalogMutation = useMutation({
-    mutationFn: ({ targetListId, result }: { targetListId: number; result: SearchResult }) => addCatalogMediaToList(targetListId, result),
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated);
-      void invalidateListMemberships(queryClient);
-    }
-  });
+  const changeListItems = useListItemChange(selectedList?.id);
+  const listPicks = useListPicks(selectedList?.id);
   const manageMutation = useMutation({
     mutationFn: ({ targetListId, mediaIds, baseMediaIds }: { targetListId: number; mediaIds: number[]; baseMediaIds: number[] }) =>
       saveMediaListItems(targetListId, mediaIds, baseMediaIds),
@@ -206,14 +193,8 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
       key={dialogKey}
       current={selectedList.items}
       preferences={preferences}
-      pendingKey={addLibraryMutation.isPending
-        ? `media:${addLibraryMutation.variables?.mediaId}`
-        : addCatalogMutation.isPending && addCatalogMutation.variables
-          ? `catalog:${workKey(addCatalogMutation.variables.result)}`
-          : ""}
-      error={addLibraryMutation.error?.message || addCatalogMutation.error?.message}
-      onAddCatalog={(result) => addCatalogMutation.mutateAsync({ targetListId: selectedList.id, result }).then(() => undefined)}
-      onAddLibrary={(mediaId) => addLibraryMutation.mutateAsync({ targetListId: selectedList.id, mediaId }).then(() => undefined)}
+      picks={listPicks}
+      onChange={changeListItems}
       onClose={closeDialog}
     />;
   } else if (selectedList?.kind === "smart" && selectedList.rules && dialog?.kind === "rules") {
@@ -263,7 +244,7 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
         manageError={manageMutation.error?.message}
         managePending={manageMutation.isPending}
         managing={managing}
-        onAdd={() => { addLibraryMutation.reset(); addCatalogMutation.reset(); setDialog({ kind: "add" }); }}
+        onAdd={() => setDialog({ kind: "add" })}
         onCancelManage={() => { setManaging(false); manageMutation.reset(); }}
         onDelete={() => { deleteMutation.reset(); setDialog({ kind: "delete", list: selectedList }); }}
         onEdit={() => { updateMutation.reset(); convertMutation.reset(); setPartialListSave(undefined); setDialog({ kind: "edit", list: selectedList }); }}

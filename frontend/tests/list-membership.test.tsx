@@ -6,16 +6,20 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { getLibraryWorksPage } from "../src/api/library";
 import { addCatalogMediaToList, addLibraryMediaToList, getMediaList, listMediaListMemberships, listMediaLists, removeMediaFromList } from "../src/api/lists";
 import { DialogPresence } from "../src/components/dialog/DialogPresence";
 import { ToastProvider } from "../src/components/feedback/Toast";
 import { AddToListDialog } from "../src/features/lists/AddToListDialog";
 import { useListItemChange } from "../src/features/lists/listMembership";
+import { ListsScreen } from "../src/features/lists/ListsScreen";
+import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import { queryKeys } from "../src/lib/queryKeys";
 import type { MediaList, MediaListItem } from "../src/types/lists";
-import { libraryItem, searchResult } from "./factories";
+import { libraryItem, libraryRecord, searchResult } from "./factories";
 
 vi.mock("../src/api/lists");
+vi.mock("../src/api/library", async (original) => ({ ...await original(), getLibraryWorksPage: vi.fn() }));
 
 const work = libraryItem({ id: 7, title: "등대지기", source: { provider: "tmdb", id: "7", url: "" } });
 const titles: Record<number, string> = { 1: "주말", 2: "여름" };
@@ -244,4 +248,24 @@ test("검색에서 담는 중 → 라이브러리 작품으로 연 상세 창에
   await land(1);
   await settled(client);
   expect(added("주말")).toBe(true);
+});
+
+test("리스트 화면에서 담기 → 바로 담김으로 막히고, 저장 중에도 다른 작품과 닫기는 그대로", async () => {
+  vi.mocked(getLibraryWorksPage).mockResolvedValue({
+    items: [libraryRecord({ id: 7, item: work }), libraryRecord({ id: 8, item: { id: 8, title: "바다 건너", source: { provider: "tmdb", id: "8", url: "" } } })],
+    next_offset: null
+  });
+  const client = newClient();
+  render(<Wrapper client={client}>
+    <ListsScreen listId={1} onNavigate={() => {}} onOpenCatalog={() => {}} onOpenWork={() => {}} preferences={defaultPreferences} />
+  </Wrapper>);
+  await userEvent.click(await screen.findByRole("button", { name: ko.lists.items.add }));
+  await userEvent.click(await screen.findByRole("button", { name: t("lists.items.addTitle", { title: "등대지기" }) }));
+  expect(screen.getByRole("button", { name: t("lists.items.alreadyAdded", { title: "등대지기" }) })).toBeDisabled();
+  expect(screen.getByRole("button", { name: t("lists.items.addTitle", { title: "바다 건너" }) })).toBeEnabled();
+  for (const close of screen.getAllByRole("button", { name: ko.common.dialogFrame.close })) expect(close).toBeEnabled();
+
+  await land(1);
+  await settled(client);
+  expect(screen.getByRole("button", { name: t("lists.items.alreadyAdded", { title: "등대지기" }) })).toBeDisabled();
 });
