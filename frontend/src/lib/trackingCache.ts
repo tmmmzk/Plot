@@ -149,8 +149,15 @@ export async function applyItemChange(client: QueryClient, change: ItemChange) {
     putChanged(client, queryKeys.library.item(change.item.id), () => change.item),
     replaceLibraryRows(client, change.item.id, change.library)
   ]);
-  // Lists, the timeline, the calendar, the score ranking and Replay show the work's poster and category; the stats count
-  // by category.
+  return readWorkViewsAgain(client);
+}
+
+/**
+ * The views outside the library that draw a work by its row: lists, the timeline, the calendar, the score ranking and
+ * Replay show its poster and category, and the stats count by category. Any change to a work's details reads them again,
+ * whether the user asked for it or opening the work fetched them.
+ */
+export function readWorkViewsAgain(client: QueryClient) {
   return Promise.all([queryKeys.lists.all, queryKeys.lists.detailRoot, queryKeys.timeline, queryKeys.releaseEvents.all, queryKeys.stats.all]
     .map((queryKey) => client.invalidateQueries({ queryKey })));
 }

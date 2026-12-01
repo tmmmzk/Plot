@@ -1,7 +1,7 @@
 import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
@@ -11,6 +11,7 @@ import { DetailScreen } from "../src/features/detail/DetailScreen";
 import { SeasonScreen } from "../src/features/detail/SeasonScreen";
 import { defaultPreferences, emptyCatalog } from "../src/lib/mediaDefinitions";
 import type { MediaItem, TrackingRecord } from "../src/types/library";
+import { queryKeys } from "../src/lib/queryKeys";
 import { libraryItem, mediaItem, trackingRecord } from "./factories";
 
 vi.mock("../src/api/library", async (original) => ({
@@ -28,8 +29,9 @@ function holdRequests() {
   return { answerItem: (item: MediaItem) => answerItem(item), answerRecords: (records: TrackingRecord[]) => answerRecords(records) };
 }
 
-function renderScreen(page: React.ReactNode) {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider>{page}</ToastProvider></QueryClientProvider>);
+function renderScreen(page: React.ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  render(<QueryClientProvider client={client}><ToastProvider>{page}</ToastProvider></QueryClientProvider>);
+  return client;
 }
 
 const detail = <DetailScreen preferences={defaultPreferences} work={work} onOpenCatalog={vi.fn()} onOpenSeason={vi.fn()} onRemoved={vi.fn()} />;
@@ -61,6 +63,17 @@ test("상세와 기록 도착 → 같은 화면에서 내용과 버튼 활성화
   expect(screen.getByRole("heading", { level: 1 }).closest("header")).toBe(hero);
   expect(screen.getByRole("button", { name: ko.detail.catalog.addToList })).toBeEnabled();
   expect(screen.queryByRole("heading", { level: 2, name: ko.detail.credits.cast })).not.toBeInTheDocument();
+});
+
+test("상세를 열 때 새로 받은 정보 → 리스트, 타임라인, 캘린더도 다시 읽음", async () => {
+  const { answerItem, answerRecords } = holdRequests();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const views = [queryKeys.lists.all, queryKeys.timeline, queryKeys.releaseEvents.all];
+  for (const queryKey of views) client.setQueryData(queryKey, []);
+  renderScreen(detail, client);
+  answerItem(mediaItem({ refreshed: true }));
+  answerRecords([]);
+  await waitFor(() => { for (const queryKey of views) expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true); });
 });
 
 test("기록 없는 작품 → 응답 뒤에만 빈 기록 안내 표시", async () => {
