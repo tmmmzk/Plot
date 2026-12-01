@@ -7,11 +7,9 @@ from typing import Any
 import httpx
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from ninja import Router, Schema
-from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.media.image_sources import (
@@ -24,6 +22,7 @@ from apps.media.image_sources import (
     public_image_url,
 )
 from apps.media.image_storage import cache_auth_poster, prune_auth_poster_cache
+from apps.media.rate_limits import seconds_over_minute_limit
 from apps.providers.credentials import missing_required_credentials
 from apps.providers.models import ProviderConfig
 from apps.providers.parsing import normalize_search_query
@@ -47,6 +46,7 @@ logger = logging.getLogger(__name__)
 MAX_AUTH_POSTERS = 30
 MAX_AUTH_POSTER_QUERY_LENGTH = 200
 AUTH_POSTER_CACHE_WORKERS = 12
+AUTH_POSTER_SEARCHES_PER_MINUTE = 30
 
 
 class ManagedUserOut(Schema):
@@ -223,16 +223,8 @@ def get_tmdb_provider() -> ProviderConfig:
 
 
 def enforce_auth_poster_search_rate_limit(user_id: int) -> None:
-    key = f"auth-poster-search-rate:{user_id}"
-    try:
-        if cache.add(key, 1, timeout=60):
-            return
-        if cache.incr(key) > 30:
-            raise ApiError(429, "too_many_poster_searches")
-    except HttpError:
-        raise
-    except Exception:
-        return
+    if seconds_over_minute_limit("auth-poster-search-rate:v2", user_id, AUTH_POSTER_SEARCHES_PER_MINUTE) is not None:
+        raise ApiError(429, "too_many_poster_searches")
 
 
 def validate_auth_poster_selection(payload: AuthPostersUpdateIn) -> list[AuthPosterSelectionIn]:
