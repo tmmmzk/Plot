@@ -2,7 +2,7 @@ import { useT, type Translate } from "../../../i18n";
 import { AuthPosterPickerSkeleton, AuthPostersSkeleton } from "../SettingsSkeleton";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
-import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPosters } from "../../../api/admin";
@@ -18,8 +18,8 @@ import scrollStyles from "../../../components/scroll/scroll.module.css";
 import type { AuthPoster } from "../../../types/auth";
 import { ActionButton, Notice, Reveal, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
 import { cx } from "../../../lib/cx";
-import { PosterButton } from "../../../components/poster/PosterCards";
-import { PosterCardSlot, PosterGridFrame, PosterMetaRow, PosterSummary } from "../../../components/poster/PosterLayout";
+import { PosterGridFrame } from "../../../components/poster/PosterLayout";
+import { PosterPickerItem } from "../../../components/poster/PosterPickerItem";
 import settingsStyles from "../settings.module.css";
 
 const MAX_AUTH_POSTERS = 30;
@@ -75,21 +75,20 @@ function PosterPickerGrid({
       {posters.map((poster) => {
         const key = posterKey(poster);
         const active = selectedKeys.has(key);
-        const disabled = !active && full;
         return (
-          <PosterCardSlot className={settingsStyles.authPosterPickerSlot} key={key}>
-            <PosterButton
-              disabled={disabled}
-              label={t("settings.authPosters.selectionLabel", { poster: posterLabel(t, poster), action: active ? t("settings.authPosters.deselect") : t("settings.authPosters.select") })}
-              onOpen={() => onToggle(poster)}
-              placeholder={poster.media_type === "movie" ? t("media.categories.movie") : "TV"}
-              posterUrl={poster.image_url}
-              pressed={active}
-              selected={active}
-              title={poster.title}
-            />
-            <PosterMetaRow><PosterSummary textOnly tooltip={posterMeta(t, poster)}>{posterMeta(t, poster)}</PosterSummary></PosterMetaRow>
-          </PosterCardSlot>
+          <PosterPickerItem
+            className={settingsStyles.authPosterPickerSlot}
+            disabled={!active && full}
+            key={key}
+            label={t("settings.authPosters.selectLabel", { poster: posterLabel(t, poster) })}
+            meta={posterMeta(t, poster)}
+            onToggle={onToggle}
+            placeholder={poster.media_type === "movie" ? t("media.categories.movie") : "TV"}
+            posterUrl={poster.image_url}
+            selected={active}
+            title={poster.title}
+            value={poster}
+          />
         );
       })}
     </PosterGridFrame>
@@ -231,14 +230,15 @@ function AddPosterDialog({
     setQuery(nextQuery);
     if (!nextQuery.trim()) searchMutation.reset();
   };
-  const togglePoster = (poster: AuthPoster) => {
+  // Kept for the dialog's life, so a pick draws only its own card again.
+  const togglePoster = useCallback((poster: AuthPoster) => {
     setSelection((current) => {
       const key = posterKey(poster);
       return current.some((item) => posterKey(item) === key)
         ? current.filter((item) => posterKey(item) !== key)
         : current.length < MAX_AUTH_POSTERS ? [poster, ...current] : current;
     });
-  };
+  }, []);
   const applyAndClose = (posters: AuthPoster[]) => {
     onApply(posters);
     onClose();

@@ -191,37 +191,36 @@ function ExcludedWorks({ locale }: { locale: UserPreferences["locale"] }) {
       excluded={excluded}
       loadError={loadError}
       locale={locale}
-      onAdd={(work) => changeExcluded(work, true)}
       onClose={() => setPicking(false)}
+      onToggle={changeExcluded}
     />}</DialogPresence>
   </>;
 }
 
-/** Library works to leave out of notifications, each shown at once as it is picked and saved behind it; the dialog stays open for more. */
-function ExcludeWorksDialog({ excluded, loadError, locale, onAdd, onClose }: {
+/**
+ * Library works to leave out of notifications, each shown at once as it is picked and let back in when picked again,
+ * saved behind it; the dialog stays open for more.
+ */
+function ExcludeWorksDialog({ excluded, loadError, locale, onClose, onToggle }: {
   excluded: ExcludedNotificationMedia[];
   loadError: ReactNode;
   locale: UserPreferences["locale"];
-  onAdd: (work: ExcludedNotificationMedia) => void;
   onClose: () => void;
+  onToggle: (work: ExcludedNotificationMedia, excluded: boolean) => void;
 }) {
   const t = useT();
   const [text, setText] = useState("");
-  const added = useMemo(() => new Set(excluded.map(({ id }) => id)), [excluded]);
+  const saved = useMemo(() => new Set(excluded.map(({ id }) => id)), [excluded]);
   return (
     <DialogFrame className={pickerStyles.pickerDialog} onClose={onClose} title={t("settings.notifications.addExcluded")}>
       {loadError}
       <LibraryWorkPicker
-        added={(work) => added.has(work.id)}
         emptyLabel={t("settings.notifications.emptyLibrary")}
-        labels={{
-          add: (title) => t("settings.notifications.excludeTitle", { title }),
-          alreadyAdded: (title) => t("settings.notifications.alreadyExcluded", { title }),
-          added: t("settings.notifications.excludedMark")
-        }}
+        isPicked={(work) => saved.has(work.id)}
         locale={locale}
-        onAdd={(work) => onAdd({ id: work.id, title: work.title })}
         onTextChange={setText}
+        onToggle={(work, exclude) => onToggle({ id: work.id, title: work.title }, exclude)}
+        pickLabel={(title) => t("settings.notifications.excludeTitle", { title })}
         text={text}
       />
       <DialogActions><ActionButton data-dialog-close>{t("common.dialogFrame.close")}</ActionButton></DialogActions>

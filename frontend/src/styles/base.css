@@ -108,6 +108,8 @@
   /* The black wash over a picture, the same in both themes. */
   --image-hover-opacity: 0.06;
   --image-press-opacity: 0.12;
+  /* A picked picture in a picker, dark enough that the white check shows on a light poster without a shadow. */
+  --image-selected-opacity: 0.5;
   --button-height: 44px;
   --button-height-compact: 40px;
   --button-height-large: 48px;

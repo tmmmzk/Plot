@@ -238,7 +238,10 @@
     background: var(--media-placeholder);
   }
 
+  /* The picture stays under the wash and whatever sits on it, also while its fade makes it a layer of its own. */
   .artwork img {
+    position: relative;
+    z-index: -1;
     display: block;
     width: 100%;
     height: 100%;
@@ -253,7 +256,6 @@
     transition: none;
   }
 
-  /* No fill mode: once the fade ends, a selected card sets the picture's opacity again. */
   .artwork img.imageFade {
     animation: global(contentReveal) var(--motion-control) var(--ease-ui);
   }
@@ -396,18 +398,18 @@
     color: var(--danger-text);
   }
 
-  /* Hover and a disabled card (already in the list) keep the same fade, not a stronger or weaker one. */
-  .selected .artwork img {
-    opacity: 0.55;
+  /* A picked card darkens under its check, and the check fades with it. It can still be picked again, so hover and
+     press deepen the wash by the same steps as on any card. */
+  .selected .artwork::before {
+    opacity: var(--image-selected-opacity);
   }
 
-  .selected:disabled .artwork::before,
-  .selected:hover:not(:active) .artwork::before {
-    opacity: 0;
+  .selected:hover .artwork::before {
+    opacity: calc(var(--image-selected-opacity) + var(--image-hover-opacity));
   }
 
-  .selected:disabled {
-    opacity: 1;
+  .selected:active:not(:disabled) .artwork::before {
+    opacity: calc(var(--image-selected-opacity) + var(--image-press-opacity));
   }
 
   .selectedMark {
@@ -417,8 +419,13 @@
     place-items: center;
     color: var(--text-inverse);
     font-size: 19px;
-    filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.5));
+    opacity: 0;
     pointer-events: none;
+    transition: opacity var(--motion-hover) var(--ease-ui);
+  }
+
+  .selected .selectedMark {
+    opacity: 1;
   }
 
   .statusIcon .statusGlyph {
@@ -499,12 +506,6 @@
 
   .compact .skeletonTitle {
     height: 12px;
-  }
-
-  .skeletonAction {
-    width: 100%;
-    height: var(--button-height-compact);
-    margin-top: 12px;
   }
 
   @media (hover: hover) and (pointer: fine) {

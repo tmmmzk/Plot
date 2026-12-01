@@ -4,7 +4,6 @@ export const lists = {
     noManual: "작품을 직접 담는 일반 리스트가 없습니다. 스마트 리스트는 조건으로만 채워집니다.",
     noLists: "만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요.",
     itemCount: "작품 {count}개",
-    adding: "추가 중",
     // Shown beside the title count of a list that already holds this title.
     added: "추가됨",
     remove: "제거"
@@ -24,11 +23,9 @@ export const lists = {
     searchMore: "더 찾아보기",
     emptyLibrary: "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다.",
     searchHint: "라이브러리에 없는 작품도 제목으로 검색해 추가할 수 있습니다.",
-    alreadyAdded: "{title}: 이미 담긴 작품",
     addTitle: "{title} 리스트에 추가",
     // Poster placeholder when no image is available.
     work: "작품",
-    added: "담김",
     move: "{title} 순서 이동",
     drag: "드래그하여 순서 변경",
     remove: "{title} 제거",
