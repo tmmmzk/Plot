@@ -37,3 +37,17 @@ describe("일반 설정 저장", () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 });
+
+test("저장 중 → 모든 설정이 막히고, 끝나면 풀림", async () => {
+  let answer: (value: typeof defaultPreferences) => void = () => {};
+  vi.mocked(updatePreferences).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+  renderSettings();
+  const switches = () => screen.getAllByRole("switch");
+  const selects = () => screen.getAllByRole("combobox");
+
+  await userEvent.click(screen.getByRole("switch", { name: ko.settings.general.setStarted }));
+
+  for (const control of [...switches(), ...selects()]) expect(control).toBeDisabled();
+  answer({ ...defaultPreferences, set_started_on_progress: false });
+  await waitFor(() => { for (const control of [...switches(), ...selects()]) expect(control).toBeEnabled(); });
+});
