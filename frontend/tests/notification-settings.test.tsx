@@ -7,7 +7,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
-import { getNotificationSettings, listNotificationChannels, updateNotificationSettings } from "../src/api/notifications";
+import { getNotificationSettings, listNotificationChannels, testNotificationChannel, updateNotificationChannel, updateNotificationSettings } from "../src/api/notifications";
 import { ToastProvider } from "../src/components/feedback/Toast";
 import { addressConfigKeys, channelDraftIsComplete, channelDraftTouched, channelEditDraft, channelEditIsComplete, channelEditPayload, channelPayload, droppedSecretKeys, emptyChannelDraft, keptSecretKeys, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
 import { useNotificationSettings } from "../src/features/settings/useNotificationSettings";
@@ -179,5 +179,115 @@ test("연달아 바꿈 → 앞 저장의 응답이 뒤 값을 덮지 않음", as
   await waitFor(() => expect(answers).toHaveLength(2));
   await act(async () => answers[1]());
   await waitFor(() => expect(shown()?.digest_enabled).toBe(false));
+  client.clear();
+});
+
+test("실패 뒤 다시 읽는 중에 또 바꿈 → 늦게 온 옛 값이 새 값을 덮지 않음", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  vi.mocked(listNotificationChannels).mockResolvedValue([channel]);
+  let answerOld = () => {};
+  vi.mocked(getNotificationSettings)
+    .mockReset()
+    .mockResolvedValueOnce(settings)
+    .mockImplementationOnce(() => new Promise((resolve) => { answerOld = () => resolve(settings); }))
+    .mockResolvedValue({ ...settings, lead_minutes: 30 });
+  vi.mocked(updateNotificationSettings)
+    .mockReset()
+    .mockRejectedValueOnce(new Error("저장 실패"))
+    .mockImplementationOnce(async (patch) => ({ ...settings, ...patch }));
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ToastProvider>{children}</ToastProvider></QueryClientProvider>;
+  const { result } = renderHook(() => useNotificationSettings({ onCreated() {}, onDeleted() {} }), { wrapper });
+  await waitFor(() => expect(result.current.settingsQuery.data).toEqual(settings));
+  const shown = () => client.getQueryData<NotificationSettings>(queryKeys.notifications.settings);
+
+  await act(async () => { await result.current.settingsMutation.mutateAsync({ digest_enabled: true }).catch(() => {}); });
+  await waitFor(() => expect(getNotificationSettings).toHaveBeenCalledTimes(2));
+  await act(async () => { await result.current.settingsMutation.mutateAsync({ lead_minutes: 30 }); });
+  await act(async () => answerOld());
+  await waitFor(() => expect(getNotificationSettings).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(result.current.settingsQuery.isFetching).toBe(false));
+  expect(shown()?.lead_minutes).toBe(30);
+  client.clear();
+});
+
+test("앞 저장이 실패해도 뒤 저장이 남음 → 뒤 저장이 끝날 때까지 다시 읽지 않고, 끝난 뒤 한 번만 읽음", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  vi.mocked(listNotificationChannels).mockResolvedValue([channel]);
+  vi.mocked(getNotificationSettings).mockReset().mockResolvedValue(settings);
+  let refuseFirst = () => {};
+  let answerSecond = () => {};
+  vi.mocked(updateNotificationSettings)
+    .mockReset()
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => { refuseFirst = () => reject(new Error("저장 실패")); }))
+    .mockImplementationOnce((patch) => new Promise((resolve) => { answerSecond = () => resolve({ ...settings, ...patch }); }));
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ToastProvider>{children}</ToastProvider></QueryClientProvider>;
+  const { result } = renderHook(() => useNotificationSettings({ onCreated() {}, onDeleted() {} }), { wrapper });
+  await waitFor(() => expect(result.current.settingsQuery.data).toEqual(settings));
+  const shown = () => client.getQueryData<NotificationSettings>(queryKeys.notifications.settings);
+
+  act(() => { result.current.settingsMutation.mutate({ digest_enabled: true }); result.current.settingsMutation.mutate({ lead_minutes: 30 }); });
+  await waitFor(() => expect(updateNotificationSettings).toHaveBeenCalledTimes(1));
+  await act(async () => refuseFirst());
+  await waitFor(() => expect(updateNotificationSettings).toHaveBeenCalledTimes(2));
+  expect(getNotificationSettings).toHaveBeenCalledTimes(1);
+  expect(shown()?.lead_minutes).toBe(30);
+
+  vi.mocked(getNotificationSettings).mockResolvedValue({ ...settings, lead_minutes: 30 });
+  await act(async () => answerSecond());
+  await waitFor(() => expect(getNotificationSettings).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result.current.settingsQuery.isFetching).toBe(false));
+  expect(shown()).toEqual({ ...settings, lead_minutes: 30 });
+  client.clear();
+});
+
+test("스위치 저장 중에 테스트 알림 → 스위치는 새 값 그대로, 저장이 끝난 뒤 한 번만 다시 읽음", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  vi.mocked(getNotificationSettings).mockResolvedValue(settings);
+  vi.mocked(listNotificationChannels).mockReset().mockResolvedValue([channel]);
+  let landSwitch = () => {};
+  vi.mocked(updateNotificationChannel).mockReset().mockImplementationOnce((_id, patch) => new Promise((resolve) => { landSwitch = () => resolve({ ...channel, ...patch }); }));
+  // Tested before the switch reached the server
+  vi.mocked(testNotificationChannel).mockReset().mockResolvedValue({ ...channel, last_tested_at: "2026-12-01T09:00:00Z", last_test_success: true });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ToastProvider>{children}</ToastProvider></QueryClientProvider>;
+  const { result } = renderHook(() => useNotificationSettings({ onCreated() {}, onDeleted() {} }), { wrapper });
+  await waitFor(() => expect(result.current.channelsQuery.data).toEqual([channel]));
+  const shown = () => client.getQueryData<NotificationChannel[]>(queryKeys.notifications.channels)?.[0];
+
+  act(() => { result.current.enabledMutation.mutate({ channelId: 1, enabled: false }); });
+  await waitFor(() => expect(updateNotificationChannel).toHaveBeenCalledTimes(1));
+  act(() => { result.current.testMutation.mutate(1); });
+  await waitFor(() => expect(testNotificationChannel).toHaveBeenCalledTimes(1));
+  await act(async () => {});
+  expect(shown()?.enabled).toBe(false);
+  expect(listNotificationChannels).toHaveBeenCalledTimes(1);
+  expect(result.current.testMutation.isPending).toBe(true);
+
+  vi.mocked(listNotificationChannels).mockResolvedValue([{ ...channel, enabled: false, last_test_success: true }]);
+  await act(async () => landSwitch());
+  await waitFor(() => expect(listNotificationChannels).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result.current.channelsQuery.isFetching).toBe(false));
+  expect(shown()).toMatchObject({ enabled: false, last_test_success: true });
+  await waitFor(() => expect(result.current.testMutation.isPending).toBe(false));
+  client.clear();
+});
+
+test("테스트 알림 → 채널을 다시 읽어 올 때까지 테스트가 진행 중으로 남음", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  vi.mocked(getNotificationSettings).mockResolvedValue(settings);
+  let answerReading = () => {};
+  vi.mocked(listNotificationChannels)
+    .mockReset()
+    .mockResolvedValueOnce([channel])
+    .mockImplementationOnce(() => new Promise((resolve) => { answerReading = () => resolve([channel]); }));
+  vi.mocked(testNotificationChannel).mockReset().mockResolvedValue({ ...channel, last_test_success: true });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ToastProvider>{children}</ToastProvider></QueryClientProvider>;
+  const { result } = renderHook(() => useNotificationSettings({ onCreated() {}, onDeleted() {} }), { wrapper });
+  await waitFor(() => expect(result.current.channelsQuery.data).toEqual([channel]));
+
+  act(() => { result.current.testMutation.mutate(1); });
+  await waitFor(() => expect(listNotificationChannels).toHaveBeenCalledTimes(2));
+  expect(result.current.testMutation.isPending).toBe(true);
+  await act(async () => answerReading());
+  await waitFor(() => expect(result.current.testMutation.isPending).toBe(false));
   client.clear();
 });

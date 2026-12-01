@@ -2,6 +2,7 @@ import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query"
 import type { EpisodeWatchChange, HomeSection, ItemChange, LibraryPage, LibraryRecord, TrackingChange } from "../types/library";
 import { cardRecords, getLatestEntries } from "./librarySelectors";
 import { markLibraryChanged } from "./libraryChanges";
+import { readAgain } from "./mutationQueue";
 import { queryKeys } from "./queryKeys";
 
 /** Views built from a work's records; the work's own records and library rows come with each change. */
@@ -21,15 +22,6 @@ function invalidateRecordViews(client: QueryClient, mediaId?: number, { watches 
 function answeredRecord(data: unknown) {
   const answer = data as LibraryRecord | { record: LibraryRecord | null } | null | undefined;
   return answer && "record" in answer ? answer.record : answer;
-}
-
-/**
- * Read cached queries again after a change. A read already on its way may have started before the change, and one
- * that is a query's first read would be kept as fresh, so it is cancelled first.
- */
-async function readAgain(client: QueryClient, queryKey: QueryKey) {
-  await client.cancelQueries({ queryKey });
-  return client.invalidateQueries({ queryKey });
 }
 
 /**
