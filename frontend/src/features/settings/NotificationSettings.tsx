@@ -64,7 +64,7 @@ export default function NotificationSettings({ locale }: { locale: UserPreferenc
       title={t("settings.tabs.notifications")}
     >
       {channelsQuery.isLoading && <NotificationChannelsSkeleton />}
-      {channelsQuery.error && <Notice state="error">{channelsQuery.error.message}</Notice>}
+      {channelsQuery.error && <LoadError message={channelsQuery.error.message} onRetry={() => void channelsQuery.refetch()} />}
       {channelsQuery.data?.length === 0 && <Notice>{t("settings.notifications.empty")}</Notice>}
       {!!channelsQuery.data?.length && <ul className={notificationStyles.channelList}>
         {channelsQuery.data.map((channel) => <NotificationChannelListItem

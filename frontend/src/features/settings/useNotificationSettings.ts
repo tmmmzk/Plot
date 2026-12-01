@@ -35,10 +35,14 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
   const channelsQuery = useQuery({ queryKey: queryKeys.notifications.channels, queryFn: listNotificationChannels });
   const settingsQuery = useQuery({ queryKey: queryKeys.notifications.settings, queryFn: getNotificationSettings });
 
+  // Adding, editing, testing or deleting a channel reads the channels again rather than putting its answer in them, so a
+  // reading already on its way cannot land over the change, and an answer taken before a switch's save cannot undo the
+  // switch: the reading waits for those saves. Each stays on its way until the channels have been read.
+  const readChannelsAgain = () => readAgainWhenSettled(queryClient, enabledMutationKey, queryKeys.notifications.channels);
   const createMutation = useMutation({
     mutationFn: (payload: NotificationChannelCreate) => createNotificationChannel(payload),
-    onSuccess: (created) => {
-      queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => [...(channels ?? []), created]);
+    onSuccess: async () => {
+      await readChannelsAgain();
       onCreated();
     }
   });
@@ -69,8 +73,8 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
   });
   const editMutation = useMutation({
     mutationFn: ({ channelId, patch }: { channelId: number; patch: NotificationChannelPatch }) => updateNotificationChannel(channelId, patch),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, updated));
+    onSuccess: async () => {
+      await readChannelsAgain();
       showToast(t("settings.notificationFeedback.saved"));
     }
   });
@@ -90,19 +94,17 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
       void readAgainWhenSettled(queryClient, settingsMutationKey, queryKeys.notifications.settings);
     }
   });
-  // A test does not wait for the switches, so its answer may hold a channel from before one: the channels are read again
-  // instead, once the switches' saves have landed, the test still on its way until then so the channel is not deleted
-  // from under the reading.
+  // A test records its result on the channel whether it succeeds or not.
   const testMutation = useMutation({
     mutationFn: testNotificationChannel,
     onSuccess: () => showToast(t("settings.notificationFeedback.tested")),
     onError: (error) => showToast(error.message || t("settings.notificationFeedback.testFailed"), "error"),
-    onSettled: () => readAgainWhenSettled(queryClient, enabledMutationKey, queryKeys.notifications.channels)
+    onSettled: readChannelsAgain
   });
   const deleteMutation = useMutation({
     mutationFn: deleteNotificationChannel,
-    onSuccess: (_result, channelId) => {
-      queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => channels?.filter((channel) => channel.id !== channelId));
+    onSuccess: async () => {
+      await readChannelsAgain();
       onDeleted();
     }
   });
