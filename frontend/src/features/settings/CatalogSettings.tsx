@@ -35,6 +35,8 @@ export function CatalogSettingsSection({ embedded = false }: { embedded?: boolea
   const settingsQuery = useQuery({ queryKey: queryKeys.providers.catalogSettings, queryFn: getCatalogSettings });
   const mutation = useMutation({
     mutationFn: updateCatalogSettings,
+    // A read already on its way left before the save, so it is dropped rather than let land over the answer.
+    onMutate: () => queryClient.cancelQueries({ queryKey: queryKeys.providers.catalogSettings }),
     onError: (error) => showToast(error.message || t("settings.catalog.saveFailed"), "error"),
     onSuccess: async (saved) => {
       queryClient.setQueryData(queryKeys.providers.catalogSettings, saved);

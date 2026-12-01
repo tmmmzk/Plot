@@ -5,17 +5,20 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
-import { listProviders, updateProvider } from "../src/api/providers";
+import { getCatalogSettings, listProviders, updateCatalogSettings, updateProvider } from "../src/api/providers";
 import { ToastProvider } from "../src/components/feedback/Toast";
 import { ProviderSettings } from "../src/features/settings/ProviderSettings";
 import { queryKeys } from "../src/lib/queryKeys";
-import type { Provider } from "../src/types/providers";
+import type { CatalogSettings, Provider } from "../src/types/providers";
 import { mediaItem } from "./factories";
 
 vi.mock("../src/api/providers", async (original) => ({
   ...await original<typeof import("../src/api/providers")>(),
-  getSearchSourceOptions: vi.fn(async () => []), listProviders: vi.fn(), updateProvider: vi.fn()
+  getSearchSourceOptions: vi.fn(async () => []), listProviders: vi.fn(), updateProvider: vi.fn(),
+  getCatalogSettings: vi.fn(async () => koreanCatalog), updateCatalogSettings: vi.fn()
 }));
+
+const koreanCatalog: CatalogSettings = { metadata_language: "ko", metadata_country: "KR" };
 
 // A rating-only provider with its key, switched off.
 const ratingProvider: Provider = {
@@ -67,4 +70,44 @@ test("저장 중 → 스위치는 누른 값, 실패 → 저장된 값으로 돌
   refuse(new Error("저장 실패"));
   expect(await screen.findByText("저장 실패")).toBeInTheDocument();
   await waitFor(async () => expect(await ratingSwitch()).not.toBeChecked());
+});
+
+// Settles the promise chains a resolved read or save starts.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("저장 전에 출발한 제공처 목록 읽기 → 저장 결과를 덮지 않음", async () => {
+  vi.mocked(listProviders).mockResolvedValue([ratingProvider]);
+  vi.mocked(updateProvider).mockResolvedValue({ ...ratingProvider, enabled: true });
+  const client = renderProviders();
+  await ratingSwitch();
+  let answerOldRead: (providers: Provider[]) => void = () => {};
+  vi.mocked(listProviders).mockReturnValueOnce(new Promise((resolve) => { answerOldRead = resolve; }));
+  void client.refetchQueries({ queryKey: queryKeys.providers.all });
+
+  await userEvent.click(await ratingSwitch());
+  await waitFor(() => expect(client.getQueryData<Provider[]>(queryKeys.providers.all)?.[0].enabled).toBe(true));
+  answerOldRead([ratingProvider]);
+  await settle();
+
+  expect(client.getQueryData<Provider[]>(queryKeys.providers.all)?.[0].enabled).toBe(true);
+  expect(await ratingSwitch()).toBeChecked();
+});
+
+test("저장 전에 출발한 카탈로그 설정 읽기 → 저장 결과를 덮지 않음", async () => {
+  vi.mocked(listProviders).mockResolvedValue([ratingProvider]);
+  vi.mocked(updateCatalogSettings).mockResolvedValue({ ...koreanCatalog, metadata_language: "en" });
+  const client = renderProviders();
+  const language = () => screen.findByRole("combobox", { name: t("settings.general.language") });
+  await waitFor(async () => expect(await language()).toBeEnabled());
+  let answerOldRead: (settings: CatalogSettings) => void = () => {};
+  vi.mocked(getCatalogSettings).mockReturnValueOnce(new Promise((resolve) => { answerOldRead = resolve; }));
+  void client.refetchQueries({ queryKey: queryKeys.providers.catalogSettings });
+
+  await userEvent.selectOptions(await language(), "en");
+  await waitFor(() => expect(client.getQueryData<CatalogSettings>(queryKeys.providers.catalogSettings)?.metadata_language).toBe("en"));
+  answerOldRead(koreanCatalog);
+  await settle();
+
+  expect(client.getQueryData<CatalogSettings>(queryKeys.providers.catalogSettings)?.metadata_language).toBe("en");
+  expect(await language()).toHaveValue("en");
 });

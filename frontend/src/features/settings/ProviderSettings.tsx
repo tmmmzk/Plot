@@ -115,6 +115,8 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
     mutationFn: ({ providerKey, patch }: { providerKey: string; patch: ProviderPatch }) =>
       updateProvider(providerKey, patch),
     // The row shows the switch as pressed while the save is on its way (`pendingPatch`); the cache waits for the answer.
+    // A list read already on its way left before the save, so it is dropped rather than let land over the answer.
+    onMutate: () => queryClient.cancelQueries({ queryKey: queryKeys.providers.all }),
     onError: (error) => showToast(error.message || t("settings.providers.saveFailed"), "error"),
     onSuccess: async (updated) => {
       queryClient.setQueryData<Provider[]>(queryKeys.providers.all, (providers) =>
