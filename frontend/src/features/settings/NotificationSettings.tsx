@@ -168,7 +168,7 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
 function ExcludedWorks({ locale }: { locale: UserPreferences["locale"] }) {
   const t = useT();
   const [picking, setPicking] = useState(false);
-  const { changeExcluded, changing, excludedQuery } = useExcludedNotificationMedia();
+  const { changeExcluded, excludedQuery } = useExcludedNotificationMedia();
   const excluded = excludedQuery.data;
   // Shown in the dialog too, as the screen behind it cannot be used while it is open.
   const loadError = excludedQuery.error && <LoadError message={excludedQuery.error.message} onRetry={() => void excludedQuery.refetch()} />;
@@ -180,43 +180,36 @@ function ExcludedWorks({ locale }: { locale: UserPreferences["locale"] }) {
       {loadError}
       {excludedQuery.isPending ? <SkeletonBlock className={notificationStyles.exclusionSkeleton} />
         : excluded && (excluded.length ? <TokenList
-          disabled={changing}
           tokens={excluded.map(({ id, title }) => ({ label: title, value: id }))}
-          onRemove={(mediaId) => void changeExcluded(mediaId, false).catch(() => undefined)}
+          onRemove={(mediaId) => {
+            const work = excluded.find(({ id }) => id === mediaId);
+            if (work) changeExcluded(work, false);
+          }}
         /> : <Notice>{t("settings.notifications.noExcluded")}</Notice>)}
     </SettingsSection>
     <DialogPresence>{picking && excluded && <ExcludeWorksDialog
       excluded={excluded}
       loadError={loadError}
       locale={locale}
-      onAdd={(mediaId) => changeExcluded(mediaId, true)}
+      onAdd={(work) => changeExcluded(work, true)}
       onClose={() => setPicking(false)}
     />}</DialogPresence>
   </>;
 }
 
-/** Library works to leave out of notifications, each saved as it is picked; the dialog stays open for more. */
+/** Library works to leave out of notifications, each shown at once as it is picked and saved behind it; the dialog stays open for more. */
 function ExcludeWorksDialog({ excluded, loadError, locale, onAdd, onClose }: {
   excluded: ExcludedNotificationMedia[];
   loadError: ReactNode;
   locale: UserPreferences["locale"];
-  onAdd: (mediaId: number) => Promise<void>;
+  onAdd: (work: ExcludedNotificationMedia) => void;
   onClose: () => void;
 }) {
   const t = useT();
   const [text, setText] = useState("");
-  const [adding, setAdding] = useState<number | null>(null);
   const added = useMemo(() => new Set(excluded.map(({ id }) => id)), [excluded]);
-  const add = async (mediaId: number) => {
-    setAdding(mediaId);
-    try {
-      await onAdd(mediaId);
-    } finally {
-      setAdding(null);
-    }
-  };
   return (
-    <DialogFrame className={pickerStyles.pickerDialog} closeDisabled={adding !== null} onClose={onClose} title={t("settings.notifications.addExcluded")}>
+    <DialogFrame className={pickerStyles.pickerDialog} onClose={onClose} title={t("settings.notifications.addExcluded")}>
       {loadError}
       <LibraryWorkPicker
         added={(work) => added.has(work.id)}
@@ -227,12 +220,11 @@ function ExcludeWorksDialog({ excluded, loadError, locale, onAdd, onClose }: {
           added: t("settings.notifications.excludedMark")
         }}
         locale={locale}
-        onAdd={(work) => void add(work.id).catch(() => undefined)}
+        onAdd={(work) => onAdd({ id: work.id, title: work.title })}
         onTextChange={setText}
-        pendingKey={adding !== null ? `media:${adding}` : ""}
         text={text}
       />
-      <DialogActions><ActionButton data-dialog-close disabled={adding !== null}>{t("common.dialogFrame.close")}</ActionButton></DialogActions>
+      <DialogActions><ActionButton data-dialog-close>{t("common.dialogFrame.close")}</ActionButton></DialogActions>
     </DialogFrame>
   );
 }

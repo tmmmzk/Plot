@@ -198,7 +198,8 @@
 - 되돌릴 수 있는 토글·추가는 응답을 기다리지 않고 화면부터 바꿉니다.
   - 같은 대상의 연속 요청은 TanStack Query `scope`로 순서대로 보냅니다.
   - 실패하면 오류 토스트만 띄우고 직접 되돌리지 않습니다.
-  - 같은 종류의 요청이 모두 끝나면 `invalidateQueries`로 서버 데이터를 다시 불러옵니다(예: [AddToListDialog.tsx](../../frontend/src/features/lists/AddToListDialog.tsx)).
+  - 같은 종류의 요청이 모두 끝나면 서버 데이터를 다시 불러옵니다. 진행 중이던 읽기는 다시 시작합니다([mutationQueue.ts](../../frontend/src/lib/mutationQueue.ts), 예: 알림 스위치와 제외 작품).
+  - 리스트 담기·빼기는 화면 데이터를 먼저 고치지 않고 저장 중인 변경을 겹쳐 보여 줍니다([리스트 규칙](lists.md)).
 - 입력 오류는 `aria-invalid`와 `Notice`(`state="error"`)/`FormError`로 알리고, 진행 상태는 버튼의 `loading`으로 표시합니다.
 
 ## 빈 상태와 오류
