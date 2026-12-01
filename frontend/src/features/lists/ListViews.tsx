@@ -98,6 +98,7 @@ export function ListDetailView({
   onManage,
   onNavigateBack,
   onOpenItem,
+  onReloadItems,
   onSaveItems,
   onShare,
   onSortChange,
@@ -116,6 +117,7 @@ export function ListDetailView({
   onNavigateBack: () => void;
   // A work in the library opens its detail screen, any other its catalog screen.
   onOpenItem: (item: MediaListItem) => void;
+  onReloadItems?: () => Promise<MediaListItem[]>;
   onSaveItems: (mediaIds: number[], baseMediaIds: number[]) => void;
   onShare: () => void;
   onSortChange: (sort: SmartListSort) => void;
@@ -147,6 +149,7 @@ export function ListDetailView({
         initial={list.items}
         pending={managePending}
         onCancel={onCancelManage}
+        onReload={onReloadItems}
         onSave={onSaveItems}
       /> : <>
         <div className={styles.sectionHeading}><h2>{t("lists.view.works")}</h2><ButtonRow>

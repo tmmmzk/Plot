@@ -5,6 +5,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { ApiError } from "../src/api/client";
 import { createMediaList, deleteMediaList, getMediaList, listMediaLists, saveMediaListItems, updateMediaList, uploadMediaListCover } from "../src/api/lists";
 import { ToastProvider } from "../src/components/feedback/Toast";
 import { ListsScreen } from "../src/features/lists/ListsScreen";
@@ -145,5 +146,50 @@ describe("작품 관리 저장", () => {
     expect(screen.queryByRole("button", { name: t("lists.items.remove", { title: "새벽 열차" }) })).not.toBeInTheDocument();
     await press(ko.common.artworkFocusStage.save);
     expect(saveMediaListItems).toHaveBeenCalledWith(1, [3], [3, 5]);
+  });
+
+  test("그사이 리스트가 바뀌어 거절됨 → 안내와 다시 불러오기, 누르면 지금 목록으로 다시 편집", async () => {
+    vi.mocked(getMediaList).mockResolvedValue(holding(3, 5));
+    vi.mocked(saveMediaListItems).mockRejectedValueOnce(Object.assign(new ApiError(ko.apiErrors.list_items_changed, 409), { code: "list_items_changed" }));
+    show(1);
+    await userEvent.click(await screen.findByRole("button", { name: ko.lists.view.manage }));
+    await remove("바다 건너");
+    await press(ko.common.artworkFocusStage.save);
+    expect(await screen.findByText(ko.apiErrors.list_items_changed)).toBeInTheDocument();
+
+    vi.mocked(getMediaList).mockResolvedValue(holding(3, 5, 7));
+    await press(ko.lists.items.reload);
+    await screen.findByRole("button", { name: t("lists.items.remove", { title: "새벽 열차" }) });
+    expect(screen.queryByText(ko.apiErrors.list_items_changed)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ko.lists.items.reload })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("lists.items.remove", { title: "바다 건너" }) })).toBeInTheDocument();
+
+    vi.mocked(saveMediaListItems).mockResolvedValue(holding(3, 5));
+    await remove("새벽 열차");
+    await press(ko.common.artworkFocusStage.save);
+    expect(saveMediaListItems).toHaveBeenLastCalledWith(1, [3, 5], [3, 5, 7]);
+  });
+
+  test("다시 불러오는 동안 → 편집과 취소가 잠기고, 실패하면 이유를 보여 주고 편집 내용은 그대로", async () => {
+    vi.mocked(getMediaList).mockResolvedValue(holding(3, 5));
+    vi.mocked(saveMediaListItems).mockRejectedValueOnce(Object.assign(new ApiError(ko.apiErrors.list_items_changed, 409), { code: "list_items_changed" }));
+    show(1);
+    await userEvent.click(await screen.findByRole("button", { name: ko.lists.view.manage }));
+    await remove("바다 건너");
+    await press(ko.common.artworkFocusStage.save);
+    await screen.findByText(ko.apiErrors.list_items_changed);
+
+    let fail = () => {};
+    vi.mocked(getMediaList).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = () => reject(new Error("연결 끊김")); }));
+    await press(ko.lists.items.reload);
+    const removeFirst = screen.getByRole("button", { name: t("lists.items.remove", { title: "등대지기" }) });
+    expect(removeFirst).toBeDisabled();
+    expect(screen.getByRole("button", { name: ko.common.dialogConfirm.cancel })).toBeDisabled();
+
+    await act(async () => fail());
+    expect(await screen.findByText("연결 끊김")).toBeInTheDocument();
+    expect(screen.getByText(ko.apiErrors.list_items_changed)).toBeInTheDocument();
+    expect(removeFirst).toBeEnabled();
+    expect(screen.queryByRole("button", { name: t("lists.items.remove", { title: "바다 건너" }) })).not.toBeInTheDocument();
   });
 });

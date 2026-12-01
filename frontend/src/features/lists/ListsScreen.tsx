@@ -8,6 +8,7 @@ import {
   deleteMediaListCover, getMediaList, listMediaLists, saveMediaListItems,
   updateMediaList, updateMediaListCoverFocus, updateSmartListRules, uploadMediaListCover
 } from "../../api/lists";
+import { ApiError } from "../../api/client";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -153,6 +154,14 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
     }
   });
 
+  // A save refused for the list having changed since editing began starts again from the list as it now is.
+  const reloadManagedItems = async () => {
+    const read = await detailQuery.refetch();
+    if (read.status !== "success") throw read.error;
+    manageMutation.reset();
+    return read.data.items;
+  };
+
   const closeDialog = () => setDialog(null);
 
   // Creating and editing share a component, so the kind tells them apart.
@@ -262,6 +271,7 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
         onOpenItem={(item) => openListItem(item, { onOpenCatalog, onOpenWork })}
+        onReloadItems={manageMutation.error instanceof ApiError && manageMutation.error.code === "list_items_changed" ? reloadManagedItems : undefined}
         onSaveItems={(mediaIds, baseMediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds, baseMediaIds })}
         onShare={() => setDialog({ kind: "share" })}
         onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}
