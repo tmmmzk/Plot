@@ -19,6 +19,8 @@ import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate
 import { ActionButton, Description, FormError, FormField, Notice, OverflowText, PasswordField, Select, SettingsSection, Switch, TextInput } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryKeys";
 import { cx } from "../../../lib/cx";
+import { formatDateTime } from "../../../lib/format";
+import type { UserPreferences } from "../../../types/preferences";
 import settingsStyles from "../settings.module.css";
 
 const managedUserRoleLabels = (t: Translate): Record<ManagedUserRole, string> => ({
@@ -41,14 +43,8 @@ function sortManagedUsers(users: ManagedUser[]) {
   ));
 }
 
-function formatManagedUserTime(t: Translate, value: string | null) {
-  if (!value) return t("settings.adminUsers.noLogin");
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return t("settings.adminUsers.noLogin");
-  return new Intl.DateTimeFormat("ko-KR", {
-    dateStyle: "medium",
-    timeStyle: "short"
-  }).format(date);
+function formatManagedUserTime(t: Translate, value: string | null, preferences: UserPreferences) {
+  return (value && formatDateTime(value, preferences)) || t("settings.adminUsers.noLogin");
 }
 
 function canManageUser(currentUser: User, target: ManagedUser) {
@@ -66,7 +62,7 @@ function ManagedUserAvatar({ target }: { target: ManagedUser }) {
   );
 }
 
-export default function AdminUsersPanel({ currentUser }: { currentUser: User }) {
+export default function AdminUsersPanel({ currentUser, preferences }: { currentUser: User; preferences: UserPreferences }) {
   const t = useT();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -138,7 +134,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
                       {!target.is_active && <span className={cx(settingsStyles.managedUserBadge, settingsStyles["state-inactive"])}>{t("settings.adminUsers.inactive")}</span>}
                     </div>
                     <OverflowText tooltip={target.email}>{target.email}</OverflowText>
-                    <OverflowText as="small" tooltip={t("settings.adminUsers.lastLogin", { time: formatManagedUserTime(t, target.last_login) })}>{t("settings.adminUsers.lastLogin", { time: formatManagedUserTime(t, target.last_login) })}</OverflowText>
+                    <OverflowText as="small" tooltip={t("settings.adminUsers.lastLogin", { time: formatManagedUserTime(t, target.last_login, preferences) })}>{t("settings.adminUsers.lastLogin", { time: formatManagedUserTime(t, target.last_login, preferences) })}</OverflowText>
                   </div>
                   {manageable ? (
                     <ActionButton aria-label={t("settings.adminUsers.manageLabel", { username: target.username })} onClick={() => openManage(target)} size="compact" variant="raised">

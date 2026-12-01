@@ -4,7 +4,7 @@ import { useMemo } from "react";
 
 import { getTimeline } from "../../api/activity";
 import { LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen } from "../../components/ui";
-import { formatMonthDay } from "../../lib/format";
+import { formatMonthDay, formatTime } from "../../lib/format";
 import { playthroughLabel } from "../../lib/librarySelectors";
 import { getCategoryLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -252,10 +252,3 @@ function formatDay(key: string, format: UserPreferences["date_format"]) {
   return formatMonthDay(month, day, format);
 }
 
-function formatTime(value: string, preferences: UserPreferences) {
-  return new Intl.DateTimeFormat(preferences.locale, {
-    hour: "2-digit",
-    hourCycle: preferences.time_format === "12h" ? "h12" : "h23",
-    minute: "2-digit"
-  }).format(new Date(value));
-}

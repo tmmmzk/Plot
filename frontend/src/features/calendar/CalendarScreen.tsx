@@ -24,6 +24,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
+import { formatTime } from "../../lib/format";
 import styles from "./calendar.module.css";
 
 type CalendarScreenProps = {
@@ -68,16 +69,6 @@ function eventDateKey(event: ReleaseEvent) {
   if (event.precision === "date" && event.release_date) return event.release_date;
   const date = new Date(event.airs_at);
   return Number.isNaN(date.getTime()) ? "" : localDateKey(date);
-}
-
-function formatTime(value: string, preferences: UserPreferences) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(preferences.locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
-  }).format(date);
 }
 
 // A game's platforms named in full up to this many; more are summed up. The backend's release_name matches.
