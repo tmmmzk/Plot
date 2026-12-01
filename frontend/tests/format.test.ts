@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { currentLanguage, setLanguage } from "../src/i18n";
-import { formatDateTime, formatLanguage, formatPartialDate, formatTime } from "../src/lib/format";
+import { formatCompactCount, formatDateTime, formatLanguage, formatPartialDate, formatTime } from "../src/lib/format";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import type { PartialDate } from "../src/types/media";
 
@@ -52,7 +52,7 @@ test("언어 이름은 현재 UI 언어를 따르고 한국어로 돌아오면 �
   }
 });
 
-describe("시각", () => {
+describe("시각과 큰 수", () => {
   // Without a zone, so it reads as the same local time wherever the tests run.
   const moment = "2026-12-02T15:05:00";
 
@@ -64,5 +64,17 @@ describe("시각", () => {
   test("날짜와 시각 → 날짜 형식을 따르고, 읽지 못하면 없음", () => {
     expect(formatDateTime(moment, { ...dayFirst, time_format: "24h" })).toBe("02/12/2026 15:05");
     expect(formatDateTime("언젠가", defaultPreferences)).toBeNull();
+  });
+
+  test("큰 수 → 화면 언어의 줄임말", () => {
+    const language = currentLanguage();
+    try {
+      setLanguage("ko");
+      expect(formatCompactCount(15300)).toBe("1.5만");
+      setLanguage("en");
+      expect(formatCompactCount(15300)).toBe("15.3K");
+    } finally {
+      setLanguage(language);
+    }
   });
 });

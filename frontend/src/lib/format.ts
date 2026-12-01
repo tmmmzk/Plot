@@ -19,6 +19,10 @@ export function formatDate(value: string | null, preferences: UserPreferences) {
   const format = preferences.date_format; const monthDay = formatMonthDay(month, day, format);
   return format.startsWith("yyyy") ? `${year}${format[4]}${monthDay}` : `${monthDay}${format[5]}${year}`;
 }
+/** A short count in the screen's language: 1.2만 in Korean, 12K in English. */
+export function formatCompactCount(count: number) {
+  return new Intl.NumberFormat(currentLanguage(), { notation: "compact", maximumFractionDigits: 1 }).format(count);
+}
 /** A time of day in the user's region, on the 12- or 24-hour clock they chose; null when the value does not parse. */
 export function formatTime(value: string | Date, preferences: UserPreferences) {
   const date = typeof value === "string" ? new Date(value) : value;
