@@ -192,13 +192,9 @@ function TimelinePoster({ record }: { record: TimelineActivity }) {
 
 function buildMonths(t: Translate, records: TimelineActivity[], counts: TimelineMonthSummary[], preferences: UserPreferences): TimelineMonth[] {
   const countsByMonth = new Map(counts.map((month) => [month.month, month]));
-  const sorted = [...records].sort((left, right) => (
-    right.occurred_on.localeCompare(left.occurred_on)
-    || (right.occurred_at ?? "").localeCompare(left.occurred_at ?? "")
-    || right.id.localeCompare(left.id)
-  ));
+  // The server sends the activity newest first and settles ties by kind and number, so the order is kept as it comes.
   const monthRecords = new Map<string, TimelineActivity[]>();
-  sorted.forEach((record) => {
+  records.forEach((record) => {
     const key = record.occurred_on.slice(0, 7);
     const current = monthRecords.get(key);
     if (current) current.push(record);

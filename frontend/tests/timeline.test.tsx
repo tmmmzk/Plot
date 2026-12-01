@@ -78,6 +78,15 @@ describe("타임라인", () => {
     expect(screen.getByText([t("timeline.monthSummary.activities", { count: 2 }), t("timeline.monthSummary.works", { count: 1 }), t("timeline.monthSummary.episodes", { count: 2 })].join(" · "))).toBeInTheDocument();
   });
 
+  test("같은 시각의 활동 → 서버가 준 순서 그대로", async () => {
+    const noteAt = (id: number, after: boolean) => ({ ...note, id: `activity-${id}`, activity_key: `event:${id}`, change: { before: !after, after } });
+    const rows = await show({ items: [harbor], records: [noteAt(12, true), noteAt(9, false)], months: month(2, 0) });
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+      t("timeline.action.openDetail", { title: harbor.title, action: ko.tracking.event.notes }),
+      t("timeline.action.openDetail", { title: harbor.title, action: ko.tracking.event.notesRemoved })
+    ]);
+  });
+
   test("끝낸 스페셜 → 시즌 0이 아니라 스페셜", async () => {
     const rows = await show({ items: [harbor], records: [finished(0)], months: month(1, 0) });
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([t("timeline.action.openDetail", { title: harbor.title, action: t("timeline.action.completedSeason", { name: ko.media.seasons.special }) })]);
