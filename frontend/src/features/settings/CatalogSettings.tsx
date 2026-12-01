@@ -6,6 +6,7 @@ import { useToast } from "../../components/feedback/Toast";
 import { SettingsRows, SettingsSection, SettingsSelectRow } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { CatalogSettings, MetadataCountry, MetadataLanguage } from "../../types/providers";
+import { readProviderResultsAgain } from "./providerResults";
 import settingsStyles from "./settings.module.css";
 
 const metadataLanguageOptions = (t: Translate): ReadonlyArray<readonly [MetadataLanguage, string]> => [
@@ -47,10 +48,7 @@ export function CatalogSettingsSection({ embedded = false }: { embedded?: boolea
     onSuccess: async (saved) => {
       queryClient.setQueryData(queryKeys.providers.catalogSettings, saved);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.providers.search }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalog }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalogStructure }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.discover() }),
+        readProviderResultsAgain(queryClient),
         queryClient.invalidateQueries({ queryKey: queryKeys.characters.all }),
         // The login screen's poster picker lists TMDB titles in the metadata language.
         queryClient.invalidateQueries({ queryKey: queryKeys.authPosters.ranking() })

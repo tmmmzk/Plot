@@ -33,3 +33,22 @@ test("제공처 스위치 켬 → 바로 저장하고 열어 둔 작품 상세�
 
   await waitFor(() => expect(client.getQueryState(queryKeys.library.item(1))?.isInvalidated).toBe(true));
 });
+
+const ratingSwitch = () => screen.findByRole("switch", { name: t("settings.providers.enabledLabel", { provider: ko.media.providers.myanimelist }) });
+
+function renderProviders(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  render(<QueryClientProvider client={client}><ToastProvider><ProviderSettings /></ToastProvider></QueryClientProvider>);
+  return client;
+}
+
+test("제공처 스위치 켬 → 둘러보기 결과도 다시 읽음", async () => {
+  vi.mocked(listProviders).mockResolvedValue([ratingProvider]);
+  vi.mocked(updateProvider).mockResolvedValue({ ...ratingProvider, enabled: true });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(queryKeys.discover("anime"), []);
+  renderProviders(client);
+
+  await userEvent.click(await ratingSwitch());
+
+  await waitFor(() => expect(client.getQueryState(queryKeys.discover("anime"))?.isInvalidated).toBe(true));
+});

@@ -17,6 +17,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
 import { cx } from "../../lib/cx";
 import { CatalogSettingsSection } from "./CatalogSettings";
+import { readProviderResultsAgain } from "./providerResults";
 import settingsStyles from "./settings.module.css";
 import providerStyles from "./provider-settings.module.css";
 
@@ -133,10 +134,8 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
         providers?.map((provider) => (provider.provider_key === updated.provider_key ? updated : provider))
       );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.providers.search }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalog }),
+        readProviderResultsAgain(queryClient),
         queryClient.invalidateQueries({ queryKey: queryKeys.library.structureRoot }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalogStructure }),
         // A library work names the rating sources its providers allow, which this change may switch on or off.
         queryClient.invalidateQueries({ queryKey: queryKeys.library.item() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.searchSourceOptions })
