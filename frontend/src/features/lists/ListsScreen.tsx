@@ -8,6 +8,7 @@ import {
   deleteMediaListCover, getMediaList, listMediaLists, saveMediaListItems,
   updateMediaList, updateMediaListCoverFocus, updateSmartListRules, uploadMediaListCover
 } from "../../api/lists";
+import { ApiError } from "../../api/client";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -144,13 +145,22 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
     }
   });
   const manageMutation = useMutation({
-    mutationFn: ({ targetListId, mediaIds }: { targetListId: number; mediaIds: number[] }) => saveMediaListItems(targetListId, mediaIds),
+    mutationFn: ({ targetListId, mediaIds, baseMediaIds }: { targetListId: number; mediaIds: number[]; baseMediaIds: number[] }) =>
+      saveMediaListItems(targetListId, mediaIds, baseMediaIds),
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
       setManaging(false);
     }
   });
+
+  // A save refused for the list having changed since editing began starts again from the list as it now is.
+  const reloadManagedItems = async () => {
+    const read = await detailQuery.refetch();
+    if (read.status !== "success") throw read.error;
+    manageMutation.reset();
+    return read.data.items;
+  };
 
   const closeDialog = () => setDialog(null);
 
@@ -261,7 +271,8 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
         onOpenItem={(item) => openListItem(item, { onOpenCatalog, onOpenWork })}
-        onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
+        onReloadItems={manageMutation.error instanceof ApiError && manageMutation.error.code === "list_items_changed" ? reloadManagedItems : undefined}
+        onSaveItems={(mediaIds, baseMediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds, baseMediaIds })}
         onShare={() => setDialog({ kind: "share" })}
         onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}
         sort={shownSort}

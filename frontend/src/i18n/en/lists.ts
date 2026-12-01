@@ -33,6 +33,7 @@ export const lists: Messages["lists"] = {
     drag: "Drag to reorder",
     remove: "Remove {title}",
     manage: "Manage titles",
+    reload: "Reload",
     empty: "No titles in this list"
   },
   metadata: {

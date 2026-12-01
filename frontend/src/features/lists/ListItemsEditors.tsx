@@ -147,19 +147,43 @@ function SortablePosterItem({ item, pending, onRemove }: { item: MediaListItem; 
   );
 }
 
-export function ManageListItemsEditor({ error, initial, onCancel, onSave, pending }: {
-  error?: string; initial: MediaListItem[]; onCancel: () => void; onSave: (mediaIds: number[]) => void; pending: boolean;
+export function ManageListItemsEditor({ error, initial, onCancel, onReload, onSave, pending }: {
+  error?: string; initial: MediaListItem[]; onCancel: () => void;
+  /** Once a save is refused for the list having changed: reads it again to edit as it now is. */
+  onReload?: () => Promise<MediaListItem[]>;
+  onSave: (mediaIds: number[], baseMediaIds: number[]) => void; pending: boolean;
 }) {
   const t = useT();
+  // The list as editing began, which the save names: a list changed since, here or elsewhere, is refused rather than
+  // overwritten, and a reading of it in the meantime leaves this and the draft as they are.
+  const [base, setBase] = useState(initial);
   const [items, setItems] = useState(initial);
-  const changed = items.length !== initial.length || items.some((item, index) => item.id !== initial[index]?.id);
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<string>();
+  // Nothing is edited while the list is read again, as what it reads replaces the draft.
+  const busy = pending || reloading;
+  const changed = items.length !== base.length || items.some((item, index) => item.id !== base[index]?.id);
+  const reload = async () => {
+    if (!onReload) return;
+    setReloading(true);
+    setReloadError(undefined);
+    try {
+      const current = await onReload();
+      setBase(current);
+      setItems(current);
+    } catch (failure) {
+      setReloadError(failure instanceof Error && failure.message ? failure.message : t("lists.screen.loadFailed"));
+    } finally {
+      setReloading(false);
+    }
+  };
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (pending || !over || active.id === over.id) return;
+    if (busy || !over || active.id === over.id) return;
     setItems((current) => {
       const source = current.findIndex((item) => item.id === active.id);
       const target = current.findIndex((item) => item.id === over.id);
@@ -169,18 +193,20 @@ export function ManageListItemsEditor({ error, initial, onCancel, onSave, pendin
   return (
     <div className={styles.manageInline}>
       <div className={styles.sectionHeading}><h2>{t("lists.items.manage")}</h2><ButtonRow>
-        <ActionButton disabled={pending} onClick={onCancel}>{t("common.dialogConfirm.cancel")}</ActionButton>
-        <ActionButton disabled={!changed} loading={pending} loadingLabel={t("common.artworkFocusStage.saving")} onClick={() => onSave(items.map((item) => item.id))} variant="primary">{t("common.artworkFocusStage.save")}</ActionButton>
+        <ActionButton disabled={busy} onClick={onCancel}>{t("common.dialogConfirm.cancel")}</ActionButton>
+        <ActionButton disabled={!changed || reloading} loading={pending} loadingLabel={t("common.artworkFocusStage.saving")} onClick={() => onSave(items.map((item) => item.id), base.map((item) => item.id))} variant="primary">{t("common.artworkFocusStage.save")}</ActionButton>
       </ButtonRow></div>
       {!items.length && <Notice>{t("lists.items.empty")}</Notice>}
       <DndContext collisionDetection={closestCenter} modifiers={[restrictToWindowEdges]} sensors={sensors} onDragEnd={handleDragEnd}>
         <SortableContext items={items.map((item) => item.id)} strategy={rectSortingStrategy}>
           <PosterGridFrame role="list">
-            {items.map((item) => <SortablePosterItem key={item.id} item={item} pending={pending} onRemove={() => setItems((current) => current.filter((currentItem) => currentItem.id !== item.id))} />)}
+            {items.map((item) => <SortablePosterItem key={item.id} item={item} pending={busy} onRemove={() => setItems((current) => current.filter((currentItem) => currentItem.id !== item.id))} />)}
           </PosterGridFrame>
         </SortableContext>
       </DndContext>
       {error && <Notice state="error">{error}</Notice>}
+      {reloadError && <Notice state="error">{reloadError}</Notice>}
+      {onReload && <ActionButton loading={reloading} onClick={() => void reload()}>{t("lists.items.reload")}</ActionButton>}
     </div>
   );
 }

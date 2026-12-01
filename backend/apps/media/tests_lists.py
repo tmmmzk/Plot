@@ -76,15 +76,52 @@ class MediaListApiTests(TestCase):
         self.assertEqual([item["id"] for item in payload["items"]], [self.entries[1].media_id, self.entries[0].media_id])
         self.assertEqual(payload["cover_url"], payload["items"][0]["images"]["poster"]["url"])
 
-        saved = self.client.put(
+        first_id, second_id, third_id = (entry.media_id for entry in self.entries[:3])
+        saved = self.save_items(list_id, [first_id, second_id], base=[second_id, first_id, third_id])
+
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertEqual([item["id"] for item in saved.json()["items"]], [first_id, second_id])
+        self.assertTrue(TrackingEntry.objects.filter(id=self.entries[2].id).exists())
+
+    def save_items(self, list_id, media_ids, base):
+        return self.client.put(
             f"/api/media/lists/{list_id}/items",
-            data=json.dumps({"media_ids": [self.entries[0].media_id, self.entries[1].media_id]}),
+            data=json.dumps({"media_ids": media_ids, "base_media_ids": base}),
             content_type="application/json",
         )
 
-        self.assertEqual(saved.status_code, 200, saved.content)
-        self.assertEqual([item["id"] for item in saved.json()["items"]], [self.entries[0].media_id, self.entries[1].media_id])
-        self.assertTrue(TrackingEntry.objects.filter(id=self.entries[2].id).exists())
+    def stored_ids(self, list_id):
+        return list(MediaListItem.objects.filter(media_list_id=list_id).order_by("position").values_list("media_id", flat=True))
+
+    def test_save_from_a_list_that_has_changed_since_is_refused_and_keeps_it(self):
+        list_id = self.create_list().json()["id"]
+        first_id, second_id, third_id = (entry.media_id for entry in self.entries[:3])
+        self.client.post(f"/api/media/lists/{list_id}/items/{first_id}")
+        self.client.post(f"/api/media/lists/{list_id}/items/{second_id}")
+        # Put in elsewhere after the editor read the list
+        self.client.post(f"/api/media/lists/{list_id}/items/{third_id}")
+
+        added_since = self.save_items(list_id, [second_id], base=[first_id, second_id])
+        self.assertEqual(added_since.status_code, 409)
+        self.assertEqual(added_since.json()["code"], "list_items_changed")
+        self.assertEqual(self.stored_ids(list_id), [first_id, second_id, third_id])
+
+        # The same works, moved elsewhere
+        self.save_items(list_id, [third_id, first_id, second_id], base=[first_id, second_id, third_id])
+        moved_since = self.save_items(list_id, [first_id, second_id, third_id], base=[first_id, second_id, third_id])
+        self.assertEqual(moved_since.status_code, 409)
+        self.assertEqual(self.stored_ids(list_id), [third_id, first_id, second_id])
+
+    def test_save_with_a_work_the_list_does_not_hold_is_refused(self):
+        list_id = self.create_list().json()["id"]
+        first_id, second_id = (entry.media_id for entry in self.entries[:2])
+        self.client.post(f"/api/media/lists/{list_id}/items/{first_id}")
+
+        response = self.save_items(list_id, [first_id, second_id], base=[first_id])
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "invalid_request")
+        self.assertEqual(self.stored_ids(list_id), [first_id])
 
     def test_memberships_find_lists_by_library_or_catalog_identity(self):
         included_id = self.create_list("담긴 리스트").json()["id"]

@@ -33,6 +33,7 @@ export const lists = {
     drag: "드래그하여 순서 변경",
     remove: "{title} 제거",
     manage: "작품 관리",
+    reload: "다시 불러오기",
     empty: "리스트에 담긴 작품이 없습니다"
   },
   metadata: {

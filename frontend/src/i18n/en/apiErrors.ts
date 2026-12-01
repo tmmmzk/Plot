@@ -137,7 +137,7 @@ export const apiErrors: Messages["apiErrors"] = {
 
   list_title_required: "Enter a list title",
   list_items_full: "A list can contain up to {max_count} titles",
-  list_items_changed: "One or more titles are not in this list",
+  list_items_changed: "This list has changed since you opened it. Reload it and edit again",
   library_work_not_found: "Could not find the title in your library",
 
   notification_not_found: "Notification not found",

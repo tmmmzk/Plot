@@ -306,6 +306,9 @@ class SmartListOptionsOut(Schema):
 
 class MediaListItemsIn(Schema):
     media_ids: list[int]
+    # The list's works in their order as the editor read them; the save is refused if they have changed since, so a
+    # work put in or moved elsewhere is not taken out or moved back by an editor that never saw it.
+    base_media_ids: list[int]
 
 
 class CatalogPreviewOut(Schema):

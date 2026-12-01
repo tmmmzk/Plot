@@ -36,7 +36,10 @@ export function addCatalogMediaToList(listId: number, result: SearchResult): Pro
   return apiFetch(`/api/media/lists/${listId}/items`, { method: "POST", body: JSON.stringify(additionSeed(result)) });
 }
 export function removeMediaFromList(listId: number, work: ListWork): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/items?${listWorkParams(work)}`, { method: "DELETE" }); }
-export function saveMediaListItems(listId: number, mediaIds: number[]): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/items`, { method: "PUT", body: JSON.stringify({ media_ids: mediaIds }) }); }
+/** Saves a list's works in order; refused with `list_items_changed` if its works are no longer `baseMediaIds`. */
+export function saveMediaListItems(listId: number, mediaIds: number[], baseMediaIds: number[]): Promise<MediaList> {
+  return apiFetch(`/api/media/lists/${listId}/items`, { method: "PUT", body: JSON.stringify({ media_ids: mediaIds, base_media_ids: baseMediaIds }) });
+}
 export function uploadMediaListCover(listId: number, file: File, focus: { x: number; y: number }): Promise<MediaList> {
   const body = new FormData(); body.append("file", file); body.append("focus_x", String(focus.x)); body.append("focus_y", String(focus.y));
   return apiFetch(`/api/media/lists/${listId}/cover`, { method: "POST", body });
