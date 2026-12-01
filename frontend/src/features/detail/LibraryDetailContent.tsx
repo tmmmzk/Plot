@@ -219,7 +219,7 @@ export function LibraryDetailContent({
       <DialogPresence>{artworkOpen && <MediaArtworkDialog item={item} onClose={() => setArtworkOpen(false)} />}</DialogPresence>
       <DialogPresence>{addingToList && (
         <AddToListDialog
-          target={{ kind: "library", mediaId: item.id }}
+          target={{ kind: "library", work: item }}
           onClose={() => setAddingToList(false)}
         />
       )}</DialogPresence>

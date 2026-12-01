@@ -72,7 +72,7 @@ export function providerDisplayName(t: Translate, provider: { provider_key: stri
   return providerNames(t)[provider.provider_key] ?? provider.display_name;
 }
 // One work at its provider, for list keys and for finding it among other results.
-export function workKey(work: Pick<ItemSummary, "source" | "media_type">) { return `${work.source.provider}:${work.media_type}:${work.source.id}`; }
+export function workKey(work: Pick<ItemSummary, "media_type"> & { source: Pick<ItemSummary["source"], "provider" | "id"> }) { return `${work.source.provider}:${work.media_type}:${work.source.id}`; }
 export function emptyContributors(availability: CatalogContributors["people"]["availability"]): CatalogContributors {
   return { people: { items: [], sources: {}, availability }, companies: { items: [], sources: {}, availability } };
 }

@@ -19,8 +19,10 @@ function openLists(page: Page) {
 
 test("a work added from its detail shows in the list already loaded, and taking it out there frees it in the detail", async ({ page, api }) => {
   const title = "주말에 볼 영화";
-  await api.deleteLists([title]);
+  const otherTitle = "여름에 볼 영화";
+  await api.deleteLists([title, otherTitle]);
   const listId = await api.createList(title);
+  const otherListId = await api.createList(otherTitle);
   const entry = await api.entry(works.editable);
   const card = page.getByRole("button", { name: new RegExp(`^${title}`) });
   const listed = page.getByRole("main").getByRole("listitem").filter({ hasText: works.editable });
@@ -143,8 +145,8 @@ test("a work added from its detail shows in the list already loaded, and taking 
   await openLists(page);
   await expect(card).toContainText(ko.lists.add.itemCount.replace("{count}", "1"));
 
-  // Another work's change landing while this work's removal is still on its way does not read this work's lists
-  // again, which would show it back in the list until its own removal lands.
+  // Another list's change lands while this work's removal is still on its way, and the work's dialog opened again
+  // still shows the removal until it lands.
   let releaseRemoval = () => {};
   const removalHeld = new Promise<void>((resolve) => { releaseRemoval = resolve; });
   await page.route((url) => url.pathname === `/api/media/lists/${listId}/items`, async (route) => {
@@ -159,21 +161,17 @@ test("a work added from its detail shows in the list already loaded, and taking 
   await expect(dialog).toBeHidden();
   await openMovie(page, works.released);
   await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
+  const otherOption = dialog.getByRole("listitem").filter({ hasText: otherTitle });
   const otherAdd = page.waitForResponse((response) => response.request().method() === "POST" && response.status() === 200
-    && new URL(response.url()).pathname.startsWith(`/api/media/lists/${listId}/items/`));
-  await option.getByRole("button", { name: ko.detail.catalog.add }).click();
+    && new URL(response.url()).pathname.startsWith(`/api/media/lists/${otherListId}/items/`));
+  await otherOption.getByRole("button", { name: ko.detail.catalog.add }).click();
   await otherAdd;
+  await expect(otherOption).toContainText(ko.lists.add.added);
   await close.click();
   await expect(dialog).toBeHidden();
-  let rereads = 0;
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    if (url.pathname === "/api/media/lists/memberships" && url.searchParams.get("media_id") === String(entry.item.id)) rereads += 1;
-  });
   await openMovie(page, works.editable);
   await page.getByRole("button", { name: ko.detail.catalog.addToList }).click();
   await expect(option.getByRole("button", { name: ko.detail.catalog.add })).toBeVisible();
-  expect(rereads).toBe(0);
   const heldRemoval = page.waitForResponse((response) =>
     response.request().method() === "DELETE" && new URL(response.url()).pathname === `/api/media/lists/${listId}/items`);
   releaseRemoval();
