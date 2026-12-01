@@ -42,7 +42,7 @@ const closes = () => screen.getAllByRole("button", { name: ko.common.dialogFrame
 
 async function openPicker() {
   await userEvent.click(await screen.findByRole("button", { name: ko.settings.notifications.addWork }));
-  await screen.findByRole("button", { name: t("settings.notifications.alreadyExcluded", { title: "등대지기" }) });
+  await screen.findByRole("button", { name: t("settings.notifications.excludeTitle", { title: "등대지기" }) });
 }
 
 test("제외 작품 → 저장된 제목으로 칩", async () => {
@@ -50,24 +50,42 @@ test("제외 작품 → 저장된 제목으로 칩", async () => {
   expect(await screen.findByRole("button", { name: t("common.tokenSelect.remove", { value: "등대지기" }) })).toBeInTheDocument();
 });
 
-test("작품 추가 → 그 작품 하나만 보내고 목록을 다시 받아 칩, 그동안 다른 작품도 창 닫기도 못 함", async () => {
+test("작품 추가 → 바로 눌린 상태와 칩으로 그 작품 하나만 보내고, 그동안 다른 작품도 칩도 창 닫기도 됨", async () => {
   let answer = () => {};
-  vi.mocked(excludeNotificationMedia).mockImplementation(() => new Promise((resolve) => { answer = () => resolve(excluded([3, 5])); }));
+  // The server's answer names the work as it now is, so the chip shows that the answer was taken.
+  vi.mocked(excludeNotificationMedia).mockImplementation(() => new Promise((resolve) => { answer = () => resolve([...excluded([3]), { id: 5, title: "바다 건너 (개정판)" }]); }));
   show();
   await openPicker();
-  expect(screen.getByRole("button", { name: t("settings.notifications.alreadyExcluded", { title: "등대지기" }) })).toBeDisabled();
+  expect(pick("등대지기")).toHaveAttribute("aria-pressed", "true");
 
   await userEvent.click(pick("바다 건너"));
   expect(excludeNotificationMedia).toHaveBeenCalledWith(5);
-  expect(pick("새벽 열차")).toBeDisabled();
-  for (const close of closes()) expect(close).toBeDisabled();
-
-  vi.mocked(listExcludedNotificationMedia).mockResolvedValue(excluded([3, 5]));
-  answer();
-  await waitFor(() => expect(chip("바다 건너")).toBeInTheDocument());
-  expect(screen.getByRole("button", { name: t("settings.notifications.alreadyExcluded", { title: "바다 건너" }) })).toBeDisabled();
+  expect(pick("바다 건너")).toHaveAttribute("aria-pressed", "true");
+  expect(chip("바다 건너")).toBeInTheDocument();
+  expect(chip("등대지기")).toBeEnabled();
   expect(pick("새벽 열차")).toBeEnabled();
   for (const close of closes()) expect(close).toBeEnabled();
+
+  answer();
+  await waitFor(() => expect(chip("바다 건너 (개정판)")).toBeInTheDocument());
+  expect(chip("바다 건너")).toBeNull();
+  expect(pick("바다 건너")).toHaveAttribute("aria-pressed", "true");
+  expect(pick("새벽 열차")).toBeEnabled();
+  for (const close of closes()) expect(close).toBeEnabled();
+});
+
+test("제외한 작품 포스터를 다시 누름 → 그 작품 하나만 다시 알리고, 눌림이 풀림", async () => {
+  vi.mocked(includeNotificationMedia).mockImplementation(async () => {
+    vi.mocked(listExcludedNotificationMedia).mockResolvedValue([]);
+    return [];
+  });
+  show();
+  await openPicker();
+  await userEvent.click(pick("등대지기"));
+  expect(includeNotificationMedia).toHaveBeenCalledWith(3);
+  expect(excludeNotificationMedia).not.toHaveBeenCalled();
+  await waitFor(() => expect(pick("등대지기")).toHaveAttribute("aria-pressed", "false"));
+  expect(chip("등대지기")).toBeNull();
 });
 
 test("칩 지움 → 그 작품 하나만 빼고, 다시 받은 목록에서 사라짐", async () => {
@@ -81,6 +99,16 @@ test("칩 지움 → 그 작품 하나만 빼고, 다시 받은 목록에서 사
   expect(includeNotificationMedia).toHaveBeenCalledWith(3);
   await waitFor(() => expect(chip("등대지기")).toBeNull());
   expect(chip("바다 건너")).toBeInTheDocument();
+});
+
+test("저장 실패 → 칩과 눌림이 원래대로", async () => {
+  vi.mocked(excludeNotificationMedia).mockRejectedValue(new Error("저장 실패"));
+  show();
+  await openPicker();
+  await userEvent.click(pick("바다 건너"));
+  await waitFor(() => expect(listExcludedNotificationMedia).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(pick("바다 건너")).toHaveAttribute("aria-pressed", "false"));
+  expect(chip("바다 건너")).toBeNull();
 });
 
 test("저장도 다시 받기도 실패 → 창은 그대로, 창 안에 오류와 다시 시도, 다시 받으면 오류가 사라짐", async () => {

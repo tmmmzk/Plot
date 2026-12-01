@@ -250,7 +250,7 @@ test("검색에서 담는 중 → 라이브러리 작품으로 연 상세 창에
   expect(added("주말")).toBe(true);
 });
 
-test("리스트 화면에서 담기 → 바로 담김으로 막히고, 저장 중에도 다른 작품과 닫기는 그대로", async () => {
+test("리스트 화면에서 포스터를 누름 → 바로 눌리고, 다시 누르면 누른 순서대로 빠짐, 저장 중에도 다른 작품과 닫기는 그대로", async () => {
   vi.mocked(getLibraryWorksPage).mockResolvedValue({
     items: [libraryRecord({ id: 7, item: work }), libraryRecord({ id: 8, item: { id: 8, title: "바다 건너", source: { provider: "tmdb", id: "8", url: "" } } })],
     next_offset: null
@@ -260,12 +260,17 @@ test("리스트 화면에서 담기 → 바로 담김으로 막히고, 저장 �
     <ListsScreen listId={1} onNavigate={() => {}} onOpenCatalog={() => {}} onOpenWork={() => {}} preferences={defaultPreferences} />
   </Wrapper>);
   await userEvent.click(await screen.findByRole("button", { name: ko.lists.items.add }));
-  await userEvent.click(await screen.findByRole("button", { name: t("lists.items.addTitle", { title: "등대지기" }) }));
-  expect(screen.getByRole("button", { name: t("lists.items.alreadyAdded", { title: "등대지기" }) })).toBeDisabled();
-  expect(screen.getByRole("button", { name: t("lists.items.addTitle", { title: "바다 건너" }) })).toBeEnabled();
+  const poster = async (title: string) => screen.findByRole("button", { name: t("lists.items.addTitle", { title }) });
+  await userEvent.click(await poster("등대지기"));
+  expect(await poster("등대지기")).toHaveAttribute("aria-pressed", "true");
+  expect(await poster("바다 건너")).toHaveAttribute("aria-pressed", "false");
+  expect(await poster("바다 건너")).toBeEnabled();
   for (const close of screen.getAllByRole("button", { name: ko.common.dialogFrame.close })) expect(close).toBeEnabled();
 
+  await userEvent.click(await poster("등대지기"));
+  expect(await poster("등대지기")).toHaveAttribute("aria-pressed", "false");
   await land(1);
   await settled(client);
-  expect(screen.getByRole("button", { name: t("lists.items.alreadyAdded", { title: "등대지기" }) })).toBeDisabled();
+  expect(sent).toEqual(["add:1", "remove:1"]);
+  expect(await poster("등대지기")).toHaveAttribute("aria-pressed", "false");
 });

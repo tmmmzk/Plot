@@ -164,8 +164,6 @@ export const settings: Messages["settings"] = {
     addExcluded: "Add excluded titles",
     emptyLibrary: "Your library is empty",
     excludeTitle: "Exclude {title} from notifications",
-    alreadyExcluded: "{title}: already excluded",
-    excludedMark: "Excluded",
     addWork: "Add title"
   },
   providers: {
@@ -323,11 +321,9 @@ export const settings: Messages["settings"] = {
     resetPasswordAndSecurity: "Reset password & authentication"
   },
   authPosters: {
-    deselect: "Deselect",
-    select: "Select",
     selectedPosters: "Selected posters",
     deselectLabel: "Deselect {poster}",
-    selectionLabel: "{poster} · {action}",
+    selectLabel: "Select {poster}",
     selectPosters: "Select posters",
     pickerTitle: "Select posters",
     workTitle: "Title",

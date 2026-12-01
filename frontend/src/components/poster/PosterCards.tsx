@@ -99,11 +99,11 @@ export function PosterShelf({
 }
 
 /**
- * `selected` marks a work already chosen in a picker: the picture fades and a check sits over it. With `href`
+ * `pressed` makes the card a picker's toggle: a picked work's picture darkens and a check fades in over it. With `href`
  * the card is a link that opens the work's page elsewhere in a new tab instead of a button.
  */
 export function PosterButton({
-  title, badge, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed, selected = false
+  title, badge, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed
 }: {
   title: string;
   /** A few words beside the title that stay whole when the title is cut short. */
@@ -116,18 +116,17 @@ export function PosterButton({
   children?: ReactNode;
   disabled?: boolean;
   pressed?: boolean;
-  selected?: boolean;
 }) {
   const t = useT();
   const content = <>
     <span className={posterStyles.artwork}>
       {posterUrl ? <PosterImage key={posterUrl} url={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
-      {selected && <span className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
+      {pressed !== undefined && <span aria-hidden="true" className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
       {children}
     </span>
     <PosterCardTitle badge={badge} title={title} />
   </>;
-  const className = cx(posterStyles.card, selected && posterStyles.selected);
+  const className = cx(posterStyles.card, pressed && posterStyles.selected);
   if (href) return <a aria-label={label ?? title} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
   return (
     <button aria-pressed={pressed} disabled={disabled} aria-label={label ?? t("common.posterCards.openDetail", { title })} className={className} onClick={onOpen} type="button">

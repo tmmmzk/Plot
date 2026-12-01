@@ -165,8 +165,6 @@ export const settings = {
     addExcluded: "제외 작품 추가",
     emptyLibrary: "라이브러리에 작품이 없습니다",
     excludeTitle: "{title} 알림에서 제외",
-    alreadyExcluded: "{title}: 이미 제외된 작품",
-    excludedMark: "제외됨",
     addWork: "작품 추가"
   },
   providers: {
@@ -328,12 +326,10 @@ export const settings = {
     resetPasswordAndSecurity: "비밀번호 및 인증 수단 재설정"
   },
   authPosters: {
-    deselect: "선택 해제",
-    select: "선택",
     selectedPosters: "담은 포스터",
     deselectLabel: "{poster} 선택 해제",
-    // Accessible name of a selectable poster.
-    selectionLabel: "{poster} · {action}",
+    // Accessible name of a selectable poster; aria-pressed tells whether it is picked.
+    selectLabel: "{poster} 선택",
     selectPosters: "포스터 선택",
     // Dialog heading.
     pickerTitle: "포스터 선택",

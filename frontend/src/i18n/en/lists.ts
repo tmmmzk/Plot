@@ -6,7 +6,6 @@ export const lists: Messages["lists"] = {
     noManual: "You have no custom lists. Smart lists are populated automatically by conditions.",
     noLists: "You have no lists yet. Create a new list on the Lists screen first.",
     itemCount: "{count} titles",
-    adding: "Adding",
     added: "Added",
     remove: "Remove"
   },
@@ -25,10 +24,8 @@ export const lists: Messages["lists"] = {
     searchMore: "Find more",
     emptyLibrary: "Your library is empty. Switch to All titles to search and add titles.",
     searchHint: "You can also search and add titles that are not in your library.",
-    alreadyAdded: "{title}: already in list",
     addTitle: "Add {title} to list",
     work: "Title",
-    added: "Added",
     move: "Move {title}",
     drag: "Drag to reorder",
     remove: "Remove {title}",

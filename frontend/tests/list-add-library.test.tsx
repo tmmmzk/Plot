@@ -23,28 +23,88 @@ const work = (id: number, title: string) => libraryRecord({ id, item: { id, titl
 const page = (items: ReturnType<typeof work>[], nextOffset: number | null = null): LibraryPage => ({ items, next_offset: nextOffset });
 const asked = () => vi.mocked(getLibraryWorksPage).mock.calls.map(([query, locale, offset]) => [query, locale, offset]);
 
-function show(current: MediaListItem[] = []) {
+const onChange = vi.fn();
+
+function show(current: MediaListItem[] = [], picks: ReadonlyMap<string, boolean> = new Map()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <DialogPresence>
-        <AddListItemsDialog current={current} onChange={vi.fn()} onClose={vi.fn()} picks={new Map()} preferences={defaultPreferences} />
+        <AddListItemsDialog current={current} onChange={onChange} onClose={vi.fn()} picks={picks} preferences={defaultPreferences} />
       </DialogPresence>
     </QueryClientProvider>
   );
 }
 
+const listed = (id: number, title: string) => libraryItem({ id, title, source: { provider: "tmdb", id: String(id), url: "" } }) as unknown as MediaListItem;
+const poster = (title: string) => screen.getByRole("button", { name: t("lists.items.addTitle", { title }) });
+
 beforeEach(() => {
   vi.mocked(getLibraryWorksPage).mockReset();
   vi.mocked(searchMedia).mockReset();
+  onChange.mockClear();
 });
 
-test("내 라이브러리 → 작품을 화면 언어의 제목순으로 묻고, 이미 담긴 작품은 담김", async () => {
+test("내 라이브러리 → 작품을 화면 언어의 제목순으로 묻고, 이미 담긴 작품은 눌린 포스터", async () => {
   vi.mocked(getLibraryWorksPage).mockResolvedValue(page([work(1, "강"), work(2, "바다")]));
-  show([libraryItem({ id: 2, title: "바다", source: { provider: "tmdb", id: "2", url: "" } }) as unknown as MediaListItem]);
-  expect(await screen.findByRole("button", { name: t("lists.items.alreadyAdded", { title: "바다" }) })).toBeDisabled();
-  expect(screen.getByRole("button", { name: t("lists.items.addTitle", { title: "강" }) })).toBeEnabled();
+  show([listed(2, "바다")]);
+  await screen.findByText("바다");
+  expect(poster("바다")).toHaveAttribute("aria-pressed", "true");
+  expect(poster("강")).toHaveAttribute("aria-pressed", "false");
   expect(asked()).toEqual([["", defaultPreferences.locale, 0]]);
+});
+
+test("포스터 누름 → 안 담긴 작품은 담고, 담긴 작품은 다시 눌러 뺌", async () => {
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([work(1, "강"), work(2, "바다")]));
+  show([listed(2, "바다")]);
+  await screen.findByText("바다");
+  await userEvent.click(poster("강"));
+  expect(onChange).toHaveBeenLastCalledWith({ kind: "library", work: expect.objectContaining({ id: 1 }) });
+  await userEvent.click(poster("바다"));
+  expect(onChange).toHaveBeenLastCalledWith({ kind: "remove", work: expect.objectContaining({ id: 2 }) });
+});
+
+test("저장 중인 선택 → 저장된 상태보다 앞서 보이고, 두 탭에서 같게 보임", async () => {
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([work(1, "강"), work(2, "바다")]));
+  vi.mocked(searchMedia).mockResolvedValue({ pagination: { page: 1, total_pages: 1, has_next: false }, results: [
+    searchResult({ title: "강", source: { provider: "tmdb", id: "1", url: "" } })
+  ], problems: [] });
+  show([listed(2, "바다")], new Map([["tmdb:movie:1", true], ["tmdb:movie:2", false]]));
+  await screen.findByText("바다");
+  expect(poster("강")).toHaveAttribute("aria-pressed", "true");
+  expect(poster("바다")).toHaveAttribute("aria-pressed", "false");
+  await userEvent.click(poster("강"));
+  expect(onChange).toHaveBeenLastCalledWith({ kind: "remove", work: expect.objectContaining({ id: 1 }) });
+  await searchAll("강");
+  await screen.findByText("강");
+  expect(poster("강")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("제공처 ID가 빈 작품들 → 서로 섞이지 않고 담긴 작품만 눌린 포스터", async () => {
+  const blank = (id: number, title: string) => libraryRecord({ id, item: { id, title, source: { provider: "manual", id: "", url: "" } } });
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([blank(1, "강"), blank(2, "바다")]));
+  show([libraryItem({ id: 2, title: "바다", source: { provider: "manual", id: "", url: "" } }) as unknown as MediaListItem], new Map([["media:1", false]]));
+  await screen.findByText("바다");
+  expect(poster("바다")).toHaveAttribute("aria-pressed", "true");
+  expect(poster("강")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("전체 검색에서 이미 담긴 작품을 다시 누름 → 제공처 정보로 뺌", async () => {
+  vi.mocked(getLibraryWorksPage).mockResolvedValue(page([]));
+  vi.mocked(searchMedia).mockResolvedValue({ pagination: { page: 1, total_pages: 1, has_next: false }, results: [
+    searchResult({ title: "바다", media_type: "movie", source: { provider: "tmdb", id: "2", url: "" } }),
+    searchResult({ title: "등대", media_type: "movie", source: { provider: "tmdb", id: "5", url: "" } })
+  ], problems: [] });
+  show([libraryItem({ id: 40, title: "바다", source: { provider: "tmdb", id: "2", url: "" } }) as unknown as MediaListItem]);
+  await userEvent.click(screen.getByRole("button", { name: ko.lists.items.searchAll }));
+  await userEvent.type(screen.getByRole("textbox", { name: ko.app.search.label }), "바다{Enter}");
+  await screen.findByText("등대");
+  expect(poster("바다")).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(poster("바다"));
+  expect(onChange).toHaveBeenLastCalledWith({ kind: "remove", work: expect.objectContaining({ media_type: "movie", source: { provider: "tmdb", id: "2", url: "" } }) });
+  expect(onChange.mock.lastCall?.[0].work).not.toHaveProperty("id");
+  await userEvent.click(poster("등대"));
+  expect(onChange).toHaveBeenLastCalledWith({ kind: "catalog", result: expect.objectContaining({ title: "등대" }) });
 });
 
 test("검색 → 입력이 멈춘 뒤 그 제목으로 묻고, 없으면 검색 결과 없음", async () => {
@@ -82,10 +142,10 @@ test("전체 검색 탭에 다녀옴 → 라이브러리 검색어가 남음", a
   expect(screen.queryByText("강")).toBeNull();
 });
 
-test("보이는 작품이 모두 담김 → 결과 목록이 포커스를 받아 키보드로 내릴 수 있음", async () => {
+test("결과 목록 → 포커스를 받아 키보드로 내릴 수 있음", async () => {
   vi.mocked(getLibraryWorksPage).mockResolvedValue(page([work(1, "강")], 60));
-  show([libraryItem({ id: 1, title: "강", source: { provider: "tmdb", id: "1", url: "" } }) as unknown as MediaListItem]);
-  expect(await screen.findByRole("button", { name: t("lists.items.alreadyAdded", { title: "강" }) })).toBeDisabled();
+  show();
+  await screen.findByText("강");
   expect(screen.getByRole("region", { name: ko.lists.items.libraryResults })).toHaveAttribute("tabindex", "0");
 });
 

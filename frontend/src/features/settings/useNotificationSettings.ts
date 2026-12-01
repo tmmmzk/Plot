@@ -16,7 +16,7 @@ import {
 import { useToast } from "../../components/feedback/Toast";
 import { readAgainWhenSettled, restartReadings } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
-import type { NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationSettings, NotificationSettingsPatch } from "../../types/notifications";
+import type { ExcludedNotificationMedia, NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationSettings, NotificationSettingsPatch } from "../../types/notifications";
 
 function replaceChannel(channels: NotificationChannel[] | undefined, updated: NotificationChannel) {
   return channels?.map((channel) => channel.id === updated.id ? updated : channel);
@@ -112,9 +112,12 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
   return { channelsQuery, createMutation, deleteMutation, editMutation, enabledMutation, settingsMutation, settingsQuery, testMutation };
 }
 
+const excludedMutationKey = ["notification-excluded"] as const;
+
 /**
- * The works left out of notifications, a list of its own beside the settings. Each change sends one work and then
- * reads the list again, the change's button waiting until then; nothing is changed on the screen ahead of the server.
+ * The works left out of notifications, a list of its own beside the settings. A change shows at once, as the switches
+ * do, and changes are sent one after another; the last answer holds the list as it then is, and a failed change reads
+ * it again once the changes behind it have landed.
  */
 export function useExcludedNotificationMedia() {
   const t = useT();
@@ -122,10 +125,25 @@ export function useExcludedNotificationMedia() {
   const { showToast } = useToast();
   const excludedQuery = useQuery({ queryKey: queryKeys.notifications.excluded, queryFn: listExcludedNotificationMedia });
   const excludedMutation = useMutation({
-    mutationFn: ({ mediaId, excluded }: { mediaId: number; excluded: boolean }) => excluded ? excludeNotificationMedia(mediaId) : includeNotificationMedia(mediaId),
-    onError: (error) => showToast(error.message || t("settings.notificationFeedback.saveFailed"), "error"),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.excluded })
+    mutationKey: excludedMutationKey,
+    scope: { id: "notification-excluded" },
+    mutationFn: ({ work, excluded }: { work: ExcludedNotificationMedia; excluded: boolean }) => excluded ? excludeNotificationMedia(work.id) : includeNotificationMedia(work.id),
+    onMutate: async ({ work, excluded }) => {
+      await restartReadings(queryClient, excludedMutationKey, queryKeys.notifications.excluded);
+      // The server lists them by ID.
+      queryClient.setQueryData<ExcludedNotificationMedia[]>(queryKeys.notifications.excluded, (current) => {
+        const others = current?.filter(({ id }) => id !== work.id);
+        return others && (excluded ? [...others, work].sort((a, b) => a.id - b.id) : others);
+      });
+    },
+    onSuccess: (excluded) => {
+      if (queryClient.isMutating({ mutationKey: excludedMutationKey }) <= 1) queryClient.setQueryData(queryKeys.notifications.excluded, excluded);
+    },
+    onError: (error) => {
+      showToast(error.message || t("settings.notificationFeedback.saveFailed"), "error");
+      void readAgainWhenSettled(queryClient, excludedMutationKey, queryKeys.notifications.excluded);
+    }
   });
-  const changeExcluded = (mediaId: number, excluded: boolean) => excludedMutation.mutateAsync({ mediaId, excluded }).then(() => undefined);
-  return { changeExcluded, changing: excludedMutation.isPending, excludedQuery };
+  const changeExcluded = (work: ExcludedNotificationMedia, excluded: boolean) => excludedMutation.mutate({ work, excluded });
+  return { changeExcluded, excludedQuery };
 }

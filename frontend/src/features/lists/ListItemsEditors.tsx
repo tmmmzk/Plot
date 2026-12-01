@@ -11,27 +11,29 @@ import { searchMedia } from "../../api/catalog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterPresentation, PosterSummary } from "../../components/poster/PosterLayout";
+import { PosterPickerItem } from "../../components/poster/PosterPickerItem";
 import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
 import { ActionButton, ButtonRow, IconButton, Notice, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
-import { catalogCategory, getCategoryLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
+import { catalogCategory, getCategoryLabel, getProviderName } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaListItem } from "../../types/lists";
 import type { MediaCategory, SearchResponse, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
-import { LibraryWorkPicker, MediaPickerItem, PickerPagesEnd, type PickerLabels } from "../library/LibraryWorkPicker";
+import { LibraryWorkPicker, PickerPagesEnd } from "../library/LibraryWorkPicker";
+import { useLatestCallback } from "../../lib/useLatestCallback";
 import pickerStyles from "../library/picker.module.css";
 import { DialogActions } from "../../components/dialog/DialogActions";
 import { searchProblemsText } from "../../lib/searchProblems";
-import { type ListItemChange, listItemKeys, type ListWorkRef, listWorkKey } from "./listMembership";
+import { type ListItemChange, listItemKeys, listWorkKey } from "./listMembership";
 
 /**
- * Works to put in a list, from the library or a search. A work shows as added at once and is saved behind it; a failed
- * save is told, and the reading of the list then puts the card back. A work goes by its provider identity on both
- * tabs, so one still being saved shows on either.
+ * Works to put in a list or take back out, from the library or a search. Each pick shows at once and is saved behind
+ * it; a failed save is told, and the reading of the list then puts the card back. A work goes by its provider identity
+ * on both tabs, so a pick still being saved shows on either.
  */
 export function AddListItemsDialog({
   current,
@@ -53,14 +55,9 @@ export function AddListItemsDialog({
   const [libraryText, setLibraryText] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [category, setCategory] = useState<MediaCategory | "">("");
-  const labels: PickerLabels = {
-    add: (title) => t("lists.items.addTitle", { title }), alreadyAdded: (title) => t("lists.items.alreadyAdded", { title }), added: t("lists.items.added")
-  };
+  const pickLabel = (title: string) => t("lists.items.addTitle", { title });
   const saved = useMemo(() => listItemKeys(current), [current]);
-  const isAdded = (work: ListWorkRef) => {
-    const key = listWorkKey(work);
-    return picks.get(key) ?? saved.has(key);
-  };
+  const isPicked = (key: string) => picks.get(key) ?? saved.has(key);
   // The search reads on page by page as the end of its grid comes into view, as the library tab does.
   const catalogQuery = useInfiniteQuery({
     queryKey: queryKeys.lists.pickerSearch(searchTerm, category, preferences.search_sources),
@@ -79,7 +76,7 @@ export function AddListItemsDialog({
   for (const page of pages) {
     lastPageAdded = 0;
     for (const result of page.results) {
-      const key = workKey(result);
+      const key = listWorkKey(result);
       if (seen.has(key)) continue;
       seen.add(key);
       results.push(result);
@@ -89,6 +86,10 @@ export function AddListItemsDialog({
   // A page that adds no works, such as one whose works are all of another category, stops the reading on until more is
   // asked for, so a search with few matches does not read through every page by itself.
   const paused = pages.length > 0 && lastPageAdded === 0;
+  // A search result goes back out by its provider identity, as it has no library ID.
+  const toggleResult = useLatestCallback((result: SearchResult, picked: boolean) => {
+    onChange(picked ? { kind: "catalog", result } : { kind: "remove", work: result });
+  });
   // Each provider that left results out of any page read so far, once.
   const problems = pages.flatMap((page) => page.problems)
     .filter((problem, index, all) => all.findIndex((other) => other.provider_key === problem.provider_key) === index);
@@ -97,7 +98,15 @@ export function AddListItemsDialog({
     <DialogFrame className={pickerStyles.pickerDialog} onClose={onClose} title={t("lists.items.add")}>
       <SegmentedControl ariaLabel={t("lists.items.source")} className={styles.sourceControl} options={[{ label: t("lists.items.library"), value: "library" }, { label: t("lists.items.searchAll"), value: "search" }]} value={source} onChange={setSource} />
       {source === "library" ? (
-        <LibraryWorkPicker added={isAdded} emptyLabel={t("lists.items.emptyLibrary")} labels={labels} locale={preferences.locale} onAdd={(work) => onChange({ kind: "library", work })} onTextChange={setLibraryText} text={libraryText} />
+        <LibraryWorkPicker
+          emptyLabel={t("lists.items.emptyLibrary")}
+          isPicked={(work) => isPicked(listWorkKey(work))}
+          locale={preferences.locale}
+          onTextChange={setLibraryText}
+          onToggle={(work, picked) => onChange(picked ? { kind: "library", work } : { kind: "remove", work })}
+          pickLabel={pickLabel}
+          text={libraryText}
+        />
       ) : (
         <div className={pickerStyles.pickerBody}>
           <TopSearchBar inline activeCategory={category} initialQuery={searchTerm} onSearch={(query, type) => { setSearchTerm(query); setCategory(type); }} />
@@ -111,20 +120,23 @@ export function AddListItemsDialog({
               <ActionButton size="compact" onClick={() => void catalogQuery.refetch()} disabled={catalogQuery.isFetching}>{t("app.retry")}</ActionButton>
             </Notice>
           )}
-          {catalogQuery.isLoading ? <PosterGridSkeleton className={pickerStyles.pickerScroll} count={6} showAction slotClassName={pickerStyles.pickerSlot} /> : !!searchTerm && (
-            // The grid takes focus for keyboard scrolling, so its later pages load even when every work shown is already added.
+          {catalogQuery.isLoading ? <PosterGridSkeleton className={pickerStyles.pickerScroll} count={6} slotClassName={pickerStyles.pickerSlot} /> : !!searchTerm && (
+            // The grid takes focus for keyboard scrolling, so its later pages load from the keyboard too.
             // Another search starts a grid of its own, at the top, rather than where the last one was scrolled to.
             <PosterGridFrame aria-label={t("lists.items.searchResults")} className={pickerStyles.pickerScroll} key={JSON.stringify([searchTerm, category])} role="region" tabIndex={0}>
               {results.map((result) => {
-                const key = workKey(result);
-                return <MediaPickerItem
-                  added={isAdded(result)}
-                  labels={labels}
+                const key = listWorkKey(result);
+                return <PosterPickerItem
+                  className={pickerStyles.pickerSlot}
                   key={key}
+                  label={pickLabel(result.title)}
                   meta={[getCategoryLabel(t, catalogCategory(result)), result.release_year, getProviderName(t, result.source.provider)].filter(Boolean).join(" · ")}
+                  onToggle={toggleResult}
+                  placeholder={t("lists.items.work")}
                   posterUrl={result.images.poster.url}
+                  selected={isPicked(key)}
                   title={result.title}
-                  onAdd={() => onChange({ kind: "catalog", result })}
+                  value={result}
                 />;
               })}
               <PickerPagesEnd loadingLabel={t("common.searchSkeleton.loading")} more={paused ? t("lists.items.searchMore") : undefined} pages={catalogQuery} />
