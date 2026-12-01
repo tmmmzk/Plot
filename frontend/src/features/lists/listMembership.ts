@@ -1,8 +1,9 @@
-import { type QueryClient, type QueryKey, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 
 import { addCatalogMediaToList, addLibraryMediaToList, type ListWork, removeMediaFromList } from "../../api/lists";
 import { useToast } from "../../components/feedback/Toast";
 import { workKey } from "../../lib/mediaDefinitions";
+import { readAgain } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaList } from "../../types/lists";
 import type { SearchResult, StoredMediaType } from "../../types/media";
@@ -54,18 +55,6 @@ function sendChange(listId: number, change: ListItemChange): Promise<MediaList> 
   const { work } = change;
   const target: ListWork = work.id === undefined ? { mediaType: work.media_type, source: work.source } : { mediaId: work.id };
   return removeMediaFromList(listId, target);
-}
-
-/**
- * Reads queries again once a change has landed, done when they have been read. A reading with data already shown is
- * replaced by a new one, which whoever waited on the old one waits on instead. A first reading still on its way would
- * be kept as it is, though it may have been taken before the change, so it is dropped first; the new reading starts
- * at once, so another change's wait on it does not end early.
- */
-function readAgain(client: QueryClient, queryKey: QueryKey, exact = false) {
-  const filters = { queryKey, exact };
-  void client.cancelQueries({ ...filters, predicate: ({ state }) => state.data === undefined && state.fetchStatus !== "idle" }, { silent: true });
-  return client.invalidateQueries(filters);
 }
 
 /** Puts works in one list or takes them out, each change waiting for the ones before it for that list. */

@@ -4,12 +4,15 @@ import { hashKey, type MutationKey, type QueryClient, type QueryKey } from "@tan
 const waiting = new WeakMap<QueryClient, Map<string, Promise<void>>>();
 
 /**
- * Reads queries again, dropping a reading already on its way. TanStack would otherwise keep a first reading still on its
- * way, one that can have been taken before the changes just made.
+ * Reads queries again after a change, done when they have been read. A reading with data already shown is replaced by a
+ * new one, which whoever waited on the old one waits on instead. A first reading still on its way would be kept as it
+ * is, though it may have been taken before the change, so it is dropped first; the new reading starts at once, so a
+ * wait on it does not end early.
  */
-export async function readAgain(client: QueryClient, queryKey: QueryKey) {
-  await client.cancelQueries({ queryKey });
-  return client.invalidateQueries({ queryKey });
+export function readAgain(client: QueryClient, queryKey: QueryKey, exact = false) {
+  const filters = { queryKey, exact };
+  void client.cancelQueries({ ...filters, predicate: ({ state }) => state.data === undefined && state.fetchStatus !== "idle" }, { silent: true });
+  return client.invalidateQueries(filters);
 }
 
 /**
