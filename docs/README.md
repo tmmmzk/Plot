@@ -18,7 +18,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| [구조 원칙](reference/structure-principles.md) | 고칠 때의 기준, 지금 유지하는 설계, 정리를 멈출 기준 |
+| [구조 원칙](reference/structure-principles.md) | 고칠 때의 기준, 지금 유지하는 설계, 정리 우선순위 |
 | [디자인 가이드](reference/design.md) | 디자인 토큰(색상·타이포그래피·곡률·간격·레이어), 브레이크포인트, 접근성, 인터랙션과 모션, 공용 컴포넌트, 피드백 및 문구 규칙 |
 | [통계와 Replay](reference/stats.md) | 계산 위치와 API, 집계 원칙, 기록 값의 DB 제약, 세는 기준, Replay 집계·카드 기준·서버 판단, 연도 전환 성능 |
 | [TV 기록](reference/tv-records.md) | 기록 단위와 회차, 작품 상태, 진행 출처, 스페셜, 시즌 카드, 시즌 화면, 저장 계약, 백업 |
