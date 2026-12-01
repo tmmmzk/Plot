@@ -385,9 +385,11 @@ def save_media_list_items(request, list_id: int, payload: MediaListItemsIn):
         or any(isinstance(media_id, bool) or media_id < 1 for media_id in media_ids)
     ):
         raise ApiError(400, "invalid_request")
-    current_ids = set(media_list.items.values_list("media_id", flat=True))
+    current_ids = _list_media_ids(media_list)
+    if payload.base_media_ids != current_ids:
+        raise ApiError(409, "list_items_changed")
     if not set(media_ids).issubset(current_ids):
-        raise ApiError(400, "list_items_changed")
+        raise ApiError(400, "invalid_request")
     media_list.items.all().delete()
     MediaListItem.objects.bulk_create(
         MediaListItem(media_list=media_list, media_id=media_id, position=index)

@@ -116,7 +116,7 @@ export function ListDetailView({
   onNavigateBack: () => void;
   // A work in the library opens its detail screen, any other its catalog screen.
   onOpenItem: (item: MediaListItem) => void;
-  onSaveItems: (mediaIds: number[]) => void;
+  onSaveItems: (mediaIds: number[], baseMediaIds: number[]) => void;
   onShare: () => void;
   onSortChange: (sort: SmartListSort) => void;
   /** The smart list's order as last picked, which may still be saving. */

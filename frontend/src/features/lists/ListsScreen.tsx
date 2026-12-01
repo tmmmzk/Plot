@@ -144,7 +144,8 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
     }
   });
   const manageMutation = useMutation({
-    mutationFn: ({ targetListId, mediaIds }: { targetListId: number; mediaIds: number[] }) => saveMediaListItems(targetListId, mediaIds),
+    mutationFn: ({ targetListId, mediaIds, baseMediaIds }: { targetListId: number; mediaIds: number[]; baseMediaIds: number[] }) =>
+      saveMediaListItems(targetListId, mediaIds, baseMediaIds),
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
@@ -261,7 +262,7 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
         onOpenItem={(item) => openListItem(item, { onOpenCatalog, onOpenWork })}
-        onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
+        onSaveItems={(mediaIds, baseMediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds, baseMediaIds })}
         onShare={() => setDialog({ kind: "share" })}
         onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}
         sort={shownSort}

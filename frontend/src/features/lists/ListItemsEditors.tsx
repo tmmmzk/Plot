@@ -148,11 +148,15 @@ function SortablePosterItem({ item, pending, onRemove }: { item: MediaListItem; 
 }
 
 export function ManageListItemsEditor({ error, initial, onCancel, onSave, pending }: {
-  error?: string; initial: MediaListItem[]; onCancel: () => void; onSave: (mediaIds: number[]) => void; pending: boolean;
+  error?: string; initial: MediaListItem[]; onCancel: () => void;
+  onSave: (mediaIds: number[], baseMediaIds: number[]) => void; pending: boolean;
 }) {
   const t = useT();
+  // The list as editing began, which the save names: a list changed since, here or elsewhere, is refused rather than
+  // overwritten, and a reading of it in the meantime leaves this and the draft as they are.
+  const [base] = useState(initial);
   const [items, setItems] = useState(initial);
-  const changed = items.length !== initial.length || items.some((item, index) => item.id !== initial[index]?.id);
+  const changed = items.length !== base.length || items.some((item, index) => item.id !== base[index]?.id);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),
@@ -170,7 +174,7 @@ export function ManageListItemsEditor({ error, initial, onCancel, onSave, pendin
     <div className={styles.manageInline}>
       <div className={styles.sectionHeading}><h2>{t("lists.items.manage")}</h2><ButtonRow>
         <ActionButton disabled={pending} onClick={onCancel}>{t("common.dialogConfirm.cancel")}</ActionButton>
-        <ActionButton disabled={!changed} loading={pending} loadingLabel={t("common.artworkFocusStage.saving")} onClick={() => onSave(items.map((item) => item.id))} variant="primary">{t("common.artworkFocusStage.save")}</ActionButton>
+        <ActionButton disabled={!changed} loading={pending} loadingLabel={t("common.artworkFocusStage.saving")} onClick={() => onSave(items.map((item) => item.id), base.map((item) => item.id))} variant="primary">{t("common.artworkFocusStage.save")}</ActionButton>
       </ButtonRow></div>
       {!items.length && <Notice>{t("lists.items.empty")}</Notice>}
       <DndContext collisionDetection={closestCenter} modifiers={[restrictToWindowEdges]} sensors={sensors} onDragEnd={handleDragEnd}>

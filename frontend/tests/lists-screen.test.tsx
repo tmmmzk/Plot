@@ -1,16 +1,17 @@
 import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { createMediaList, deleteMediaList, getMediaList, listMediaLists, updateMediaList, uploadMediaListCover } from "../src/api/lists";
+import { createMediaList, deleteMediaList, getMediaList, listMediaLists, saveMediaListItems, updateMediaList, uploadMediaListCover } from "../src/api/lists";
 import { ToastProvider } from "../src/components/feedback/Toast";
 import { ListsScreen } from "../src/features/lists/ListsScreen";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
 import { queryKeys } from "../src/lib/queryKeys";
-import type { MediaList } from "../src/types/lists";
+import type { MediaList, MediaListItem } from "../src/types/lists";
+import { libraryItem } from "./factories";
 
 vi.mock("../src/api/lists");
 // Object URLs need a real browser; a preview shows which file it is.
@@ -38,6 +39,7 @@ function show(listId: number | undefined, cached: MediaList[] = []) {
       </ToastProvider>
     </QueryClientProvider>
   );
+  return client;
 }
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 
@@ -124,4 +126,24 @@ test("리스트가 없음 → 무엇을 만들 수 있는지 안내", async () =
   show(undefined);
   expect(await screen.findByText(ko.lists.view.emptyTitle)).toBeInTheDocument();
   expect(screen.getByText(ko.lists.view.emptyDescription)).toBeInTheDocument();
+});
+
+describe("작품 관리 저장", () => {
+  const titles: Record<number, string> = { 3: "등대지기", 5: "바다 건너", 7: "새벽 열차" };
+  const holding = (...ids: number[]) => list({ item_count: ids.length, items: ids.map((id) => libraryItem({ id, title: titles[id] }) as unknown as MediaListItem) });
+  const remove = (title: string) => press(t("lists.items.remove", { title }));
+
+  test("빼고 저장 → 관리를 열 때의 목록을 함께 보내고, 그사이 다시 읽은 목록은 기준도 편집 내용도 바꾸지 않음", async () => {
+    vi.mocked(getMediaList).mockResolvedValue(holding(3, 5));
+    vi.mocked(saveMediaListItems).mockResolvedValue(holding(3));
+    const client = show(1);
+    await userEvent.click(await screen.findByRole("button", { name: ko.lists.view.manage }));
+    await remove("바다 건너");
+    vi.mocked(getMediaList).mockResolvedValue(holding(3, 5, 7));
+    await act(() => client.refetchQueries({ queryKey: queryKeys.lists.detail(1) }));
+    expect(screen.queryByRole("button", { name: t("lists.items.remove", { title: "바다 건너" }) })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("lists.items.remove", { title: "새벽 열차" }) })).not.toBeInTheDocument();
+    await press(ko.common.artworkFocusStage.save);
+    expect(saveMediaListItems).toHaveBeenCalledWith(1, [3], [3, 5]);
+  });
 });

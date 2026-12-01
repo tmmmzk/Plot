@@ -666,7 +666,7 @@ class SmartListApiTests(TestCase):
         list_id = self.create_smart()["id"]
         media_id = MediaItem.objects.get(title="Later").id
         self.assertEqual(self.send("post", f"/api/media/lists/{list_id}/items/{media_id}").status_code, 400)
-        self.assertEqual(self.send("put", f"/api/media/lists/{list_id}/items", {"media_ids": []}).status_code, 400)
+        self.assertEqual(self.send("put", f"/api/media/lists/{list_id}/items", {"media_ids": [], "base_media_ids": []}).status_code, 400)
         self.assertEqual(self.send("post", f"/api/media/lists/{list_id}/share").status_code, 400)
         self.assertFalse(MediaList.objects.get(pk=list_id).items.exists())
 
