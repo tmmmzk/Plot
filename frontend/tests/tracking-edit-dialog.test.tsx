@@ -67,6 +67,15 @@ describe("기록 수정", () => {
     }));
   });
 
+  test("완료일만 있는 기록을 진행 중으로 → 완료일보다 늦은 오늘을 시작일로 채우지 않음", async () => {
+    edit(trackingRecord({ id: 2, status: "completed", dates: { started: null, finished: { date: "2026-05-02", unknown: false } } }));
+    await userEvent.selectOptions(screen.getByLabelText(ko.tracking.form.status), "in_progress");
+    expect(screen.getByLabelText(ko.tracking.form.startedOn)).toHaveValue("");
+    await save();
+    await waitFor(() => expect(updateTracking).toHaveBeenCalledOnce());
+    expect(sentRecord()).toEqual(expect.objectContaining({ status: "in_progress", dates: { started: null, finished: { date: "2026-05-02" } } }));
+  });
+
   test("점수만 바꿈 → 회차/카테고리는 보내지 않음", async () => {
     edit(watched, movie);
     await typeScore("9.5");
