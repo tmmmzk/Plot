@@ -52,3 +52,19 @@ test("제공처 스위치 켬 → 둘러보기 결과도 다시 읽음", async (
 
   await waitFor(() => expect(client.getQueryState(queryKeys.discover("anime"))?.isInvalidated).toBe(true));
 });
+
+test("저장 중 → 스위치는 누른 값, 실패 → 저장된 값으로 돌아가고 오류 알림", async () => {
+  vi.mocked(listProviders).mockResolvedValue([ratingProvider]);
+  let refuse: (error: Error) => void = () => {};
+  vi.mocked(updateProvider).mockReturnValue(new Promise((_resolve, reject) => { refuse = reject; }));
+  const client = renderProviders();
+
+  await userEvent.click(await ratingSwitch());
+
+  expect(await ratingSwitch()).toBeChecked();
+  expect(await ratingSwitch()).toBeDisabled();
+  expect(client.getQueryData<Provider[]>(queryKeys.providers.all)?.[0].enabled).toBe(false);
+  refuse(new Error("저장 실패"));
+  expect(await screen.findByText("저장 실패")).toBeInTheDocument();
+  await waitFor(async () => expect(await ratingSwitch()).not.toBeChecked());
+});

@@ -35,16 +35,7 @@ export function CatalogSettingsSection({ embedded = false }: { embedded?: boolea
   const settingsQuery = useQuery({ queryKey: queryKeys.providers.catalogSettings, queryFn: getCatalogSettings });
   const mutation = useMutation({
     mutationFn: updateCatalogSettings,
-    onMutate: async (next) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.providers.catalogSettings });
-      const previous = queryClient.getQueryData<CatalogSettings>(queryKeys.providers.catalogSettings);
-      queryClient.setQueryData(queryKeys.providers.catalogSettings, next);
-      return { previous };
-    },
-    onError: (error, _next, context) => {
-      if (context?.previous) queryClient.setQueryData(queryKeys.providers.catalogSettings, context.previous);
-      showToast(error.message || t("settings.catalog.saveFailed"), "error");
-    },
+    onError: (error) => showToast(error.message || t("settings.catalog.saveFailed"), "error"),
     onSuccess: async (saved) => {
       queryClient.setQueryData(queryKeys.providers.catalogSettings, saved);
       await Promise.all([
@@ -56,6 +47,8 @@ export function CatalogSettingsSection({ embedded = false }: { embedded?: boolea
     }
   });
   const settings = settingsQuery.data;
+  // The picked value shows while its save is on its way; the cache keeps the saved one until the answer.
+  const shown: CatalogSettings | undefined = mutation.isPending ? mutation.variables : settings;
 
   return (
     <SettingsSection className={settingsStyles.selectSettingsSection} plain={embedded} title={embedded ? undefined : t("settings.catalog.title")}>
@@ -65,14 +58,14 @@ export function CatalogSettingsSection({ embedded = false }: { embedded?: boolea
           label={embedded ? t("settings.catalog.metadataLanguage") : t("settings.general.language")}
           onChange={(value) => settings && mutation.mutate({ ...settings, metadata_language: value as MetadataLanguage })}
           options={settings ? metadataLanguageOptions(t) : loadingOptions}
-          value={settings?.metadata_language ?? ""}
+          value={shown?.metadata_language ?? ""}
         />
         <SettingsSelectRow
           disabled={!settings || mutation.isPending}
           label={embedded ? t("settings.catalog.metadataCountry") : t("settings.catalog.country")}
           onChange={(value) => settings && mutation.mutate({ ...settings, metadata_country: value as MetadataCountry })}
           options={settings ? metadataCountryOptions(t) : loadingOptions}
-          value={settings?.metadata_country ?? ""}
+          value={shown?.metadata_country ?? ""}
         />
       </SettingsRows>
     </SettingsSection>
