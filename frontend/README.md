@@ -14,7 +14,7 @@
 
 - React Query 키는 `src/lib/queryKeys.ts`에서 정의한다. 화면에서 배열 키를 직접 만들지 않는다.
 - 전체 기본 캐시 시간은 `src/main.tsx`, 미디어 캐시 시간은 `src/lib/cache.ts`에서 관리한다. 기능별 `staleTime`과 `gcTime`은 공개 공유 목록처럼 재검증 정책이 다르거나, 제공자 응답처럼 유효 시간이 명확한 경우에만 해당 query 가까이에 둔다.
-- 여러 화면이 함께 갱신되어야 하는 mutation은 `trackingCache.ts`, `listCache.ts`처럼 해당 도메인의 캐시 함수에서 처리한다. 한 화면에서만 쓰는 단순 갱신까지 별도 계층으로 만들 필요는 없다.
+- 여러 화면이 함께 갱신되어야 하는 mutation은 `trackingCache.ts`, `listCache.ts`처럼 해당 도메인의 캐시 함수에서 처리한다. 한 화면에서만 쓰는 단순 갱신까지 별도 계층으로 만들 필요는 없다. 저장을 캐시에 반영하는 방식은 [저장 뒤 화면 맞추기](../docs/reference/saving.md)에서 고른다.
 - 기능 코드는 API 모듈과 타입 파일을 직접 import한다. 묶어서 다시 내보내는 파일은 두지 않는다. 테스트가 소스 모듈의 순환 의존성을 검사한다.
 
 ## 여러 단계의 저장
