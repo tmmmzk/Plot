@@ -14,18 +14,21 @@ import { cx } from "../../lib/cx";
 import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { useSearchQuery } from "../../lib/searchQuery";
+import type { LibraryPage } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import pickerStyles from "./picker.module.css";
+
+type LibraryWork = LibraryPage["items"][number]["item"];
 
 /**
  * The library's works by title, searched and read page by page as the end of the grid comes into view, each added with
  * a click: what a dialog picking library works shows. They are dropped once the picker is gone, so another opening reads
- * the library as it is then. A failed read stops the pages until retried. While a work is being added (`pendingKey`
- * is `media:{id}`), no other can be.
+ * the library as it is then. A failed read stops the pages until retried. Given `pendingKey` (`media:{id}`) while a
+ * work is being added, no other can be.
  */
-export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, onTextChange, pendingKey, text }: {
-  added: Set<number>; emptyLabel: string; labels: PickerLabels; locale: UserPreferences["locale"]; onAdd: (mediaId: number) => Promise<void>;
-  onTextChange: (text: string) => void; pendingKey: string; text: string;
+export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, onTextChange, pendingKey = "", text }: {
+  added: (work: LibraryWork) => boolean; emptyLabel: string; labels: PickerLabels; locale: UserPreferences["locale"]; onAdd: (work: LibraryWork) => void;
+  onTextChange: (text: string) => void; pendingKey?: string; text: string;
 }) {
   const t = useT();
   const query = useSearchQuery(text);
@@ -70,7 +73,7 @@ export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, on
         // and no card can take focus; Safari gives a scrolling box no focus of its own.
         <PosterGridFrame aria-busy={!current || undefined} ref={gridRef} aria-label={t("lists.items.libraryResults")} className={cx(pickerStyles.pickerScroll, pickerStyles.pickerResults)} role="region" tabIndex={0}>
           {rows.map(({ item }) => <MediaPickerItem
-            added={added.has(item.id)}
+            added={added(item)}
             labels={labels}
             key={item.id}
             meta={[item.release_year, getCategoryLabel(t, item.classification.effective)].filter(Boolean).join(" · ")}
@@ -78,7 +81,7 @@ export function LibraryWorkPicker({ added, emptyLabel, labels, locale, onAdd, on
             disabled={!!pendingKey}
             posterUrl={item.images.poster.url}
             title={item.title}
-            onAdd={() => onAdd(item.id)}
+            onAdd={() => onAdd(item)}
           />)}
           <PickerPagesEnd loadingLabel={t("lists.items.loadingLibrary")} pages={pages} />
         </PosterGridFrame>
@@ -129,15 +132,15 @@ export function PickerPagesEnd({ loadingLabel, more, pages }: { loadingLabel: st
 export type PickerLabels = { add: (title: string) => string; alreadyAdded: (title: string) => string; added: string };
 
 /** A work to add: its poster, its details and the add button, or the mark that it is already added. */
-export function MediaPickerItem({ added, disabled, labels, meta, onAdd, pending, posterUrl, title }: {
-  added: boolean; disabled: boolean; labels: PickerLabels; meta: string; onAdd: () => Promise<void>; pending: boolean; posterUrl: string; title: string;
+export function MediaPickerItem({ added, disabled = false, labels, meta, onAdd, pending = false, posterUrl, title }: {
+  added: boolean; disabled?: boolean; labels: PickerLabels; meta: string; onAdd: () => void; pending?: boolean; posterUrl: string; title: string;
 }) {
   const t = useT();
   return (
     <PosterCardSlot className={pickerStyles.pickerSlot}>
-      <PosterButton disabled={added || disabled} selected={added} title={title} label={added ? labels.alreadyAdded(title) : labels.add(title)} posterUrl={posterUrl} placeholder={t("lists.items.work")} onOpen={() => { if (!added && !disabled) void onAdd().catch(() => undefined); }} />
+      <PosterButton disabled={added || disabled} selected={added} title={title} label={added ? labels.alreadyAdded(title) : labels.add(title)} posterUrl={posterUrl} placeholder={t("lists.items.work")} onOpen={() => { if (!added && !disabled) onAdd(); }} />
       <PosterMetaRow><PosterSummary textOnly tooltip={meta}>{meta}</PosterSummary></PosterMetaRow>
-      <SearchResultAction disabled={added || disabled} loading={pending} loadingLabel={t("lists.add.adding")} onClick={() => void onAdd().catch(() => undefined)} size="compact" variant={added ? "secondary" : "primary"}>
+      <SearchResultAction disabled={added || disabled} loading={pending} loadingLabel={t("lists.add.adding")} onClick={onAdd} size="compact" variant={added ? "secondary" : "primary"}>
         <FontAwesomeIcon icon={added ? faCheck : faPlus} /> {added ? labels.added : t("detail.catalog.add")}
       </SearchResultAction>
     </PosterCardSlot>

@@ -219,7 +219,7 @@ function ExcludeWorksDialog({ excluded, loadError, locale, onAdd, onClose }: {
     <DialogFrame className={pickerStyles.pickerDialog} closeDisabled={adding !== null} onClose={onClose} title={t("settings.notifications.addExcluded")}>
       {loadError}
       <LibraryWorkPicker
-        added={added}
+        added={(work) => added.has(work.id)}
         emptyLabel={t("settings.notifications.emptyLibrary")}
         labels={{
           add: (title) => t("settings.notifications.excludeTitle", { title }),
@@ -227,7 +227,7 @@ function ExcludeWorksDialog({ excluded, loadError, locale, onAdd, onClose }: {
           added: t("settings.notifications.excludedMark")
         }}
         locale={locale}
-        onAdd={add}
+        onAdd={(work) => void add(work.id).catch(() => undefined)}
         onTextChange={setText}
         pendingKey={adding !== null ? `media:${adding}` : ""}
         text={text}

@@ -26,22 +26,25 @@ import { LibraryWorkPicker, MediaPickerItem, PickerPagesEnd, type PickerLabels }
 import pickerStyles from "../library/picker.module.css";
 import { DialogActions } from "../../components/dialog/DialogActions";
 import { searchProblemsText } from "../../lib/searchProblems";
+import { type ListItemChange, listItemKeys, type ListWorkRef, listWorkKey } from "./listMembership";
 
+/**
+ * Works to put in a list, from the library or a search. A work shows as added at once and is saved behind it; a failed
+ * save is told, and the reading of the list then puts the card back. A work goes by its provider identity on both
+ * tabs, so one still being saved shows on either.
+ */
 export function AddListItemsDialog({
   current,
-  error,
-  onAddCatalog,
-  onAddLibrary,
+  onChange,
   onClose,
-  pendingKey,
+  picks,
   preferences
 }: {
   current: MediaListItem[];
-  error?: string;
-  onAddCatalog: (result: SearchResult) => Promise<void>;
-  onAddLibrary: (mediaId: number) => Promise<void>;
+  onChange: (change: ListItemChange) => void;
   onClose: () => void;
-  pendingKey: string;
+  /** Changes still being saved, by `listWorkKey`, and whether each puts the work in. */
+  picks: ReadonlyMap<string, boolean>;
   preferences: UserPreferences;
 }) {
   const t = useT();
@@ -53,8 +56,11 @@ export function AddListItemsDialog({
   const labels: PickerLabels = {
     add: (title) => t("lists.items.addTitle", { title }), alreadyAdded: (title) => t("lists.items.alreadyAdded", { title }), added: t("lists.items.added")
   };
-  const currentMediaIds = useMemo(() => new Set(current.map((item) => item.id)), [current]);
-  const currentProviderKeys = useMemo(() => new Set(current.map(workKey)), [current]);
+  const saved = useMemo(() => listItemKeys(current), [current]);
+  const isAdded = (work: ListWorkRef) => {
+    const key = listWorkKey(work);
+    return picks.get(key) ?? saved.has(key);
+  };
   // The search reads on page by page as the end of its grid comes into view, as the library tab does.
   const catalogQuery = useInfiniteQuery({
     queryKey: queryKeys.lists.pickerSearch(searchTerm, category, preferences.search_sources),
@@ -88,10 +94,10 @@ export function AddListItemsDialog({
     .filter((problem, index, all) => all.findIndex((other) => other.provider_key === problem.provider_key) === index);
 
   return (
-    <DialogFrame className={pickerStyles.pickerDialog} closeDisabled={!!pendingKey} onClose={onClose} title={t("lists.items.add")}>
+    <DialogFrame className={pickerStyles.pickerDialog} onClose={onClose} title={t("lists.items.add")}>
       <SegmentedControl ariaLabel={t("lists.items.source")} className={styles.sourceControl} options={[{ label: t("lists.items.library"), value: "library" }, { label: t("lists.items.searchAll"), value: "search" }]} value={source} onChange={setSource} />
       {source === "library" ? (
-        <LibraryWorkPicker added={currentMediaIds} emptyLabel={t("lists.items.emptyLibrary")} labels={labels} locale={preferences.locale} onAdd={onAddLibrary} onTextChange={setLibraryText} pendingKey={pendingKey} text={libraryText} />
+        <LibraryWorkPicker added={isAdded} emptyLabel={t("lists.items.emptyLibrary")} labels={labels} locale={preferences.locale} onAdd={(work) => onChange({ kind: "library", work })} onTextChange={setLibraryText} text={libraryText} />
       ) : (
         <div className={pickerStyles.pickerBody}>
           <TopSearchBar inline activeCategory={category} initialQuery={searchTerm} onSearch={(query, type) => { setSearchTerm(query); setCategory(type); }} />
@@ -112,15 +118,13 @@ export function AddListItemsDialog({
               {results.map((result) => {
                 const key = workKey(result);
                 return <MediaPickerItem
-                  added={currentProviderKeys.has(key)}
+                  added={isAdded(result)}
                   labels={labels}
                   key={key}
                   meta={[getCategoryLabel(t, catalogCategory(result)), result.release_year, getProviderName(t, result.source.provider)].filter(Boolean).join(" · ")}
-                  pending={pendingKey === `catalog:${key}`}
-                  disabled={!!pendingKey}
                   posterUrl={result.images.poster.url}
                   title={result.title}
-                  onAdd={() => onAddCatalog(result)}
+                  onAdd={() => onChange({ kind: "catalog", result })}
                 />;
               })}
               <PickerPagesEnd loadingLabel={t("common.searchSkeleton.loading")} more={paused ? t("lists.items.searchMore") : undefined} pages={catalogQuery} />
@@ -128,8 +132,7 @@ export function AddListItemsDialog({
           )}
         </div>
       )}
-      {error && <Notice className={styles.dialogNotice} state="error">{error}</Notice>}
-      <DialogActions><ActionButton data-dialog-close disabled={!!pendingKey}>{t("common.dialogFrame.close")}</ActionButton></DialogActions>
+      <DialogActions><ActionButton data-dialog-close>{t("common.dialogFrame.close")}</ActionButton></DialogActions>
     </DialogFrame>
   );
 }

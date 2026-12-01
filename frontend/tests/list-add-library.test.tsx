@@ -28,7 +28,7 @@ function show(current: MediaListItem[] = []) {
   render(
     <QueryClientProvider client={client}>
       <DialogPresence>
-        <AddListItemsDialog current={current} onAddCatalog={vi.fn()} onAddLibrary={vi.fn()} onClose={vi.fn()} pendingKey="" preferences={defaultPreferences} />
+        <AddListItemsDialog current={current} onChange={vi.fn()} onClose={vi.fn()} picks={new Map()} preferences={defaultPreferences} />
       </DialogPresence>
     </QueryClientProvider>
   );
