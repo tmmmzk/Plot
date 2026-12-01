@@ -111,3 +111,19 @@ test("저장 전에 출발한 카탈로그 설정 읽기 → 저장 결과를 �
   expect(client.getQueryData<CatalogSettings>(queryKeys.providers.catalogSettings)?.metadata_language).toBe("en");
   expect(await language()).toHaveValue("en");
 });
+
+test("저장 전에 출발한 둘러보기 첫 읽기 → 옛 결과로 남지 않음", async () => {
+  vi.mocked(listProviders).mockResolvedValue([ratingProvider]);
+  vi.mocked(updateProvider).mockResolvedValue({ ...ratingProvider, enabled: true });
+  const client = renderProviders();
+  await ratingSwitch();
+  let answerOldRead: (results: unknown) => void = () => {};
+  void client.prefetchQuery({ queryKey: queryKeys.discover("anime"), queryFn: () => new Promise((resolve) => { answerOldRead = resolve; }) });
+
+  await userEvent.click(await ratingSwitch());
+  await waitFor(() => expect(client.getQueryData<Provider[]>(queryKeys.providers.all)?.[0].enabled).toBe(true));
+  answerOldRead({ results: "제공처를 바꾸기 전" });
+  await settle();
+
+  expect(client.getQueryData(queryKeys.discover("anime"))).toBeUndefined();
+});
