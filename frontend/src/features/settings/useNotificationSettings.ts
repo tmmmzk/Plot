@@ -90,14 +90,14 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
       void readAgainWhenSettled(queryClient, settingsMutationKey, queryKeys.notifications.settings);
     }
   });
+  // A test does not wait for the switches, so its answer may hold a channel from before one: the channels are read again
+  // instead, once the switches' saves have landed, the test still on its way until then so the channel is not deleted
+  // from under the reading.
   const testMutation = useMutation({
     mutationFn: testNotificationChannel,
-    onSuccess: (updated) => {
-      queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, updated));
-      showToast(t("settings.notificationFeedback.tested"));
-    },
+    onSuccess: () => showToast(t("settings.notificationFeedback.tested")),
     onError: (error) => showToast(error.message || t("settings.notificationFeedback.testFailed"), "error"),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.channels })
+    onSettled: () => readAgainWhenSettled(queryClient, enabledMutationKey, queryKeys.notifications.channels)
   });
   const deleteMutation = useMutation({
     mutationFn: deleteNotificationChannel,
