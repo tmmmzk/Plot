@@ -14,6 +14,7 @@ import {
   updateNotificationSettings
 } from "../../api/notifications";
 import { useToast } from "../../components/feedback/Toast";
+import { readAgainWhenSettled, restartReadings } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import type { NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationSettings, NotificationSettingsPatch } from "../../types/notifications";
 
@@ -41,24 +42,29 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
       onCreated();
     }
   });
-  // Switches show the new value at once; a failed save reads the server's again. Saves go one at a time, so
-  // switching off and straight back on cannot reach the server in the other order, and an answer with another
-  // save still queued behind it leaves the screen on the newer value.
+  // Switches show the new value at once; a failed save reads the server's again once the saves behind it have landed,
+  // so the reading does not put back what they show, and a reading still on its way when a switch is pressed is taken
+  // again then rather than landing over it. Saves go one at a time, so switching off and straight back on cannot reach
+  // the server in the other order, and an answer with another save still queued behind it leaves the screen on the
+  // newer value.
   const queued = (mutationKey: readonly string[]) => queryClient.isMutating({ mutationKey }) > 1;
   const enabledMutation = useMutation({
     mutationKey: enabledMutationKey,
     scope: { id: "notification-channel-enabled" },
     mutationFn: ({ channelId, enabled }: { channelId: number; enabled: boolean }) => updateNotificationChannel(channelId, { enabled }),
-    onMutate: ({ channelId, enabled }) => queryClient.setQueryData<NotificationChannel[]>(
-      queryKeys.notifications.channels,
-      (channels) => channels?.map((channel) => channel.id === channelId ? { ...channel, enabled } : channel)
-    ),
+    onMutate: async ({ channelId, enabled }) => {
+      await restartReadings(queryClient, enabledMutationKey, queryKeys.notifications.channels);
+      queryClient.setQueryData<NotificationChannel[]>(
+        queryKeys.notifications.channels,
+        (channels) => channels?.map((channel) => channel.id === channelId ? { ...channel, enabled } : channel)
+      );
+    },
     onSuccess: (updated) => {
       if (!queued(enabledMutationKey)) queryClient.setQueryData<NotificationChannel[]>(queryKeys.notifications.channels, (channels) => replaceChannel(channels, updated));
     },
     onError: (error) => {
       showToast(error.message || t("settings.notificationFeedback.changeFailed"), "error");
-      return queryClient.invalidateQueries({ queryKey: queryKeys.notifications.channels });
+      void readAgainWhenSettled(queryClient, enabledMutationKey, queryKeys.notifications.channels);
     }
   });
   const editMutation = useMutation({
@@ -72,16 +78,16 @@ export function useNotificationSettings({ onCreated, onDeleted }: {
     mutationKey: settingsMutationKey,
     scope: { id: "notification-settings" },
     mutationFn: (patch: NotificationSettingsPatch) => updateNotificationSettings(patch),
-    onMutate: (patch) => queryClient.setQueryData<NotificationSettings>(
-      queryKeys.notifications.settings,
-      (current) => current && { ...current, ...patch }
-    ),
+    onMutate: async (patch) => {
+      await restartReadings(queryClient, settingsMutationKey, queryKeys.notifications.settings);
+      queryClient.setQueryData<NotificationSettings>(queryKeys.notifications.settings, (current) => current && { ...current, ...patch });
+    },
     onSuccess: (updated) => {
       if (!queued(settingsMutationKey)) queryClient.setQueryData(queryKeys.notifications.settings, updated);
     },
     onError: (error) => {
       showToast(error.message || t("settings.notificationFeedback.saveFailed"), "error");
-      return queryClient.invalidateQueries({ queryKey: queryKeys.notifications.settings });
+      void readAgainWhenSettled(queryClient, settingsMutationKey, queryKeys.notifications.settings);
     }
   });
   const testMutation = useMutation({
