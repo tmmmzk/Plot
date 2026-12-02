@@ -3,7 +3,7 @@ import { faArrowLeft, faFilter, faListCheck, faPen, faPlus, faShareNodes, faTras
 
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterMetaRow, PosterSummary, PosterGridFrame } from "../../components/poster/PosterLayout";
-import { ActionButton, ButtonRow, DetailSection, EmptyState, Notice, OverflowText, PageHeading } from "../../components/ui";
+import { ActionButton, ButtonRow, DetailSection, EmptyState, LoadError, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import type { MediaList, MediaListItem, MediaListSummary, SmartListSort } from "../../types/lists";
@@ -13,16 +13,19 @@ import { SmartListRuleSummary } from "./SmartListRuleSummary";
 import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
 
-export function ListIndexView({ error, lists, onCreate, onNavigate }: {
+export function ListIndexView({ error, lists, onCreate, onNavigate, onRetry, retrying }: {
   error?: Error | null;
   lists: MediaListSummary[];
   onCreate: () => void;
   onNavigate: (listId: number) => void;
+  onRetry: () => void;
+  // While that read is on its way, so the retry waits for it rather than starting it over.
+  retrying: boolean;
 }) {
   const t = useT();
   return <>
     <PageHeading actions={<ActionButton variant="primary" onClick={onCreate}><FontAwesomeIcon icon={faPlus} /> {t("lists.metadata.create")}</ActionButton>} title={t("lists.view.title")} />
-    {error && <Notice state="error">{error.message}</Notice>}
+    {error && <LoadError disabled={retrying} message={error.message} onRetry={onRetry} />}
     {!error && lists.length === 0 && (
       // The heading's button makes the first list, so the empty state only says what a list can be.
       <EmptyState description={t("lists.view.emptyDescription")} title={t("lists.view.emptyTitle")} />

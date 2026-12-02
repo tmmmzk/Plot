@@ -256,7 +256,7 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
         onShare={() => setDialog({ kind: "share" })}
         onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}
         sort={shownSort}
-      /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
+      /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} onRetry={() => void listsQuery.refetch()} retrying={listsQuery.isFetching} />}
     </PageScreen>;
   }
 

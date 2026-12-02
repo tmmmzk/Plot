@@ -12,7 +12,7 @@ import {
 } from "../../api/calendarSubscription";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, CopyableLinkField, Description, LoadingSpinner, Notice } from "../../components/ui";
+import { ActionButton, CopyableLinkField, Description, LoadError, LoadingSpinner, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { queryKeys } from "../../lib/queryKeys";
 import styles from "./calendar.module.css";
@@ -60,7 +60,7 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
     remove.reset();
     setConfirmation(next);
   };
-  const error = create.error || download.error || subscription.error;
+  const error = create.error || download.error;
   const url = subscription.data?.url;
 
   return <DialogFrame
@@ -82,6 +82,7 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
   >
     <div className={styles.subscriptionContent}>
       {subscription.isLoading && <LoadingSpinner label={t("calendar.subscription.loading")} />}
+      {subscription.error && <LoadError disabled={subscription.isFetching} message={subscription.error.message} onRetry={() => void subscription.refetch()} />}
       {error && <Notice state="error">{error.message}</Notice>}
       {url && <CopyableLinkField
         copyErrorMessage={t("calendar.subscription.copyFailed")}
