@@ -61,8 +61,8 @@ class ClassificationTests(TestCase):
             added = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json").json()
         self.assertEqual(added["item"]["classification"]["effective"], "manga")
         self.assertIsNone(added["item"]["classification"]["override"])
-        # Saving a record leaves the category alone; it is the work's, not the record's.
-        response = self.client.patch(f'/api/media/trackings/{added["entry_id"]}', json.dumps({"score": 8, "library_category_override": "book"}), content_type="application/json")
+        # Saving a record without a category leaves the work following its automatic one.
+        response = self.client.patch(f'/api/media/trackings/{added["entry_id"]}', json.dumps({"score": 8}), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(TrackingEntry.objects.get(pk=added["entry_id"]).library_category, "")
 

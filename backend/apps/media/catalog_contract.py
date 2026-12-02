@@ -31,7 +31,7 @@ def catalog_openapi() -> dict:
         visit(schemas[name])
 
     for root in ("CatalogOut", "CharacterDetailOut", "PersonDetailOut", "SearchResultOut", "SearchHitOut", "CatalogDetailOut", "StructureItemOut",
-                 "MediaItemOut", "TrackingRecordOut", "TrackingChangeOut", "EpisodeWatchChangeOut", "ItemChangeOut", "AddLibraryOut", "LibraryRecordOut", "LibraryPageOut", "LibraryCountOut", "HomeSectionOut",
+                 "MediaItemOut", "TrackingRecordOut", "TrackingChangeOut", "TrackingSaveOut", "EpisodeWatchChangeOut", "ItemChangeOut", "AddLibraryOut", "LibraryRecordOut", "LibraryPageOut", "LibraryCountOut", "HomeSectionOut",
                  "MediaListItemOut", "MediaStructureOut", "StatsActivityOut", "StatsRankingOut", "StatsReplayOut", "StatsSummaryOut", "TimelineOut", "TrackingEventOut", "ReleaseEventOut", "MediaSeedIn", "AddLibraryItemIn", "TrackingCreateIn",
                  "TrackingPatchIn", "ItemPatchIn", "CharacterCreditPageOut", "PerformerCreditPageOut", "RatingOut",
                  "NotificationSettingsOut", "NotificationSettingsPatchIn", "ExcludedMediaIn", "ExcludedMediaOut"):

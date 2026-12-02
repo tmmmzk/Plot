@@ -13,11 +13,14 @@ from apps.media.api_schemas import (
     EpisodeWatchOut,
     TrackingChangeOut,
     TrackingEventOut,
+    TrackingSaveOut,
     TrackingRecordOut,
 )
 from apps.media.models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 from apps.media.serializers import (
+    anchor_entry,
     episode_watch_payload,
+    item_payload,
     tracking_change_payload,
     tracking_event_payload,
     tracking_records_payload,
@@ -35,19 +38,27 @@ from apps.media.tracking_totals import sync_entry_total, sync_item_totals
 from . import router
 
 
-@router.post("/trackings/{entry_id}/playthroughs", response=TrackingChangeOut, auth=catalog_auth)
+def tracking_save_payload(request, payload: TrackingCreateIn | TrackingPatchIn, entry: TrackingEntry, **change) -> dict:
+    """The record change, and the work when the save also set its category."""
+    result = tracking_change_payload(request.user, entry.media_id, entry_id=entry.id, **change)
+    if "library_category_override" in payload.model_fields_set:
+        result["item"] = item_payload(anchor_entry(request.user, entry.media_id))
+    return result
+
+
+@router.post("/trackings/{entry_id}/playthroughs", response=TrackingSaveOut, auth=catalog_auth)
 def create_playthrough(request, entry_id: int, payload: TrackingCreateIn):
     """Another playthrough after this record; a TV season record starts the season's next one."""
     entry = tracking.create_library_tracking(request.user, entry_id, create_input(payload))
     sync_entry_total(entry)
-    return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id)
+    return tracking_save_payload(request, payload, entry)
 
 
-@router.post("/trackings/{entry_id}/seasons/{season_number}", response=TrackingChangeOut, auth=catalog_auth)
+@router.post("/trackings/{entry_id}/seasons/{season_number}", response=TrackingSaveOut, auth=catalog_auth)
 def create_season_tracking(request, entry_id: int, season_number: int, payload: TrackingCreateIn):
     """A season record under this TV series record."""
     entry = tv_records.create_season_tracking(request.user, entry_id, season_number, create_input(payload))
-    return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id)
+    return tracking_save_payload(request, payload, entry)
 
 
 def season_watches(user, media_id: int, season_number: int) -> list[dict]:
@@ -142,10 +153,10 @@ def adjust_tracking_progress(request, entry_id: int, payload: ProgressAdjustment
     return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id)
 
 
-@router.patch("/trackings/{entry_id}", response=TrackingChangeOut, auth=catalog_auth)
+@router.patch("/trackings/{entry_id}", response=TrackingSaveOut, auth=catalog_auth)
 def update_tracking(request, entry_id: int, payload: TrackingPatchIn):
     entry, synced_count = tracking.update_library_item(request.user, entry_id, patch_input(payload))
-    return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id, synced_season_count=synced_count)
+    return tracking_save_payload(request, payload, entry, synced_season_count=synced_count)
 
 
 @router.delete("/trackings/{entry_id}", response=TrackingChangeOut, auth=catalog_auth)
