@@ -10,6 +10,7 @@ from ninja.security import django_auth
 from apps.core.api_errors import ApiError
 from apps.core.csrf import require_csrf
 from apps.core.home_sections import remove_list_section
+from apps.core.request_text import holds_unstorable_text
 from apps.media.contract import catalog_auth
 from apps.media.artwork_service import resolved_artwork, user_artwork_map
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
@@ -348,7 +349,11 @@ def save_media_list_details(request, list_id: int):
     """Saves a list's title, description and cover together or not at all. `cover` keeps, removes, replaces (with
     `file`) or moves (`focus_x`/`focus_y`) the cover."""
     require_csrf(request)
-    title, description = _validated_metadata(request.POST.get("title", ""), request.POST.get("description", ""))
+    # Browsers send form line breaks as CRLF; the JSON create stores LF, and text counts and compares the same way.
+    text = [request.POST.get(field, "").replace("\r\n", "\n") for field in ("title", "description")]
+    if holds_unstorable_text(text):
+        raise ApiError(422, "invalid_request")
+    title, description = _validated_metadata(*text)
     cover = request.POST.get("cover", "keep")
     file = request.FILES.get("file")
     if cover not in LIST_COVER_ACTIONS or (cover == "replace") != (file is not None):

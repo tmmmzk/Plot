@@ -282,6 +282,23 @@ class MediaListApiTests(TestCase):
                 self.assertEqual((stored.title, stored.cover_revision), ("주말 영화", ""))
                 self.assertEqual(self.cover_files(list_id), [])
 
+    def test_text_that_cannot_be_stored_is_refused_before_the_cover_is_written(self):
+        list_id = self.create_list().json()["id"]
+
+        response = self.save_details(list_id, title="새\x00이름", cover="replace", file=image_upload(), focus_x="0.5", focus_y="0.5")
+
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(MediaList.objects.get(pk=list_id).title, "주말 영화")
+        self.assertEqual(self.cover_files(list_id), [])
+
+    def test_form_line_breaks_are_stored_as_in_a_created_list(self):
+        list_id = self.create_list().json()["id"]
+
+        response = self.save_details(list_id, description="첫 줄\r\n" + "가" * 9_994)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(MediaList.objects.get(pk=list_id).description, "첫 줄\n" + "가" * 9_994)
+
     def test_moving_a_cover_that_is_gone_changes_nothing(self):
         list_id = self.create_list().json()["id"]
 
