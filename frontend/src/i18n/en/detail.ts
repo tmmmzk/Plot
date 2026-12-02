@@ -128,7 +128,6 @@ export const detail: Messages["detail"] = {
     searchPlaceholder: "Search name",
     noSearchResults: "No matching names",
     noInformation: "No information available for {label}",
-    loadMoreFailed: "Could not load more items",
     count: "{count}",
     main: "Main",
     supporting: "Supporting",

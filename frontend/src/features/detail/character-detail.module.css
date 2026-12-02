@@ -200,10 +200,6 @@ div.item {
   --skeleton-background: var(--panel-soft);
 }
 
-.listEnd {
-  height: 1px;
-}
-
 .itemSkeletonLine {
   width: 80%;
 }

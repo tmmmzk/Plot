@@ -130,7 +130,6 @@ export const detail = {
     searchPlaceholder: "이름 검색",
     noSearchResults: "일치하는 이름이 없습니다",
     noInformation: "{label} 정보가 없습니다",
-    loadMoreFailed: "목록을 더 불러오지 못했습니다",
     count: "{count}명",
     main: "주연",
     supporting: "조연",
