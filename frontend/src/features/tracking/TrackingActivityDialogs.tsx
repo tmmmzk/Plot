@@ -244,6 +244,9 @@ export function ActivityHistoryDialog({
   const [deletingEvent, setDeletingEvent] = useState<TrackingEvent | null>(null);
   const deleteMutation = useMutation({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
+    // A read of the history already on its way left before the deletion, so it is dropped rather than let bring the
+    // event back.
+    onMutate: () => queryClient.cancelQueries({ queryKey: queryKeys.library.events(item.id) }),
     onSuccess: (_, eventId) => {
       queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
       void queryClient.invalidateQueries({ queryKey: queryKeys.stats.activity });
