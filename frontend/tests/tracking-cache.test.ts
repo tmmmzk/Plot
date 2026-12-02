@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { libraryChangeCount } from "../src/lib/libraryChanges";
 import { queryKeys } from "../src/lib/queryKeys";
-import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidateTrackingQueries, readLibraryAgain } from "../src/lib/trackingCache";
+import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, applyTrackingSave, invalidateTrackingQueries, readLibraryAgain } from "../src/lib/trackingCache";
 import type { EpisodeWatch, LibraryRecord, TrackingChange, TrackingRecord } from "../src/types/library";
 import { libraryRecord, mediaItem, trackingRecord, workScope } from "./factories";
 
@@ -35,6 +35,24 @@ describe("기록 변경 반영", () => {
     await applyTrackingChange(client, change(10, [record(3)], [row(3, 10, 4)]));
     expect(ids(client.getQueryData(queryKeys.library.trackings(10)))).toEqual([3]);
     expect(invalidated(queryKeys.library.posters)).toBe(true);
+  });
+
+  test("분류를 담은 기록 저장 → 기록 목록과 작품을 함께 교체하고 작품이 보이는 화면은 다시 받기", async () => {
+    cache().setQueryData(queryKeys.library.trackings(10), [record(3)]);
+    client.setQueryData(queryKeys.library.item(10), mediaItem({ id: 10 }));
+    client.setQueryData(queryKeys.timeline, { items: [], records: [], months: [] });
+    const manga = mediaItem({ id: 10, classification: { automatic: "book", override: "manga", effective: "manga" } });
+    await applyTrackingSave(client, { ...change(10, [record(3, 4)], [row(3, 10, 4)]), item: manga });
+    expect(client.getQueryData(queryKeys.library.trackings(10))).toEqual([record(3, 4)]);
+    expect(client.getQueryData(queryKeys.library.item(10))).toEqual(manga);
+    expect(invalidated(queryKeys.timeline)).toBe(true);
+  });
+
+  test("분류 없는 기록 저장 → 작품은 그대로", async () => {
+    const book = mediaItem({ id: 10 });
+    cache().setQueryData(queryKeys.library.item(10), book);
+    await applyTrackingSave(client, { ...change(10, [record(3)], [row(3, 10)]), item: null });
+    expect(client.getQueryData(queryKeys.library.item(10))).toBe(book);
   });
 
   test("기록을 지움 → 화면에 없는 포스터 답은 지운 기록이 있을 때만 버림", async () => {

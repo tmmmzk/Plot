@@ -35,7 +35,6 @@ export const tracking: Messages["tracking"] = {
   edit: {
     chooseSeason: "Select a season to add an entry for",
     missingRecord: "Could not find the parent title entry",
-    categorySaveFailed: "Could not save the category. Please save again. ({error})",
     completedSeasons: "Marked {count} released seasons as completed",
     unsavedNew: "Your new entry will not be saved.",
     unsaved: "Your entry changes will not be saved.",

@@ -21,7 +21,7 @@ from .episode_watches import (
 from .locking import lock_tracking_entry
 from .models import TrackingEntry
 from .tracking_events import record_change_events, tracking_snapshot
-from .tracking_rows import create_tracking_entry
+from .tracking_rows import create_tracking_entry, set_work_category
 from .tracking_schemas import (
     ProgressAdjustmentIn,
     TrackingEntryCreateIn,
@@ -118,6 +118,13 @@ def _update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
     entry = lock_tracking_entry(user, entry_id)
     before = tracking_snapshot(entry)
     payload_data = payload.dict(exclude_unset=True)
+    category_sent = "library_category_override" in payload_data
+    category = payload_data.pop("library_category_override", None)
+    if category_sent and not payload_data:
+        # The category alone is the work's: the record, and when it was last updated, stay as they were.
+        set_work_category(user, entry.media, category)
+        entry.refresh_from_db()
+        return entry, 0
     for field in ("progress", "started_on_unknown", "finished_on_unknown", "notes"):
         if field in payload_data and payload_data[field] is None:
             raise ApiError(400, "invalid_request")
@@ -163,6 +170,9 @@ def _update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
             sync_entry_from_episode_watches(entry, source="progress_patch", resume=False)
     fill_completed_episode_watches(entry)
     synced_season_count = tv_records.after_entry_change(entry, before, source="patch")
+    # Last, so no record saved above writes back the category it was read with.
+    if category_sent:
+        set_work_category(user, entry.media, category)
     entry.refresh_from_db()
     return entry, synced_season_count
 

@@ -1,5 +1,5 @@
 import { type Translate, useT } from "../../i18n";
-import { applyItemChange, applyTrackingChange } from "../../lib/trackingCache";
+import { applyItemChange, applyTrackingChange, applyTrackingSave } from "../../lib/trackingCache";
 import { faCalendarXmark, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
@@ -16,7 +16,6 @@ import { ActionButton, FormField, FormFieldGroup, Notice, OverflowText, Select, 
 import { getMediaByline } from "../../lib/mediaByline";
 import { getCategoryLabel, mediaCategories, seasonNumberLabel, statusLabels, statusOrder, storedAsCategory, type TrackingStatus } from "../../lib/mediaDefinitions";
 import { cx } from "../../lib/cx";
-import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import styles from "./tracking.module.css";
 
@@ -72,7 +71,7 @@ function dateInput(date: string, unknown: boolean): RecordDateInput {
   return date ? { date } : null;
 }
 
-/** The record as the form would save it; the category is the work's and is saved apart. */
+/** The record as the form would save it; the category is the work's and goes with it only when changed. */
 function toPayload(draft: TrackingDraft): TrackingInput {
   const parsedTotal = draft.total === "" ? null : Math.max(Number(draft.total) || 0, 0);
   return {
@@ -98,7 +97,7 @@ export function trackingDraftChanged(baseline: TrackingDraft, draft: TrackingDra
 }
 
 function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) {
-  const [baseline, setBaseline] = useState(initial);
+  const [baseline] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const update = <K extends keyof TrackingDraft>(key: K, value: TrackingDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -122,13 +121,7 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
           : current.finishedOn
     }));
   };
-  // Once a save has stored the record but not the category, the form shows the record as saved and tells later edits
-  // apart from it; the category chosen stays to be saved again.
-  const recordSaved = (saved: TrackingDraft) => {
-    setBaseline((current) => ({ ...saved, libraryCategory: current.libraryCategory }));
-    setDraft((current) => ({ ...saved, libraryCategory: current.libraryCategory }));
-  };
-  return { baseline, changed: trackingDraftChanged(baseline, draft), draft, recordSaved, update, changeStatus };
+  return { baseline, changed: trackingDraftChanged(baseline, draft), draft, update, changeStatus };
 }
 
 export function TrackingEditDialog({
@@ -168,8 +161,6 @@ export function TrackingEditDialog({
   const [seasonNumber, setSeasonNumber] = useState<number | null>(defaultSeason?.number ?? null);
   const [initialSeasonNumber] = useState(seasonNumber);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  // The record this dialog added before its category failed to save; saving again edits it rather than adding another.
-  const [addedId, setAddedId] = useState<number | null>(null);
   const initial = initialDraft({ createNew, item, record });
   if (createNew && initialTotal !== null) initial.total = String(initialTotal);
   if (isTopTVCreation && defaultSeason) {
@@ -188,7 +179,6 @@ export function TrackingEditDialog({
     }
   };
   const saveRecord = (input: TrackingInput) => {
-    if (addedId !== null) return updateTracking(addedId, input);
     if (!createNew && record) return updateTracking(record.id, input);
     if (item.media_type === "tv") {
       const season = isTopTVCreation ? seasonNumber : addingSeason;
@@ -198,47 +188,26 @@ export function TrackingEditDialog({
     if (!record) throw new Error(t("tracking.edit.missingRecord"));
     return createPlaythrough(record.id, input);
   };
-  const tellSyncedSeasons = (change: TrackingChange) => {
-    if (change.synced_season_count > 0) showToast(t("tracking.edit.completedSeasons", { count: change.synced_season_count }));
-  };
   const mutation = useMutation({
-    mutationFn: (draft: TrackingDraft) => {
-      const steps: SaveStep<TrackingChange | null, "record" | "category">[] = [];
-      // A category-only edit leaves the record, and when it was last updated, as it was.
-      if ((createNew && addedId === null) || recordDraftChanged(form.baseline, draft)) {
-        steps.push({ key: "record", run: async () => {
-          const change = await saveRecord(toPayload(draft));
-          void applyTrackingChange(queryClient, change);
-          return change;
-        } });
+    mutationFn: async (draft: TrackingDraft) => {
+      const category = draft.libraryCategory !== form.baseline.libraryCategory ? draft.libraryCategory || null : undefined;
+      // A category-only edit goes to the work and leaves the record, and when it was last updated, as it was.
+      if (!createNew && !recordDraftChanged(form.baseline, draft)) {
+        if (category !== undefined) void applyItemChange(queryClient, await updateItemCategory(item.id, category));
+        return null;
       }
-      // The category belongs to the work and is saved on its own, after the record the server may still refuse.
-      if (draft.libraryCategory !== form.baseline.libraryCategory) {
-        steps.push({ key: "category", run: async (change) => {
-          void applyItemChange(queryClient, await updateItemCategory(item.id, draft.libraryCategory || null));
-          return change;
-        } });
-      }
-      return runOrderedSave<TrackingChange | null, "record" | "category">(null, steps);
+      // Otherwise the category goes with the record, so the two are saved together or not at all.
+      const change = await saveRecord({ ...toPayload(draft), ...(category !== undefined && { library_category_override: category }) });
+      void applyTrackingSave(queryClient, change);
+      return change;
     },
-    onSuccess: ({ value: change }) => {
-      if (change) tellSyncedSeasons(change);
+    onSuccess: (change) => {
+      if (change && change.synced_season_count > 0) {
+        showToast(t("tracking.edit.completedSeasons", { count: change.synced_season_count }));
+      }
       onClose();
-    },
-    // A saved record leaves only the category to save again, which the dialog stays open for.
-    onError: (error, draft) => {
-      if (!(error instanceof PartialSaveError) || !error.completedSteps.includes("record")) return;
-      const change = error.savedValue as TrackingChange;
-      tellSyncedSeasons(change);
-      // The server may have settled a value otherwise than it was sent, such as a new season's episode count.
-      const saved = change.trackings.find((entry) => entry.id === change.entry_id);
-      form.recordSaved(saved ? initialDraft({ item, record: saved }) : draft);
-      if (createNew && change.entry_id !== null) setAddedId(change.entry_id);
     }
   });
-  const saveError = mutation.error instanceof PartialSaveError && mutation.error.completedSteps.includes("record")
-    ? t("tracking.edit.categorySaveFailed", { error: mutation.error.message })
-    : mutation.error?.message;
   const deleteMutation = useMutation({
     mutationFn: () => deleteTracking(record!.id),
     onSuccess: (change) => {
@@ -257,8 +226,8 @@ export function TrackingEditDialog({
     <DialogFrame
       className={styles.dialog}
       closeDisabled={mutation.isPending}
-      dirty={form.changed || (addedId === null && seasonNumber !== initialSeasonNumber)}
-      discardDescription={createNew && addedId === null ? t("tracking.edit.unsavedNew") : t("tracking.edit.unsaved")}
+      dirty={form.changed || seasonNumber !== initialSeasonNumber}
+      discardDescription={createNew ? t("tracking.edit.unsavedNew") : t("tracking.edit.unsaved")}
       question={confirmingDelete ? {
         confirmLabel: t("tracking.edit.delete"),
         subject: item.title,
@@ -274,7 +243,7 @@ export function TrackingEditDialog({
       onClose={onClose}
     >
       <TrackingForm
-        error={saveError}
+        error={mutation.error?.message}
         form={form}
         mediaType={item.media_type}
         progressUnit={item.progress_unit}
@@ -282,7 +251,7 @@ export function TrackingEditDialog({
         preferences={preferences}
         seasonField={isTopTVCreation ? seasonOptions.length ? (
           <FormField className={styles.seasonField} label={t("tracking.form.season")}>{(controlId) =>
-            <Select disabled={addedId !== null || mutation.isPending} id={controlId} value={seasonNumber ?? ""} onChange={(event) => selectSeason(Number(event.target.value))}>
+            <Select disabled={mutation.isPending} id={controlId} value={seasonNumber ?? ""} onChange={(event) => selectSeason(Number(event.target.value))}>
               {seasonOptions.map((season) => (
                 <option key={season.number} value={season.number}>{season.title}</option>
               ))}

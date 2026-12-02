@@ -6467,6 +6467,25 @@
               }
             ]
           },
+          "library_category_override": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Category Override"
+          },
           "notes": {
             "default": "",
             "title": "Notes",
@@ -6553,6 +6572,25 @@
                 "type": "null"
               }
             ]
+          },
+          "library_category_override": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Category Override"
           },
           "notes": {
             "anyOf": [
@@ -6672,6 +6710,63 @@
         "title": "TrackingRecordOut",
         "type": "object"
       },
+      "TrackingSaveOut": {
+        "description": "After a record form's save, which may also set the work's category: the work then comes too.",
+        "properties": {
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaItemOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "library": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecordOut"
+            },
+            "title": "Library",
+            "type": "array"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "synced_season_count": {
+            "default": 0,
+            "title": "Synced Season Count",
+            "type": "integer"
+          },
+          "trackings": {
+            "items": {
+              "$ref": "#/components/schemas/TrackingRecordOut"
+            },
+            "title": "Trackings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "media_id",
+          "entry_id",
+          "trackings",
+          "library"
+        ],
+        "title": "TrackingSaveOut",
+        "type": "object"
+      },
       "TrackingScopeOut": {
         "properties": {
           "counts_seasons": {
@@ -6739,7 +6834,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1,lists-1"
+    "version": "credits-4,titles-2,publication-3,tracking-3,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1,lists-1"
   },
   "openapi": "3.1.0",
   "paths": {}

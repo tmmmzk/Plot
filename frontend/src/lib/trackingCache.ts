@@ -1,5 +1,5 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
-import type { EpisodeWatchChange, HomeSection, ItemChange, LibraryPage, LibraryRecord, TrackingChange } from "../types/library";
+import type { EpisodeWatchChange, HomeSection, ItemChange, LibraryPage, LibraryRecord, TrackingChange, TrackingSave } from "../types/library";
 import { cardRecords, getLatestEntries } from "./librarySelectors";
 import { markLibraryChanged } from "./libraryChanges";
 import { putChanged, readAgain } from "./mutationQueue";
@@ -130,6 +130,15 @@ export async function applyEpisodeWatchChange(client: QueryClient, change: Episo
     putChanged(client, queryKeys.library.episodeWatches(change.media_id, change.season_number), () => change.watches)
   ]);
   return invalidateRecordViews(client, change.media_id, { watches: false });
+}
+
+/**
+ * A record form's save, and the work when the save also set its category. The record change already reads again every
+ * view a work's change does, so the work only replaces its detail.
+ */
+export async function applyTrackingSave(client: QueryClient, save: TrackingSave) {
+  const { item } = save;
+  await Promise.all([applyTrackingChange(client, save), item && putChanged(client, queryKeys.library.item(item.id), () => item)]);
 }
 
 export async function applyItemChange(client: QueryClient, change: ItemChange) {

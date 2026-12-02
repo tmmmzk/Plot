@@ -511,6 +511,11 @@ class ItemChangeOut(Schema):
     library: list[LibraryRecordOut]
 
 
+class TrackingSaveOut(TrackingChangeOut):
+    """After a record form's save, which may also set the work's category: the work then comes too."""
+    item: MediaItemOut | None = None
+
+
 class AddLibraryOut(TrackingChangeOut):
     item: MediaItemOut
 

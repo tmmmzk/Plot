@@ -19,6 +19,7 @@ from apps.media.metadata import update_media_from_detail
 from apps.media.models import MediaItem, TrackingEntry
 from apps.media.serializers import anchor_entry, item_change_payload, item_payload, structure_payload
 from apps.media.structures import fetch_structure, store_structure_snapshot, structure_revision
+from apps.media.tracking_rows import set_work_category
 from apps.media.tracking_schemas import ItemPatchIn
 from apps.providers.credit_types import CatalogCreditsOut, CharacterCreditPageOut, PerformerCreditPageOut
 from apps.providers.credits import CreditsParseError
@@ -57,10 +58,7 @@ def media_item(request, media_id: int):
 @transaction.atomic
 def update_media_item(request, media_id: int, payload: ItemPatchIn):
     entry = lock_item_entry(request.user, media_id)
-    category = payload.library_category_override or ""
-    # The category belongs to this user's title, including every season and playthrough.
-    TrackingEntry.objects.filter(user=request.user, media=entry.media).update(library_category=category)
-    entry.library_category = category
+    entry.library_category = set_work_category(request.user, entry.media, payload.library_category_override)
     return item_change_payload(entry)
 
 

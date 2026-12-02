@@ -68,17 +68,61 @@ class TrackingContractTests(TestCase):
         other.refresh_from_db()
         self.assertEqual(other.library_category, "")
 
-    def test_new_playthrough_keeps_the_works_category(self):
+    def test_new_playthrough_keeps_the_works_category_unless_the_save_sets_it(self):
         media = MediaItem.objects.create(title="Book", media_type="book")
         first = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga", repeats=7)
-        # A record request does not carry the category; the work's request changes it.
-        for payload in ({}, {"library_category_override": None}):
+
+        def add(payload):
             response = self.client.post(f"/api/media/trackings/{first.id}/playthroughs", json.dumps(payload), content_type="application/json")
             self.assertEqual(response.status_code, 200, response.content)
-            self.assertEqual(TrackingEntry.objects.get(pk=response.json()["entry_id"]).library_category, "manga")
-            self.assertEqual(response.json()["library"][-1]["item"]["classification"]["override"], "manga")
+            return response.json()
+
+        kept = add({})
+        self.assertEqual(TrackingEntry.objects.get(pk=kept["entry_id"]).library_category, "manga")
+        self.assertEqual(kept["library"][-1]["item"]["classification"]["override"], "manga")
+        self.assertIsNone(kept["item"])
+        # Sent with the record, null returns the whole work to its automatic category.
+        automatic = add({"library_category_override": None})
+        self.assert_classification(automatic["item"], "book", None, "book")
+        self.assertEqual(set(TrackingEntry.objects.filter(user=self.user, media=media).values_list("library_category", flat=True)), {""})
         first.refresh_from_db()
-        self.assertEqual((first.library_category, first.playthrough, first.repeats), ("manga", 1, 7))
+        self.assertEqual((first.playthrough, first.repeats), (1, 7))
+
+    def test_record_save_sets_the_works_category_with_the_record(self):
+        media = MediaItem.objects.create(title="Series", media_type="tv")
+        series = TrackingEntry.objects.create(user=self.user, media=media, score=5)
+        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=series, season_number=1)
+        other = TrackingEntry.objects.create(user=self.other, media=media)
+
+        def categories():
+            return set(TrackingEntry.objects.filter(user=self.user, media=media).values_list("library_category", flat=True))
+
+        saved = self.patch_entry(series, {"score": 8, "library_category_override": "anime"})
+        self.assert_classification(saved["item"], "tv", "anime", "anime")
+        series.refresh_from_db()
+        self.assertEqual(series.score, 8)
+        self.assertEqual(categories(), {"anime"})
+        other.refresh_from_db()
+        self.assertEqual(other.library_category, "")
+        # A record the server refuses leaves the category as it was.
+        response = self.client.patch(
+            f"/api/media/trackings/{season.id}",
+            json.dumps({"progress": None, "library_category_override": "movie"}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(categories(), {"anime"})
+        # Without the category the record saves alone.
+        self.assertIsNone(self.patch_entry(series, {"score": 9})["item"])
+        self.assertEqual(categories(), {"anime"})
+        # The category alone leaves the record, and when it was last updated, as they were.
+        series.refresh_from_db()
+        updated_at = series.updated_at
+        only_category = self.patch_entry(series, {"library_category_override": None})
+        self.assert_classification(only_category["item"], "tv", None, "tv")
+        self.assertEqual(categories(), {""})
+        series.refresh_from_db()
+        self.assertEqual((series.updated_at, series.score), (updated_at, 9))
 
     def test_summary_detail_list_and_anonymous_share_keep_native_identity_and_classification(self):
         media = MediaItem.objects.create(title="Book", media_type="book", primary_provider="yes24", metadata={"raw": {"goodsType": "만화"}})
