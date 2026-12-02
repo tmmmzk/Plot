@@ -7,7 +7,7 @@ import { getMediaList } from "../../api/lists";
 import { PosterShelfFrame } from "../../components/poster/PosterLayout";
 import { PosterShelfSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { Notice } from "../../components/ui";
+import { LoadError, Notice } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ListHomeSection } from "../../types/preferences";
 import { ListPosterCard } from "../lists/ListViews";
@@ -34,7 +34,7 @@ export function HomeListSection({ className, onOpenCatalog, onOpenWork, ref, sec
     return (
       <PosterShelfFrame className={className} ref={ref}>
         <h2>{t("lists.view.title")}</h2>
-        <Notice state="error">{listQuery.error.message}</Notice>
+        <LoadError message={listQuery.error.message} onRetry={() => void listQuery.refetch()} />
       </PosterShelfFrame>
     );
   }
