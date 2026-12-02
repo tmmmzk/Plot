@@ -4,6 +4,7 @@ export const home: Messages["home"] = {
   layout: {
     maxSections: "You can add up to {max} home sections. Remove a section to add another.",
     unsaved: "Your home layout changes will not be saved.",
+    partialSave: "Could not save the home sections. Please save again. ({error})",
     cropBackground: "Crop home background",
     title: "Home layout",
     apply: "Apply changes",

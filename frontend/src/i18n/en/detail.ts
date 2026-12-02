@@ -162,7 +162,7 @@ export const detail: Messages["detail"] = {
     unsaved: "{labels} changes will not be saved.",
     apply: "Apply changes",
     preparing: "Preparing image",
-    partialSave: "Some images were saved. Please save the remaining changes again. ({error})",
+    partialSave: "Could not save the backdrop. Please save again. ({error})",
     save: "Save changes"
   },
   rating: {

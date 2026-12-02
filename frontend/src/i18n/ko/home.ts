@@ -2,6 +2,7 @@ export const home = {
   layout: {
     maxSections: "홈 섹션은 최대 {max}개까지 추가할 수 있습니다. 기존 섹션을 제거한 뒤 다시 시도해 주세요.",
     unsaved: "홈 구성 변경은 저장되지 않습니다.",
+    partialSave: "홈 섹션을 저장하지 못했습니다. 다시 저장해 주세요. ({error})",
     cropBackground: "홈 배경 자르기",
     title: "홈 구성",
     apply: "변경 적용",
