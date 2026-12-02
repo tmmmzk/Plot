@@ -17,6 +17,7 @@ import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { useToast } from "../../../components/feedback/Toast";
 import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types/auth";
 import { ActionButton, Description, FormError, FormField, LoadError, OverflowText, PasswordField, Select, SettingsSection, Switch, TextInput } from "../../../components/ui";
+import { putChanged } from "../../../lib/mutationQueue";
 import { queryKeys } from "../../../lib/queryKeys";
 import { cx } from "../../../lib/cx";
 import { formatDateTime } from "../../../lib/format";
@@ -72,15 +73,15 @@ export default function AdminUsersPanel({ currentUser, preferences }: { currentU
 
   const createMutation = useMutation({
     mutationFn: createManagedUser,
-    onSuccess: (created) => {
-      queryClient.setQueryData<ManagedUser[]>(queryKeys.managedUsers, (users) => sortManagedUsers([...(users ?? []), created]));
+    onSuccess: async (created) => {
+      await putChanged<ManagedUser[]>(queryClient, queryKeys.managedUsers, (users) => sortManagedUsers([...(users ?? []), created]));
       setCreating(false);
     }
   });
   const updateMutation = useMutation({
     mutationFn: ({ userId, patch }: { userId: number; patch: ManagedUserUpdate }) => updateManagedUser(userId, patch),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<ManagedUser[]>(queryKeys.managedUsers, (users) => sortManagedUsers((users ?? []).map((user) => user.id === updated.id ? updated : user)));
+    onSuccess: async (updated) => {
+      await putChanged<ManagedUser[]>(queryClient, queryKeys.managedUsers, (users) => sortManagedUsers((users ?? []).map((user) => user.id === updated.id ? updated : user)));
       // The dialog decides whether to close: another step may still hold unsaved input.
       setSelectedUser((current) => current?.id === updated.id ? updated : current);
       showToast(t("settings.adminUsers.updated", { username: updated.username }));

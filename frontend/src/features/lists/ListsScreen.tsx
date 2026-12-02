@@ -63,9 +63,7 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
 
   const createMutation = useMutation({
     mutationFn: createMediaList,
-    onSuccess: (created) => {
-      cacheMediaList(queryClient, created);
-    }
+    onSuccess: (created) => cacheMediaList(queryClient, created)
   });
   const updateMutation = useMutation({
     mutationFn: async ({ cover, id, payload }: { cover: ListCoverUpdate; id: number; payload: MediaListWrite }) => {
@@ -84,11 +82,11 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
     },
     onSuccess: ({ value }) => {
       setPartialListSave(undefined);
-      cacheMediaList(queryClient, value, false);
+      return cacheMediaList(queryClient, value, false);
     },
-    onError: (error, variables) => {
+    onError: async (error, variables) => {
       if (error instanceof PartialSaveError && error.completedSteps.includes("details")) {
-        cacheMediaList(queryClient, error.savedValue, false);
+        await cacheMediaList(queryClient, error.savedValue, false);
         setPartialListSave({ id: variables.id, value: error.savedValue, payload: variables.payload });
       }
       return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });
@@ -100,8 +98,8 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
   const rulesMutation = useMutation({
     mutationFn: ({ change, listId }: { change: SmartListRulesPatch; listId: number }) => updateSmartListRules(listId, change),
     scope: rulesScope,
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated, false);
+    onSuccess: async (updated) => {
+      await cacheMediaList(queryClient, updated, false);
       showToast(t("lists.screen.rulesSaved"));
     }
   });
@@ -117,8 +115,8 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
     : selectedList?.rules?.sort;
   const convertMutation = useMutation({
     mutationFn: ({ id, kind }: { id: number; kind: MediaListKind }) => convertMediaList(id, kind),
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated, false);
+    onSuccess: async (updated) => {
+      await cacheMediaList(queryClient, updated, false);
       void invalidateListMemberships(queryClient);
       setManaging(false);
     }
@@ -134,8 +132,8 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
   const manageMutation = useMutation({
     mutationFn: ({ targetListId, mediaIds, baseMediaIds }: { targetListId: number; mediaIds: number[]; baseMediaIds: number[] }) =>
       saveMediaListItems(targetListId, mediaIds, baseMediaIds),
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated);
+    onSuccess: async (updated) => {
+      await cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
       setManaging(false);
     }
@@ -208,7 +206,7 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
       onSave={(rules) => rulesMutation.mutate({ change: { conditions: rules.conditions, limit: rules.limit ?? null }, listId: selectedList.id }, { onSuccess: closeDialog })}
     />;
   } else if (selectedList && dialog?.kind === "share") {
-    dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;
+    dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => void cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;
   } else if (dialog?.kind === "delete") {
     dialogElement = <DialogFrame key={dialogKey} size="compact" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title={t("lists.screen.deleteTitle")}>
       <DestructiveActionConfirm

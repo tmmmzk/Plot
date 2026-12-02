@@ -6,6 +6,7 @@ import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "rea
 import { changePassword, deleteAvatar, updateProfile, uploadAvatar } from "../../api/auth";
 import { ApiError, isFieldError } from "../../api/client";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import { ActionButton, FormError, FormField, LoadingState, PasswordField, SettingsSection, TextInput, UserAvatar } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -38,9 +39,9 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
 
   const profileMutation = useMutation({
     mutationFn: () => updateProfile(username.trim(), email.trim()),
-    onSuccess: (updatedUser) => {
+    onSuccess: async (updatedUser) => {
       setProfileReauthOpen(false);
-      queryClient.setQueryData(queryKeys.app.user, updatedUser);
+      await putChanged(queryClient, queryKeys.app.user, () => updatedUser);
       showToast(t("settings.account.profileUpdated"));
     },
     onError: (error) => {
@@ -52,8 +53,8 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   const avatarMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: (file: File | null) => file ? uploadAvatar(file) : deleteAvatar(),
-    onSuccess: (updatedPreferences) => {
-      queryClient.setQueryData(queryKeys.preferences, updatedPreferences);
+    onSuccess: async (updatedPreferences) => {
+      await putChanged(queryClient, queryKeys.preferences, () => updatedPreferences);
       setAvatarFile(undefined);
     },
     onError: (error, file) => {

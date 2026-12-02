@@ -8,6 +8,7 @@ import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from ".
 import { getLibraryHome } from "../../api/library";
 import { useLibraryCounts } from "../../lib/libraryCounts";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefinitions";
 import { PosterShelf } from "../../components/poster/PosterCards";
@@ -148,8 +149,8 @@ export function HomeScreen({
       if (background.kind === "remove") await deleteHomeBackground();
       return updatePreferences({ home_sections: sections });
     },
-    onSuccess: (updated) => {
-      queryClient.setQueryData(queryKeys.preferences, updated);
+    onSuccess: async (updated) => {
+      await putChanged(queryClient, queryKeys.preferences, () => updated);
       setCustomizing(false);
     },
     onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.preferences })

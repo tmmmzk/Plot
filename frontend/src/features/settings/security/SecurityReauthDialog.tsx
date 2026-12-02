@@ -6,6 +6,7 @@ import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { enterSecuritySudo, enterSecuritySudoWithPasskey, getSecurityStatus } from "../../../api/security";
 import type { SecurityStatus } from "../../../types/auth";
 import { ActionButton, FormError, FormField, LoadError, Notice, PasswordField, SegmentedControl, TextInput } from "../../../components/ui";
+import { putChanged } from "../../../lib/mutationQueue";
 import { queryKeys } from "../../../lib/queryKeys";
 import settingsStyles from "../settings.module.css";
 
@@ -34,8 +35,8 @@ export function SecurityReauthDialog({
     mutationFn: () => method === "credentials"
       ? enterSecuritySudo({ current_password: password, code: status?.totp_enabled ? code : undefined })
       : enterSecuritySudoWithPasskey(),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<SecurityStatus>(queryKeys.security, updated);
+    onSuccess: async (updated) => {
+      await putChanged<SecurityStatus>(queryClient, queryKeys.security, () => updated);
       onAuthenticated();
     }
   });

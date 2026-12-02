@@ -5,6 +5,7 @@ import { getPreferences, importUserData, updatePreferences } from "../../api/aut
 import { ActionButton, Notice, SettingsRows, SettingsSelectRow } from "../../components/ui";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import { useTheme } from "../../lib/theme";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
@@ -44,7 +45,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: updatePreferences,
-    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
+    onSuccess: (updated) => putChanged(queryClient, queryKeys.preferences, () => updated)
   });
   const importMutation = useMutation({
     mutationFn: importUserData,
@@ -55,7 +56,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
         getPreferences()
       ]);
       if (refreshed.status === "fulfilled") {
-        queryClient.setQueryData(queryKeys.preferences, refreshed.value);
+        await putChanged(queryClient, queryKeys.preferences, () => refreshed.value);
         setDraft(basicDraft(refreshed.value));
       } else {
         setFileError(t("setup.backup.preferencesNotRefreshed"));

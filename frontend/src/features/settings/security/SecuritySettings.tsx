@@ -24,6 +24,7 @@ import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
 import { ActionButton, CopyButton, FormError, FormField, IconButton, LoadError, Notice, SettingsSection, TextInput } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
 import { signalAcceptedPasskeys } from "../../../lib/passkeys";
+import { putChanged } from "../../../lib/mutationQueue";
 import { queryKeys } from "../../../lib/queryKeys";
 import type { UserPreferences } from "../../../types/preferences";
 import settingsStyles from "../settings.module.css";
@@ -83,7 +84,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
   const [setupCode, setSetupCode] = useState("");
   const [passkeyName, setPasskeyName] = useState("");
 
-  const updateSecurity = (status: SecurityStatus) => queryClient.setQueryData(queryKeys.security, status);
+  const updateSecurity = (status: SecurityStatus) => putChanged(queryClient, queryKeys.security, () => status);
   const promptForSecurity = (action: SecurityAction) => setDialog({ kind: "reauth", action });
 
   const startMutation = useMutation({
@@ -107,8 +108,8 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
   });
   const disableMutation = useMutation({
     mutationFn: disableTotp,
-    onSuccess: (status) => {
-      updateSecurity(status);
+    onSuccess: async (status) => {
+      await updateSecurity(status);
       setDialog(null);
     },
     onError: (error) => {
@@ -138,8 +139,8 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
   });
   const passkeyDeleteMutation = useMutation({
     mutationFn: (passkey: Passkey) => deletePasskey(passkey.id),
-    onSuccess: (status) => {
-      updateSecurity(status);
+    onSuccess: async (status) => {
+      await updateSecurity(status);
       setDialog(null);
     },
     onError: (error, passkey) => {

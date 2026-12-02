@@ -7,6 +7,7 @@ import { useToast } from "../../components/feedback/Toast";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { Description, LoadError, LoadingSpinner, SettingsSection, Switch } from "../../components/ui";
 import { getCategoryLabel, providerDisplayName } from "../../lib/mediaDefinitions";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaCategory } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -33,7 +34,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
       updatePreferences({ search_sources: { [category]: sources } })
     ),
     onSuccess: async (updated) => {
-      queryClient.setQueryData(queryKeys.preferences, updated);
+      await putChanged(queryClient, queryKeys.preferences, () => updated);
       await queryClient.invalidateQueries({ queryKey: queryKeys.providers.search });
     },
     onError: (error) => showToast(error.message, "error")
