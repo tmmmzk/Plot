@@ -51,8 +51,8 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
       void applyItemChange(queryClient, change);
       onClose();
     },
-    // The dialog keeps the input; the work is read again in case only the answer was lost.
-    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.library.item(item.id) })
+    // The dialog keeps the input; the work is read again in case only the answer was lost, without holding the error back.
+    onError: () => void queryClient.invalidateQueries({ queryKey: queryKeys.library.item(item.id) })
   });
 
   const selectFile = (kind: ArtworkKind, file?: File) => {

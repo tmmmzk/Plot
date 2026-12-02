@@ -154,7 +154,7 @@ export function HomeScreen({
       setCustomizing(false);
     },
     // The save may have been stored with only its answer lost, so the preferences are read again.
-    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.preferences })
+    onError: () => void queryClient.invalidateQueries({ queryKey: queryKeys.preferences })
   });
   const layoutError = preferencesMutation.error;
 

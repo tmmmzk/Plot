@@ -62,7 +62,7 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
   const updateMutation = useMutation({
     mutationFn: ({ cover, id, payload }: { cover: ListCoverUpdate; id: number; payload: MediaListWrite }) => saveMediaListDetails(id, payload, cover),
     onSuccess: (updated) => cacheMediaList(queryClient, updated, false),
-    onError: (_error, variables) => queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) })
+    onError: (_error, variables) => void queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) })
   });
   // Saves send only what they change and the server merges it. Saves for one list still run in the
   // order made, so quick sort changes land as picked; other lists do not wait on them.
