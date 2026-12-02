@@ -92,7 +92,7 @@ test("기록 응답 실패 → 빈 기록 안내 대신 오류와 다시 시도"
   expect(screen.queryByText(ko.detail.records.empty)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: ko.detail.records.add })).toBeDisabled();
   expect(screen.getByRole("button", { name: ko.detail.records.activity })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: ko.detail.retry }));
+  await userEvent.click(screen.getByRole("button", { name: ko.app.retry }));
   expect(await screen.findByRole("button", { name: t("detail.records.editRecent", { label: ko.common.librarySelectors.watchRecords }) })).toBeInTheDocument();
   expect(screen.queryByText("기록을 불러오지 못했습니다")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: ko.detail.records.add })).toBeEnabled();

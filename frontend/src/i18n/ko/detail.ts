@@ -99,7 +99,6 @@ export const detail = {
     rating: "평점 {score} / 10",
     trackEpisode: "{title} 에피소드 추적"
   },
-  retry: "다시 시도",
   credits: {
     viewAll: "전체 보기",
     female: "여성",
@@ -132,7 +131,6 @@ export const detail = {
     noSearchResults: "일치하는 이름이 없습니다",
     noInformation: "{label} 정보가 없습니다",
     loadMoreFailed: "목록을 더 불러오지 못했습니다",
-    reload: "다시 불러오기",
     count: "{count}명",
     main: "주연",
     supporting: "조연",

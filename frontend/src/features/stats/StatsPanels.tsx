@@ -6,7 +6,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { getStatsRanking } from "../../api/activity";
-import { ActionButton, LoadingSpinner, Notice, OverflowText, Select } from "../../components/ui";
+import { ActionButton, LoadError, LoadingSpinner, Notice, OverflowText, Select } from "../../components/ui";
 import { getTrackingNumber, playthroughLabel } from "../../lib/librarySelectors";
 import { getCategoryLabel, mediaCategories } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -89,7 +89,7 @@ export function ScoreRankingPanel({ categories }: { categories: MediaCategory[] 
       {ranking.isPending ? (
         <div className={statsStyles.rankingLoading}><LoadingSpinner label={t("stats.ranking.loading")} /></div>
       ) : ranking.isError && !ranking.data ? (
-        <RankingError message={ranking.error.message} onRetry={() => void ranking.refetch()} />
+        <LoadError className={statsStyles.rankingLoading} message={ranking.error.message} onRetry={() => void ranking.refetch()} />
       ) : shownItems.length ? (
         <>
           <RankingList items={shownItems} />
@@ -105,7 +105,7 @@ export function ScoreRankingPanel({ categories }: { categories: MediaCategory[] 
         <Notice>{category ? t("stats.ranking.emptyCategory") : t("stats.ranking.empty")}</Notice>
       )}
       {/* A category seen before is read again alone, so its failure is told here rather than by the summary's. */}
-      {ranking.isRefetchError && <RankingError message={ranking.error.message} onRetry={() => void ranking.refetch()} />}
+      {ranking.isRefetchError && <LoadError className={statsStyles.rankingLoading} message={ranking.error.message} onRetry={() => void ranking.refetch()} />}
 
       <DialogPresence>{rankingDialogOpen && ranking.data && (
         <DialogFrame className={statsStyles.rankingDialog} onClose={() => setRankingDialogOpen(false)} title={t("stats.ranking.title")}>
@@ -148,19 +148,9 @@ function RankingPages({ category, first }: { category: MediaCategory | null; fir
     <>
       <RankingList items={items} />
       {isFetchingNextPage && <div className={statsStyles.rankingLoading}><LoadingSpinner label={t("stats.ranking.loading")} /></div>}
-      {isError && <RankingError message={error.message} onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())} />}
+      {isError && <LoadError className={statsStyles.rankingLoading} message={error.message} onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())} />}
       <div aria-hidden="true" ref={endRef} />
     </>
-  );
-}
-
-function RankingError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const t = useT();
-  return (
-    <div className={statsStyles.rankingLoading}>
-      <Notice state="error">{message}</Notice>
-      <ActionButton size="compact" onClick={onRetry}>{t("app.retry")}</ActionButton>
-    </div>
   );
 }
 

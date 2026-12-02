@@ -200,12 +200,6 @@ div.item {
   --skeleton-background: var(--panel-soft);
 }
 
-.listError {
-  display: grid;
-  gap: var(--space-4);
-  justify-items: start;
-}
-
 .listEnd {
   height: 1px;
 }
@@ -495,12 +489,6 @@ div.item {
 
 .detailSourceLink {
   justify-self: end;
-}
-
-.detailError {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-4);
 }
 
 .detailSkeletonCopy {

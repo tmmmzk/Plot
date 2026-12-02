@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { listMediaListMemberships, listMediaLists } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
+import { ActionButton, LoadError, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaListSummary } from "../../types/lists";
@@ -55,13 +55,11 @@ export function AddToListDialog({ onClose, target }: {
     <DialogFrame className={styles.addDialog} onClose={onClose} title={t("detail.catalog.addToList")}>
       {loading && <div className={styles.dialogLoading}><LoadingSpinner label={t("lists.add.loading")} /></div>}
       {loadError && (
-        <>
-          <Notice className={styles.dialogNotice} state="error">{loadError.message}</Notice>
-          <ActionButton onClick={() => {
-            void listsQuery.refetch();
-            void membershipQuery.refetch();
-          }}>{t("detail.retry")}</ActionButton>
-        </>
+        <LoadError
+          className={styles.dialogNotice}
+          message={loadError.message}
+          onRetry={() => { void listsQuery.refetch(); void membershipQuery.refetch(); }}
+        />
       )}
       {!loading && !loadError && lists.length === 0 && (
         <Notice className={styles.dialogNotice}>{allLists.length

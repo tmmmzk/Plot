@@ -1,7 +1,7 @@
 import { useT } from "../../i18n";
 import { useState } from "react";
 
-import { ActionButton, Notice, PageScreen } from "../../components/ui";
+import { LoadError, Notice, PageScreen } from "../../components/ui";
 import { summaryToSearchResult } from "../../lib/mediaDefinitions";
 import type { LibraryItem, LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
@@ -39,8 +39,7 @@ function SeasonListError({ message, onRetry }: { message?: string; onRetry: () =
   const t = useT();
   return (
     <PageScreen>
-      <Notice state="error">{message || t("detail.season.failed")}</Notice>
-      <ActionButton onClick={onRetry} type="button">{t("detail.retry")}</ActionButton>
+      <LoadError message={message || t("detail.season.failed")} onRetry={onRetry} />
     </PageScreen>
   );
 }

@@ -9,7 +9,7 @@ import { libraryChangeCount, useLibraryChangeCount } from "../../lib/libraryChan
 import { SearchGrid, SearchResultAction } from "../../components/search/SearchLayout";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { SearchResultsSkeleton } from "../../components/search/SearchSkeleton";
-import { ActionButton, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { ActionButton, LoadError, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { getCategoryLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -87,7 +87,7 @@ export function SearchScreen({
     <PageScreen>
       <PageHeading subtitle={t("library.search.subtitle", { scope: scopeLabel })} title={query} />
       {searchQuery.isLoading && <SearchResultsSkeleton />}
-      {searchQuery.error && <Notice state="error">{searchQuery.error.message}<ActionButton onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>{t("app.retry")}</ActionButton></Notice>}
+      {searchQuery.error && <LoadError disabled={searchQuery.isFetching} message={searchQuery.error.message} onRetry={() => void searchQuery.refetch()} />}
       {!!problems.length && (
         <Notice state="warning">{searchProblemsText(t, problems)}
           <ActionButton size="compact" onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>{t("app.retry")}</ActionButton>

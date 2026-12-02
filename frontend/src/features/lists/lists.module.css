@@ -524,17 +524,6 @@ button.coverCard.hasCover:active::after {
   min-width: 0;
 }
 
-.smartRuleOptionsError {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.smartRuleOptionsNotice {
-  flex: 1 1 200px;
-}
-
 .smartRulesDialogActions {
   display: flex;
   align-items: center;

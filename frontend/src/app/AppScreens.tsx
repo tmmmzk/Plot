@@ -7,7 +7,7 @@ import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";
 import type { UserPreferences } from "../types/preferences";
-import { ActionButton, DocumentTitle, LoadingState, Notice } from "../components/ui";
+import { DocumentTitle, LoadError, LoadingState } from "../components/ui";
 import { useT } from "../i18n";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
@@ -62,12 +62,9 @@ export function AppScreens({
   if (waiting) {
     return <>
       <DocumentTitle title={screenTitle(t, screen)} />
-      {waiting.error ? (
-        <Notice state="error">
-          {waiting.error.message}
-          <ActionButton size="compact" onClick={waiting.onRetry}>{t("app.retry")}</ActionButton>
-        </Notice>
-      ) : <LoadingState label={t("app.loading.screen")} screen />}
+      {waiting.error
+        ? <LoadError message={waiting.error.message} onRetry={waiting.onRetry} />
+        : <LoadingState label={t("app.loading.screen")} screen />}
     </>;
   }
   return <>

@@ -2,7 +2,7 @@ import { useT } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
 import { PosterPresentation, PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
-import { ActionButton, DocumentTitle, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { DocumentTitle, LoadError, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
 import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryClassification } from "../../types/library";
@@ -37,7 +37,7 @@ export default function SharedListScreen({ token }: { token: string }) {
   }
   return <PageScreen as="main" className={styles.sharedPage}>
     {head}
-    {query.error && <><Notice state="error">{t("lists.shared.failed")}</Notice><ActionButton onClick={() => void query.refetch()}>{t("detail.retry")}</ActionButton></>}
+    {query.error && <LoadError message={t("lists.shared.failed")} onRetry={() => void query.refetch()} />}
     {query.data && !query.error && <>
       <div className={styles.sharedHeading}>
         <PageHeading title={query.data.title} subtitle={query.data.description || undefined} />

@@ -98,7 +98,6 @@ export const detail: Messages["detail"] = {
     rating: "Rating {score} / 10",
     trackEpisode: "Log {title}"
   },
-  retry: "Try again",
   credits: {
     viewAll: "View all",
     female: "Female",
@@ -130,7 +129,6 @@ export const detail: Messages["detail"] = {
     noSearchResults: "No matching names",
     noInformation: "No information available for {label}",
     loadMoreFailed: "Could not load more items",
-    reload: "Reload",
     count: "{count}",
     main: "Main",
     supporting: "Supporting",

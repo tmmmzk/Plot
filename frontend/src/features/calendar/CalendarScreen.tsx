@@ -19,7 +19,7 @@ import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, EmptyState, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, isClipped } from "../../components/ui";
+import { ActionButton, EmptyState, IconButton, LoadError, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, isClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -324,10 +324,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
         </div>
 
         {calendarQuery.error && (
-          <Notice className={styles.notice} state="error">
-            {calendarQuery.error.message}
-            <ActionButton disabled={calendarQuery.isFetching} onClick={() => void calendarQuery.refetch()}>{t("app.retry")}</ActionButton>
-          </Notice>
+          <LoadError className={styles.notice} disabled={calendarQuery.isFetching} message={calendarQuery.error.message} onRetry={() => void calendarQuery.refetch()} />
         )}
         {!calendarQuery.error && refreshMutation.error && !calendarQuery.data?.events.length && (
           <Notice className={styles.notice} state="error">{refreshMutation.error.message}</Notice>

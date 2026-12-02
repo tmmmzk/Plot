@@ -897,8 +897,7 @@
   width: 13px;
 }
 
-.authPosterManageActions,
-.authPosterLoadError {
+.authPosterManageActions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1072,10 +1071,6 @@
   color: var(--muted);
   font-size: var(--font-size-150);
   text-align: center;
-}
-
-.authPosterLoadError {
-  justify-content: space-between;
 }
 
 .authPosterDialogActions {

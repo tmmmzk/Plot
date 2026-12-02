@@ -16,7 +16,7 @@ import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import scrollStyles from "../../../components/scroll/scroll.module.css";
 import type { AuthPoster } from "../../../types/auth";
-import { ActionButton, Notice, Reveal, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
+import { ActionButton, LoadError, Notice, Reveal, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
 import { cx } from "../../../lib/cx";
 import { PosterGridFrame } from "../../../components/poster/PosterLayout";
 import { PosterPickerItem } from "../../../components/poster/PosterPickerItem";
@@ -296,12 +296,7 @@ function AddPosterDialog({
                 <AuthPosterPickerSkeleton />
               </PosterPickerScroll>
             )}
-            {rankingQuery.error && (
-              <div className={settingsStyles.authPosterLoadError}>
-                <Notice state="error">{rankingQuery.error.message}</Notice>
-                <ActionButton onClick={() => rankingQuery.refetch()} size="compact">{t("settings.authPosters.retry")}</ActionButton>
-              </div>
-            )}
+            {rankingQuery.error && <LoadError message={rankingQuery.error.message} onRetry={() => void rankingQuery.refetch()} />}
             {!!ranked?.length && (
               <PosterPickerScroll itemCount={ranked.length} label={t("settings.authPosters.popularPosters")}>
                 <div className={settingsStyles.authPosterResultHeading}>
