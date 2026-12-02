@@ -2,7 +2,7 @@ import { defaultArtworkFocus, type ArtworkUpdate } from "../lib/artwork";
 import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, HomeSection, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord, TrackingSave } from "../types/library";
 import type { CatalogCredits, CreditCollection, CreditPage, MediaCategory, SearchResult } from "../types/media";
 import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
-import { apiFetch } from "./client";
+import { apiFetch, requestTimeoutMs } from "./client";
 
 /** The longest title search the library list takes. */
 export const LIBRARY_SEARCH_MAX_LENGTH = 300;
@@ -93,7 +93,9 @@ export function saveItemArtwork(mediaId: number, poster: Exclude<ArtworkUpdate, 
     body.append("focus_x", String(focus.x));
     body.append("focus_y", String(focus.y));
   }
-  return apiFetch(`/api/media/items/${mediaId}/artwork`, { method: "POST", body });
+  // Each file gets the time of a whole request.
+  const files = Number(poster.kind === "replace") + Number(backdrop.kind === "replace");
+  return apiFetch(`/api/media/items/${mediaId}/artwork`, { method: "POST", body }, Math.max(files, 1) * requestTimeoutMs);
 }
 export function addToLibrary(payload: AddLibraryPayload): Promise<AddLibraryResult> { return apiFetch("/api/media/library", { method: "POST", body: JSON.stringify(payload) }); }
 // A record's requests answer with every record of its work and their library rows.

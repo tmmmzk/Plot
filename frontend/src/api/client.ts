@@ -3,7 +3,7 @@ import { endSession } from "../lib/authSession";
 import { CATALOG_CONTRACT } from "../types/catalog.generated";
 
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const requestTimeoutMs = 30_000;
+export const requestTimeoutMs = 30_000;
 
 export class ApiError extends Error {
   status: number;
