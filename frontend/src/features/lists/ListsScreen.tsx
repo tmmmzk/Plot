@@ -5,8 +5,7 @@ import { type ReactElement, type ReactNode, useState } from "react";
 
 import {
   convertMediaList, createMediaList, deleteMediaList,
-  deleteMediaListCover, getMediaList, listMediaLists, saveMediaListItems,
-  updateMediaList, updateMediaListCoverFocus, updateSmartListRules, uploadMediaListCover
+  getMediaList, listMediaLists, saveMediaListDetails, saveMediaListItems, updateSmartListRules
 } from "../../api/lists";
 import { ApiError } from "../../api/client";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
@@ -16,20 +15,17 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, DocumentTitle, LoadError, LoadingState, PageHeading, PageScreen } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
-import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
-import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
+import type { ListCoverUpdate, MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
 import { useListItemChange, useListPicks } from "./listMembership";
-import { type ListCoverUpdate } from "./listMetadataChanges";
 import { ListMetadataDialog } from "./ListMetadataDialog";
 import { ListDetailView, ListIndexView } from "./ListViews";
 import { ListShareDialog } from "./ListShareDialog";
 import { type ListItemOpeners, openListItem } from "./openListItem";
 import { SmartListRulesDialog } from "./SmartListRulesDialog";
 
-type ListSaveStep = "details" | "cover";
 type ListDialog =
   | { kind: "create" }
   | { kind: "edit"; list: MediaList }
@@ -50,7 +46,6 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
   // A new or just-converted smart list has no conditions yet, so its editor opens first.
   const [dialog, setDialog] = useState<ListDialog | null>(startEditingRules && listId !== undefined ? { kind: "rules" } : null);
   const [managing, setManaging] = useState(false);
-  const [partialListSave, setPartialListSave] = useState<{ id: number; value: MediaList; payload: MediaListWrite }>();
   const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
   const detailQuery = useQuery({
     queryKey: queryKeys.lists.detail(listId),
@@ -59,38 +54,15 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
   });
   const lists = listsQuery.data ?? [];
   const selectedList = detailQuery.data ?? (dialog?.kind === "delete" ? dialog.list : undefined);
-  const editorTarget = dialog?.kind === "edit" ? dialog.list : undefined;
 
   const createMutation = useMutation({
     mutationFn: createMediaList,
     onSuccess: (created) => cacheMediaList(queryClient, created)
   });
   const updateMutation = useMutation({
-    mutationFn: async ({ cover, id, payload }: { cover: ListCoverUpdate; id: number; payload: MediaListWrite }) => {
-      const canResume = partialListSave?.id === id
-        && partialListSave.payload.title === payload.title
-        && partialListSave.payload.description === payload.description;
-      const initial = canResume
-        ? partialListSave.value
-        : queryClient.getQueryData<MediaList>(queryKeys.lists.detail(id)) ?? editorTarget as MediaList;
-      const steps: SaveStep<MediaList, ListSaveStep>[] = [];
-      if (!canResume) steps.push({ key: "details", run: () => updateMediaList(id, payload) });
-      if (cover.kind === "replace") steps.push({ key: "cover", run: () => uploadMediaListCover(id, cover.file, cover.focus) });
-      if (cover.kind === "focus") steps.push({ key: "cover", run: () => updateMediaListCoverFocus(id, cover.focus) });
-      if (cover.kind === "remove") steps.push({ key: "cover", run: () => deleteMediaListCover(id) });
-      return runOrderedSave(initial, steps);
-    },
-    onSuccess: ({ value }) => {
-      setPartialListSave(undefined);
-      return cacheMediaList(queryClient, value, false);
-    },
-    onError: async (error, variables) => {
-      if (error instanceof PartialSaveError && error.completedSteps.includes("details")) {
-        await cacheMediaList(queryClient, error.savedValue, false);
-        setPartialListSave({ id: variables.id, value: error.savedValue, payload: variables.payload });
-      }
-      return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });
-    }
+    mutationFn: ({ cover, id, payload }: { cover: ListCoverUpdate; id: number; payload: MediaListWrite }) => saveMediaListDetails(id, payload, cover),
+    onSuccess: (updated) => cacheMediaList(queryClient, updated, false),
+    onError: (_error, variables) => queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) })
   });
   // Saves send only what they change and the server merges it. Saves for one list still run in the
   // order made, so quick sort changes land as picked; other lists do not wait on them.
@@ -155,15 +127,10 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
   if (dialog?.kind === "create" || dialog?.kind === "edit") {
     dialogElement = <ListMetadataDialog
       key={dialogKey}
-      baseline={dialog.kind === "edit" && partialListSave?.id === dialog.list.id ? partialListSave.value : undefined}
       convertError={convertMutation.error?.message}
       convertPending={convertMutation.isPending}
       initial={dialog.kind === "edit" ? dialog.list : undefined}
-      error={dialog.kind === "create" ? createMutation.error?.message : (
-        updateMutation.error instanceof PartialSaveError && updateMutation.error.completedSteps.length
-          ? t("lists.screen.partialSave", { error: updateMutation.error.message })
-          : updateMutation.error?.message
-      )}
+      error={dialog.kind === "create" ? createMutation.error?.message : updateMutation.error?.message}
       pending={createMutation.isPending || updateMutation.isPending}
       onClose={closeDialog}
       onConvertDismiss={() => convertMutation.reset()}
@@ -244,7 +211,7 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
         onAdd={() => setDialog({ kind: "add" })}
         onCancelManage={() => { setManaging(false); manageMutation.reset(); }}
         onDelete={() => { deleteMutation.reset(); setDialog({ kind: "delete", list: selectedList }); }}
-        onEdit={() => { updateMutation.reset(); convertMutation.reset(); setPartialListSave(undefined); setDialog({ kind: "edit", list: selectedList }); }}
+        onEdit={() => { updateMutation.reset(); convertMutation.reset(); setDialog({ kind: "edit", list: selectedList }); }}
         onEditRules={() => { rulesMutation.reset(); setDialog({ kind: "rules" }); }}
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}

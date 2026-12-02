@@ -2,14 +2,15 @@ import uuid
 
 from django.db import transaction
 from django.db.models import Count, Max, OuterRef, Subquery
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ninja import File, UploadedFile
 from ninja.security import django_auth
 
 from apps.core.api_errors import ApiError
 from apps.core.csrf import require_csrf
 from apps.core.home_sections import remove_list_section
+from apps.core.request_text import holds_unstorable_text
 from apps.media.contract import catalog_auth
 from apps.media.artwork_service import resolved_artwork, user_artwork_map
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
@@ -20,7 +21,6 @@ from apps.media.tracking_contract import classification_payload, stored_item_sum
 from apps.providers.normalization import PROGRESS_UNITS, canonical_total
 
 from ..api_schemas import (
-    ArtworkFocusIn,
     DeleteResponseOut,
     MediaListItemsIn,
     MediaListKindIn,
@@ -54,6 +54,7 @@ from . import router
 
 MAX_LIST_ITEMS = 500
 MAX_COVER_BYTES = 15_728_640
+LIST_COVER_ACTIONS = {"keep", "remove", "replace", "focus"}
 
 
 def _list_media_ids(media_list: MediaList) -> list[int]:
@@ -198,9 +199,9 @@ def _list_summary_payloads(user) -> list[dict]:
     return payloads
 
 
-def _validated_metadata(payload: MediaListWriteIn) -> tuple[str, str]:
-    title = payload.title.strip()
-    description = payload.description.strip()
+def _validated_metadata(title: str, description: str) -> tuple[str, str]:
+    title = title.strip()
+    description = description.strip()
     if not title:
         raise ApiError(400, "list_title_required")
     if len(title) > 160:
@@ -215,6 +216,18 @@ def _validated_rules(rules: dict) -> dict:
         return validate_rules(rules)
     except SmartListRuleError as exc:
         raise ApiError(400, "invalid_request") from exc
+
+
+def _cover_content(file) -> bytes:
+    if file.size and file.size > MAX_COVER_BYTES:
+        raise ApiError(400, "image_too_large", max_mb=15)
+    try:
+        content = file.read(MAX_COVER_BYTES + 1)
+    except OSError as exc:
+        raise ApiError(400, "image_unreadable") from exc
+    if len(content) > MAX_COVER_BYTES:
+        raise ApiError(400, "image_too_large", max_mb=15)
+    return content
 
 
 def _require_manual(media_list: MediaList) -> None:
@@ -318,7 +331,7 @@ def disable_list_sharing(request, list_id: int):
 @router.post("/lists", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def create_media_list(request, payload: MediaListWriteIn):
-    title, description = _validated_metadata(payload)
+    title, description = _validated_metadata(payload.title, payload.description)
     kind = payload.kind or MediaList.Kind.MANUAL
     media_list = MediaList.objects.create(
         user=request.user,
@@ -330,17 +343,49 @@ def create_media_list(request, payload: MediaListWriteIn):
     return _fresh_payload(request.user, media_list.id)
 
 
-@router.put("/lists/{list_id}", response=MediaListOut, auth=catalog_auth)
+@router.post("/lists/{list_id}/details", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
-def update_media_list(request, list_id: int, payload: MediaListWriteIn):
-    media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
-    title, description = _validated_metadata(payload)
-    if payload.kind is not None and payload.kind != media_list.kind:
+def save_media_list_details(request, list_id: int):
+    """Saves a list's title, description and cover together or not at all. `cover` keeps, removes, replaces (with
+    `file`) or moves (`focus_x`/`focus_y`) the cover."""
+    require_csrf(request)
+    # Browsers send form line breaks as CRLF; the JSON create stores LF, and text counts and compares the same way.
+    text = [request.POST.get(field, "").replace("\r\n", "\n") for field in ("title", "description")]
+    if holds_unstorable_text(text):
+        raise ApiError(422, "invalid_request")
+    title, description = _validated_metadata(*text)
+    cover = request.POST.get("cover", "keep")
+    file = request.FILES.get("file")
+    if cover not in LIST_COVER_ACTIONS or (cover == "replace") != (file is not None):
         raise ApiError(400, "invalid_request")
+    focus = None
+    if cover in {"replace", "focus"}:
+        focus = (
+            validate_focus_coordinate(request.POST.get("focus_x"), "가로"),
+            validate_focus_coordinate(request.POST.get("focus_y"), "세로"),
+        )
+    content = _cover_content(file) if file is not None else None
+    media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+    fields = ["title", "description", "updated_at"]
+    if cover == "focus" and not media_list.cover_revision:
+        raise Http404
+    if content is not None:
+        try:
+            media_list.cover_revision = store_list_cover(request.user.id, media_list.id, content)
+        except ImageSourceError as exc:
+            raise custom_image_error(exc) from exc
+    elif cover == "remove":
+        media_list.cover_revision = ""
+        focus = (0.5, 0.5)
+    if cover != "keep":
+        media_list.cover_focus_x, media_list.cover_focus_y = focus
+        fields += ["cover_revision", "cover_focus_x", "cover_focus_y"]
+    if cover in {"replace", "remove"}:
+        transaction.on_commit(lambda: prune_list_cover(request.user.id, media_list.id))
     media_list.title = title
     media_list.description = description
     media_list.updated_at = timezone.now()
-    media_list.save(update_fields=["title", "description", "updated_at"])
+    media_list.save(update_fields=fields)
     return _fresh_payload(request.user, media_list.id)
 
 
@@ -456,64 +501,6 @@ def add_catalog_media_to_list(request, list_id: int, payload: MediaSeedIn):
         media = upsert_media_from_add_payload(seed, trusted_detail=trusted_detail, observed_updated_at=observed_updated_at)
         _add_media(media_list, media)
         return _fresh_payload(request.user, media_list.id)
-
-
-@router.post("/lists/{list_id}/cover", response=MediaListOut, auth=catalog_auth)
-@transaction.atomic
-def upload_media_list_cover(request, list_id: int, file: File[UploadedFile]):
-    require_csrf(request)
-    media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
-    focus_x = validate_focus_coordinate(request.POST.get("focus_x", 0.5), "가로")
-    focus_y = validate_focus_coordinate(request.POST.get("focus_y", 0.5), "세로")
-    if file.size and file.size > MAX_COVER_BYTES:
-        raise ApiError(400, "image_too_large", max_mb=15)
-    try:
-        content = file.read(MAX_COVER_BYTES + 1)
-    except OSError as exc:
-        raise ApiError(400, "image_unreadable") from exc
-    if len(content) > MAX_COVER_BYTES:
-        raise ApiError(400, "image_too_large", max_mb=15)
-    try:
-        media_list.cover_revision = store_list_cover(request.user.id, media_list.id, content)
-    except ImageSourceError as exc:
-        raise custom_image_error(exc) from exc
-    media_list.updated_at = timezone.now()
-    media_list.cover_focus_x = focus_x
-    media_list.cover_focus_y = focus_y
-    media_list.save(update_fields=["cover_revision", "cover_focus_x", "cover_focus_y", "updated_at"])
-    transaction.on_commit(lambda: prune_list_cover(request.user.id, media_list.id))
-    return _fresh_payload(request.user, media_list.id)
-
-
-@router.patch("/lists/{list_id}/cover/focus", response=MediaListOut, auth=catalog_auth)
-@transaction.atomic
-def update_media_list_cover_focus(request, list_id: int, payload: ArtworkFocusIn):
-    require_csrf(request)
-    media_list = get_object_or_404(
-        MediaList.objects.select_for_update(),
-        id=list_id,
-        user=request.user,
-        cover_revision__gt="",
-    )
-    media_list.cover_focus_x = validate_focus_coordinate(payload.x, "가로")
-    media_list.cover_focus_y = validate_focus_coordinate(payload.y, "세로")
-    media_list.updated_at = timezone.now()
-    media_list.save(update_fields=["cover_focus_x", "cover_focus_y", "updated_at"])
-    return _fresh_payload(request.user, media_list.id)
-
-
-@router.delete("/lists/{list_id}/cover", response=MediaListOut, auth=catalog_auth)
-@transaction.atomic
-def delete_media_list_cover(request, list_id: int):
-    require_csrf(request)
-    media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
-    media_list.cover_revision = ""
-    media_list.cover_focus_x = 0.5
-    media_list.cover_focus_y = 0.5
-    media_list.updated_at = timezone.now()
-    media_list.save(update_fields=["cover_revision", "cover_focus_x", "cover_focus_y", "updated_at"])
-    transaction.on_commit(lambda: prune_list_cover(request.user.id, media_list.id))
-    return _fresh_payload(request.user, media_list.id)
 
 
 @router.delete("/lists/{list_id}", response=DeleteResponseOut, auth=django_auth)

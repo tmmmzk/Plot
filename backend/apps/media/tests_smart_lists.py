@@ -640,7 +640,6 @@ class SmartListApiTests(TestCase):
         self.assertEqual(response.json()["title"], "다른 탭에서 바꾼 제목")
         self.assertEqual([item["title"] for item in response.json()["items"]], ["Later"])
 
-        self.assertEqual(self.send("put", f"/api/media/lists/{created['id']}", {"title": "계획", "kind": "manual"}).status_code, 400)
         invalid = {"rules": {"conditions": [{"field": "status", "values": []}]}}
         self.assertEqual(self.send("patch", f"/api/media/lists/{created['id']}/rules", invalid).status_code, 400)
         manual = self.send("post", "/api/media/lists", {"title": "수동"}).json()

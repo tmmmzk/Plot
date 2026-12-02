@@ -14,8 +14,8 @@ import {
   defaultArtworkFocus,
   type ArtworkFocus
 } from "../../lib/artwork";
-import type { MediaList, MediaListKind, MediaListWrite } from "../../types/lists";
-import { describeUnsavedListMetadata, type ListCoverUpdate, listMetadataFieldNames, unsavedListMetadataFields } from "./listMetadataChanges";
+import type { ListCoverUpdate, MediaList, MediaListKind, MediaListWrite } from "../../types/lists";
+import { describeUnsavedListMetadata, listMetadataFieldNames, unsavedListMetadataFields } from "./listMetadataChanges";
 import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
 
@@ -27,7 +27,6 @@ const listKindCopy = (t: Translate): Record<MediaListKind, { label: string; desc
 });
 
 export function ListMetadataDialog({
-  baseline,
   convertError,
   convertPending = false,
   error,
@@ -38,8 +37,6 @@ export function ListMetadataDialog({
   onSave,
   pending
 }: {
-  /** The last saved list when it differs from `initial`, as after a partial save. */
-  baseline?: MediaList;
   convertError?: string;
   convertPending?: boolean;
   error?: string;
@@ -104,13 +101,12 @@ export function ListMetadataDialog({
       : { kind: "focus", focus });
     setFocusTarget(undefined);
   };
-  // The list as opened, or as this dialog's partial save stored it: the save button and closing tell changes from it alike.
-  const saved = baseline ?? initial;
-  const changed = !saved
-    || title !== saved.title
-    || description !== saved.description
+  // The save button and closing tell changes from the list as opened alike.
+  const changed = !initial
+    || title !== initial.title
+    || description !== initial.description
     || coverUpdate.kind !== "keep";
-  const unsavedFields = unsavedListMetadataFields(saved, {
+  const unsavedFields = unsavedListMetadataFields(initial, {
     title,
     description,
     cover: coverUpdate,

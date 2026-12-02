@@ -94,7 +94,6 @@ export const lists = {
   screen: {
     rulesSaved: "조건을 저장했습니다",
     sortFailed: "정렬을 저장하지 못했습니다",
-    partialSave: "표지를 저장하지 못했습니다. 다시 저장해 주세요. ({error})",
     deleteTitle: "리스트 삭제",
     deleteDescription: "리스트만 삭제되며 라이브러리의 작품과 기록은 그대로 남습니다.",
     loadFailed: "리스트를 불러오지 못했습니다",
