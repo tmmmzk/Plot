@@ -108,7 +108,7 @@ export function CategoryScreen({
         />
         </div>
       )}
-      {pagesQuery.isError && <LoadError message={pagesQuery.error.message} onRetry={retry} />}
+      {pagesQuery.isError && <LoadError disabled={pagesQuery.isFetching} message={pagesQuery.error.message} onRetry={retry} />}
       {preferenceMutation.error && <Notice state="error">{preferenceMutation.error.message}</Notice>}
     </PageScreen>
   );

@@ -1,0 +1,15 @@
+/* The end of a list read page by page. In a grid of cards each of its rows takes a row of its own. */
+
+@layer base, components;
+
+@layer components {
+  .row {
+    grid-column: 1 / -1;
+  }
+
+  .status {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+  }
+}

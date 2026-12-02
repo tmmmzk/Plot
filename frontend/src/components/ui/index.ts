@@ -12,6 +12,7 @@ export { FormError, LoadError, Notice } from "./Notice";
 export { OverflowText } from "./OverflowText";
 export { isClipped, useClipped } from "./useClipped";
 export { PageHeading, PageHeadingAction, PageScreen } from "./PageHeading";
+export { PagesEnd } from "./PagesEnd";
 export { PasswordField } from "./PasswordField";
 export { Popover, type PopoverPanel, usePopover } from "./Popover";
 export { RangeInput, type RangeInputValue } from "./RangeInput";
