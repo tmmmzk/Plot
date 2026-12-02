@@ -31,7 +31,8 @@ type HomeBackgroundUpdate =
 
 export type HomeLayoutUpdate = {
   background: HomeBackgroundUpdate;
-  sections: HomeSectionPreference[];
+  // Null when the sections are as the dialog opened on them.
+  sections: HomeSectionPreference[] | null;
 };
 
 export default function HomeLayoutDialog({
@@ -51,6 +52,8 @@ export default function HomeLayoutDialog({
   pending: boolean;
 }) {
   const t = useT();
+  // The sections as opened are what changes are told from, not the preferences as read again while the dialog is open.
+  const [openedSections] = useState(initialSections);
   const [sections, setSections] = useState(() => initialSections.map((section) => ({ ...section })));
   const [backgroundFile, setBackgroundFile] = useState<File>();
   const [backgroundUpdate, setBackgroundUpdate] = useState<HomeBackgroundUpdate>({ kind: "keep" });
@@ -104,10 +107,11 @@ export default function HomeLayoutDialog({
   const previewUrl = backgroundUpdate.kind === "replace"
     ? replacementPreviewUrl
     : backgroundUpdate.kind === "remove" ? "" : backgroundUrl;
-  const changed = backgroundUpdate.kind !== "keep" || !sameHomeSections(sections, initialSections);
+  const sectionsChanged = !sameHomeSections(sections, openedSections);
+  const changed = backgroundUpdate.kind !== "keep" || sectionsChanged;
   const save = async () => {
     try {
-      await onSave({ background: backgroundUpdate, sections });
+      await onSave({ background: backgroundUpdate, sections: sectionsChanged ? sections : null });
     } catch (error) {
       // A background saved before the sections failed is not sent again; the error is shown from the save itself.
       if (error instanceof PartialSaveError && error.completedSteps.includes("background")) setBackgroundUpdate({ kind: "keep" });

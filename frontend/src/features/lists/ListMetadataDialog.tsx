@@ -104,11 +104,13 @@ export function ListMetadataDialog({
       : { kind: "focus", focus });
     setFocusTarget(undefined);
   };
-  const changed = !initial
-    || title !== initial.title
-    || description !== initial.description
+  // The list as opened, or as this dialog's partial save stored it: the save button and closing tell changes from it alike.
+  const saved = baseline ?? initial;
+  const changed = !saved
+    || title !== saved.title
+    || description !== saved.description
     || coverUpdate.kind !== "keep";
-  const unsavedFields = unsavedListMetadataFields(baseline ?? initial, {
+  const unsavedFields = unsavedListMetadataFields(saved, {
     title,
     description,
     cover: coverUpdate,

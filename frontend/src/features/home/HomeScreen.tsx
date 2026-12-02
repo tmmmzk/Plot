@@ -20,7 +20,7 @@ import type { LibraryRecord } from "../../types/library";
 import type { ListItemOpeners } from "../lists/openListItem";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { HomeListSection } from "./HomeListSection";
-import { homeSectionId, isListSection, sameHomeSections } from "./homeSections";
+import { homeSectionId, isListSection } from "./homeSections";
 import { LoadError, LoadingState, PageHeading, PageHeadingAction, PageScreen } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useOverArtwork } from "../../components/artwork/overArtwork";
@@ -145,13 +145,13 @@ export function HomeScreen({
   }, [homeQuery.data]);
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
-    // The background goes as a file of its own before the sections, which go only when changed; each answers with the
-    // preferences as saved.
+    // The background goes as a file of its own before the sections, which go only when the dialog changed them; each
+    // answers with the preferences as saved.
     mutationFn: ({ background, sections: next }: HomeLayoutUpdate) => {
       const steps: SaveStep<UserPreferences | null, "background" | "sections">[] = [];
       if (background.kind === "replace") steps.push({ key: "background", run: () => uploadHomeBackground(background.file) });
       if (background.kind === "remove") steps.push({ key: "background", run: () => deleteHomeBackground() });
-      if (!sameHomeSections(next, sections)) steps.push({ key: "sections", run: () => updatePreferences({ home_sections: next }) });
+      if (next) steps.push({ key: "sections", run: () => updatePreferences({ home_sections: next }) });
       return runOrderedSave<UserPreferences | null, "background" | "sections">(null, steps);
     },
     onSuccess: async ({ value: updated }) => {

@@ -166,11 +166,15 @@ describe("홈 구성 저장", () => {
     vi.mocked(getLibraryHome).mockResolvedValue([]);
     vi.mocked(listMediaLists).mockResolvedValue([]);
     vi.mocked(deleteHomeBackground).mockResolvedValue({ ...withBackground, home_background_url: "" });
-    const { client } = renderHome(withBackground);
+    const { client, showLayout } = renderHome(withBackground);
     await userEvent.click(screen.getByRole("button", { name: t("home.screen.edit") }));
     const dialog = await screen.findByRole("dialog", { name: t("home.layout.title") });
-    await userEvent.click(within(dialog).getByRole("button", { name: t("home.layout.remove") }));
-    return { client, dialog };
+    return { client, dialog, showLayout };
+  }
+  async function removeBackground() {
+    const opened = await openLayout();
+    await userEvent.click(within(opened.dialog).getByRole("button", { name: t("home.layout.remove") }));
+    return opened;
   }
   const save = (dialog: HTMLElement) => userEvent.click(within(dialog).getByRole("button", { name: t("common.artworkFocusStage.save") }));
 
@@ -178,7 +182,7 @@ describe("홈 구성 저장", () => {
     vi.mocked(updatePreferences)
       .mockRejectedValueOnce(new Error("설정 서버 응답 없음"))
       .mockImplementationOnce(async (changes) => ({ ...withBackground, home_background_url: "", ...changes }));
-    const { client, dialog } = await openLayout();
+    const { client, dialog } = await removeBackground();
     await userEvent.click(within(dialog).getAllByRole("button", { name: t("home.layout.removeSection") })[0]);
     await save(dialog);
     expect(await within(dialog).findByText(t("home.layout.partialSave", { error: "설정 서버 응답 없음" }))).toBeInTheDocument();
@@ -193,10 +197,28 @@ describe("홈 구성 저장", () => {
   });
 
   test("배경만 바꿈 → 섹션은 보내지 않음", async () => {
-    const { dialog } = await openLayout();
+    const { dialog } = await removeBackground();
     await save(dialog);
     await waitFor(() => expect(screen.queryByRole("dialog") === null).toBe(true));
     expect(deleteHomeBackground).toHaveBeenCalledOnce();
+    expect(updatePreferences).not.toHaveBeenCalled();
+  });
+
+  // Another tab saved a layout, and the preferences were read again under the open dialog.
+  const elsewhere: UserPreferences = { ...withBackground, home_sections: [{ key: "completed", limit: 12 }] };
+
+  test("창이 열린 동안 다른 곳에서 섹션을 바꿈 → 손대지 않은 구성은 저장할 변경이 아님", async () => {
+    const { dialog, showLayout } = await openLayout();
+    showLayout(elsewhere);
+    const saveButton = within(dialog).getByRole("button", { name: t("common.artworkFocusStage.save") });
+    expect(saveButton.hasAttribute("disabled")).toBe(true);
+  });
+
+  test("창이 열린 동안 다른 곳에서 섹션을 바꿈 → 배경만 바꾼 저장은 그 섹션을 덮지 않음", async () => {
+    const { dialog, showLayout } = await removeBackground();
+    showLayout(elsewhere);
+    await save(dialog);
+    await waitFor(() => expect(screen.queryByRole("dialog") === null).toBe(true));
     expect(updatePreferences).not.toHaveBeenCalled();
   });
 });
