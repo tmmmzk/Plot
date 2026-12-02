@@ -34,7 +34,7 @@ export const tracking = {
   edit: {
     chooseSeason: "기록을 추가할 시즌을 선택해 주세요",
     missingRecord: "기록을 추가할 작품 기록을 찾지 못했습니다",
-    categorySaveFailed: "기록은 저장했지만 분류를 저장하지 못했습니다",
+    categorySaveFailed: "분류를 저장하지 못했습니다. 다시 저장해 주세요. ({error})",
     completedSeasons: "공개된 시즌 {count}개를 일괄 완료했습니다",
     unsavedNew: "입력한 기록은 저장되지 않습니다.",
     unsaved: "기록 변경은 저장되지 않습니다.",
