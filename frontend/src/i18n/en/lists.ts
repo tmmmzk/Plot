@@ -93,7 +93,7 @@ export const lists: Messages["lists"] = {
   screen: {
     rulesSaved: "Saved conditions",
     sortFailed: "Could not save sort order",
-    partialSave: "Saved list details. Please save the cover change again. ({error})",
+    partialSave: "Could not save the cover. Please save again. ({error})",
     deleteTitle: "Delete list",
     deleteDescription: "Only the list will be deleted. Titles and entries in your library will remain untouched.",
     loadFailed: "Could not load list",
