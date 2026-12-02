@@ -17,7 +17,7 @@ import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibraryRecord } from "../../types/library";
 import type { CatalogDetail, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, DetailSection, IconButton, Notice } from "../../components/ui";
+import { ActionButton, DetailSection, IconButton, LoadError } from "../../components/ui";
 import { LoadingAnnouncement } from "../../components/ui/Skeleton";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
@@ -41,8 +41,10 @@ export function CatalogDetailContent({
   nextRelease,
   onOpenCatalog,
   onOpenDetail,
+  onRetry,
   preferences,
-  result
+  result,
+  retrying
 }: {
   addLabel?: string;
   // What the server found; undefined until the details arrive.
@@ -61,8 +63,12 @@ export function CatalogDetailContent({
   onOpenCatalog: (result: SearchResult) => void;
   // `replace` opens the library's screen in place of this one, as for a work just added from it.
   onOpenDetail: (entryId: number, entry?: LibraryRecord, replace?: boolean) => void;
+  // Reads the work's details again once they failed.
+  onRetry: () => void;
   preferences: UserPreferences;
   result: SearchResult;
+  // While that read is on its way, so the retry waits for it rather than starting it over.
+  retrying: boolean;
 }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
@@ -119,7 +125,7 @@ export function CatalogDetailContent({
       />
       {error && (
         <div className={detailStyles.stateNotice}>
-          <Notice state="error">{error}</Notice>
+          <LoadError disabled={retrying} message={error} onRetry={onRetry} />
         </div>
       )}
       <div className={cx(detailStyles.body, detailStyles.catalogDetailBody, hasOverviewContent ? detailStyles.hasOverviewContent : "")}>

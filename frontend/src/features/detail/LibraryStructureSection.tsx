@@ -2,7 +2,7 @@ import { useT } from "../../i18n";
 import { StructureSkeleton } from "./DetailSkeleton";
 import { useEffect, useState } from "react";
 
-import { ActionButton, LoadingSpinner, Notice } from "../../components/ui";
+import { ActionButton, LoadError, LoadingSpinner, Notice } from "../../components/ui";
 import { getSeasonTrackingSummary, sortRecords } from "../../lib/librarySelectors";
 import type { MediaItem, MediaStructure, TrackingRecord } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
@@ -19,6 +19,8 @@ export function LibraryStructureSection({
   loading,
   onOpenRelated,
   onOpenSeason,
+  onRetry,
+  retrying,
   preferences,
   seasonTrackings,
   structure
@@ -29,6 +31,10 @@ export function LibraryStructureSection({
   loading: boolean;
   onOpenRelated: (work: ItemSummary) => void;
   onOpenSeason: (season: string) => void;
+  // Asks for what failed again.
+  onRetry: () => void;
+  // While that read is on its way, so the retry waits for it rather than starting it over.
+  retrying: boolean;
   preferences: UserPreferences;
   seasonTrackings: TrackingRecord[];
   structure?: MediaStructure;
@@ -42,7 +48,7 @@ export function LibraryStructureSection({
   if (error && !structure)
     return (
       <section className={structureStyles.section}>
-        <Notice state="error">{error}</Notice>
+        <LoadError disabled={retrying} message={error} onRetry={onRetry} />
       </section>
     );
   if (!structure || (!structure.groups.length && !structure.items.length && !structure.related.length)) return null;
@@ -63,7 +69,7 @@ export function LibraryStructureSection({
             return tracking ? getSeasonTrackingSummary(t, tracking) : undefined;
           }}
         />
-        {error && <Notice state="error">{error}</Notice>}
+        {error && <LoadError disabled={retrying} message={error} onRetry={onRetry} />}
         {!!structure.related.length && (
           <RelatedMediaRail
             preferences={preferences}
@@ -103,7 +109,7 @@ export function LibraryStructureSection({
             )}
           </div>
         )}
-        {error && <Notice state="error">{error}</Notice>}
+        {error && <LoadError disabled={retrying} message={error} onRetry={onRetry} />}
         {!!structure.related.length && (
           <RelatedMediaRail
             preferences={preferences}
