@@ -30,12 +30,17 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
     queryKey: queryKeys.releaseEvents.subscription,
     queryFn: getCalendarSubscription
   });
+  // A read of the subscription already on its way left before a change, so it is dropped rather than let land over the
+  // answer with an address that no longer works.
+  const dropEarlierRead = () => client.cancelQueries({ queryKey: queryKeys.releaseEvents.subscription });
   const create = useMutation({
     mutationFn: createCalendarSubscription,
+    onMutate: dropEarlierRead,
     onSuccess: (result) => client.setQueryData(queryKeys.releaseEvents.subscription, result)
   });
   const rotate = useMutation({
     mutationFn: rotateCalendarSubscription,
+    onMutate: dropEarlierRead,
     onSuccess: (result) => {
       client.setQueryData(queryKeys.releaseEvents.subscription, result);
       setConfirmation(null);
@@ -44,6 +49,7 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
   });
   const remove = useMutation({
     mutationFn: deleteCalendarSubscription,
+    onMutate: dropEarlierRead,
     onSuccess: () => {
       client.setQueryData(queryKeys.releaseEvents.subscription, { url: null });
       setConfirmation(null);
