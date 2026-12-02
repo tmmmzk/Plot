@@ -5,7 +5,7 @@ import { type CSSProperties, useEffect, useMemo, useRef } from "react";
 import { getStatsActivity } from "../../api/activity";
 import type { StatsActivity } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice } from "../../components/ui";
+import { LoadError, LoadingSpinner } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
 import styles from "./timeline.module.css";
@@ -42,7 +42,7 @@ export default function ActivityHeatmap({ preferences }: { preferences: UserPref
         {activityQuery.isLoading && (
           <div className={styles.activityLoading}><LoadingSpinner label={t("timeline.heatmap.loading")} /></div>
         )}
-        {activityQuery.error && <Notice state="error">{activityQuery.error.message}</Notice>}
+        {activityQuery.error && <LoadError disabled={activityQuery.isFetching} message={activityQuery.error.message} onRetry={() => void activityQuery.refetch()} />}
         {activityQuery.data && (
           <ActivityGraph
             activity={activityQuery.data}

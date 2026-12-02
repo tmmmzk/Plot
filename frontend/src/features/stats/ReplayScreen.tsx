@@ -14,7 +14,7 @@ import type { ReplayWorks } from "./ReplaySections";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, PageHeading, PageScreen, Select } from "../../components/ui";
+import { LoadError, LoadingSpinner, PageHeading, PageScreen, Select } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import statsStyles from "./stats.module.css";
 import styles from "./replay.module.css";
@@ -103,7 +103,7 @@ export function ReplayScreen({ onChangeYear, onOpenWork, preferences, year }: {
         )}
       />
       {replayQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.replay.loading")} /></div>}
-      {replayQuery.error && <Notice state="error">{replayQuery.error.message}</Notice>}
+      {replayQuery.error && <LoadError disabled={replayQuery.isFetching} message={replayQuery.error.message} onRetry={() => void replayQuery.refetch()} />}
       {replay && view && (
         <>
           <ReplayHero locale={locale} replay={replay} />

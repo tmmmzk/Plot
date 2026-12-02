@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { getTimeline } from "../../api/activity";
-import { LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen } from "../../components/ui";
+import { LoadError, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen } from "../../components/ui";
 import { formatMonthDay, formatTime } from "../../lib/format";
 import { playthroughLabel } from "../../lib/librarySelectors";
 import { getCategoryLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
@@ -64,7 +64,7 @@ export function TimelineScreen({
         {timelineQuery.isLoading && (
           <div className={styles.loading}><LoadingSpinner label={t("timeline.screen.loading")} /></div>
         )}
-        {timelineQuery.error && <Notice state="error">{timelineQuery.error.message}</Notice>}
+        {timelineQuery.error && <LoadError disabled={timelineQuery.isFetching} message={timelineQuery.error.message} onRetry={() => void timelineQuery.refetch()} />}
         {!timelineQuery.isLoading && !timelineQuery.error && months.length === 0 && (
           <Notice>{t("timeline.screen.empty")}</Notice>
         )}

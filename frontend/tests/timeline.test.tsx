@@ -54,6 +54,19 @@ beforeEach(() => {
 describe("타임라인", () => {
   const evening = { items: [harbor], records: [note, watch(2), watch(1)], months: month(2, 2) };
 
+  test("읽기 실패 → 다시 시도로 다시 읽어 기록 표시", async () => {
+    vi.mocked(getTimeline).mockRejectedValueOnce(new Error("기록 서버 응답 없음")).mockResolvedValueOnce(evening);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TimelineScreen onOpenWork={onOpenWork} preferences={defaultPreferences} />
+      </QueryClientProvider>
+    );
+    await userEvent.click(await screen.findByRole("button", { name: ko.app.retry }));
+
+    expect((await screen.findAllByText("밤의 항구")).length > 0).toBe(true);
+    expect(screen.queryByText("기록 서버 응답 없음")).toBeNull();
+  });
+
   test("같은 시즌 연속 시청 → 한 줄로 묶음", async () => {
     const rows = await show(evening);
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
