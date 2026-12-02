@@ -1,5 +1,5 @@
 import type { ArtworkFocus } from "../lib/artwork";
-import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, HomeSection, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
+import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, HomeSection, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord, TrackingSave } from "../types/library";
 import type { CatalogCredits, CreditCollection, CreditPage, MediaCategory, SearchResult } from "../types/media";
 import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 import { apiFetch } from "./client";
@@ -90,9 +90,9 @@ export function updateItemBackdropFocus(mediaId: number, focus: ArtworkFocus): P
 export function deleteItemArtwork(mediaId: number, kind: "poster" | "backdrop"): Promise<ItemChange> { return apiFetch(`/api/media/items/${mediaId}/artwork/${kind}`, { method: "DELETE" }); }
 export function addToLibrary(payload: AddLibraryPayload): Promise<AddLibraryResult> { return apiFetch("/api/media/library", { method: "POST", body: JSON.stringify(payload) }); }
 // A record's requests answer with every record of its work and their library rows.
-export function createPlaythrough(entryId: number, input: TrackingInput): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${entryId}/playthroughs`, { method: "POST", body: JSON.stringify(input) }); }
-export function createSeasonTracking(parentId: number, seasonNumber: number, input: TrackingInput): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${parentId}/seasons/${seasonNumber}`, { method: "POST", body: JSON.stringify(input) }); }
-export function updateTracking(entryId: number, input: TrackingInput): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${entryId}`, { method: "PATCH", body: JSON.stringify(input) }); }
+export function createPlaythrough(entryId: number, input: TrackingInput): Promise<TrackingSave> { return apiFetch(`/api/media/trackings/${entryId}/playthroughs`, { method: "POST", body: JSON.stringify(input) }); }
+export function createSeasonTracking(parentId: number, seasonNumber: number, input: TrackingInput): Promise<TrackingSave> { return apiFetch(`/api/media/trackings/${parentId}/seasons/${seasonNumber}`, { method: "POST", body: JSON.stringify(input) }); }
+export function updateTracking(entryId: number, input: TrackingInput): Promise<TrackingSave> { return apiFetch(`/api/media/trackings/${entryId}`, { method: "PATCH", body: JSON.stringify(input) }); }
 export function deleteTracking(entryId: number): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${entryId}`, { method: "DELETE" }); }
 export function adjustTrackingProgress(entryId: number, delta: -1 | 1): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${entryId}/progress`, { method: "POST", body: JSON.stringify({ delta }) }); }
 

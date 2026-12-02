@@ -25,6 +25,8 @@ export type TrackingChange = Schemas["TrackingChangeOut"];
 export type ItemChange = { item: MediaItem; library: LibraryRecord[] };
 // A watch changes its season record, so it comes with the work's records and rows and the season's watches.
 export type EpisodeWatchChange = TrackingChange & Pick<Schemas["EpisodeWatchChangeOut"], "season_number" | "watches">;
+// A record form's save; the work comes too when the save also set its category.
+export type TrackingSave = TrackingChange & { item?: MediaItem | null };
 export type AddLibraryResult = TrackingChange & { item: MediaItem };
 export type StructureGroup = Schemas["StructureGroupOut"];
 export type StructureItem = Schemas["StructureItemOut"];
@@ -35,8 +37,10 @@ export type RecordDateInput = { date: string } | { unknown: true } | null;
 export type TrackingInput = {
   status?: string; progress?: { value?: number; total?: number | null }; score?: number | null;
   dates?: { started?: RecordDateInput; finished?: RecordDateInput }; notes?: string;
+  // The work's category, saved with the record; omitted keeps it and null returns it to the automatic one.
+  library_category_override?: LibraryClassification["override"];
 };
 // Adding sends the work's summary from the search result as a seed; the server fetches the facts.
 export type AddLibrarySeed = Pick<ItemSummary, "source" | "media_type" | "title" | "release_year" | "images">;
-export type AddLibraryPayload = { item: AddLibrarySeed } & TrackingInput & { library_category_override?: LibraryClassification["override"] };
+export type AddLibraryPayload = { item: AddLibrarySeed } & TrackingInput;
 export type TrackingEvent = Schemas["TrackingEventOut"];

@@ -208,3 +208,27 @@ test("changing a record's category moves the work to that tab of the library alr
   await expect(page.getByRole("heading", { name: ko.media.categories.book, level: 1 })).toBeVisible();
   await expect(listed).toHaveCount(0);
 });
+
+test("changing a record and its category saves both in one record request", async ({ page, api }) => {
+  await api.resetCategory(await api.entry(works.reading), null);
+  const entry = await api.resetEntry(await api.entry(works.reading), { score: null });
+  const workSaves: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname.startsWith("/api/media/items/")) workSaves.push(request.url());
+  });
+
+  await page.goto(detailPath(entry));
+  await page.getByRole("button", { name: ko.detail.records.editRecent.replace("{label}", ko.common.librarySelectors.readingRecords) }).click();
+  const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
+  await dialog.getByRole("combobox", { name: ko.detail.metadata.category }).selectOption({ label: ko.media.categories.manga });
+  await dialog.getByRole("spinbutton", { name: ko.tracking.form.score }).fill("7");
+  const saved = savedResponse(page, "PATCH");
+  await dialog.getByRole("button", { name: ko.common.artworkFocusStage.save }).click();
+  // The record and the work's category are stored together, so one cannot be saved without the other.
+  expect((await saved).request().postDataJSON()).toMatchObject({ score: 7, library_category_override: "manga" });
+  await expect(dialog).toBeHidden();
+  expect(workSaves).toEqual([]);
+
+  const after = await api.entry(works.reading);
+  expect({ score: after.score, category: after.item.classification.effective }).toEqual({ score: 7, category: "manga" });
+});
