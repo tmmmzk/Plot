@@ -81,7 +81,10 @@ test("저장 전에 출발한 제공처 목록 읽기 → 저장 결과를 덮�
   const client = renderProviders();
   await ratingSwitch();
   let answerOldRead: (providers: Provider[]) => void = () => {};
-  vi.mocked(listProviders).mockReturnValueOnce(new Promise((resolve) => { answerOldRead = resolve; }));
+  // The read on its way answers with the list from before the save; any read after it gets the saved list.
+  vi.mocked(listProviders)
+    .mockReturnValueOnce(new Promise((resolve) => { answerOldRead = resolve; }))
+    .mockResolvedValue([{ ...ratingProvider, enabled: true }]);
   void client.refetchQueries({ queryKey: queryKeys.providers.all });
 
   await userEvent.click(await ratingSwitch());
@@ -100,7 +103,10 @@ test("저장 전에 출발한 카탈로그 설정 읽기 → 저장 결과를 �
   const language = () => screen.findByRole("combobox", { name: t("settings.general.language") });
   await waitFor(async () => expect(await language()).toBeEnabled());
   let answerOldRead: (settings: CatalogSettings) => void = () => {};
-  vi.mocked(getCatalogSettings).mockReturnValueOnce(new Promise((resolve) => { answerOldRead = resolve; }));
+  // The read on its way answers with the settings from before the save; any read after it gets the saved ones.
+  vi.mocked(getCatalogSettings)
+    .mockReturnValueOnce(new Promise((resolve) => { answerOldRead = resolve; }))
+    .mockResolvedValue({ ...koreanCatalog, metadata_language: "en" });
   void client.refetchQueries({ queryKey: queryKeys.providers.catalogSettings });
 
   await userEvent.selectOptions(await language(), "en");
@@ -140,4 +146,30 @@ test("카탈로그 설정 읽기 실패 → 오류와 다시 시도, 다시 읽�
 
   await waitFor(() => expect(language).toBeEnabled());
   expect(screen.queryByText("카탈로그 설정을 불러오지 못했습니다")).toBeNull();
+});
+
+test("제공처 저장 중 다시 시도 → 늦게 온 옛 목록이 저장 결과를 덮지 않음", async () => {
+  // Left unset until the retry's read starts, so a retry that never reads fails the test rather than passing it.
+  let answerOldRead!: (providers: Provider[]) => void;
+  vi.mocked(listProviders)
+    .mockRejectedValueOnce(new Error("제공처 서버 응답 없음"))
+    .mockReturnValueOnce(new Promise((resolve) => { answerOldRead = resolve; }))
+    .mockResolvedValue([{ ...ratingProvider, enabled: true }]);
+  let answerSave!: (provider: Provider) => void;
+  vi.mocked(updateProvider).mockReturnValue(new Promise((resolve) => { answerSave = resolve; }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(queryKeys.providers.all, [ratingProvider]);
+  renderProviders(client);
+  const retry = await screen.findByRole("button", { name: t("app.retry") });
+
+  // The read starts after the save has left, so cancelling when the save starts would miss it.
+  await userEvent.click(await ratingSwitch());
+  await userEvent.click(retry);
+  answerSave({ ...ratingProvider, enabled: true });
+  await waitFor(() => expect(client.getQueryData<Provider[]>(queryKeys.providers.all)?.[0].enabled).toBe(true));
+  answerOldRead([ratingProvider]);
+  await settle();
+
+  expect(client.getQueryData<Provider[]>(queryKeys.providers.all)?.[0].enabled).toBe(true);
+  expect(await ratingSwitch()).toBeChecked();
 });

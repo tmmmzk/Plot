@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
+  type CalendarSubscription,
   createCalendarSubscription,
   deleteCalendarSubscription,
   downloadCalendarMonth,
@@ -14,6 +15,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, CopyableLinkField, Description, LoadError, LoadingSpinner, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import styles from "./calendar.module.css";
 
@@ -30,28 +32,23 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
     queryKey: queryKeys.releaseEvents.subscription,
     queryFn: getCalendarSubscription
   });
-  // A read of the subscription already on its way left before a change, so it is dropped rather than let land over the
-  // answer with an address that no longer works.
-  const dropEarlierRead = () => client.cancelQueries({ queryKey: queryKeys.releaseEvents.subscription });
+  const putSubscription = (answer: CalendarSubscription) => putChanged(client, queryKeys.releaseEvents.subscription, () => answer);
   const create = useMutation({
     mutationFn: createCalendarSubscription,
-    onMutate: dropEarlierRead,
-    onSuccess: (result) => client.setQueryData(queryKeys.releaseEvents.subscription, result)
+    onSuccess: putSubscription
   });
   const rotate = useMutation({
     mutationFn: rotateCalendarSubscription,
-    onMutate: dropEarlierRead,
-    onSuccess: (result) => {
-      client.setQueryData(queryKeys.releaseEvents.subscription, result);
+    onSuccess: async (result) => {
+      await putSubscription(result);
       setConfirmation(null);
       showToast(t("calendar.subscription.rotated"));
     }
   });
   const remove = useMutation({
     mutationFn: deleteCalendarSubscription,
-    onMutate: dropEarlierRead,
-    onSuccess: () => {
-      client.setQueryData(queryKeys.releaseEvents.subscription, { url: null });
+    onSuccess: async () => {
+      await putSubscription({ url: null });
       setConfirmation(null);
     }
   });

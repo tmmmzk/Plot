@@ -12,6 +12,7 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, LoadError, OverflowText, Reveal, SecretInput, SettingsSection, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getCategoryLabel, providerDisplayName } from "../../lib/mediaDefinitions";
+import { putChanged } from "../../lib/mutationQueue";
 import type { MediaCategory } from "../../types/media";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
@@ -115,11 +116,9 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
     mutationFn: ({ providerKey, patch }: { providerKey: string; patch: ProviderPatch }) =>
       updateProvider(providerKey, patch),
     // The row shows the switch as pressed while the save is on its way (`pendingPatch`); the cache waits for the answer.
-    // A list read already on its way left before the save, so it is dropped rather than let land over the answer.
-    onMutate: () => queryClient.cancelQueries({ queryKey: queryKeys.providers.all }),
     onError: (error) => showToast(error.message || t("settings.providers.saveFailed"), "error"),
     onSuccess: async (updated) => {
-      queryClient.setQueryData<Provider[]>(queryKeys.providers.all, (providers) =>
+      await putChanged<Provider[]>(queryClient, queryKeys.providers.all, (providers) =>
         providers?.map((provider) => (provider.provider_key === updated.provider_key ? updated : provider))
       );
       await Promise.all([

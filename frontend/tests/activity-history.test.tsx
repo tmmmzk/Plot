@@ -35,7 +35,8 @@ test("기록을 다시 읽는 중 삭제 → 늦게 온 옛 응답이 지운 기
   let answerOld!: (events: TrackingEvent[]) => void;
   const read = vi.fn<() => Promise<TrackingEvent[]>>()
     .mockRejectedValueOnce(new Error("기록 서버 응답 없음"))
-    .mockReturnValueOnce(new Promise((resolve) => { answerOld = resolve; }));
+    .mockReturnValueOnce(new Promise((resolve) => { answerOld = resolve; }))
+    .mockResolvedValueOnce([noted]);
   vi.mocked(deleteTrackingEvent).mockResolvedValue({ ok: true });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(queryKeys.library.events(work.id), [finished, noted]);

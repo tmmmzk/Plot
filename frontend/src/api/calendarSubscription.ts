@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { endSession } from "../lib/authSession";
 import { apiFetch } from "./client";
 
-type CalendarSubscription = {
+export type CalendarSubscription = {
   url: string | null;
 };
 

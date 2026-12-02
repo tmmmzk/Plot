@@ -2,6 +2,7 @@ import { type Translate, useT } from "../../i18n";
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";
 import { playthroughArgs, playthroughLabel, sortEpisodeWatches } from "../../lib/librarySelectors";
 import { episodeTitle } from "../../lib/mediaDefinitions";
+import { putChanged } from "../../lib/mutationQueue";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowUpRightFromSquare, faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
@@ -244,11 +245,8 @@ export function ActivityHistoryDialog({
   const [deletingEvent, setDeletingEvent] = useState<TrackingEvent | null>(null);
   const deleteMutation = useMutation({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
-    // A read of the history already on its way left before the deletion, so it is dropped rather than let bring the
-    // event back.
-    onMutate: () => queryClient.cancelQueries({ queryKey: queryKeys.library.events(item.id) }),
-    onSuccess: (_, eventId) => {
-      queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
+    onSuccess: async (_, eventId) => {
+      await putChanged<TrackingEvent[]>(queryClient, queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
       void queryClient.invalidateQueries({ queryKey: queryKeys.stats.activity });
       void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
       setDeletingEvent(null);
