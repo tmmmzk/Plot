@@ -21,7 +21,7 @@ import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "../../../components/feedback/Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
-import { ActionButton, CopyButton, FormError, FormField, IconButton, Notice, SettingsSection, TextInput } from "../../../components/ui";
+import { ActionButton, CopyButton, FormError, FormField, IconButton, LoadError, Notice, SettingsSection, TextInput } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
 import { signalAcceptedPasskeys } from "../../../lib/passkeys";
 import { queryKeys } from "../../../lib/queryKeys";
@@ -242,7 +242,7 @@ export function SecuritySettingsPanel({ preferences, username }: { preferences: 
             </div>
           </>
         ) : null}
-        {securityQuery.error && <Notice state="error">{securityQuery.error.message}</Notice>}
+        {securityQuery.error && <LoadError disabled={securityQuery.isFetching} message={securityQuery.error.message} onRetry={() => void securityQuery.refetch()} />}
       </SettingsSection>
 
       <SettingsSection

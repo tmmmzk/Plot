@@ -9,7 +9,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, FormField, Notice, OverflowText, Reveal, SecretInput, SettingsSection, Switch } from "../../components/ui";
+import { ActionButton, FormField, LoadError, OverflowText, Reveal, SecretInput, SettingsSection, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getCategoryLabel, providerDisplayName } from "../../lib/mediaDefinitions";
 import type { MediaCategory } from "../../types/media";
@@ -146,7 +146,7 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
       title={embedded ? undefined : t("settings.tabs.providers")}
     >
       {(providersQuery.isLoading || searchSourcesQuery.isLoading) && <ProvidersSkeleton />}
-      {providersQuery.error && <Notice state="error">{providersQuery.error.message}</Notice>}
+      {providersQuery.error && <LoadError disabled={providersQuery.isFetching} message={providersQuery.error.message} onRetry={() => void providersQuery.refetch()} />}
       {!!providersQuery.data?.length && !searchSourcesQuery.isLoading && (
         <div className={providerStyles.list}>
           {providersQuery.data.map((provider) => (

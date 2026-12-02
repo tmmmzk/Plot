@@ -441,7 +441,7 @@ export default function AuthPosterSettings() {
         title={t("settings.authPosters.title")}
       >
         {selectedQuery.isLoading && <AuthPostersSkeleton />}
-        {selectedQuery.error && <Notice state="error">{selectedQuery.error.message}</Notice>}
+        {selectedQuery.error && <LoadError disabled={selectedQuery.isFetching} message={selectedQuery.error.message} onRetry={() => void selectedQuery.refetch()} />}
         {selectedQuery.data && (
           <div>
             <Reveal open={managing}>

@@ -16,7 +16,7 @@ import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { useToast } from "../../../components/feedback/Toast";
 import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types/auth";
-import { ActionButton, Description, FormError, FormField, Notice, OverflowText, PasswordField, Select, SettingsSection, Switch, TextInput } from "../../../components/ui";
+import { ActionButton, Description, FormError, FormField, LoadError, OverflowText, PasswordField, Select, SettingsSection, Switch, TextInput } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryKeys";
 import { cx } from "../../../lib/cx";
 import { formatDateTime } from "../../../lib/format";
@@ -118,7 +118,7 @@ export default function AdminUsersPanel({ currentUser, preferences }: { currentU
         title={t("settings.tabs.users")}
       >
         {usersQuery.isLoading && <ManagedUsersSkeleton />}
-        {usersQuery.error && <Notice state="error">{usersQuery.error.message}</Notice>}
+        {usersQuery.error && <LoadError disabled={usersQuery.isFetching} message={usersQuery.error.message} onRetry={() => void usersQuery.refetch()} />}
         {!!usersQuery.data?.length && (
           <ul className={settingsStyles.managedUserList}>
             {sortManagedUsers(usersQuery.data).map((target) => {
