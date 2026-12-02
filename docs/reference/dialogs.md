@@ -24,7 +24,6 @@
 | 입력 | 변경 판단 기준 |
 | --- | --- |
 | 리스트 정보 | 창을 열 때의 값과 공백을 뺀 제목·설명을 비교. 새 리스트의 빈 입력·종류 선택만으로는 보호하지 않음. 표지 선택·위치 조정은 적용 전에도 포함 |
-| 부분 저장 | 성공한 단계의 응답을 새 기준값으로 사용. 포스터 저장 성공·배경 실패 뒤에는 남은 배경 변경만 보호 |
 | 스마트 조건 | 정규화한 규칙으로 비교. 빈 조건 줄은 제외하고, 입력했지만 잘못된 값은 보호. `10`과 `10.0`은 같은 값 |
 | 감상 기록 | 저장 payload로 비교해 `7`과 `7.0`, 빈 진행량과 `0`은 같은 값. 자동으로 채운 날짜·초기 선택과 다른 시즌도 포함 |
 | 작품 이미지·홈 구성 | 적용한 변경 외에 자르기·위치 조정 중인 새 파일도 포함. 기존 이미지의 위치 변경도 보호 |
@@ -32,7 +31,7 @@
 | 사용자 관리 | 계정·비밀번호 단계의 미저장 입력을 함께 판단. 단계 이동 시 입력을 유지하고 저장된 단계만 기준값을 갱신. 현재 관리자 비밀번호만 입력한 경우는 제외 |
 | 프로필 사진 | 고른 사진을 확대하거나 위치를 옮겼을 때 보호. 고른 직후 그대로 닫는 동작은 확인하지 않음 |
 
-판정 구현은 [리스트 입력 비교](../../frontend/src/features/lists/listMetadataChanges.ts), [스마트 조건](../../frontend/src/features/lists/SmartListRulesDialog.tsx), [기록 폼](../../frontend/src/features/tracking/TrackingDialogs.tsx), [작품 이미지](../../frontend/src/features/detail/MediaArtworkDialog.tsx), [사용자 관리](../../frontend/src/features/settings/admin/AdminUsers.tsx)에 있다. 여러 요청의 부분 성공·재시도 원칙은 [프론트엔드 안내](../../frontend/README.md#여러-단계의-저장)를 따른다.
+판정 구현은 [리스트 입력 비교](../../frontend/src/features/lists/listMetadataChanges.ts), [스마트 조건](../../frontend/src/features/lists/SmartListRulesDialog.tsx), [기록 폼](../../frontend/src/features/tracking/TrackingDialogs.tsx), [작품 이미지](../../frontend/src/features/detail/MediaArtworkDialog.tsx), [사용자 관리](../../frontend/src/features/settings/admin/AdminUsers.tsx)에 있다. 여러 입력을 한 요청으로 저장하는 원칙은 [프론트엔드 안내](../../frontend/README.md#여러-입력의-저장)를 따른다.
 
 ## 다이얼로그 위 확인창
 

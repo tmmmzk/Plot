@@ -37,9 +37,6 @@ export const common: Messages["common"] = {
     today: "Today",
     daysUntil: "In {daysUntil}d"
   },
-  orderedSave: {
-    saveFailed: "Could not save changes"
-  },
   passkeys: {
     unsupported: "Passkeys are not supported in this browser",
     registrationFailed: "Passkey registration was cancelled or returned an invalid response",

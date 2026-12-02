@@ -35,9 +35,6 @@ export const common = {
     today: "오늘",
     daysUntil: "{daysUntil}일 후"
   },
-  orderedSave: {
-    saveFailed: "변경을 저장하지 못했습니다"
-  },
   passkeys: {
     unsupported: "이 브라우저에서는 패스키를 사용할 수 없습니다",
     registrationFailed: "패스키 등록이 취소되었거나 응답이 올바르지 않습니다",

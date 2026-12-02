@@ -360,14 +360,18 @@ def promote_media_images(media_id: int, poster_url: str, backdrop_url: str) -> N
     promote_media_image(media_id, "backdrop", backdrop_url)
 
 
-def store_custom_artwork(user_id: int, media_id: int, kind: str, content: bytes) -> tuple[str, str]:
-    image = normalize_custom_artwork(content, kind, calculate_point_color=True)
-    revision = hashlib.sha256(image.content).hexdigest()[:20]
+def store_custom_artworks(user_id: int, media_id: int, contents: dict[str, bytes]) -> dict[str, tuple[str, str]]:
+    """Stores a work's uploaded images by kind and gives each one's revision and point color."""
     directory = _custom_artwork_directory(user_id, media_id)
-    with _file_lock(f"custom:{user_id}:{media_id}:{kind}"):
-        if not _matching_files(directory, f"{kind}-{revision}"):
-            _atomic_write(directory, f"{kind}-{revision}", image)
-    return revision, image.point_color
+    stored = {}
+    for kind, content in contents.items():
+        image = normalize_custom_artwork(content, kind, calculate_point_color=True)
+        revision = hashlib.sha256(image.content).hexdigest()[:20]
+        with _file_lock(f"custom:{user_id}:{media_id}:{kind}"):
+            if not _matching_files(directory, f"{kind}-{revision}"):
+                _atomic_write(directory, f"{kind}-{revision}", image)
+        stored[kind] = (revision, image.point_color)
+    return stored
 
 
 def prune_custom_artwork(user_id: int, media_id: int, kind: str, keep_revision: str = "") -> None:

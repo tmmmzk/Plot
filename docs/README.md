@@ -21,7 +21,7 @@
 | [공급자 분류와 검색 계약](reference/provider-classification-implementation.md) | 작품 식별, 보관 분류, 공급자별 규칙, 검색 페이지네이션, 평점 출처 |
 | [출판 정보 계약](reference/catalog-publication.md) | 작품·선택 판본의 범위, 날짜·수량·언어·ISBN, 추가·갱신·백업·이행 규칙 |
 | [백그라운드 작업](reference/background-tasks.md) | worker 순서·시간 예산, 요약·facet 재계산, 상세 갱신·총량 보호, 일정·알림 재시도 |
-| [다이얼로그 사용 규칙](reference/dialogs.md) | presence 배치·닫기·포커스, 입력 보호·부분 저장, 확인창·단계·크기와 한계 |
+| [다이얼로그 사용 규칙](reference/dialogs.md) | presence 배치·닫기·포커스, 입력 보호, 확인창·단계·크기와 한계 |
 | [저장 뒤 화면 맞추기](reference/saving.md) | 저장이 지키는 것과 지키지 않는 것, 언제 보여 주고 캐시 어디를 고칠지 고르기, 응답 기다리기, 저장 중인 값 겹쳐 보이기, 도메인 캐시 함수, 다시 읽기, 콜백 위치, 알림 설정 |
 | [스켈레톤 규칙](reference/skeletons.md) | 언제 쓰는가, 크기, 색, 표시와 애니메이션, 스크린리더 |
 | [다국어 규칙](reference/i18n.md) | 언어 설정, 화면 사전, 오류 코드 기준, 저장 값 속 문구, 서버가 만드는 글 |
