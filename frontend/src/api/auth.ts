@@ -1,7 +1,7 @@
 import { t, type Language } from "../i18n";
 
 import type { DataImportResult, LoginResult, User } from "../types/auth";
-import type { UserPreferences, UserPreferencesPatch } from "../types/preferences";
+import type { HomeSectionPreference, UserPreferences, UserPreferencesPatch } from "../types/preferences";
 import { endSession } from "../lib/authSession";
 import { authenticateWithPasskey, signalUnknownPasskey } from "../lib/passkeys";
 import { ApiError, apiFetch } from "./client";
@@ -35,11 +35,15 @@ export function uploadAvatar(file: File): Promise<UserPreferences> {
   return apiFetch("/api/auth/avatar", { method: "POST", body });
 }
 export function deleteAvatar(): Promise<UserPreferences> { return apiFetch("/api/auth/avatar", { method: "DELETE" }); }
-export function uploadHomeBackground(file: File): Promise<UserPreferences> {
-  const body = new FormData(); body.append("file", file);
-  return apiFetch("/api/auth/home-background", { method: "POST", body });
+/** The home's background and sections, saved together or not at all. A file replaces the background, null removes it and
+ * undefined keeps it; sections go only when given. */
+export function saveHomeLayout(background: File | null | undefined, sections: HomeSectionPreference[] | null): Promise<UserPreferences> {
+  const body = new FormData();
+  body.append("background", background ? "replace" : background === null ? "remove" : "keep");
+  if (background) body.append("file", background);
+  if (sections) body.append("sections", JSON.stringify(sections));
+  return apiFetch("/api/auth/home-layout", { method: "POST", body });
 }
-export function deleteHomeBackground(): Promise<UserPreferences> { return apiFetch("/api/auth/home-background", { method: "DELETE" }); }
 export function changePassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean }> {
   return apiFetch("/api/auth/change-password", { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) });
 }
