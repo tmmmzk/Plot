@@ -12,9 +12,10 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import type { EpisodeWatch, MediaItem, StructureItem, TrackingEvent } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, Notice, OverflowText } from "../../components/ui";
-import { activityEventText, formatActivityTime } from "./activityText";
+import { activityEventText } from "./activityText";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
+import { formatDateTime } from "../../lib/format";
 import activityStyles from "./TrackingActivityDialogs.module.css";
 
 export function EpisodeWatchDialog({
@@ -207,7 +208,7 @@ function dateTimeLocalValue(date: Date) {
 }
 
 function formatEpisodeWatchTime(t: Translate, watch: EpisodeWatch, preferences: UserPreferences) {
-  return watch.watched_at_unknown || !watch.watched_at ? t("tracking.watch.unknownDate") : formatActivityTime(watch.watched_at, preferences);
+  return watch.watched_at_unknown || !watch.watched_at ? t("tracking.watch.unknownDate") : (formatDateTime(watch.watched_at, preferences) ?? watch.watched_at);
 }
 
 
@@ -268,7 +269,7 @@ export function ActivityHistoryDialog({
             <li key={event.id}>
               <div>
                 <strong>{activityEventText(t, event, item)}</strong>
-                <span>{item.media_type !== "game" && event.record.playthrough > 1 ? `${playthroughLabel(t, item.media_type, event.record.playthrough)} · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
+                <span>{item.media_type !== "game" && event.record.playthrough > 1 ? `${playthroughLabel(t, item.media_type, event.record.playthrough)} · ` : ""}{(formatDateTime(event.occurred_at, preferences) ?? event.occurred_at)}</span>
               </div>
               <IconButton
 

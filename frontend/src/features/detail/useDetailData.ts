@@ -8,7 +8,7 @@ import { useToast } from "../../components/feedback/Toast";
 import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
 import { untilNextReleaseEnds } from "../../lib/nextRelease";
 import { queryKeys } from "../../lib/queryKeys";
-import { applyItemChange, readLibraryAgain } from "../../lib/trackingCache";
+import { applyItemChange, readLibraryAgain, readWorkViewsAgain } from "../../lib/trackingCache";
 import type { LibraryItem, MediaItem } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import { libraryItemPreview } from "./detailModels";
@@ -48,10 +48,10 @@ export function useLibraryDetailData(work: LibraryItem, requestedGroup: string |
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
     // The refreshed credits are another list; old cursors would only be refused.
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.credits(mediaId) });
-    // The work's cards on every library view may show another title, picture or category.
+    // The work's cards on every library view may show another title, picture or category, and so may the views outside
+    // the library, as after a refresh the user asked for.
     void readLibraryAgain(queryClient);
-    // The score ranking and Replay draw the work by its row too.
-    void queryClient.invalidateQueries({ queryKey: queryKeys.stats.all });
+    void readWorkViewsAgain(queryClient);
   }, [mediaId, queryClient, refreshed]);
   const refreshMutation = useMutation({
     mutationFn: () => refreshMediaItem(mediaId),

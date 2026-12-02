@@ -102,6 +102,8 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
   const update = <K extends keyof TrackingDraft>(key: K, value: TrackingDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
   };
+  // Fills today as the server does (`fill_started_on`, `fill_finished_on`): only into an empty date, and only when it
+  // keeps the start on or before the finish.
   const changeStatus = (status: TrackingStatus) => {
     const today = localDateValue(new Date());
     setDraft((current) => ({
@@ -109,10 +111,12 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
       status,
       startedOn:
         status === "in_progress" && preferences.set_started_on_progress && !current.startedOn && !current.startedOnUnknown
+          && (!current.finishedOn || today <= current.finishedOn)
           ? today
           : current.startedOn,
       finishedOn:
         status === "completed" && preferences.set_finished_on_complete && !current.finishedOn && !current.finishedOnUnknown
+          && (!current.startedOn || current.startedOn <= today)
           ? today
           : current.finishedOn
     }));

@@ -38,7 +38,8 @@ def register(request, payload: RegisterIn):
     except ValidationError as exc:
         raise username_error(exc) from exc
     try:
-        validate_password(payload.password)
+        # The account to be, so the password is also checked against its name and email as everywhere else.
+        validate_password(payload.password, user=User(username=username, email=email))
     except ValidationError as exc:
         raise password_error(exc) from exc
 

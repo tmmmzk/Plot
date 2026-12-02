@@ -73,7 +73,7 @@ export function SettingsScreen({
           {activeTab === "data" && <DataSettings isStaff={user.is_staff} />}
           {activeTab === "users" && user.is_staff && (
             <Suspense fallback={<LoadingState label={t("settings.screen.loadingUsers")} />}>
-              <AdminUsersPanel currentUser={user} />
+              <AdminUsersPanel currentUser={user} preferences={preferences} />
             </Suspense>
           )}
           {activeTab === "providers" && user.is_staff && <ProviderSettings />}

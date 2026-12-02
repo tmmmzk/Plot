@@ -17,6 +17,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
 import { cx } from "../../lib/cx";
 import { CatalogSettingsSection } from "./CatalogSettings";
+import { readProviderResultsAgain } from "./providerResults";
 import settingsStyles from "./settings.module.css";
 import providerStyles from "./provider-settings.module.css";
 
@@ -113,30 +114,17 @@ export function ProviderSettings({ embedded = false, onNavigationBlockedChange }
   const updateMutation = useMutation({
     mutationFn: ({ providerKey, patch }: { providerKey: string; patch: ProviderPatch }) =>
       updateProvider(providerKey, patch),
-    onMutate: async ({ providerKey, patch }) => {
-      if (patch.enabled === undefined) return undefined;
-      await queryClient.cancelQueries({ queryKey: queryKeys.providers.all });
-      const previousProviders = queryClient.getQueryData<Provider[]>(queryKeys.providers.all);
-      queryClient.setQueryData<Provider[]>(queryKeys.providers.all, (providers) =>
-        providers?.map((provider) =>
-          provider.provider_key === providerKey ? { ...provider, enabled: patch.enabled! } : provider
-        )
-      );
-      return { previousProviders };
-    },
-    onError: (error, _variables, context) => {
-      if (context?.previousProviders) queryClient.setQueryData(queryKeys.providers.all, context.previousProviders);
-      showToast(error.message || t("settings.providers.saveFailed"), "error");
-    },
+    // The row shows the switch as pressed while the save is on its way (`pendingPatch`); the cache waits for the answer.
+    // A list read already on its way left before the save, so it is dropped rather than let land over the answer.
+    onMutate: () => queryClient.cancelQueries({ queryKey: queryKeys.providers.all }),
+    onError: (error) => showToast(error.message || t("settings.providers.saveFailed"), "error"),
     onSuccess: async (updated) => {
       queryClient.setQueryData<Provider[]>(queryKeys.providers.all, (providers) =>
         providers?.map((provider) => (provider.provider_key === updated.provider_key ? updated : provider))
       );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.providers.search }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalog }),
+        readProviderResultsAgain(queryClient),
         queryClient.invalidateQueries({ queryKey: queryKeys.library.structureRoot }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalogStructure }),
         // A library work names the rating sources its providers allow, which this change may switch on or off.
         queryClient.invalidateQueries({ queryKey: queryKeys.library.item() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.providers.searchSourceOptions })
@@ -218,6 +206,8 @@ function ProviderSettingsRow({
   const firstCredentialRef = useRef<HTMLInputElement>(null);
   const [focusCredentials, setFocusCredentials] = useState(false);
   const updatePending = Boolean(pendingPatch);
+  // A switch pressed while its save is on its way shows the pressed value; the cache keeps the saved one.
+  const enabled = pendingPatch?.enabled ?? provider.enabled;
   const savePending = Boolean(pendingPatch?.credentials);
   const disconnectPending = Boolean(pendingPatch?.clear_credentials);
 
@@ -265,7 +255,7 @@ function ProviderSettingsRow({
   // Switching a provider on or off saves at once, as every other switch in the settings does.
   const toggleEnabled = (enabled: boolean) => {
     void onUpdate({ enabled }).catch(() => {
-      // The shared mutation puts the switch back and shows the error.
+      // The shared mutation shows the error; the switch goes back to the saved value once the save is no longer pending.
     });
   };
   const disconnect = async () => {
@@ -293,7 +283,7 @@ function ProviderSettingsRow({
 
   return (
     <>
-      <article aria-busy={updatePending} className={cx(providerStyles.row, provider.enabled ? "" : providerStyles.isDisabled)}>
+      <article aria-busy={updatePending} className={cx(providerStyles.row, enabled ? "" : providerStyles.isDisabled)}>
         <header>
           {hasConfiguration ? (
             <button
@@ -309,7 +299,7 @@ function ProviderSettingsRow({
           ) : identity}
           <div className={providerStyles.headerActions}>
             <Switch
-              checked={provider.enabled}
+              checked={enabled}
               disabled={updatesDisabled}
               label={t("settings.providers.enabledLabel", { provider: providerDisplayName(t, provider) })}
               onChange={(event) => toggleEnabled(event.target.checked)}

@@ -506,11 +506,13 @@ class RegistrationAndLogoutTests(TestCase):
         for username, password, code, params in (
             ("bad name!", "Refused-pass-123", "username_invalid", {}),
             ("x" * 151, "Refused-pass-123", "username_too_long", {"max_length": 150}),
-            ("short-password", "Short-1", "password_too_short", {"min_length": 10}),
+            # A name unlike the password, as a similar one is refused for that first.
+            ("brief-entry", "Short-1", "password_too_short", {"min_length": 10}),
             ("long-password", "a" * 129, "password_too_long", {"max_length": 128}),
             # Common and all digits: the first validator's reason only.
             ("digits-password", "1234567890", "password_too_common", {}),
             ("numeric-password", "8301947265", "password_entirely_numeric", {}),
+            ("lighthouse-keeper", "lighthouse-keeper", "password_too_similar", {}),
         ):
             with self.subTest(code=code):
                 refused = self.post("/api/auth/register", {"username": username, "email": f"{code}@example.com", "password": password})
