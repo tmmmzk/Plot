@@ -928,6 +928,7 @@ class CustomArtworkApiTests(ImageApiTestCase):
                 self.assertEqual(response.status_code, 400, response.content)
                 stored = UserMediaArtwork.objects.get(user=self.user, media=self.media)
                 self.assertEqual((stored.poster_revision, stored.backdrop_revision), (artwork.poster_revision, artwork.backdrop_revision))
+                self.assertEqual(self.artwork_files(), ["backdrop", "poster"])
         self.assertEqual(self.client.get(f"/api/media/items/{self.media.id}").json()["images"]["poster"]["url"], before["poster"]["url"])
 
     def test_a_file_comes_only_with_a_replacement(self):

@@ -361,11 +361,12 @@ def promote_media_images(media_id: int, poster_url: str, backdrop_url: str) -> N
 
 
 def store_custom_artworks(user_id: int, media_id: int, contents: dict[str, bytes]) -> dict[str, tuple[str, str]]:
-    """Stores a work's uploaded images by kind and gives each one's revision and point color."""
+    """Stores a work's uploaded images by kind and gives each one's revision and point color. Every image is read
+    before any is written, so one that cannot be read leaves no file of the others."""
+    images = {kind: normalize_custom_artwork(content, kind, calculate_point_color=True) for kind, content in contents.items()}
     directory = _custom_artwork_directory(user_id, media_id)
     stored = {}
-    for kind, content in contents.items():
-        image = normalize_custom_artwork(content, kind, calculate_point_color=True)
+    for kind, image in images.items():
         revision = hashlib.sha256(image.content).hexdigest()[:20]
         with _file_lock(f"custom:{user_id}:{media_id}:{kind}"):
             if not _matching_files(directory, f"{kind}-{revision}"):
