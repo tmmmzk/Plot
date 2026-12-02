@@ -10,7 +10,7 @@ import { cx } from "../../lib/cx";
 import { queryKeys } from "../../lib/queryKeys";
 import { type PosterGridGroup, VirtualPosterGrid } from "../../components/poster/VirtualPosterGrid";
 import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
-import { ActionButton, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { LoadError, Notice, PageHeading, PageScreen } from "../../components/ui";
 import libraryStyles from "./library.module.css";
 import { getTrackingNumbers } from "../../lib/librarySelectors";
 import { getCategoryLabel, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
@@ -107,12 +107,7 @@ export function CategoryScreen({
         />
         </div>
       )}
-      {pagesQuery.isError && (
-        <div className={libraryStyles.loadError}>
-          <Notice state="error">{pagesQuery.error.message}</Notice>
-          <ActionButton size="compact" onClick={retry}>{t("app.retry")}</ActionButton>
-        </div>
-      )}
+      {pagesQuery.isError && <LoadError message={pagesQuery.error.message} onRetry={retry} />}
       {preferenceMutation.error && <Notice state="error">{preferenceMutation.error.message}</Notice>}
     </PageScreen>
   );

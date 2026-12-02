@@ -127,3 +127,17 @@ test("저장 전에 출발한 둘러보기 첫 읽기 → 옛 결과로 남지 �
 
   expect(client.getQueryData(queryKeys.discover("anime"))).toBeUndefined();
 });
+
+test("카탈로그 설정 읽기 실패 → 오류와 다시 시도, 다시 읽으면 선택칸 열림", async () => {
+  vi.mocked(listProviders).mockResolvedValue([ratingProvider]);
+  vi.mocked(getCatalogSettings).mockRejectedValueOnce(new Error("카탈로그 설정을 불러오지 못했습니다"));
+  renderProviders();
+  expect(await screen.findByText("카탈로그 설정을 불러오지 못했습니다")).toBeInTheDocument();
+  const language = screen.getByRole("combobox", { name: t("settings.general.language") });
+  expect(language).toBeDisabled();
+
+  await userEvent.click(screen.getByRole("button", { name: t("app.retry") }));
+
+  await waitFor(() => expect(language).toBeEnabled());
+  expect(screen.queryByText("카탈로그 설정을 불러오지 못했습니다")).toBeNull();
+});

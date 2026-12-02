@@ -9,7 +9,7 @@ import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { SearchResultCardSkeleton } from "../../components/search/SearchSkeleton";
-import { ActionButton, Notice, PageHeading, PageScreen, SegmentedControl, Select } from "../../components/ui";
+import { ActionButton, LoadError, Notice, PageHeading, PageScreen, SegmentedControl, Select } from "../../components/ui";
 import { SkeletonRegion } from "../../components/ui/Skeleton";
 import { getCategoryLabel, getProviderName, mediaCategories, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -78,10 +78,7 @@ export function DiscoverScreen({
 
       {discoverQuery.isLoading && <DiscoverSkeleton category={category} />}
       {discoverQuery.error && (
-        <Notice state="error">
-          {discoverQuery.error.message}
-          <ActionButton disabled={discoverQuery.isFetching} onClick={() => void discoverQuery.refetch()}>{t("app.retry")}</ActionButton>
-        </Notice>
+        <LoadError disabled={discoverQuery.isFetching} message={discoverQuery.error.message} onRetry={() => void discoverQuery.refetch()} />
       )}
       {!!problems.length && (
         <Notice state="warning">

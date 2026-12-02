@@ -2,7 +2,7 @@ import { useT } from "../../i18n";
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { ActionButton, DetailSection, IconButton, Notice, OverflowText } from "../../components/ui";
+import { ActionButton, DetailSection, IconButton, LoadError, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { formatHourValue, formatRecordDates } from "../../lib/format";
 import { getRecordProgressText, getRecordSectionLabel, playthroughLabel } from "../../lib/librarySelectors";
@@ -140,7 +140,7 @@ export function LibraryRecordsSection({
           )
         )}
       </DragScrollRail>
-      {error && <Notice state="error">{error}<ActionButton onClick={onRetry}>{t("detail.retry")}</ActionButton></Notice>}
+      {error && <LoadError message={error} onRetry={onRetry} />}
       {!loading && !error && !records.length && (
         <Notice>{t("detail.records.empty")}</Notice>
       )}

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { getCharacterDetail, supportsCreditDetail } from "../../api/catalog";
-import { ActionButton, Notice, OverflowText } from "../../components/ui";
+import { LoadError, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { SkeletonBlock, SkeletonLine, SkeletonRegion } from "../../components/ui/Skeleton";
 import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
@@ -46,7 +46,7 @@ export function CreditDetailBody({ card, detailQuery, onOpenRelated, preferences
   const detail = detailQuery.data;
   return <>
     {detailQuery.isLoading && <CharacterDetailSkeleton label={characterSectionLabels(t, card.kind).loadingLabel} />}
-    {detailQuery.error && <div className={characterStyles.detailError}><Notice state="error">{detailQuery.error.message}</Notice><ActionButton size="compact" onClick={() => detailQuery.refetch()}>{t("detail.retry")}</ActionButton></div>}
+    {detailQuery.error && <LoadError message={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} />}
     {detail && <CharacterDetailContent detail={detail} fallback={card.entity} performances={card.performances} participationRole={card.participation?.participation_role} onOpenRelated={onOpenRelated} preferences={preferences} />}
   </>;
 }

@@ -7,7 +7,7 @@ import { type AnimationEvent, type FormEvent, type ReactNode, type RefObject, us
 import { getSmartListOptions, previewSmartList } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { FadeScroll } from "../../components/scroll/FadeScroll";
-import { ActionButton, Description, FormFieldLabel, IconButton, Notice, RangeInput, Select, TextInput, ToggleChipGroup, TokenSelect } from "../../components/ui";
+import { ActionButton, Description, FormFieldLabel, IconButton, LoadError, Notice, RangeInput, Select, TextInput, ToggleChipGroup, TokenSelect } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { useLeavingItems } from "../../lib/leavingItems";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
@@ -133,10 +133,7 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
   }
   if (definition.kind !== "options") return null;
   if (!options && optionsFailed) {
-    return <div className={styles.smartRuleOptionsError}>
-      <Notice className={styles.smartRuleOptionsNotice} state="error">{t("lists.rules.optionsFailed")}</Notice>
-      <ActionButton disabled={disabled} onClick={onRetryOptions} size="compact">{t("detail.retry")}</ActionButton>
-    </div>;
+    return <LoadError disabled={disabled} message={t("lists.rules.optionsFailed")} onRetry={onRetryOptions} />;
   }
   if (!options) return <Description>{t("lists.rules.optionsLoading")}</Description>;
   const available = options[condition.field as keyof SmartListOptions];

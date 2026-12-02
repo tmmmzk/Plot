@@ -343,7 +343,6 @@ export const settings = {
     results: "검색 결과",
     count: "{count}개",
     loadingPopular: "인기 포스터를 불러오는 중입니다",
-    retry: "다시 시도",
     popularPosters: "인기 포스터 목록",
     popularRank: "인기 순위",
     selectAll: "전체 선택",

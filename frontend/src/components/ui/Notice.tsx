@@ -1,5 +1,8 @@
 import type { HTMLAttributes, ReactNode } from "react";
+
+import { useT } from "../../i18n";
 import { cx } from "../../lib/cx";
+import { ActionButton } from "./ActionButton";
 import styles from "./notice.module.css";
 
 type NoticeState = "error" | "loading" | "success" | "warning";
@@ -23,6 +26,26 @@ export function FormError({ className = "", message }: { className?: string; mes
   return (
     <div className={cx(styles.formError, className)}>
       {message && <Notice state="error">{message}</Notice>}
+    </div>
+  );
+}
+
+/**
+ * A read that failed: what went wrong, with the button that reads it again beneath. Most screens give way to their
+ * loading state as soon as the read starts again, so the button shows no wait of its own; one whose failure stays up
+ * beside what it already shows passes `disabled` while it reads, so another click does not start the read over.
+ */
+export function LoadError({ className, disabled, message, onRetry }: {
+  className?: string;
+  disabled?: boolean;
+  message: ReactNode;
+  onRetry: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className={cx(styles.loadError, className)}>
+      <Notice state="error">{message}</Notice>
+      <ActionButton disabled={disabled} onClick={onRetry} size="compact">{t("app.retry")}</ActionButton>
     </div>
   );
 }

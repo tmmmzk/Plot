@@ -193,6 +193,6 @@ test("선택한 시즌만 실패 → 빈 목록이 아니라 오류와 다시 �
   expect(await screen.findByText("시즌을 불러오지 못했습니다")).toBeInTheDocument();
   expect(screen.queryByText(ko.detail.structure.noRegisteredEpisodes)).not.toBeInTheDocument();
   vi.mocked(getCatalogStructure).mockImplementation((_result, _signal, season = "") => Promise.resolve(structureFor(season || "1")));
-  await userEvent.click(screen.getByRole("button", { name: ko.detail.retry }));
+  await userEvent.click(screen.getByRole("button", { name: ko.app.retry }));
   expect(await screen.findByText("선택한 시즌 2 에피소드")).toBeInTheDocument();
 });

@@ -6,7 +6,7 @@ import { getLibraryWorksPage, LIBRARY_SEARCH_MAX_LENGTH } from "../../api/librar
 import { PosterGridFrame } from "../../components/poster/PosterLayout";
 import { PosterPickerItem } from "../../components/poster/PosterPickerItem";
 import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
-import { ActionButton, LoadingSpinner, Notice, TextInput } from "../../components/ui";
+import { ActionButton, LoadError, LoadingSpinner, Notice, TextInput } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -98,7 +98,6 @@ type PickerPages = Pick<UseInfiniteQueryResult, "error" | "fetchNextPage" | "has
  * failed read with its retry, which stops the pages until retried. Given `more`, the pages wait for its button instead.
  */
 export function PickerPagesEnd({ loadingLabel, more, pages }: { loadingLabel: string; more?: string; pages: PickerPages }) {
-  const t = useT();
   const endRef = useRef<HTMLDivElement | null>(null);
   const { error, fetchNextPage, hasNextPage, isError, isFetching, isFetchingNextPage, isFetchNextPageError, refetch } = pages;
   useEffect(() => {
@@ -120,10 +119,11 @@ export function PickerPagesEnd({ loadingLabel, more, pages }: { loadingLabel: st
       </div>
     )}
     {isError && (
-      <div className={pickerStyles.pickerStatus}>
-        <Notice state="error">{error?.message}</Notice>
-        <ActionButton size="compact" onClick={() => void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch())}>{t("app.retry")}</ActionButton>
-      </div>
+      <LoadError
+        className={pickerStyles.pickerStatus}
+        message={error?.message}
+        onRetry={() => void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch())}
+      />
     )}
     <div aria-hidden="true" className={pickerStyles.pickerEnd} ref={endRef} />
   </>;

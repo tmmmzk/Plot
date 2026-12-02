@@ -13,7 +13,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, DocumentTitle, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { ActionButton, DocumentTitle, LoadError, LoadingState, PageHeading, PageScreen } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
@@ -233,8 +233,7 @@ export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, pre
   } else if (listId !== undefined && !selectedList) {
     content = <PageScreen>
       <PageHeading title={detailQuery.error ? t("lists.screen.loadFailed") : t("lists.screen.notFound")} />
-      {detailQuery.error && <Notice state="error">{detailQuery.error.message}</Notice>}
-      {detailQuery.error && <ActionButton onClick={() => void detailQuery.refetch()}>{t("detail.retry")}</ActionButton>}
+      {detailQuery.error && <LoadError message={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} />}
       <ActionButton onClick={() => onNavigate()}><FontAwesomeIcon icon={faArrowLeft} /> {t("lists.screen.back")}</ActionButton>
     </PageScreen>;
   } else {

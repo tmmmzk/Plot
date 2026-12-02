@@ -1,6 +1,6 @@
 import { useT } from "../../i18n";
 import { useEffect, useState } from "react";
-import { ActionButton, Notice } from "../../components/ui";
+import { ActionButton, LoadError, Notice } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import type { MediaStructure, StructureItem } from "../../types/library";
 import { storedMediaType } from "../../lib/mediaDefinitions";
@@ -82,7 +82,7 @@ export function CatalogStructureSection({
           {visibleCount < shownItems.length && <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)} type="button">{t("detail.structure.more")}</ActionButton>}
         </div>
       )}
-      {error && <Notice state="error">{error}{onRetry && <ActionButton onClick={onRetry} type="button">{t("detail.retry")}</ActionButton>}</Notice>}
+      {error && (onRetry ? <LoadError message={error} onRetry={onRetry} /> : <Notice state="error">{error}</Notice>)}
       {!!structure.related.length && <RelatedMediaRail preferences={preferences} related={structure.related} onOpenRelated={onOpenRelated} />}
     </section>
   );

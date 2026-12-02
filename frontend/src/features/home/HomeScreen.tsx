@@ -19,7 +19,7 @@ import type { ListItemOpeners } from "../lists/openListItem";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { HomeListSection } from "./HomeListSection";
 import { homeSectionId, isListSection } from "./homeSections";
-import { ActionButton, LoadingState, Notice, PageHeading, PageHeadingAction, PageScreen } from "../../components/ui";
+import { LoadError, LoadingState, PageHeading, PageHeadingAction, PageScreen } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useOverArtwork } from "../../components/artwork/overArtwork";
 import { cx } from "../../lib/cx";
@@ -163,12 +163,7 @@ export function HomeScreen({
       />
       {libraryEmpty && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
       {/* Also over the cards of an earlier read, which leave a section just added without its own. */}
-      {homeQuery.isError && (
-        <div className={libraryStyles.loadError}>
-          <Notice state="error">{homeQuery.error.message}</Notice>
-          <ActionButton size="compact" onClick={() => void homeQuery.refetch()}>{t("app.retry")}</ActionButton>
-        </div>
-      )}
+      {homeQuery.isError && <LoadError message={homeQuery.error.message} onRetry={() => void homeQuery.refetch()} />}
       {/* A list can hold works outside the library, so its section shows even when the library is empty. */}
       {sections.filter((section) => !libraryEmpty || isListSection(section)).map((section) => isListSection(section) ? (
         <HomeListSection

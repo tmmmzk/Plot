@@ -152,6 +152,24 @@ describe("검색 화면", () => {
       expect(screen.getByRole("button", { name: ko.app.retry })).toBeInTheDocument();
     });
 
+    test("결과가 남은 채 다시 읽기 실패 → 다시 읽는 동안 다시 시도 잠금", async () => {
+      vi.mocked(searchMedia)
+        .mockResolvedValueOnce(answer([volume("1")], 1, 1, false, failing))
+        .mockRejectedValueOnce(new Error("검색 실패"))
+        .mockReturnValueOnce(new Promise(() => {}));
+      show();
+      await userEvent.click(await screen.findByRole("button", { name: ko.app.retry }));
+      expect(await screen.findByText("검색 실패")).toBeInTheDocument();
+
+      const [retry] = screen.getAllByRole<HTMLButtonElement>("button", { name: ko.app.retry });
+      await userEvent.click(retry);
+
+      // The failure stays up beside the kept results, so a second click would start the read over.
+      await waitFor(() => expect(retry.disabled).toBe(true));
+      expect(screen.queryByText("검색 실패") !== null).toBe(true);
+      expect(searchMedia).toHaveBeenCalledTimes(3);
+    });
+
     test("요청 실패 → 오류와 다시 시도, 이전 페이지로", async () => {
       vi.mocked(searchMedia).mockRejectedValue(new Error("검색 실패"));
       show(3);

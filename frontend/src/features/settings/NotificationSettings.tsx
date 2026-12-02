@@ -2,7 +2,7 @@ import { useT } from "../../i18n";
 import { faPenToSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 
-import { ActionButton, Notice, OverflowText, Select, SettingsRow, SettingsRows, SettingsSection, Switch, TextInput, TokenList } from "../../components/ui";
+import { ActionButton, LoadError, Notice, OverflowText, Select, SettingsRow, SettingsRows, SettingsSection, Switch, TextInput, TokenList } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DialogActions } from "../../components/dialog/DialogActions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -154,14 +154,6 @@ function NotificationKinds({ onChange, settings }: {
       </SettingsRows>
     </SettingsSection>
   );
-}
-
-function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const t = useT();
-  return <div className={notificationStyles.loadError}>
-    <Notice state="error">{message}</Notice>
-    <ActionButton onClick={onRetry} size="compact">{t("app.retry")}</ActionButton>
-  </div>;
 }
 
 /** The works left out of notifications: their chips, and a dialog that picks more from the library. */

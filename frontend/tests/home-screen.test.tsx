@@ -9,6 +9,7 @@ import { HomeScreen } from "../src/features/home/HomeScreen";
 import { t } from "../src/i18n";
 import { defaultPreferences, getHomeSectionLabel } from "../src/lib/mediaDefinitions";
 import type { HomeSection, LibraryCount } from "../src/types/library";
+import type { MediaList } from "../src/types/lists";
 import type { UserPreferences } from "../src/types/preferences";
 import { libraryRecord } from "./factories";
 
@@ -134,4 +135,19 @@ test("개수가 0이어도 이 구성의 홈 응답 전 → 빈 안내 대신 �
   showLayout({ ...defaultPreferences, home_sections: [planned, { key: "recent", limit: 12 }] });
   expect(screen.queryByText(t("library.empty.title"))).toBeNull();
   expect(screen.getByRole("heading", { name: getHomeSectionLabel(t, "recent") })).toBeInTheDocument();
+});
+
+test("리스트 섹션 읽기 실패 → 다시 시도로 다시 읽어 리스트 표시", async () => {
+  const weekend: MediaList = {
+    id: 3, title: "주말에 볼 영화", description: "", kind: "manual", cover_url: "", cover_focus_x: 0.5, cover_focus_y: 0.5,
+    has_custom_cover: false, item_count: 0, rules: null, share_path: "", items: [], created_at: "", updated_at: ""
+  };
+  vi.mocked(getMediaList).mockRejectedValueOnce(new Error("리스트를 불러오지 못했습니다"));
+  renderHome({ ...defaultPreferences, home_sections: [{ key: "list", list_id: 3, limit: 12 }] });
+  expect(await screen.findByText("리스트를 불러오지 못했습니다")).toBeInTheDocument();
+
+  vi.mocked(getMediaList).mockResolvedValue(weekend);
+  await userEvent.click(screen.getByRole("button", { name: t("app.retry") }));
+
+  expect(await screen.findByRole("heading", { name: "주말에 볼 영화" })).toBeInTheDocument();
 });

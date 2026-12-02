@@ -7,7 +7,7 @@ import { ApiError } from "../../api/client";
 import { getItemCredits } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { FadeScroll } from "../../components/scroll/FadeScroll";
-import { ActionButton, Notice, TextInput } from "../../components/ui";
+import { LoadError, Notice, TextInput } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
 import { useSearchQuery } from "../../lib/searchQuery";
@@ -151,7 +151,7 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
     />
     <FadeScroll className={characterStyles.listScroll} contentKey={cards.length} frameClassName={characterStyles.listFrame} scrollRef={scrollRef}>
       {list.error && !listChanged && !pages.length
-        ? <div className={characterStyles.listError}><Notice state="error">{list.error.message}</Notice><ActionButton size="compact" onClick={() => void refetch()}>{t("detail.retry")}</ActionButton></div>
+        ? <LoadError message={list.error.message} onRetry={() => void refetch()} />
         : <div aria-busy={firstLoad || searching || isFetchingNextPage || undefined} aria-label={labels.itemLabel} className={characterStyles.grid} role="list">
           {firstLoad
             ? Array.from({ length: 8 }, (_, index) => <CreditCardSkeleton key={index} />)
@@ -165,7 +165,7 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
           {!firstLoad && isFetchingNextPage && Array.from({ length: 3 }, (_, index) => <CreditCardSkeleton key={`more-${index}`} />)}
         </div>}
       {!firstLoad && !searching && !list.error && !cards.length && !hasNextPage && <Notice>{query ? t("detail.credits.noSearchResults") : t("detail.credits.noInformation", { label: labels.itemLabel })}</Notice>}
-      {isFetchNextPageError && !listChanged && <div className={characterStyles.listError}><Notice state="error">{list.error?.message || t("detail.credits.loadMoreFailed")}</Notice><ActionButton size="compact" onClick={() => void fetchNextPage()}>{t("detail.credits.reload")}</ActionButton></div>}
+      {isFetchNextPageError && !listChanged && <LoadError message={list.error?.message || t("detail.credits.loadMoreFailed")} onRetry={() => void fetchNextPage()} />}
       <div aria-hidden="true" className={characterStyles.listEnd} ref={sentinelRef} />
     </FadeScroll>
   </div>;

@@ -336,7 +336,6 @@ export const settings: Messages["settings"] = {
     results: "Search results",
     count: "{count}",
     loadingPopular: "Loading popular posters",
-    retry: "Try again",
     popularPosters: "Popular posters",
     popularRank: "Popularity rank",
     selectAll: "Select all",
