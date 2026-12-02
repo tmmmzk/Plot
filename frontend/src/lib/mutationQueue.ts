@@ -4,6 +4,19 @@ import { hashKey, type MutationKey, type QueryClient, type QueryKey } from "@tan
 const waiting = new WeakMap<QueryClient, Map<string, Promise<void>>>();
 
 /**
+ * Puts what a save answered into one cached query. A read of it still on its way, whether it left before the save or
+ * while the save was on its way (a retry, a screen opened again), would land later with what the server held before,
+ * so it is cancelled just before the answer goes in; it may also have carried other news, so the query is read once
+ * more afterwards. Without a read on its way nothing is read again.
+ */
+export async function putChanged<T>(client: QueryClient, queryKey: QueryKey, update: (current: T | undefined) => T | undefined) {
+  const fetching = client.isFetching({ queryKey, exact: true }) > 0;
+  if (fetching) await client.cancelQueries({ queryKey, exact: true });
+  client.setQueryData<T>(queryKey, update);
+  if (fetching) void client.invalidateQueries({ queryKey, exact: true });
+}
+
+/**
  * Reads queries again after a change, done when they have been read. A reading with data already shown is replaced by a
  * new one, which whoever waited on the old one waits on instead. A first reading still on its way would be kept as it
  * is, though it may have been taken before the change, so it is dropped first; the new reading starts at once, so a

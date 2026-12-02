@@ -1,8 +1,8 @@
-import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { EpisodeWatchChange, HomeSection, ItemChange, LibraryPage, LibraryRecord, TrackingChange } from "../types/library";
 import { cardRecords, getLatestEntries } from "./librarySelectors";
 import { markLibraryChanged } from "./libraryChanges";
-import { readAgain } from "./mutationQueue";
+import { putChanged, readAgain } from "./mutationQueue";
 import { queryKeys } from "./queryKeys";
 
 /** Views built from a work's records; the work's own records and library rows come with each change. */
@@ -22,18 +22,6 @@ function invalidateRecordViews(client: QueryClient, mediaId?: number, { watches 
 function answeredRecord(data: unknown) {
   const answer = data as LibraryRecord | { record: LibraryRecord | null } | null | undefined;
   return answer && "record" in answer ? answer.record : answer;
-}
-
-/**
- * Put what a change answered into one cached query. A fetch already on its way left before the change and
- * would put back older data, so it is cancelled; it may also have carried other news, so the query is
- * fetched once more afterwards. Without a fetch on its way nothing is fetched again.
- */
-async function putChanged<T>(client: QueryClient, queryKey: QueryKey, update: (current: T | undefined) => T | undefined) {
-  const fetching = client.isFetching({ queryKey, exact: true }) > 0;
-  if (fetching) await client.cancelQueries({ queryKey, exact: true });
-  client.setQueryData<T>(queryKey, update);
-  if (fetching) void client.invalidateQueries({ queryKey, exact: true });
 }
 
 /**
