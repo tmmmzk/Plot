@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getCatalogSettings, updateCatalogSettings } from "../../api/providers";
 import { useToast } from "../../components/feedback/Toast";
-import { SettingsRows, SettingsSection, SettingsSelectRow } from "../../components/ui";
+import { LoadError, SettingsRows, SettingsSection, SettingsSelectRow } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { CatalogSettings, MetadataCountry, MetadataLanguage } from "../../types/providers";
 import { readProviderResultsAgain } from "./providerResults";
@@ -70,6 +70,9 @@ export function CatalogSettingsSection({ embedded = false }: { embedded?: boolea
           value={shown?.metadata_country ?? ""}
         />
       </SettingsRows>
+      {!settings && settingsQuery.isError && (
+        <LoadError message={settingsQuery.error.message} onRetry={() => void settingsQuery.refetch()} />
+      )}
     </SettingsSection>
   );
 }
