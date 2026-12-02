@@ -182,9 +182,10 @@ test("a work added from its detail shows in the list already loaded, and taking 
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
 
-test("a new list opens once its dialog closes, and a deleted one goes back to an index without it", async ({ page, api }) => {
+test("a new list opens once its dialog closes, its edits save, and a deleted one goes back to an index without it", async ({ page, api }) => {
   const title = "새로 만든 리스트";
-  await api.deleteLists([title]);
+  const renamed = "이름을 바꾼 리스트";
+  await api.deleteLists([title, renamed]);
   await page.goto("/lists");
   await page.getByRole("button", { name: ko.lists.metadata.create }).click();
   const create = page.getByRole("dialog", { name: ko.lists.metadata.create });
@@ -194,11 +195,21 @@ test("a new list opens once its dialog closes, and a deleted one goes back to an
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/lists\/\d+$/);
 
+  await page.getByRole("button", { name: ko.lists.view.edit, exact: true }).click();
+  const edit = page.getByRole("dialog", { name: ko.lists.metadata.edit });
+  await edit.getByLabel(ko.lists.metadata.title).fill(renamed);
+  await edit.getByLabel(ko.lists.metadata.description).fill("주말 밤에");
+  await edit.getByRole("button", { name: ko.detail.artwork.save }).click();
+  await expect(edit).toBeHidden();
+  await expect(page.getByRole("heading", { name: renamed, level: 1 })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: renamed, level: 1 })).toBeVisible();
+
   await page.getByRole("button", { name: ko.lists.view.delete, exact: true }).click();
   const remove = page.getByRole("dialog", { name: ko.lists.screen.deleteTitle });
   await remove.getByRole("button", { name: ko.lists.view.delete, exact: true }).click();
   await expect(remove).toBeHidden();
   await expect(page.getByRole("heading", { name: ko.lists.view.title, level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/lists$/);
-  await expect(page.getByRole("button", { name: new RegExp(`^${title}`) })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: new RegExp(`^${renamed}`) })).toHaveCount(0);
 });

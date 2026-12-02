@@ -40,3 +40,9 @@ export type MediaListItem = Omit<SearchResult, "preview" | "classification" | "c
 export type MediaListSummary = { id: number; title: string; description: string; kind: MediaListKind; cover_url: string; cover_focus_x: number; cover_focus_y: number; has_custom_cover: boolean; item_count: number };
 export type MediaList = MediaListSummary & { rules: SmartListRules | null; share_path: string; items: MediaListItem[]; created_at: string; updated_at: string };
 export type MediaListWrite = { title: string; description: string; kind?: MediaListKind };
+/** What a list save does to its cover: keep it, remove it, replace it with a file or move its focus. */
+export type ListCoverUpdate =
+  | { kind: "keep" }
+  | { kind: "remove" }
+  | { kind: "replace"; file: File; focus: { x: number; y: number } }
+  | { kind: "focus"; focus: { x: number; y: number } };

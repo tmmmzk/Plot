@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { ApiError } from "../src/api/client";
-import { createMediaList, deleteMediaList, getMediaList, listMediaLists, saveMediaListItems, updateMediaList, uploadMediaListCover } from "../src/api/lists";
+import { createMediaList, deleteMediaList, getMediaList, listMediaLists, saveMediaListDetails, saveMediaListItems } from "../src/api/lists";
 import { ToastProvider } from "../src/components/feedback/Toast";
 import { ListsScreen } from "../src/features/lists/ListsScreen";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
@@ -50,18 +50,7 @@ beforeEach(() => {
   vi.mocked(getMediaList).mockResolvedValue(list());
 });
 
-describe("리스트 수정 중 표지 실패", () => {
-  // The server trims what it saves, so the saved title is never the typed one.
-  beforeEach(() => {
-    let saved = list();
-    vi.mocked(getMediaList).mockImplementation(async () => saved);
-    vi.mocked(updateMediaList).mockImplementation(async (id, payload) => {
-      saved = list({ id, title: payload.title.trim(), description: payload.description.trim() });
-      return saved;
-    });
-    vi.mocked(uploadMediaListCover).mockRejectedValue(new Error("표지 실패"));
-  });
-
+describe("리스트 정보와 표지 저장", () => {
   async function editWithCover(title: string) {
     const dialog = screen.getByRole("dialog", { name: ko.lists.metadata.edit });
     const field = within(dialog).getByLabelText(ko.lists.metadata.title);
@@ -70,37 +59,31 @@ describe("리스트 수정 중 표지 실패", () => {
     await userEvent.upload(dialog.querySelector<HTMLInputElement>("input[type=file]")!, new File(["x"], "cover.png", { type: "image/png" }));
     await press("위치 적용");
     await press(ko.detail.artwork.save);
-    await screen.findByText(t("lists.screen.partialSave", { error: "표지 실패" }));
   }
 
-  test("첫 저장 → 정보 저장, 표지 실패 안내", async () => {
+  test("정보와 표지 → 한 요청으로 저장하고 창을 닫음", async () => {
+    // The server trims what it saves, so the saved title is never the typed one.
+    vi.mocked(saveMediaListDetails).mockImplementation(async (id, details) => list({ id, title: details.title.trim(), has_custom_cover: true }));
     show(1, [list()]);
     await press(ko.lists.view.edit);
     await editWithCover(" 제목 ");
-    expect(updateMediaList).toHaveBeenCalledExactlyOnceWith(1, { title: " 제목 ", description: "" });
-    // The screen behind the open dialog shows the trimmed title the server saved.
-    expect(screen.getByRole("heading", { name: "제목", hidden: true })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(saveMediaListDetails).toHaveBeenCalledExactlyOnceWith(
+      1, { title: " 제목 ", description: "" }, { kind: "replace", file: expect.any(File), focus: { x: 0.5, y: 0.5 } }
+    );
+    expect(screen.getByRole("heading", { name: "제목" })).toBeInTheDocument();
   });
 
-  test("같은 입력으로 다시 저장 → 표지만 다시 보냄", async () => {
+  test("실패 → 입력을 둔 채 안내하고, 다시 저장하면 정보와 표지를 함께 보냄", async () => {
+    vi.mocked(saveMediaListDetails).mockRejectedValueOnce(new Error("표지 실패")).mockImplementation(async (id, details) => list({ id, title: details.title }));
     show(1, [list()]);
     await press(ko.lists.view.edit);
-    await editWithCover(" 제목 ");
+    await editWithCover("제목");
+    await screen.findByText("표지 실패");
+    expect(screen.getByLabelText(ko.lists.metadata.title)).toHaveValue("제목");
     await press(ko.detail.artwork.save);
-    await waitFor(() => expect(uploadMediaListCover).toHaveBeenCalledTimes(2));
-    expect(updateMediaList).toHaveBeenCalledOnce();
-  });
-
-  test("입력을 고쳐 다시 저장 → 정보도 다시 보냄", async () => {
-    show(1, [list()]);
-    await press(ko.lists.view.edit);
-    await editWithCover(" 제목 ");
-    const field = screen.getByLabelText(ko.lists.metadata.title);
-    await userEvent.clear(field);
-    await userEvent.type(field, "바꾼 제목");
-    await press(ko.detail.artwork.save);
-    await waitFor(() => expect(updateMediaList).toHaveBeenCalledTimes(2));
-    expect(uploadMediaListCover).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(saveMediaListDetails).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(saveMediaListDetails).mock.calls[1]).toEqual(vi.mocked(saveMediaListDetails).mock.calls[0]);
   });
 });
 
