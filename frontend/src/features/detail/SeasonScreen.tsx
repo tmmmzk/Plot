@@ -1,7 +1,7 @@
 import { useT } from "../../i18n";
 import { useState } from "react";
 
-import { ActionButton, Notice, PageScreen } from "../../components/ui";
+import { LoadError, Notice, PageScreen } from "../../components/ui";
 import { summaryToSearchResult } from "../../lib/mediaDefinitions";
 import type { LibraryItem, LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
@@ -19,12 +19,11 @@ import { useCatalogDetailData, useLibraryDetailData } from "./useDetailData";
 type SeasonScreenProps = {
   target: { kind: "library"; work: LibraryItem } | { kind: "catalog"; result: SearchResult };
   season: string;
-  library: LibraryRecord[];
   preferences: UserPreferences;
   onSeasonChanged: (season: string) => void;
   onOpenSeries: () => void;
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryRecord, replace?: boolean) => void;
   onRemoved: () => void;
 };
 
@@ -40,8 +39,7 @@ function SeasonListError({ message, onRetry }: { message?: string; onRetry: () =
   const t = useT();
   return (
     <PageScreen>
-      <Notice state="error">{message || t("detail.season.failed")}</Notice>
-      <ActionButton onClick={onRetry} type="button">{t("detail.retry")}</ActionButton>
+      <LoadError message={message || t("detail.season.failed")} onRetry={onRetry} />
     </PageScreen>
   );
 }
@@ -58,7 +56,7 @@ function LibrarySeasonScreen({ onOpenCatalog, onOpenSeries, onRemoved, onSeasonC
   const { baseQuery, eventsQuery, groupCreditsQuery, groupQuery, itemQuery, requestedQuery, selectedGroup, structure, trackingsQuery } = data;
   const item = itemQuery.data;
   if (itemQuery.error || !item) {
-    return <PageScreen><Notice state="error">{itemQuery.error?.message ?? t("detail.loading.failed")}</Notice></PageScreen>;
+    return <PageScreen><LoadError disabled={itemQuery.isFetching} message={itemQuery.error?.message ?? t("detail.loading.failed")} onRetry={() => void itemQuery.refetch()} /></PageScreen>;
   }
   const current = seasonData(structure, requestedQuery, groupCreditsQuery, season);
   if (!structure && requestedQuery.isError && baseQuery.isError) {
@@ -73,7 +71,7 @@ function LibrarySeasonScreen({ onOpenCatalog, onOpenSeries, onRemoved, onSeasonC
       artworkEditable={false}
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season} workTitles={[item.title, item.original_title]} />}
       createDisabled={false} createWhenEmpty creditGroup={season} data={data} item={item} model={model}
-      loading={libraryDetailLoading(item, { details: itemQuery.isPlaceholderData, records: trackingsQuery.isLoading, season: model.loading })}
+      loading={libraryDetailLoading(item, { details: itemQuery.isPlaceholderData, records: trackingsQuery.isPending, season: model.loading })}
       onOpenCatalog={onOpenCatalog} onOpenSeries={onOpenSeries} onRemoved={onRemoved} preferences={preferences}
       recordCreation={{ parentEntryId: model.seriesRecord?.id, initialTotal: model.facts.total, seasonNumber: number }}
     >
@@ -88,11 +86,11 @@ function LibrarySeasonScreen({ onOpenCatalog, onOpenSeries, onRemoved, onSeasonC
   );
 }
 
-function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onOpenSeries, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
+function CatalogSeasonScreen({ onOpenCatalog, onOpenDetail, onOpenSeries, onSeasonChanged, preferences, result, season }: Omit<SeasonScreenProps, "target"> & { result: SearchResult }) {
   const t = useT();
   const { baseQuery, detailQuery, groupCreditsQuery, requestedQuery, structure } = useCatalogDetailData(result, season);
   const current = seasonData(structure, requestedQuery, groupCreditsQuery, season);
-  const model = createCatalogSeasonModel(t, { detail: detailQuery.data, detailFailed: detailQuery.isError, library, preferences, result, seasonData: current });
+  const model = createCatalogSeasonModel(t, { detail: detailQuery.data, detailFailed: detailQuery.isError, preferences, result, seasonData: current });
   if (!structure && requestedQuery.isError && baseQuery.isError) {
     return <SeasonListError message={requestedQuery.error?.message} onRetry={() => { void baseQuery.refetch(); void requestedQuery.refetch(); }} />;
   }
@@ -102,11 +100,11 @@ function CatalogSeasonScreen({ library, onOpenCatalog, onOpenDetail, onOpenSerie
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season}
         workTitles={[result.title, model.enrichedResult.original_title]} />}
       error={detailQuery.error?.message} loading={detailQuery.isLoading ? seasonDetailLoading(model.loading) : model.loading}
-      model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} onOpenSeries={onOpenSeries}
+      model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} onOpenSeries={onOpenSeries} onRetry={() => void detailQuery.refetch()} retrying={detailQuery.isFetching}
       preferences={preferences} result={result}
     >
       {(openRelated) => <CatalogStructureSection error={requestedQuery.error?.message} items={current.items} loading={!structure}
-        onRetry={() => void requestedQuery.refetch()}
+        onRetry={() => void requestedQuery.refetch()} retrying={requestedQuery.isFetching}
         mediaType={result.media_type} posterUrl={result.images.poster.url} preferences={preferences}
         season={season} structure={structure} workTitles={[result.title, model.enrichedResult.original_title]} onOpenRelated={openRelated} />}
     </CatalogDetailContent>

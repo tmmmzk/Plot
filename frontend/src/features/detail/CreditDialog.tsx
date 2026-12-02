@@ -7,9 +7,10 @@ import { ApiError } from "../../api/client";
 import { getItemCredits } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { FadeScroll } from "../../components/scroll/FadeScroll";
-import { ActionButton, Notice, TextInput } from "../../components/ui";
+import { Notice, PagesEnd, TextInput } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
+import { useSearchQuery } from "../../lib/searchQuery";
 import type { CreditCollection, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { characterSectionLabels, creditPageCards, type CreditCard } from "./characterPresentation";
@@ -24,8 +25,6 @@ export type CreditListSource =
 
 /** What the dialog opens on: a rail's whole list, or one card's detail with no list behind it. */
 export type CreditDialogOpening = { kind: CreditCard["kind"]; list: true } | { kind: CreditCard["kind"]; list: false; card: CreditCard };
-
-const SEARCH_DELAY_MS = 300;
 
 const collectionOf = (kind: CreditCard["kind"]): CreditCollection => kind === "character" ? "characters" : "performers";
 
@@ -76,11 +75,7 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
   const t = useT();
   const queryClient = useQueryClient();
   const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(input.trim()), SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [input]);
+  const query = useSearchQuery(input);
 
   const queryKey = source.kind === "library"
     ? queryKeys.library.credits(source.mediaId, collection, query, source.group)
@@ -108,29 +103,14 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
     if (listChanged) void queryClient.resetQueries({ queryKey, exact: true });
   }, [listChanged, queryClient, queryKey]);
 
-  const { refetch } = list;
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   // The cards of a new search start from the top once they replace the previous ones.
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [query]);
 
-  const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = list;
-  // Every page shown leaves the end in view or not; a new observer reads it again, so pages whose cards
-  // are all hidden by a setting are followed by the next one. The previous search's pages are only shown
-  // while the new one loads; their cursor belongs to the other search.
-  useEffect(() => {
-    const root = scrollRef.current;
-    const target = sentinelRef.current;
-    if (hidden || searching || !root || !target || !hasNextPage || isFetchingNextPage || isFetchNextPageError) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
-    }, { root, rootMargin: "240px" });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, hidden, isFetchNextPageError, isFetchingNextPage, pages.length, searching]);
+  const { hasNextPage, isFetchingNextPage } = list;
 
   // Hidden behind a detail, the list keeps its place and gives focus back to the card that was opened.
   const savedScroll = useRef(0);
@@ -155,9 +135,8 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
       value={input}
     />
     <FadeScroll className={characterStyles.listScroll} contentKey={cards.length} frameClassName={characterStyles.listFrame} scrollRef={scrollRef}>
-      {list.error && !listChanged && !pages.length
-        ? <div className={characterStyles.listError}><Notice state="error">{list.error.message}</Notice><ActionButton size="compact" onClick={() => void refetch()}>{t("detail.retry")}</ActionButton></div>
-        : <div aria-busy={firstLoad || searching || isFetchingNextPage || undefined} aria-label={labels.itemLabel} className={characterStyles.grid} role="list">
+      {(firstLoad || !!pages.length) && (
+        <div aria-busy={firstLoad || searching || isFetchingNextPage || undefined} aria-label={labels.itemLabel} className={characterStyles.grid} role="list">
           {firstLoad
             ? Array.from({ length: 8 }, (_, index) => <CreditCardSkeleton key={index} />)
             : cards.map((card, index) => <div key={index} role="listitem">
@@ -168,10 +147,12 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
               }} />
             </div>)}
           {!firstLoad && isFetchingNextPage && Array.from({ length: 3 }, (_, index) => <CreditCardSkeleton key={`more-${index}`} />)}
-        </div>}
+        </div>
+      )}
       {!firstLoad && !searching && !list.error && !cards.length && !hasNextPage && <Notice>{query ? t("detail.credits.noSearchResults") : t("detail.credits.noInformation", { label: labels.itemLabel })}</Notice>}
-      {isFetchNextPageError && !listChanged && <div className={characterStyles.listError}><Notice state="error">{list.error?.message || t("detail.credits.loadMoreFailed")}</Notice><ActionButton size="compact" onClick={() => void fetchNextPage()}>{t("detail.credits.reload")}</ActionButton></div>}
-      <div aria-hidden="true" className={characterStyles.listEnd} ref={sentinelRef} />
+      {/* Pages whose cards are all hidden by a setting leave the end in view, so the next one follows. A list that
+          changed is read again from its start instead. */}
+      {!firstLoad && <PagesEnd pages={list} />}
     </FadeScroll>
   </div>;
 }

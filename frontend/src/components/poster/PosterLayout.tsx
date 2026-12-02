@@ -8,7 +8,7 @@ export function PosterShelfFrame({ className, ...props }: ComponentProps<"sectio
   return <section {...props} className={cx(posterStyles.shelf, className)} />;
 }
 /** `compact` sets smaller titles and meta lines for the small cards of a picker. */
-export function PosterGridFrame({ className, compact = false, ...props }: ComponentPropsWithoutRef<"div"> & { compact?: boolean }) {
+export function PosterGridFrame({ className, compact = false, ...props }: ComponentProps<"div"> & { compact?: boolean }) {
   return <div {...props} className={cx(posterStyles.grid, compact && posterStyles.compact, className)} />;
 }
 export function PosterCardSlot({ className, inRail = false, ...props }: ComponentProps<"article"> & { inRail?: boolean }) {

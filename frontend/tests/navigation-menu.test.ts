@@ -26,7 +26,6 @@ describe("현재 메뉴 표시", () => {
     ["아직 분류를 모르는 작품", tv, series, "", false],
     ["같은 분류로 검색 중", anime, { kind: "search", query: "밤", category: "anime" }, "anime", false],
     ["다른 설정 탭", { kind: "settings", tab: "account" }, { kind: "settings", tab: "notifications" }, "", true],
-    ["도구 안의 콜라주", { kind: "tools" }, { kind: "tools", tool: "collage" }, "", true],
     ["다른 화면", { kind: "home" }, { kind: "stats" }, "", false]
   ])("%s → %s", (_, item, screen, category, active) => {
     expect(isNavigationActive(item, screen, category)).toBe(active);

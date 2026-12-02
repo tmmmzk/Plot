@@ -29,21 +29,21 @@ describe("카탈로그 상세 모델", () => {
   const known = searchResult({ original_title: "검색 원제" });
 
   test("상세 원제 → 상세 것", () => {
-    const model = createCatalogDetailModel(t, { preferences, library: [], result: known, detail: catalogDetail({ original_title: "상세 원제" }) });
+    const model = createCatalogDetailModel(t, { preferences, result: known, detail: catalogDetail({ original_title: "상세 원제" }) });
     expect(model.enrichedResult.original_title).toBe("상세 원제");
   });
 
   test("상세 원제 없음 → 검색 결과 원제 유지", () => {
-    const model = createCatalogDetailModel(t, { preferences, library: [], result: known, detail: catalogDetail({ original_title: null }) });
+    const model = createCatalogDetailModel(t, { preferences, result: known, detail: catalogDetail({ original_title: null }) });
     expect(model.enrichedResult.original_title).toBe("검색 원제");
   });
 
   test("미리보기 없는 결과 → 상세 미리보기로 부제", () => {
     // Opened from an address or another work, the result has no preview of its own.
     const result = searchResult({ media_type: "book" });
-    expect(getMediaByline(createCatalogDetailModel(t, { preferences, library: [], result }).enrichedResult)).toBe("");
+    expect(getMediaByline(createCatalogDetailModel(t, { preferences, result }).enrichedResult)).toBe("");
     const detail = catalogDetail({ preview: { ...emptyPreview, creators: ["가상 저자"] } });
-    expect(getMediaByline(createCatalogDetailModel(t, { preferences, library: [], result, detail }).enrichedResult)).toBe("가상 저자");
+    expect(getMediaByline(createCatalogDetailModel(t, { preferences, result, detail }).enrichedResult)).toBe("가상 저자");
   });
 
   // A series found in search, which the details file as anime and describe with their own facts.
@@ -57,18 +57,18 @@ describe("카탈로그 상세 모델", () => {
   });
 
   test("상세 → 작품 정보와 분류는 상세 것", () => {
-    const model = createCatalogDetailModel(t, { preferences, library: [], result: series, detail });
+    const model = createCatalogDetailModel(t, { preferences, result: series, detail });
     expect(model.displayCatalog.overview).toMatchObject({ description: "상세 설명", rating: { value: 8, scale: 10 } });
     expect(model.enrichedResult.classification?.automatic).toBe("anime");
   });
 
   test("상세에 배경 없음 → 검색 결과 배경", () => {
-    const model = createCatalogDetailModel(t, { preferences, library: [], result: series, detail });
+    const model = createCatalogDetailModel(t, { preferences, result: series, detail });
     expect(model.enrichedResult.images.backdrop.url).toBe("/search-backdrop.jpg");
   });
 
   test("상세 오기 전 → 작품 정보 비움", () => {
-    expect(createCatalogDetailModel(t, { preferences, library: [], result: series }).displayCatalog).toBe(emptyCatalog);
+    expect(createCatalogDetailModel(t, { preferences, result: series }).displayCatalog).toBe(emptyCatalog);
   });
 });
 
@@ -113,7 +113,7 @@ test("카탈로그 시즌 이름이 작품명과 같음 → 상단 제목은 한
   const structure: MediaStructure = { kind: "episodes", provider: "tmdb", selected_group: "1", items: [], related: [],
     groups: [{ id: "1", number: 1, title, item_count: 8, poster_url: "", description: "" }] };
   const model = createCatalogSeasonModel(t, {
-    detailFailed: false, library: [], preferences, result: searchResult({ media_type: "tv", title }),
+    detailFailed: false, preferences, result: searchResult({ media_type: "tv", title }),
     seasonData: seasonData(structure, { data: structure, isError: false }, { isError: false }, "1")
   });
   expect(model.displayTitle).toBe(title);
@@ -124,7 +124,7 @@ test("카탈로그 시즌 포스터 색 → 작품 정보를 기다리는 동안
   const structure: MediaStructure = { kind: "episodes", provider: "tmdb", selected_group: "1", items: [], related: [],
     groups: [{ id: "1", number: 1, title: "", item_count: 8, poster_url: "/season-1.jpg", description: "", point_color: "" }] };
   const pointColor = (detailFailed: boolean) => createCatalogSeasonModel(t, {
-    detailFailed, library: [], preferences, result: searchResult({ media_type: "tv" }),
+    detailFailed, preferences, result: searchResult({ media_type: "tv" }),
     seasonData: seasonData(structure, { data: structure, isError: false }, { isError: false }, "1")
   }).pointColor;
   expect(pointColor(false)).toBeNull();
@@ -139,11 +139,27 @@ test("TV 시리즈 기록 카드 → 상태만, 시즌과 회차 없음", () => 
   render(
     <LibraryRecordsSection
       createDisabled={false} isGame={false} item={mediaItem({ media_type: "tv" })} preferences={preferences} records={[parent]}
-      onCreate={() => {}} onEdit={() => {}} onOpenActivity={() => {}}
+      onCreate={() => {}} onEdit={() => {}} onOpenActivity={() => {}} onRetry={() => {}}
     />
   );
   const card = screen.getByRole("article");
   expect(card).toHaveTextContent(ko.media.statuses.inProgress);
   expect(card).not.toHaveTextContent("시즌");
   expect(card).not.toHaveTextContent("회차");
+});
+
+test("기록 카드가 여럿 → 수정 버튼 이름에 그 기록의 상태와 회차", () => {
+  const first = trackingRecord({ id: 1, status: "completed", scope: workScope({ playthrough: 1 }) });
+  const second = trackingRecord({ id: 2, status: "in_progress", scope: workScope({ playthrough: 2 }) });
+  render(
+    <LibraryRecordsSection
+      createDisabled={false} isGame={false} item={mediaItem({ media_type: "movie" })} preferences={preferences} records={[second, first]}
+      onCreate={() => {}} onEdit={() => {}} onOpenActivity={() => {}} onRetry={() => {}}
+    />
+  );
+  const names = screen.getAllByRole("button", { name: new RegExp(`^${ko.common.librarySelectors.watchRecords} 수정: `) }).map((button) => button.getAttribute("aria-label"));
+  expect(new Set(names).size).toBe(2);
+  expect(names[0]).toContain(ko.media.statuses.inProgress);
+  expect(names[0]).toContain("2회차");
+  expect(names[1]).toContain(ko.media.statuses.completed);
 });

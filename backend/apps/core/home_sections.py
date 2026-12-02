@@ -21,6 +21,8 @@ HomeSectionKey = Literal[
 HOME_SECTION_KEYS = set(get_args(HomeSectionKey))
 LIST_SECTION_KEY = "list"
 MAX_HOME_SECTIONS = 12
+# How many cards a section may show.
+SECTION_LIMITS = range(1, 31)
 
 
 def _is_list_section(section: Any) -> bool:
@@ -42,7 +44,7 @@ def validate_home_sections(value: Any, user) -> list[dict[str, int | str]]:
             limit = int(item.get("limit", 12))
         except (TypeError, ValueError) as exc:
             raise ApiError(400, "invalid_request") from exc
-        if not 1 <= limit <= 30:
+        if limit not in SECTION_LIMITS:
             raise ApiError(400, "invalid_request")
         if key == LIST_SECTION_KEY:
             list_id = item.get("list_id")
@@ -66,6 +68,20 @@ def validate_home_sections(value: Any, user) -> list[dict[str, int | str]]:
         )
         if owned != list_ids:
             raise ApiError(400, "home_section_list_missing")
+    return sections
+
+
+def requested_home_sections(values: list[str]) -> list[tuple[str, int]]:
+    """The built-in sections a home asks cards for, each `key:limit`, in its order. Each comes once, so no more than
+    there are built-in sections are read."""
+    sections: list[tuple[str, int]] = []
+    for value in values:
+        key, _, limit = value.partition(":")
+        if key not in HOME_SECTION_KEYS or not (limit.isascii() and limit.isdigit()) or int(limit) not in SECTION_LIMITS:
+            raise ApiError(422, "invalid_request")
+        if any(key == seen for seen, _ in sections):
+            raise ApiError(422, "invalid_request")
+        sections.append((key, int(limit)))
     return sections
 
 

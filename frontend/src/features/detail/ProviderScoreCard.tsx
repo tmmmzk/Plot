@@ -9,7 +9,7 @@ import { HoverShareBar } from "../../components/charts/HoverShareBar";
 import { LoadingSpinner, Popover, type PopoverPanel, Reveal, usePopover } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
-import { normalizeCommunityScore } from "../../lib/format";
+import { formatCompactCount, normalizeCommunityScore } from "../../lib/format";
 import { type TrackingStatus, getProviderName, getSeasonLabel, mediaFormatLabels, statusChartColors, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaItem } from "../../types/library";
@@ -24,8 +24,6 @@ export type ProviderScoreWork = Pick<MediaItem, "media_type"> & {
 // The chart library loads only when a popover first shows the spread.
 const HoverBars = lazy(() => import("../../components/charts/HoverBars"));
 const DISTRIBUTION_HEIGHT = 110;
-
-const compactCount = new Intl.NumberFormat("ko-KR", { notation: "compact", maximumFractionDigits: 1 });
 
 // The sites' logos, as the settings' credits show them.
 const siteLogos: Record<Rating["source"], string> = {
@@ -133,7 +131,7 @@ function RatingSiteRow({ onToggle, open, rating }: { onToggle: () => void; open:
         <span className={heroStyles.ratingSiteScore}>
           <strong>{score != null ? score.toFixed(1) : "-"}</strong><small>/ 10</small>
         </span>
-        {!!rating.scored && <span className={heroStyles.ratingSiteCount}>{t("detail.credits.count", { count: compactCount.format(rating.scored) })}</span>}
+        {!!rating.scored && <span className={heroStyles.ratingSiteCount}>{t("detail.credits.count", { count: formatCompactCount(rating.scored) })}</span>}
         <FontAwesomeIcon className={heroStyles.ratingSiteChevron} icon={faChevronDown} />
       </button>
       <Reveal id={detailsId} open={open}>
@@ -177,8 +175,8 @@ function RatingDetails({ rating }: { rating: Rating }) {
         {rankings.map((ranking) => <li className={cx(ranking.rank <= 10 && heroStyles.ratingTop)} key={rankingLabel(t, ranking)}>{rankingLabel(t, ranking)}</li>)}
       </ul>}
       {(rating.listed !== null || rating.favourites !== null) && <dl className={heroStyles.ratingCounts}>
-        {rating.listed !== null && <div><dt>{t("detail.rating.listed")}</dt><dd>{t("detail.credits.count", { count: compactCount.format(rating.listed) })}</dd></div>}
-        {rating.favourites !== null && <div><dt>{t("detail.rating.favourites")}</dt><dd>{t("detail.credits.count", { count: compactCount.format(rating.favourites) })}</dd></div>}
+        {rating.listed !== null && <div><dt>{t("detail.rating.listed")}</dt><dd>{t("detail.credits.count", { count: formatCompactCount(rating.listed) })}</dd></div>}
+        {rating.favourites !== null && <div><dt>{t("detail.rating.favourites")}</dt><dd>{t("detail.credits.count", { count: formatCompactCount(rating.favourites) })}</dd></div>}
       </dl>}
       {rating.url && <a className={heroStyles.ratingLink} href={rating.url} rel="noreferrer" target="_blank">
         {t("detail.rating.openSource", { name })} <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
@@ -203,7 +201,7 @@ function StatusSpread({ statuses }: { statuses: NonNullable<Rating["statuses"]> 
       <ul aria-label={t("detail.rating.statuses")} className={heroStyles.ratingStatusList}>
         {statusOrder.map((status) => <li key={status}>
           <span aria-hidden="true" className={heroStyles.ratingStatusDot} style={{ background: statusChartColors[status] }} />
-          {statusLabels(t)[status]} <strong>{t("detail.credits.count", { count: compactCount.format(statuses[status]) })}</strong> <small>{share(status)}%</small>
+          {statusLabels(t)[status]} <strong>{t("detail.credits.count", { count: formatCompactCount(statuses[status]) })}</strong> <small>{share(status)}%</small>
         </li>)}
       </ul>
     </div>

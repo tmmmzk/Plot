@@ -114,13 +114,19 @@
     color var(--motion-hover) var(--ease-ui);
 }
 
-.unknownDateToggle:hover span {
+.unknownDateToggle:hover:not(:has(input:disabled)) span {
   background: var(--surface-hover);
   color: var(--text);
 }
 
-.unknownDateToggle:active span {
+.unknownDateToggle:active:not(:has(input:disabled)) span {
   background: var(--surface-press);
+}
+
+/* Held like the other controls while the record saves. */
+.unknownDateToggle:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.56;
 }
 
 .unknownDateToggle input:focus-visible + span {

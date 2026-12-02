@@ -35,7 +35,7 @@ test.describe("saving only a score keeps everything else", () => {
 
     await page.goto(detailPath(first));
     const card = page.getByRole("region", { name: "독서 기록" }).getByRole("article").filter({ hasText: ko.media.statuses.completed });
-    await card.getByRole("button", { name: ko.detail.records.edit.replace("{label}", ko.common.librarySelectors.readingRecords), exact: true }).click();
+    await card.getByRole("button", { name: ko.detail.records.edit.split("{record}")[0].replace("{label}", ko.common.librarySelectors.readingRecords) }).click();
     const dialog = page.getByRole("dialog", { name: ko.tracking.edit.title });
     await dialog.getByRole("spinbutton", { name: ko.tracking.form.score }).fill("7");
     const saved = savedResponse(page, "PATCH");

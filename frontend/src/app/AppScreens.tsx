@@ -1,14 +1,13 @@
 import { lazy, Suspense } from "react";
 
 import { workKey } from "../lib/mediaDefinitions";
-import type { AppLibraryModel } from "./libraryModel";
 import { detailScreenForItem, detailScreenForRecord, seasonScreenForItem, type Navigate, type Screen } from "./routing";
 import { screenTitle } from "./screenTitle";
 import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";
 import type { UserPreferences } from "../types/preferences";
-import { DocumentTitle, LoadingState } from "../components/ui";
+import { DocumentTitle, LoadError, LoadingState } from "../components/ui";
 import { useT } from "../i18n";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
@@ -24,17 +23,18 @@ const SeasonScreen = lazy(() => import("../features/detail/SeasonScreen").then((
 const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
 const StatsScreen = lazy(() => import("../features/stats/StatsScreen").then((module) => ({ default: module.StatsScreen })));
 const ReplayScreen = lazy(() => import("../features/stats/ReplayScreen").then((module) => ({ default: module.ReplayScreen })));
-const ToolsScreen = lazy(() => import("../features/tools/ToolsScreen").then((module) => ({ default: module.ToolsScreen })));
-const CollageScreen = lazy(() => import("../features/tools/CollageScreen").then((module) => ({ default: module.CollageScreen })));
 const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").then((module) => ({ default: module.NotFoundScreen })));
 
 type AppScreensProps = {
   catalogEntry?: LibraryRecord;
   detailEntry?: LibraryRecord;
-  model: AppLibraryModel;
+  /** The detail or season screen's address: whether it names a library work, and whether the server found none. */
+  detailStatus: { addressed: boolean; missing: boolean; error: Error | null; onRetry: () => void };
+  /** A catalog screen's question whether the work is in the library, which it waits for. */
+  catalogStatus: { looking: boolean; error: Error | null; onRetry: () => void };
   navigate: Navigate;
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryRecord, replace?: boolean) => void;
   preferences: UserPreferences;
   screen: Screen;
   user: User;
@@ -42,8 +42,9 @@ type AppScreensProps = {
 
 export function AppScreens({
   catalogEntry,
+  catalogStatus,
   detailEntry,
-  model,
+  detailStatus,
   navigate,
   onOpenCatalog,
   onOpenDetail,
@@ -54,12 +55,23 @@ export function AppScreens({
   // Also renews the tab title, which reads the current language, when the language changes.
   const t = useT();
   const seasonEntry = detailEntry ?? catalogEntry;
+  // A screen waits for the record its address opens on or, for a provider's work, for whether the library has it;
+  // a work the server did not find shows as missing. A catalog page draws what its search result gives meanwhile.
+  const waiting = detailStatus.addressed && !detailEntry && !detailStatus.missing ? detailStatus
+    : catalogStatus.looking && (screen.kind !== "catalog" || catalogStatus.error) ? catalogStatus : undefined;
+  if (waiting) {
+    return <>
+      <DocumentTitle title={screenTitle(t, screen)} />
+      {waiting.error
+        ? <LoadError message={waiting.error.message} onRetry={waiting.onRetry} />
+        : <LoadingState label={t("app.loading.screen")} screen />}
+    </>;
+  }
   return <>
     <DocumentTitle title={screenTitle(t, screen, seasonEntry?.item)} />
     <Suspense fallback={<LoadingState label={t("app.loading.screen")} screen />}>
       {screen.kind === "not-found" && (
         <NotFoundScreen
-          posterItems={model.library}
           onOpenDetail={onOpenDetail}
           onOpenCatalog={onOpenCatalog}
           onBack={() => window.history.back()}
@@ -68,7 +80,6 @@ export function AppScreens({
       )}
       {screen.kind === "home" && (
         <HomeScreen
-          library={model.cards}
           preferences={preferences}
           onOpenCatalog={onOpenCatalog}
           onOpenDiscover={() => navigate({ kind: "discover", category: "movie" })}
@@ -85,9 +96,11 @@ export function AppScreens({
       )}
       {screen.kind === "category" && (
         <CategoryScreen
-          library={model.cardEntries}
+          key={screen.category}
           category={screen.category}
           preferences={preferences}
+          searchText={screen.query ?? ""}
+          onSearchTextChange={(text) => navigate({ kind: "category", category: screen.category, query: text || undefined }, true, { preserveScroll: true })}
           onOpenDiscover={() => navigate({ kind: "discover", category: screen.category })}
           onOpenDetail={onOpenDetail}
         />
@@ -97,20 +110,20 @@ export function AppScreens({
           key={JSON.stringify([screen.query, screen.category, preferences.search_sources])}
           page={screen.page || 1}
           onPageChange={(page) => navigate({ kind: "search", query: screen.query, category: screen.category, page })}
-          library={model.library}
           category={screen.category}
           preferences={preferences}
           query={screen.query}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={onOpenDetail}
+          onOpenEntry={(entry) => navigate({ kind: "detail", category: entry.category, slug: entry.slug })}
         />
       )}
       {screen.kind === "catalog" && !catalogEntry && (
         <CatalogDetailScreen
           key={workKey(screen.result)}
-          library={model.library}
           preferences={preferences}
           result={screen.result}
+          waiting={catalogStatus.looking}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={onOpenDetail}
           onOpenSeason={(season) => navigate({ kind: "season", season, target: { kind: "catalog", result: screen.result } })}
@@ -129,7 +142,6 @@ export function AppScreens({
       {(screen.kind === "detail" || screen.kind === "season" && screen.target.kind === "library") && !detailEntry && (
         <NotFoundScreen
           kind="library-item"
-          posterItems={model.library}
           onOpenDetail={onOpenDetail}
           onOpenCatalog={onOpenCatalog}
           onBack={() => window.history.back()}
@@ -151,7 +163,6 @@ export function AppScreens({
           key={seasonEntry.item.id}
           target={{ kind: "library", work: seasonEntry.item }}
           season={screen.season}
-          library={model.library}
           preferences={preferences}
           onSeasonChanged={(season) => navigate(seasonScreenForItem(seasonEntry.item, season))}
           onOpenSeries={() => navigate(detailScreenForItem(seasonEntry.item))}
@@ -165,12 +176,11 @@ export function AppScreens({
           key={workKey(screen.target.result)}
           target={screen.target}
           season={screen.season}
-          library={model.library}
           preferences={preferences}
           onSeasonChanged={(season) => navigate({ ...screen, season })}
           onOpenSeries={() => screen.target.kind === "catalog" && navigate({ kind: "catalog", result: screen.target.result })}
           onOpenCatalog={onOpenCatalog}
-          onOpenDetail={(entryId, added) => added ? navigate(seasonScreenForItem(added.item, screen.season)) : onOpenDetail(entryId)}
+          onOpenDetail={(entryId, added, replace) => added ? navigate(seasonScreenForItem(added.item, screen.season), replace) : onOpenDetail(entryId)}
           onRemoved={() => navigate({ kind: "home" }, true)}
         />
       )}
@@ -186,7 +196,6 @@ export function AppScreens({
       {screen.kind === "lists" && (
         <ListsScreen
           key={screen.listId ?? "index"}
-          library={model.library}
           listId={screen.listId}
           preferences={preferences}
           startEditingRules={screen.editRules}
@@ -197,15 +206,10 @@ export function AppScreens({
       )}
       {screen.kind === "timeline" && <TimelineScreen onOpenWork={(work, seasonNumber) => navigate(detailScreenForRecord(work, seasonNumber))} preferences={preferences} />}
       {screen.kind === "stats" && (
-        <StatsScreen entriesById={model.entriesById} onOpenReplay={() => navigate({ kind: "replay" })} preferences={preferences} />
-      )}
-      {screen.kind === "tools" && !screen.tool && <ToolsScreen onOpenTool={(tool) => navigate({ kind: "tools", tool })} />}
-      {screen.kind === "tools" && screen.tool === "collage" && (
-        <CollageScreen library={model.library} userId={user.id} />
+        <StatsScreen onOpenReplay={() => navigate({ kind: "replay" })} preferences={preferences} />
       )}
       {screen.kind === "replay" && (
         <ReplayScreen
-          entriesById={model.entriesById}
           onChangeYear={(year) => navigate({ kind: "replay", year }, true)}
           onOpenWork={(row) => navigate(detailScreenForItem(row.item))}
           preferences={preferences}

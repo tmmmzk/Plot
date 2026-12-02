@@ -13,6 +13,8 @@ export type NotificationChannelCreate = { name: string; provider: NotificationPr
 export type NotificationChannelPatch = Partial<Pick<NotificationChannelCreate, "name" | "enabled" | "config">> & { clear_secrets?: string[] };
 // What the user is notified of; every channel sends the same.
 export type NotificationSettings = {
-  release_enabled: boolean; lead_minutes: number; digest_enabled: boolean; digest_time: string; excluded_media_ids: number[];
+  release_enabled: boolean; lead_minutes: number; digest_enabled: boolean; digest_time: string;
 };
 export type NotificationSettingsPatch = Partial<NotificationSettings>;
+/** A work left out of notifications, with its title kept for a work since taken out of the library. */
+export type ExcludedNotificationMedia = { id: number; title: string };

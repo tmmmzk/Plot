@@ -1,7 +1,7 @@
 const authSessionKey = "plot-auth-session";
 const sessionEndedKey = "plot-session-ended";
 
-/** What a tab keeps for itself, such as a collage in progress, belongs to the account that made it. */
+/** Whatever a tab keeps for itself belongs to the account that made it. */
 function clearTabState() {
   try {
     window.sessionStorage.clear();

@@ -14,10 +14,11 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { listMediaLists } from "../../api/lists";
 import { artworkSelectionError } from "../../lib/artwork";
 import { clampNumber } from "../../lib/format";
+import { PartialSaveError } from "../../lib/orderedSave";
 import { getHomeSectionLabel, homeSectionOptions } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { HomeSectionPreference } from "../../types/preferences";
-import { ActionButton, Description, FormField, IconButton, Notice, Select } from "../../components/ui";
+import { ActionButton, Description, FormField, IconButton, LoadError, Notice, Select } from "../../components/ui";
 import { SmartListMark } from "../lists/SmartListMark";
 import { canAddHomeSection, homeSectionId, isListSection, listSectionId, MAX_HOME_SECTIONS, newHomeSection, sameHomeSections } from "./homeSections";
 import { cx } from "../../lib/cx";
@@ -45,7 +46,8 @@ export default function HomeLayoutDialog({
   error?: string;
   initialSections: HomeSectionPreference[];
   onClose: () => void;
-  onSave: (update: HomeLayoutUpdate) => void;
+  /** Fails with the steps saved before the failure, such as the background before the sections. */
+  onSave: (update: HomeLayoutUpdate) => Promise<unknown>;
   pending: boolean;
 }) {
   const t = useT();
@@ -103,6 +105,14 @@ export default function HomeLayoutDialog({
     ? replacementPreviewUrl
     : backgroundUpdate.kind === "remove" ? "" : backgroundUrl;
   const changed = backgroundUpdate.kind !== "keep" || !sameHomeSections(sections, initialSections);
+  const save = async () => {
+    try {
+      await onSave({ background: backgroundUpdate, sections });
+    } catch (error) {
+      // A background saved before the sections failed is not sent again; the error is shown from the save itself.
+      if (error instanceof PartialSaveError && error.completedSteps.includes("background")) setBackgroundUpdate({ kind: "keep" });
+    }
+  };
 
   return (
     <DialogFrame
@@ -211,11 +221,13 @@ export default function HomeLayoutDialog({
               </Select>}</FormField>
               <ActionButton disabled={busy || full || !nextId} onClick={() => nextId && setSections((current) => [...current, newHomeSection(nextId)])} type="button"><FontAwesomeIcon icon={faPlus} />{t("detail.catalog.add")}</ActionButton>
             </div>
+            {/* Without the lists, a list's section goes by the plain name and no list is offered to add. */}
+            {listsQuery.isError && <LoadError disabled={listsQuery.isFetching} message={listsQuery.error.message} onRetry={() => void listsQuery.refetch()} />}
             {full && <Notice>{t("home.layout.maxSections", { max: MAX_HOME_SECTIONS })}</Notice>}
           </section>
           {error && <Notice state="error">{error}</Notice>}
           <div className={dialogStyles.layoutActions}>
-            <ActionButton variant="primary" disabled={busy || !changed} loading={pending} loadingLabel={t("common.artworkCropStage.saving")} onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">{t("common.artworkFocusStage.save")}</ActionButton>
+            <ActionButton variant="primary" disabled={busy || !changed} loading={pending} loadingLabel={t("common.artworkCropStage.saving")} onClick={() => void save()} type="button">{t("common.artworkFocusStage.save")}</ActionButton>
           </div>
         </>
       )}

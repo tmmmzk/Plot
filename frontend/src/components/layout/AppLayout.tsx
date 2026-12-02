@@ -1,6 +1,7 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
 import type { Navigate, Screen } from "../../app/routing";
+import { useLibraryCounts } from "../../lib/libraryCounts";
 import type { MediaCategory } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { HomeBackground } from "../artwork/HomeBackground";
@@ -15,7 +16,6 @@ export function AppLayout({
   workCategory,
   backgroundFetchCount,
   children,
-  counts,
   onNavigate,
   preferences,
   preferencesUpdatedAt,
@@ -26,13 +26,18 @@ export function AppLayout({
   workCategory: MediaCategory | "";
   backgroundFetchCount: number;
   children: ReactNode;
-  counts: Record<string, number>;
   onNavigate: Navigate;
   preferences: UserPreferences;
   preferencesUpdatedAt: number;
   screen: Screen;
   username: string;
 }) {
+  // The menu's count of each category's cards.
+  const libraryCounts = useLibraryCounts().data;
+  const counts = useMemo(
+    () => Object.fromEntries(Object.entries(libraryCounts ?? {}).map(([category, count]) => [category, count.cards])),
+    [libraryCounts]
+  );
   const [failedBackground, setFailedBackground] = useState<{ dataUpdatedAt: number; url: string } | null>(null);
   const showHomeBackground = screen.kind === "home"
     && Boolean(preferences.home_background_url)

@@ -218,6 +218,8 @@ def import_user_data(
     series_by_media: dict[int, TrackingEntry] = {}
     series_progress: dict[int, str] = {}
     folded_events: dict[int, list] = {}
+    # A work's latest playthrough restored, whose category its records take.
+    latest_by_media: dict[int, TrackingEntry] = {}
     # A season is saved under its series, so the series records come first.
     for index, (item, media, season_number, playthrough) in sorted(enumerate(records), key=lambda pair: pair[1][2] is not None):
         is_tv = media.media_type == MediaItem.MediaType.TV
@@ -246,6 +248,10 @@ def import_user_data(
         except ValidationError as exc:
             raise ApiError(400, "backup_file_invalid") from exc
         entry.save()
+        if entry.kind == TrackingEntry.Kind.WORK and (
+            media.pk not in latest_by_media or entry.playthrough > latest_by_media[media.pk].playthrough
+        ):
+            latest_by_media[media.pk] = entry
         if is_tv and season_number is None:
             series_by_media[media.pk] = entry
             series_progress[media.pk] = str(item.get("series_progress") or "")
@@ -288,6 +294,12 @@ def import_user_data(
     for media_id, series in series_by_media.items():
         event_count += _restore_events(series, folded_events.get(media_id, []), document.version.version, season_made=True)
         restore_series_counts(series, series_progress=series_progress.get(media_id, ""))
+    # A work's records share one category, as changing it in the app sets all of them: a TV work's series record
+    # decides, any other work's latest playthrough the backup restored.
+    for media_id, entry in {**latest_by_media, **series_by_media}.items():
+        TrackingEntry.objects.filter(user=user, media_id=media_id).exclude(library_category=entry.library_category).update(
+            library_category=entry.library_category
+        )
 
     for raw_list in media_list_data:
         item = backup_mapping(raw_list, "리스트")

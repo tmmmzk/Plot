@@ -25,6 +25,7 @@ from .artwork_service import stored_media_point_color
 from .categories import effective_category_expression
 from .models import MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .release_dates import exact_date
+from .serializers import library_rows, with_work
 from .stats import (
     active_day_rows, activity_counts_by_day, activity_counts_by_hour, dated_watches, day_start, days_of, latest_per_work,
     minutes_per_progress, month_counts, month_row, most_active_weekday, watch_activities, within_days,
@@ -626,7 +627,7 @@ def replay_overview(user, number: int) -> dict[str, Any]:
         for month in month_starts
     }
     top_works = sorted(work_activity.items(), key=lambda item: (-item[1], item[0]))[:5]
-    return {
+    replay = {
         "year": number,
         "years": replay_years(user),
         "start_date": start_date,
@@ -656,3 +657,39 @@ def replay_overview(user, number: int) -> dict[str, Any]:
             "days": active_day_rows(counts),
         },
     }
+    return {**replay, "works": _replay_works(user, replay)}
+
+
+# The parts of a year's look back that name works by a list of their media IDs; the rest name them by `media_id`. A new
+# list goes here, and its test names a work only that list holds.
+WORK_LISTS = {"dropped", "perfect", "still_going"}
+
+
+def _named_works(value, key: str | None = None):
+    """Every media ID the look back names a work by."""
+    if isinstance(value, dict):
+        if key == "leader_works":
+            for ids in value.values():
+                yield from ids
+            return
+        for name, part in value.items():
+            if name == "media_id" and part is not None:
+                yield part
+            else:
+                yield from _named_works(part, name)
+    elif isinstance(value, list):
+        if key in WORK_LISTS:
+            yield from value
+            return
+        for part in value:
+            yield from _named_works(part)
+
+
+def _replay_works(user, replay: dict[str, Any]) -> list[dict[str, Any]]:
+    """The library row the screen draws each named work by, for the works the user still has: the work's latest
+    playthrough, among its series and season records alike, and the one recorded first of those."""
+    records = list(with_work(TrackingEntry.objects.filter(user=user, media_id__in=set(_named_works(replay)))).defer("notes"))
+    shown: dict[int, int] = {}
+    for entry in sorted(records, key=lambda entry: (-entry.playthrough, entry.id)):
+        shown.setdefault(entry.media_id, entry.id)
+    return library_rows(user, records, shown=list(shown.values()))

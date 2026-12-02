@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { LIBRARY_SEARCH_MAX_LENGTH } from "../api/library";
 
 import { emptyPreview, storedMediaType, unloadedCatalogFacts } from "../lib/mediaDefinitions";
 import type { MediaCategory, SearchResult } from "../types/media";
@@ -8,16 +9,14 @@ import { t } from "../i18n";
 
 export type CalendarView = "grid" | "list";
 type NavigationOptions = { preserveScroll?: boolean };
-export type Tool = "collage";
-
-const tools = new Set<Tool>(["collage"]);
 
 export type Screen =
   | { kind: "home" }
   | { kind: "setup" }
   | { kind: "not-found" }
   | { kind: "discover"; category: MediaCategory }
-  | { kind: "category"; category: MediaCategory }
+  /** query: the title search box's text, kept in the address so going back to the screen brings it back. */
+  | { kind: "category"; category: MediaCategory; query?: string }
   | { kind: "detail"; entryId?: number; category?: MediaCategory; slug?: string }
   | { kind: "catalog"; result: SearchResult }
   | { kind: "season"; season: string; target: { kind: "library"; category: MediaCategory; slug: string } | { kind: "catalog"; result: SearchResult } }
@@ -29,8 +28,6 @@ export type Screen =
   | { kind: "stats" }
   /** Without a year, this year. */
   | { kind: "replay"; year?: number }
-  /** Without a tool, the page that lists them. */
-  | { kind: "tools"; tool?: Tool }
   | { kind: "settings"; tab: SettingsTab };
 
 const mediaCategories = new Set<MediaCategory>(["movie", "tv", "anime", "manga", "game", "book"]);
@@ -120,6 +117,11 @@ function savedResult(result: unknown): SearchResult | undefined {
   } as SearchResult;
 }
 
+function categoryScreen(category: MediaCategory, url: URL): Screen {
+  const query = (url.searchParams.get("query") ?? "").trim().slice(0, LIBRARY_SEARCH_MAX_LENGTH);
+  return query ? { kind: "category", category, query } : { kind: "category", category };
+}
+
 export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   // Older history entries attached a season to the catalog screen.
   const state = historyState as { screen?: { kind: string; result?: unknown; season?: string; target?: { kind: string; result?: unknown } } } | null;
@@ -158,7 +160,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     const type = categoryFrom(parts[1]);
     const slug = decodeSegment(parts[2]);
     if (type && slug) return { kind: "detail", category: type, slug };
-    if (type && parts.length === 2) return { kind: "category", category: type };
+    if (type && parts.length === 2) return categoryScreen(type, url);
   }
   const seasonCategory = categoryFrom(parts[0]);
   if (seasonCategory && parts.length === 4 && parts[2] === "season" && parts[1] && parts[3]) {
@@ -223,7 +225,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   if (rootType && parts.length <= 2) {
     const slug = decodeSegment(parts[1]);
     if (slug) return { kind: "detail", category: rootType, slug };
-    if (parts.length === 1) return { kind: "category", category: rootType };
+    if (parts.length === 1) return categoryScreen(rootType, url);
   }
   if (parts[0] === "stats" && parts.length === 1) return { kind: "stats" };
   if (parts[0] === "stats" && parts[1] === "replay" && parts.length <= 3) {
@@ -233,8 +235,6 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     if (year && year <= 9998) return { kind: "replay", year };
   }
   if (parts[0] === "timeline" && parts.length === 1) return { kind: "timeline" };
-  if (parts[0] === "tools" && parts.length === 1) return { kind: "tools" };
-  if (parts[0] === "tools" && parts.length === 2 && tools.has(parts[1] as Tool)) return { kind: "tools", tool: parts[1] as Tool };
   if (parts[0] === "settings" && parts.length <= 2) {
     if (parts.length === 1) return { kind: "settings", tab: "account" };
     const tab = settingsTabFromPath(parts[1]);
@@ -252,7 +252,7 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "setup") return "/setup";
   if (screen.kind === "not-found") return "/404";
   if (screen.kind === "discover") return screen.category === "movie" ? "/discover" : `/discover/${screen.category}`;
-  if (screen.kind === "category") return `/${screen.category}`;
+  if (screen.kind === "category") return screen.query ? `/${screen.category}?${new URLSearchParams({ query: screen.query })}` : `/${screen.category}`;
   if (screen.kind === "detail") {
     if (screen.category && screen.slug) {
       return `/${screen.category}/${encodeURIComponent(screen.slug)}`;
@@ -262,7 +262,6 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "stats") return "/stats";
   if (screen.kind === "replay") return screen.year ? `/stats/replay/${screen.year}` : "/stats/replay";
   if (screen.kind === "timeline") return "/timeline";
-  if (screen.kind === "tools") return screen.tool ? `/tools/${screen.tool}` : "/tools";
   if (screen.kind === "lists") return screen.listId ? `/lists/${screen.listId}` : "/lists";
   if (screen.kind === "calendar") {
     const params = new URLSearchParams();

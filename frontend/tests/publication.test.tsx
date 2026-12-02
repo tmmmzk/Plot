@@ -22,7 +22,7 @@ function rows(t: Translate, publication: Publication | null, { provider = "yes24
 // A book whose details came, with its first and edition dates, total pages and the given publication.
 function bookModel(t: Translate, publication: Publication | null, detail: { release_year?: number | null } = {}, media_type: "book" | "manga" = "book") {
   const result = searchResult({ media_type, release_year: 1999, total: 9999, source: { provider: "yes24", id: "1", url: "" } });
-  return createCatalogDetailModel(t, { preferences: defaultPreferences, library: [], result, detail: catalogDetail({ ...detail, catalog: { ...emptyCatalog, publication } }) });
+  return createCatalogDetailModel(t, { preferences: defaultPreferences, result, detail: catalogDetail({ ...detail, catalog: { ...emptyCatalog, publication } }) });
 }
 
 describe("작품 정보 칸: 출판", () => {
@@ -90,7 +90,7 @@ describe("기록 분량", () => {
 
   test("상세 오기 전 → 검색 결과의 분량", () => {
     const result = searchResult({ media_type: "book", total: 9999 });
-    expect(createCatalogDetailModel(t, { preferences: defaultPreferences, library: [], result }).enrichedResult.total).toBe(9999);
+    expect(createCatalogDetailModel(t, { preferences: defaultPreferences, result }).enrichedResult.total).toBe(9999);
   });
 });
 

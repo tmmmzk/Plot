@@ -15,7 +15,7 @@ import styles from "./mobile-chrome.module.css";
 type MobileChromeProps = {
   activeCategory: MediaCategory | "";
   avatar: string;
-  counts: Record<string, number>;
+  counts: Partial<Record<string, number>>;
   initialQuery: string;
   screen: Screen;
   username: string;
@@ -326,7 +326,7 @@ export function MobileChrome({
                   >
                     <FontAwesomeIcon icon={type.icon} />
                     <span>{type.label}</span>
-                    <strong>{counts[type.value] ?? 0}</strong>
+                    <strong>{counts[type.value]}</strong>
                   </button>
                 </div>
               ))}

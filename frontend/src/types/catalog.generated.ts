@@ -391,6 +391,21 @@ export interface components {
             /** Watched At Unknown */
             watched_at_unknown: boolean;
         };
+        /** ExcludedMediaIn */
+        ExcludedMediaIn: {
+            /** Media Id */
+            media_id: number;
+        };
+        /**
+         * ExcludedMediaOut
+         * @description A work left out of notifications, with its title kept for a work since taken out of the library.
+         */
+        ExcludedMediaOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+        };
         /** GameFacts */
         GameFacts: {
             /** Game Type */
@@ -402,6 +417,19 @@ export interface components {
             time_to_beat: components["schemas"]["TimeToBeat"] | null;
             /** Version Title */
             version_title: string | null;
+        };
+        /**
+         * HomeSectionOut
+         * @description A built-in home section's first cards, as many as the section shows.
+         */
+        HomeSectionOut: {
+            /** Items */
+            items: components["schemas"]["LibraryRecordOut"][];
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "in_progress" | "planned" | "recent" | "completed" | "highly_rated" | "movie" | "tv" | "anime" | "manga" | "game" | "book";
         };
         /** ImageFocusOut */
         ImageFocusOut: {
@@ -460,6 +488,31 @@ export interface components {
             override: ("movie" | "tv" | "anime" | "manga" | "game" | "book") | null;
         };
         /**
+         * LibraryCountOut
+         * @description A category's cards, each work's and season's latest playthrough, and all its records.
+         */
+        LibraryCountOut: {
+            /** Cards */
+            cards: number;
+            /** Records */
+            records: number;
+        };
+        /**
+         * LibraryEntryRefOut
+         * @description The user's record of a work, as a link to it needs it: the record and the work's address.
+         */
+        LibraryEntryRefOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "movie" | "tv" | "anime" | "manga" | "game" | "book";
+            /** Id */
+            id: number;
+            /** Slug */
+            slug: string;
+        };
+        /**
          * LibraryItemOut
          * @description The work a library row belongs to, with what the library screens sort and filter by.
          */
@@ -486,6 +539,16 @@ export interface components {
             source: components["schemas"]["SourceOut"];
             /** Title */
             title: string;
+        };
+        /**
+         * LibraryPageOut
+         * @description A page of a library view, and where in the view the next one starts when there is more.
+         */
+        LibraryPageOut: {
+            /** Items */
+            items: components["schemas"]["LibraryRecordOut"][];
+            /** Next Offset */
+            next_offset: number | null;
         };
         /**
          * LibraryRecordOut
@@ -654,6 +717,28 @@ export interface components {
             release_date?: string | null;
             /** Season Number */
             season_number: number | null;
+        };
+        /** NotificationSettingsOut */
+        NotificationSettingsOut: {
+            /** Digest Enabled */
+            digest_enabled: boolean;
+            /** Digest Time */
+            digest_time: string;
+            /** Lead Minutes */
+            lead_minutes: number;
+            /** Release Enabled */
+            release_enabled: boolean;
+        };
+        /** NotificationSettingsPatchIn */
+        NotificationSettingsPatchIn: {
+            /** Digest Enabled */
+            digest_enabled?: boolean | null;
+            /** Digest Time */
+            digest_time?: string | null;
+            /** Lead Minutes */
+            lead_minutes?: number | null;
+            /** Release Enabled */
+            release_enabled?: boolean | null;
         };
         /**
          * OverviewFacts
@@ -1110,6 +1195,29 @@ export interface components {
             runtime: components["schemas"]["Runtime"] | null;
             status: components["schemas"]["ReleaseStatus"] | null;
         };
+        /** SearchHitOut */
+        SearchHitOut: {
+            classification: components["schemas"]["CatalogClassificationOut"];
+            images: components["schemas"]["CatalogImagesOut"];
+            library_entry: components["schemas"]["LibraryEntryRefOut"] | null;
+            /** Media Type */
+            media_type: StoredMediaType;
+            /** Original Title */
+            original_title: string | null;
+            preview: components["schemas"]["CatalogPreviewOut"];
+            /**
+             * Progress Unit
+             * @enum {string}
+             */
+            progress_unit: "item" | "episode" | "chapter" | "hour" | "page";
+            /** Release Year */
+            release_year: number | null;
+            source: components["schemas"]["SourceOut"];
+            /** Title */
+            title: string;
+            /** Total */
+            total: number | null;
+        };
         /** SearchResultOut */
         SearchResultOut: {
             classification: components["schemas"]["CatalogClassificationOut"];
@@ -1219,10 +1327,21 @@ export interface components {
         };
         /** StatsRankedRecordOut */
         StatsRankedRecordOut: {
-            /** Id */
-            id: number;
+            record: components["schemas"]["LibraryRecordOut"];
             /** Score */
             score: number;
+        };
+        /**
+         * StatsRankingOut
+         * @description A page of the score ranking, how many works it ranks in all, and where the next page starts when there is more.
+         */
+        StatsRankingOut: {
+            /** Items */
+            items: components["schemas"]["StatsRankedRecordOut"][];
+            /** Next Offset */
+            next_offset: number | null;
+            /** Total */
+            total: number;
         };
         /** StatsReplayActivityOut */
         StatsReplayActivityOut: {
@@ -1420,7 +1539,8 @@ export interface components {
          * StatsReplayOut
          * @description A year looked back on: what happened in it, not the library as it is now (that is the summary).
          *
-         *     Works are given by media ID; the screen draws them from the library rows it already has.
+         *     Works are given by media ID, and `works` has the library row the screen draws each by, for the works the user
+         *     still has.
          */
         StatsReplayOut: {
             activity: components["schemas"]["StatsReplayActivityOut"];
@@ -1456,6 +1576,8 @@ export interface components {
             /** Top Works */
             top_works: components["schemas"]["StatsReplayWorkOut"][];
             versus: components["schemas"]["StatsReplayVersusOut"];
+            /** Works */
+            works: components["schemas"]["LibraryRecordOut"][];
             /** Year */
             year: number;
             /** Years */
@@ -1649,8 +1771,6 @@ export interface components {
             recorded_minutes: number;
             /** Score Distribution */
             score_distribution: components["schemas"]["StatsScoreCountOut"][];
-            /** Score Ranking */
-            score_ranking: components["schemas"]["StatsRankedRecordOut"][];
             /** Status Counts */
             status_counts: components["schemas"]["StatsStatusCountOut"][];
             /** Work Count */
@@ -1919,4 +2039,4 @@ export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
 
 /** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
-export const CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1";
+export const CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1,lists-1";

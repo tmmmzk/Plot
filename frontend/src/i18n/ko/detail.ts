@@ -1,7 +1,6 @@
 export const detail = {
   catalog: {
     add: "추가",
-    openRecord: "기록 열기",
     addToList: "리스트에 추가"
   },
   loading: {
@@ -100,7 +99,6 @@ export const detail = {
     rating: "평점 {score} / 10",
     trackEpisode: "{title} 에피소드 추적"
   },
-  retry: "다시 시도",
   credits: {
     viewAll: "전체 보기",
     female: "여성",
@@ -132,8 +130,6 @@ export const detail = {
     searchPlaceholder: "이름 검색",
     noSearchResults: "일치하는 이름이 없습니다",
     noInformation: "{label} 정보가 없습니다",
-    loadMoreFailed: "목록을 더 불러오지 못했습니다",
-    reload: "다시 불러오기",
     count: "{count}명",
     main: "주연",
     supporting: "조연",
@@ -155,7 +151,7 @@ export const detail = {
     refreshing: "작품 정보 새로고침 중",
     editRecent: "최근 {label} 수정",
     activity: "활동 내역",
-    edit: "{label} 수정",
+    edit: "{label} 수정: {record}",
     empty: "아직 기록이 없습니다",
     refreshed: "작품 정보를 새로고침했습니다",
     refreshFailed: "작품 정보를 새로고침하지 못했습니다"
@@ -168,7 +164,7 @@ export const detail = {
     unsaved: "{labels} 변경은 저장되지 않습니다.",
     apply: "변경 적용",
     preparing: "이미지 준비 중",
-    partialSave: "일부 이미지는 저장했습니다. 남은 변경만 다시 저장해 주세요. ({error})",
+    partialSave: "배경 이미지를 저장하지 못했습니다. 다시 저장해 주세요. ({error})",
     save: "변경 저장"
   },
   rating: {

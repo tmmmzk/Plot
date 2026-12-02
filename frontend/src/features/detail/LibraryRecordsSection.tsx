@@ -2,7 +2,7 @@ import { useT } from "../../i18n";
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { ActionButton, DetailSection, IconButton, Notice, OverflowText } from "../../components/ui";
+import { ActionButton, DetailSection, IconButton, LoadError, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { formatHourValue, formatRecordDates } from "../../lib/format";
 import { getRecordProgressText, getRecordSectionLabel, playthroughLabel } from "../../lib/librarySelectors";
@@ -37,7 +37,8 @@ export function LibraryRecordsSection({
   records,
   onCreate,
   onEdit,
-  onOpenActivity
+  onOpenActivity,
+  onRetry
 }: {
   createDisabled: boolean;
   error?: string;
@@ -49,19 +50,30 @@ export function LibraryRecordsSection({
   onCreate: () => void;
   onEdit: (record: TrackingRecord) => void;
   onOpenActivity: () => void;
+  onRetry: () => void;
 }) {
   const t = useT();
   const label = getRecordSectionLabel(item.media_type);
+  // Each card's button names the record it edits, as its card shows it, so the buttons are told apart.
+  const editLabel = (entry: TrackingRecord) => t("detail.records.edit", {
+    label,
+    record: [
+      getStatusLabel(t, entry.status),
+      entry.scope.playthrough > 1 ? playthroughLabel(t, item.media_type, entry.scope.playthrough) : "",
+      formatRecordDates(entry.dates, preferences)
+    ].filter(Boolean).join(", ")
+  });
 
   return (
     <DetailSection className={detailStyles.recordsSection}>
       <DragScrollRail
         actions={
+          // Records that could not be read are not known to be none, so adding one or reading their history waits for a retry.
           <div className={detailStyles.headingActions}>
-            <ActionButton className={cx(detailStyles.headingButton, detailStyles.activityHistoryButton)} onClick={onOpenActivity}>
+            <ActionButton className={cx(detailStyles.headingButton, detailStyles.activityHistoryButton)} disabled={!!error} onClick={onOpenActivity}>
               {t("detail.records.activity")}</ActionButton>
             {!isGame && (
-              <IconButton className={detailStyles.headingButton} disabled={createDisabled || loading} label={t("detail.records.add")} onClick={onCreate}>
+              <IconButton className={detailStyles.headingButton} disabled={createDisabled || loading || !!error} label={t("detail.records.add")} onClick={onCreate}>
                 <FontAwesomeIcon icon={faPlus} />
               </IconButton>
             )}
@@ -79,7 +91,7 @@ export function LibraryRecordsSection({
           isGame ? (
             <article className={cx(detailStyles.recordCard, detailStyles.gameRecordCard)} key={entry.id}>
               <button
-                aria-label={t("detail.records.edit", { label })}
+                aria-label={editLabel(entry)}
                 className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"
@@ -103,7 +115,7 @@ export function LibraryRecordsSection({
           ) : (
             <article className={detailStyles.recordCard} key={entry.id}>
               <button
-                aria-label={t("detail.records.edit", { label })}
+                aria-label={editLabel(entry)}
                 className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"
@@ -128,8 +140,8 @@ export function LibraryRecordsSection({
           )
         )}
       </DragScrollRail>
-      {error && <Notice state="error">{error}</Notice>}
-      {!loading && !records.length && (
+      {error && <LoadError message={error} onRetry={onRetry} />}
+      {!loading && !error && !records.length && (
         <Notice>{t("detail.records.empty")}</Notice>
       )}
     </DetailSection>

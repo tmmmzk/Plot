@@ -15,7 +15,6 @@ export const app: Messages["app"] = {
     calendar: "Calendar",
     timeline: "Timeline",
     stats: "Stats",
-    tools: "Tools",
     settings: "Settings",
     sidebar: "Plot navigation",
     library: "Library",
@@ -44,7 +43,6 @@ export const app: Messages["app"] = {
   titles: {
     search: "Search",
     searchResults: "Search results for {query}",
-    collage: "Collage",
     settings: "{tab} — Settings",
     replay: "{year} Replay",
     untitledWork: "Details"

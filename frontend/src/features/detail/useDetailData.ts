@@ -3,12 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { getCatalogDetail, getCatalogGroupCredits } from "../../api/catalog";
-import { getItemGroupCredits, getMediaItem, listLibraryRows, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
+import { getItemGroupCredits, getMediaItem, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
 import { untilNextReleaseEnds } from "../../lib/nextRelease";
 import { queryKeys } from "../../lib/queryKeys";
-import { applyItemChange, refetchLibraryRows } from "../../lib/trackingCache";
+import { applyItemChange, readLibraryAgain, readWorkViewsAgain } from "../../lib/trackingCache";
 import type { LibraryItem, MediaItem } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import { libraryItemPreview } from "./detailModels";
@@ -48,8 +48,10 @@ export function useLibraryDetailData(work: LibraryItem, requestedGroup: string |
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
     // The refreshed credits are another list; old cursors would only be refused.
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.credits(mediaId) });
-    // Only this work's rows of the library can have changed.
-    void refetchLibraryRows(queryClient, mediaId, () => listLibraryRows(mediaId));
+    // The work's cards on every library view may show another title, picture or category, and so may the views outside
+    // the library, as after a refresh the user asked for.
+    void readLibraryAgain(queryClient);
+    void readWorkViewsAgain(queryClient);
   }, [mediaId, queryClient, refreshed]);
   const refreshMutation = useMutation({
     mutationFn: () => refreshMediaItem(mediaId),
@@ -73,19 +75,21 @@ export function useLibraryDetailData(work: LibraryItem, requestedGroup: string |
   return { eventsQuery, groupCreditsQuery, itemQuery, refreshMutation, trackingsQuery, ...structureData };
 }
 
-export function useCatalogDetailData(result: SearchResult, season?: string) {
+// `enabled: false` holds the provider's reads until the page may ask, such as while the library may still have the work.
+export function useCatalogDetailData(result: SearchResult, season?: string, { enabled = true } = {}) {
   const detailQuery = useQuery({
     queryKey: queryKeys.providers.catalogDetail(result.source.provider, result.source.id, result.media_type, result.images.poster.url),
     queryFn: ({ signal }) => getCatalogDetail(result, signal),
+    enabled,
     staleTime: (query) => untilNextReleaseEnds(catalogCacheTtl(query.state.data?.catalog), query.state.data?.next_release),
     gcTime: MEDIA_GC_TIME_MS
   });
   const groupCreditsQuery = useQuery({
     queryKey: queryKeys.providers.catalogGroupCredits(result.source.provider, result.source.id, result.media_type, season ?? ""),
     queryFn: ({ signal }) => getCatalogGroupCredits(result, season!, signal),
-    enabled: season !== undefined,
+    enabled: enabled && season !== undefined,
     staleTime: catalogCacheTtl(detailQuery.data?.catalog),
     gcTime: MEDIA_GC_TIME_MS
   });
-  return { detailQuery, groupCreditsQuery, ...useCatalogDetailStructure(result, detailQuery.data?.catalog, season) };
+  return { detailQuery, groupCreditsQuery, ...useCatalogDetailStructure(result, detailQuery.data?.catalog, season, enabled) };
 }

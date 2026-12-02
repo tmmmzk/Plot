@@ -1,19 +1,8 @@
 import type { Translate } from "../../i18n";
 import { type DitherColor, plotColors } from "../../components/dither/DitherBackdrop";
 import type { StatsReplay } from "../../types/activity";
-import type { LibraryRecord } from "../../types/library";
 import type { MediaCategory, ProgressUnit } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-
-/** One library row for each work, the latest playthrough, to draw a work the server names by media ID. */
-export function libraryWorks(entriesById: Map<number, LibraryRecord>) {
-  const works = new Map<number, LibraryRecord>();
-  for (const row of entriesById.values()) {
-    const current = works.get(row.item.id);
-    if (!current || row.scope.playthrough > current.scope.playthrough) works.set(row.item.id, row);
-  }
-  return works;
-}
 
 /** The year's weighted poster colors, padded with Plot's own at half weight to at least three. */
 export function replayPalette(replay: StatsReplay): DitherColor[] {

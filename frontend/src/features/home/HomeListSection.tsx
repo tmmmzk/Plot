@@ -5,10 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { getMediaList } from "../../api/lists";
 import { PosterShelfFrame } from "../../components/poster/PosterLayout";
-import { PosterCardSkeleton, PosterHeadingSkeleton } from "../../components/poster/PosterSkeleton";
+import { PosterShelfSkeleton } from "../../components/poster/PosterSkeleton";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
-import { Notice } from "../../components/ui";
+import { LoadError, Notice } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ListHomeSection } from "../../types/preferences";
 import { ListPosterCard } from "../lists/ListViews";
@@ -27,13 +26,7 @@ export function HomeListSection({ className, onOpenCatalog, onOpenWork, ref, sec
   });
 
   if (listQuery.isPending) {
-    return (
-      <PosterShelfFrame className={className} ref={ref}>
-        <DragScrollRailSkeleton heading={<PosterHeadingSkeleton />} locked reserveControlSpace variant="poster">
-          {Array.from({ length: 7 }, (_, index) => <PosterCardSkeleton inRail key={index} />)}
-        </DragScrollRailSkeleton>
-      </PosterShelfFrame>
-    );
+    return <PosterShelfSkeleton className={className} ref={ref} />;
   }
   // Deleted elsewhere: the preferences, refetched, no longer hold the section.
   if (listQuery.error instanceof ApiError && listQuery.error.status === 404) return null;
@@ -41,7 +34,7 @@ export function HomeListSection({ className, onOpenCatalog, onOpenWork, ref, sec
     return (
       <PosterShelfFrame className={className} ref={ref}>
         <h2>{t("lists.view.title")}</h2>
-        <Notice state="error">{listQuery.error.message}</Notice>
+        <LoadError message={listQuery.error.message} onRetry={() => void listQuery.refetch()} />
       </PosterShelfFrame>
     );
   }

@@ -148,7 +148,10 @@ button.coverCard.hasCover:active::after {
 }
 
 .coverCount {
+  display: flex;
+  flex-wrap: wrap;
   flex-shrink: 0;
+  gap: 2px 10px;
 }
 
 .description {
@@ -175,16 +178,6 @@ button.coverCard.hasCover:active::after {
   min-width: 0;
   max-width: 100%;
   margin-top: 0;
-}
-
-.itemsDialog {
-  --dialog-height: min(800px, calc(100dvh - 48px));
-  --dialog-overflow: hidden;
-  --dialog-header-space: 0;
-  --dialog-actions-space: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
 }
 
 .addDialog {
@@ -269,33 +262,6 @@ button.coverCard.hasCover:active::after {
   margin: 0;
 }
 
-.pickerBody {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-}
-
-.pickerBody > :not(.pickerScroll) {
-  flex-shrink: 0;
-}
-
-.itemsDialog .pickerScroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  align-content: start;
-  padding: 4px;
-}
-
-/* Cards keep their own height in the picker's grid rows. */
-.pickerSlot {
-  align-content: start;
-}
-
 /* The works heading: its title and the buttons beside it. */
 .sectionHeading {
   display: flex;
@@ -362,14 +328,9 @@ button.coverCard.hasCover:active::after {
 @media (max-width: 600px) {
   .metadataDialog,
   .shareDialog,
-  .itemsDialog,
   .addDialog {
     --dialog-max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     --dialog-padding: 20px;
-  }
-
-  .itemsDialog {
-    --dialog-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
   .addOption {
@@ -561,17 +522,6 @@ button.coverCard.hasCover:active::after {
   display: grid;
   gap: 8px;
   min-width: 0;
-}
-
-.smartRuleOptionsError {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.smartRuleOptionsNotice {
-  flex: 1 1 200px;
 }
 
 .smartRulesDialogActions {

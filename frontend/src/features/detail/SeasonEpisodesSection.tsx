@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { listEpisodeWatches } from "../../api/library";
-import { ActionButton, LoadingSpinner, Notice } from "../../components/ui";
+import { ActionButton, LoadError, LoadingSpinner, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaItem, MediaStructure, StructureItem } from "../../types/library";
@@ -66,7 +66,7 @@ export function SeasonEpisodesSection({
   if (!structure)
     return (
       <section className={structureStyles.section}>
-        <Notice state="error">{error}<ActionButton onClick={onRetry}>{t("detail.retry")}</ActionButton></Notice>
+        <LoadError message={error} onRetry={onRetry} />
       </section>
     );
   const visibleItems = (items ?? []).slice(0, visibleCount);
@@ -81,10 +81,7 @@ export function SeasonEpisodesSection({
             </h2>
           </div>
           {canTrackEpisodes && episodeWatchesQuery.error && (
-            <Notice state="error">
-              {episodeWatchesQuery.error.message}
-              <ActionButton onClick={() => episodeWatchesQuery.refetch()}>{t("detail.retry")}</ActionButton>
-            </Notice>
+            <LoadError message={episodeWatchesQuery.error.message} onRetry={() => void episodeWatchesQuery.refetch()} />
           )}
           {!!visibleItems.length && (
             <div className={structureStyles.episodeList}>
@@ -115,7 +112,7 @@ export function SeasonEpisodesSection({
               {t("detail.structure.more")}</ActionButton>
           )}
         </div>
-        {error && <Notice state="error">{error}<ActionButton onClick={onRetry}>{t("detail.retry")}</ActionButton></Notice>}
+        {error && <LoadError message={error} onRetry={onRetry} />}
         {!!structure.related.length && (
           <RelatedMediaRail
             preferences={preferences}
@@ -134,6 +131,8 @@ export function SeasonEpisodesSection({
           seasonNumber={seasonNumber}
           watches={(episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === selectedEpisode.number)}
           onClose={() => setSelectedEpisode(null)}
+          onRetry={() => void episodeWatchesQuery.refetch()}
+          retrying={episodeWatchesQuery.isFetching}
         />
       )}</DialogPresence>
     </>

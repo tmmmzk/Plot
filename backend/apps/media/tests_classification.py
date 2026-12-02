@@ -15,6 +15,7 @@ from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 from .models import MediaItem, TrackingEntry
 from .publication import ingest_publication
 from apps.providers.contributors import is_creative
+from .test_support import library_list
 
 
 def creator_names(payload):
@@ -51,7 +52,7 @@ class ClassificationTests(TestCase):
         self.assertEqual([(summary["item"]["classification"]["effective"], summary["progress"]["total"]) for summary in response.json()["library"]], [("book", 207)])
         self.assertEqual(MediaItem.objects.filter(primary_provider="yes24", primary_provider_id="100001").count(), 1)
         self.client.force_login(self.other)
-        self.assertEqual(self.client.get("/api/media/library").json()[0]["item"]["classification"]["effective"], "manga")
+        self.assertEqual(library_list(self.client, self.user)[0]["item"]["classification"]["effective"], "manga")
 
     def test_a_title_saved_without_a_category_keeps_following_its_automatic_one(self):
         payload = {"provider_key": "yes24", "provider_id": "70001", "media_type": "book", "title": "재분류될 책"}
@@ -119,7 +120,7 @@ class ClassificationTests(TestCase):
         media = MediaItem.objects.create(media_type="tv", title="애니", primary_provider="tmdb", primary_provider_id="1429",
                                          metadata={"raw": {"genres": [{"id": 16}], "number_of_episodes": 87}})
         TrackingEntry.objects.create(user=self.user, media=media)
-        item = self.client.get("/api/media/library").json()[0]
+        item = library_list(self.client, self.user)[0]
         self.assertEqual((item["item"]["media_type"], item["item"]["classification"]["effective"], item["progress"]["unit"]), ("tv", "anime", "episode"))
 
     def test_repeated_category_moves_preserve_native_identity_and_progress(self):

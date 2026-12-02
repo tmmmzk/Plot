@@ -4,12 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { getAuthPosterManifest } from "../src/api/admin";
+import { listLibraryPosters } from "../src/api/library";
 import { NotFoundScreen } from "../src/features/errors/NotFoundScreen";
 import type { AuthPosterManifest } from "../src/types/auth";
 import type { LibraryRecord } from "../src/types/library";
 import { libraryRecord } from "./factories";
 
 vi.mock("../src/api/admin", () => ({ getAuthPosterManifest: vi.fn() }));
+vi.mock("../src/api/library", async (original) => ({ ...await original(), listLibraryPosters: vi.fn() }));
 
 const work = (id: number, score: number | null = null, title = `라이브러리 ${id}`) => libraryRecord({
   id, score, item: { id, title, source: { provider: "tmdb", id: String(id), url: "" }, images: { poster: { url: `/images/media/${id}/poster/revision` } } }
@@ -20,19 +22,17 @@ const catalog = (...items: ReturnType<typeof catalogPoster>[]) => vi.mocked(getA
 
 const onOpenDetail = vi.fn();
 const onOpenCatalog = vi.fn();
-function show(posterItems: LibraryRecord[]) {
-  const view = render(
-    <QueryClientProvider client={new QueryClient()}>
-      <NotFoundScreen onBack={() => {}} onGoHome={() => {}} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} posterItems={posterItems} />
+// The server's answer: the user's works, the high scores first.
+function show(items: LibraryRecord[] | Error) {
+  if (items instanceof Error) vi.mocked(listLibraryPosters).mockRejectedValue(items);
+  else vi.mocked(listLibraryPosters).mockResolvedValue(items);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <NotFoundScreen onBack={() => {}} onGoHome={() => {}} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} />
     </QueryClientProvider>
   );
-  return {
-    rerender: (items: LibraryRecord[]) => view.rerender(
-      <QueryClientProvider client={new QueryClient()}>
-        <NotFoundScreen onBack={() => {}} onGoHome={() => {}} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} posterItems={items} />
-      </QueryClientProvider>
-    )
-  };
+  return client;
 }
 const posters = () => screen.queryAllByRole("button", { name: /상세 보기$/ });
 const titles = () => posters().map((poster) => poster.getAttribute("title"));
@@ -42,15 +42,41 @@ beforeEach(() => {
   onOpenDetail.mockReset();
   onOpenCatalog.mockReset();
   vi.mocked(getAuthPosterManifest).mockReset();
+  vi.mocked(listLibraryPosters).mockReset();
   catalog();
 });
 
 describe("404 포스터", () => {
-  test("점수 있는 작품 30개 → 상위 20개 중 8개, 카탈로그 요청 없음", () => {
-    show(Array.from({ length: 30 }, (_, index) => work(index + 1, index + 1)));
-    expect(posters()).toHaveLength(8);
-    expect(titles().every((title) => Number(title?.split(" ")[1]) >= 11)).toBe(true);
+  test("받은 작품 20개 → 그중 8개, 카탈로그 요청 없음", async () => {
+    show(Array.from({ length: 20 }, (_, index) => work(index + 1, 20 - index)));
+    await waitFor(() => expect(posters()).toHaveLength(8));
     expect(getAuthPosterManifest).not.toHaveBeenCalled();
+  });
+
+  test("점수 있는 작품이 적음 → 섞여도 점수 있는 작품이 먼저", async () => {
+    show([work(1, 9), work(2, 7), ...Array.from({ length: 10 }, (_, index) => work(index + 3))]);
+    await waitFor(() => expect(posters()).toHaveLength(8));
+    expect(titles().slice(0, 2).sort()).toEqual(["라이브러리 1", "라이브러리 2"]);
+  });
+
+  test("내 포스터 응답 전 → 카탈로그 포스터로 먼저 채우지 않음", async () => {
+    catalog(catalogPoster(90));
+    vi.mocked(listLibraryPosters).mockReturnValue(new Promise(() => {}));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NotFoundScreen onBack={() => {}} onGoHome={() => {}} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} />
+      </QueryClientProvider>
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(posters()).toHaveLength(0);
+    expect(getAuthPosterManifest).not.toHaveBeenCalled();
+  });
+
+  test("내 포스터 받기 실패 → 카탈로그 포스터로 채움", async () => {
+    catalog(catalogPoster(90));
+    show(new Error("실패"));
+    expect(await screen.findByTitle("카탈로그 90")).toBeInTheDocument();
+    expect(listLibraryPosters).toHaveBeenCalledOnce();
   });
 
   test("모자람 → 점수 있는 작품, 라이브러리, 카탈로그 순서로 채움", async () => {
@@ -62,7 +88,7 @@ describe("404 포스터", () => {
 
   test("라이브러리 포스터 → 그 작품 상세", async () => {
     show([work(1, 9)]);
-    await userEvent.click(posters()[0]);
+    await userEvent.click(await screen.findByTitle("라이브러리 1"));
     expect(onOpenDetail).toHaveBeenCalledExactlyOnceWith(1);
   });
 
@@ -85,8 +111,9 @@ describe("404 포스터", () => {
     expect(sources).not.toContain("/images/auth-posters/movie-1");
   });
 
-  test("남은 라이브러리 포스터가 있는데 이미지 실패 → 그 포스터로 대신, 카탈로그 요청 없음", () => {
+  test("남은 라이브러리 포스터가 있는데 이미지 실패 → 그 포스터로 대신, 카탈로그 요청 없음", async () => {
     show(Array.from({ length: 9 }, (_, index) => work(index + 1, 10)));
+    await waitFor(() => expect(posters()).toHaveLength(8));
     fail(posters()[0]);
     expect(posters()).toHaveLength(8);
     expect(getAuthPosterManifest).not.toHaveBeenCalled();
@@ -95,6 +122,7 @@ describe("404 포스터", () => {
   test("라이브러리 이미지 실패 → 나머지 순서는 그대로, 카탈로그로 채움", async () => {
     catalog(catalogPoster(90), catalogPoster(91));
     show(Array.from({ length: 8 }, (_, index) => work(index + 1, 10)));
+    await waitFor(() => expect(posters()).toHaveLength(8));
     const before = titles();
     fail(posters()[0]);
     await waitFor(() => expect(posters()).toHaveLength(8));
@@ -112,10 +140,12 @@ describe("404 포스터", () => {
     expect(posters()).toHaveLength(8);
   });
 
-  test("제목만 바뀜 → 툴팁과 이름도 새 제목", () => {
-    const view = show([work(1)]);
-    view.rerender([work(1, null, "바뀐 제목")]);
-    expect(posters()[0]).toHaveAttribute("title", "바뀐 제목");
+  test("다시 받은 제목만 바뀜 → 툴팁과 이름도 새 제목", async () => {
+    const client = show([work(1)]);
+    await screen.findByTitle("라이브러리 1");
+    vi.mocked(listLibraryPosters).mockResolvedValue([work(1, null, "바뀐 제목")]);
+    await client.invalidateQueries();
+    await waitFor(() => expect(posters()[0]).toHaveAttribute("title", "바뀐 제목"));
     expect(posters()[0]).toHaveAccessibleName("바뀐 제목 상세 보기");
   });
 });

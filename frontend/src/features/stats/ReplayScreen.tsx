@@ -8,13 +8,13 @@ import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdr
 import { useToast } from "../../components/feedback/Toast";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
-import { libraryWorks, progressWords, replayPalette, replayRecords } from "./replayModel";
+import { progressWords, replayPalette, replayRecords } from "./replayModel";
 import * as sections from "./ReplaySections";
 import type { ReplayWorks } from "./ReplaySections";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, PageHeading, PageScreen, Select } from "../../components/ui";
+import { LoadError, LoadingSpinner, PageHeading, PageScreen, Select } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import statsStyles from "./stats.module.css";
 import styles from "./replay.module.css";
@@ -32,8 +32,7 @@ const NumbersSection = memo(sections.NumbersSection);
 const ClosingSection = memo(sections.ClosingSection);
 
 /** A year looked back on: what was finished, started and made in it. The stats screen shows the library as it is now. */
-export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preferences, year }: {
-  entriesById: Map<number, LibraryRecord>;
+export function ReplayScreen({ onChangeYear, onOpenWork, preferences, year }: {
   // Takes the place of the year in the browser's history rather than adding one: the year is the page's filter, so Back
   // leaves Replay, and a year that failed to come never stays behind in the history.
   onChangeYear: (year: number) => void;
@@ -65,9 +64,10 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
     onChangeYear(back);
   }, [t, onChangeYear, replayQuery.isError, showToast, year]);
   const { locale } = preferences;
-  const library = useMemo(() => libraryWorks(entriesById), [entriesById]);
+  // The year's works come with it, each as the library row it is drawn by.
+  const library = useMemo(() => new Map(replay?.works.map((row) => [row.item.id, row])), [replay]);
   // The screen above hands a new opener each time it draws, as on every change of year; the works keep one that calls the
-  // latest, so the parts given them draw again only when the library changes.
+  // latest, so the parts given them draw again only when the year on show does.
   const openWork = useRef(onOpenWork);
   useLayoutEffect(() => {
     openWork.current = onOpenWork;
@@ -103,7 +103,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
         )}
       />
       {replayQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.replay.loading")} /></div>}
-      {replayQuery.error && <Notice state="error">{replayQuery.error.message}</Notice>}
+      {replayQuery.error && <LoadError disabled={replayQuery.isFetching} message={replayQuery.error.message} onRetry={() => void replayQuery.refetch()} />}
       {replay && view && (
         <>
           <ReplayHero locale={locale} replay={replay} />

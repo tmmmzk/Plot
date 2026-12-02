@@ -3,7 +3,6 @@ import type { Messages } from "../ko";
 export const detail: Messages["detail"] = {
   catalog: {
     add: "Add",
-    openRecord: "Open entry",
     addToList: "Add to list"
   },
   loading: {
@@ -99,7 +98,6 @@ export const detail: Messages["detail"] = {
     rating: "Rating {score} / 10",
     trackEpisode: "Log {title}"
   },
-  retry: "Try again",
   credits: {
     viewAll: "View all",
     female: "Female",
@@ -130,8 +128,6 @@ export const detail: Messages["detail"] = {
     searchPlaceholder: "Search name",
     noSearchResults: "No matching names",
     noInformation: "No information available for {label}",
-    loadMoreFailed: "Could not load more items",
-    reload: "Reload",
     count: "{count}",
     main: "Main",
     supporting: "Supporting",
@@ -153,7 +149,7 @@ export const detail: Messages["detail"] = {
     refreshing: "Refreshing details",
     editRecent: "{label}: edit latest entry",
     activity: "Activity",
-    edit: "{label}: edit entry",
+    edit: "{label}: edit entry ({record})",
     empty: "No entries yet",
     refreshed: "Refreshed title details",
     refreshFailed: "Could not refresh title details"
@@ -166,7 +162,7 @@ export const detail: Messages["detail"] = {
     unsaved: "{labels} changes will not be saved.",
     apply: "Apply changes",
     preparing: "Preparing image",
-    partialSave: "Some images were saved. Please save the remaining changes again. ({error})",
+    partialSave: "Could not save the backdrop. Please save again. ({error})",
     save: "Save changes"
   },
   rating: {

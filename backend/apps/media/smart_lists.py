@@ -9,9 +9,11 @@ from django.db.models import Case, CharField, Count, DecimalField, Exists, F, Ou
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
+from apps.core.models import UserPreferences
 from apps.providers.genres import rule_genre_keys
 
 from .categories import effective_category_expression
+from .library_list import collated_title
 from .media_summary import MAX_COUNT
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
 from .release_dates import upcoming_release_q
@@ -83,7 +85,8 @@ RELEASE_DATE = Case(
 )
 SORT_ORDERS = {
     "recent": [F("updated_at").desc()],
-    "title": [F("media__title").asc()],
+    # Every order ends on the title, so the title order needs nothing before it.
+    "title": [],
     "release": [F("media__release_year").desc(nulls_last=True), RELEASE_DATE.desc(nulls_last=True)],
     "finished": [F("finished_on").desc(nulls_last=True)],
     "score": [F("score").desc(nulls_last=True)],
@@ -346,9 +349,9 @@ def matching_entries(user, rules: dict[str, Any]):
     return entries
 
 
-def _first_media_ids(entries, order: str, cap: int) -> list[int]:
-    """First distinct works in the requested order, up to ``cap``."""
-    entries = entries.order_by(*SORT_ORDERS[order], "media__title", "id")
+def _first_media_ids(entries, order: str, cap: int, locale: str) -> list[int]:
+    """First distinct works in the requested order, then by title in the owner's language, up to ``cap``."""
+    entries = entries.order_by(*SORT_ORDERS[order], collated_title(locale).asc(), "id")
     media_ids: dict[int, None] = {}
     for media_id in entries.values_list("media_id", flat=True).iterator():
         media_ids.setdefault(media_id, None)
@@ -357,7 +360,12 @@ def _first_media_ids(entries, order: str, cap: int) -> list[int]:
     return list(media_ids)
 
 
-def smart_list_media_ids(user, rules: dict[str, Any]) -> list[int]:
+def owner_locale(user) -> str:
+    """The language a list's owner reads titles in, which orders them as the owner's library screens do."""
+    return UserPreferences.objects.filter(user=user).values_list("locale", flat=True).first() or UserPreferences.Locale.KOREAN
+
+
+def smart_list_media_ids(user, rules: dict[str, Any], locale: str) -> list[int]:
     """Matching media in rule order, each listed once, capped like manual lists.
 
     A limit first keeps the top works by its own order, then those show in the rules' sort, so
@@ -368,10 +376,10 @@ def smart_list_media_ids(user, rules: dict[str, Any]) -> list[int]:
     limit = rules.get("limit")
     cap = smart_list_cap(rules)
     order = limit["by"] if limit else rules["sort"]
-    chosen = _first_media_ids(entries, order, cap)
+    chosen = _first_media_ids(entries, order, cap, locale)
     if order == rules["sort"]:
         return chosen
-    return _first_media_ids(entries.filter(media_id__in=chosen), rules["sort"], cap)
+    return _first_media_ids(entries.filter(media_id__in=chosen), rules["sort"], cap, locale)
 
 
 def smart_list_cap(rules: dict[str, Any]) -> int:

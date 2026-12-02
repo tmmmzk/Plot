@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
+  type CalendarSubscription,
   createCalendarSubscription,
   deleteCalendarSubscription,
   downloadCalendarMonth,
@@ -12,8 +13,9 @@ import {
 } from "../../api/calendarSubscription";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, CopyableLinkField, Description, LoadingSpinner, Notice } from "../../components/ui";
+import { ActionButton, CopyableLinkField, Description, LoadError, LoadingSpinner, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import styles from "./calendar.module.css";
 
@@ -30,22 +32,23 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
     queryKey: queryKeys.releaseEvents.subscription,
     queryFn: getCalendarSubscription
   });
+  const putSubscription = (answer: CalendarSubscription) => putChanged(client, queryKeys.releaseEvents.subscription, () => answer);
   const create = useMutation({
     mutationFn: createCalendarSubscription,
-    onSuccess: (result) => client.setQueryData(queryKeys.releaseEvents.subscription, result)
+    onSuccess: putSubscription
   });
   const rotate = useMutation({
     mutationFn: rotateCalendarSubscription,
-    onSuccess: (result) => {
-      client.setQueryData(queryKeys.releaseEvents.subscription, result);
+    onSuccess: async (result) => {
+      await putSubscription(result);
       setConfirmation(null);
       showToast(t("calendar.subscription.rotated"));
     }
   });
   const remove = useMutation({
     mutationFn: deleteCalendarSubscription,
-    onSuccess: () => {
-      client.setQueryData(queryKeys.releaseEvents.subscription, { url: null });
+    onSuccess: async () => {
+      await putSubscription({ url: null });
       setConfirmation(null);
     }
   });
@@ -60,7 +63,7 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
     remove.reset();
     setConfirmation(next);
   };
-  const error = create.error || download.error || subscription.error;
+  const error = create.error || download.error;
   const url = subscription.data?.url;
 
   return <DialogFrame
@@ -82,6 +85,7 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
   >
     <div className={styles.subscriptionContent}>
       {subscription.isLoading && <LoadingSpinner label={t("calendar.subscription.loading")} />}
+      {subscription.error && <LoadError disabled={subscription.isFetching} message={subscription.error.message} onRetry={() => void subscription.refetch()} />}
       {error && <Notice state="error">{error.message}</Notice>}
       {url && <CopyableLinkField
         copyErrorMessage={t("calendar.subscription.copyFailed")}

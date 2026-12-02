@@ -110,7 +110,7 @@ export function LibraryDetailContent({
               )
             )}
             <IconButton
-              className={heroStyles.libraryAddToListButton}
+              className={heroStyles.addToListButton}
               disabled={loading?.actions}
               label={t("detail.catalog.addToList")}
               onClick={() => setAddingToList(true)}
@@ -176,6 +176,7 @@ export function LibraryDetailContent({
             onCreate={() => setCreatingRecord(true)}
             onEdit={openTrackingEditor}
             onOpenActivity={() => onActivityOpenChange(true)}
+            onRetry={() => void trackingsQuery.refetch()}
           />
 
           {hasTimeToBeat && <GameTimeToBeatSection game={item.catalog.game} />}
@@ -213,12 +214,14 @@ export function LibraryDetailContent({
           loading={eventsQuery.isLoading}
           preferences={preferences}
           onClose={() => onActivityOpenChange(false)}
+          onRetry={() => void eventsQuery.refetch()}
+          retrying={eventsQuery.isFetching}
         />
       )}</DialogPresence>
       <DialogPresence>{artworkOpen && <MediaArtworkDialog item={item} onClose={() => setArtworkOpen(false)} />}</DialogPresence>
       <DialogPresence>{addingToList && (
         <AddToListDialog
-          target={{ kind: "library", mediaId: item.id }}
+          target={{ kind: "library", work: item }}
           onClose={() => setAddingToList(false)}
         />
       )}</DialogPresence>

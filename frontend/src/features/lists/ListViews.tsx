@@ -3,7 +3,7 @@ import { faArrowLeft, faFilter, faListCheck, faPen, faPlus, faShareNodes, faTras
 
 import { PosterButton } from "../../components/poster/PosterCards";
 import { PosterCardSlot, PosterMetaRow, PosterSummary, PosterGridFrame } from "../../components/poster/PosterLayout";
-import { ActionButton, ButtonRow, DetailSection, Notice, OverflowText, PageHeading } from "../../components/ui";
+import { ActionButton, ButtonRow, DetailSection, EmptyState, LoadError, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import type { MediaList, MediaListItem, MediaListSummary, SmartListSort } from "../../types/lists";
@@ -13,17 +13,23 @@ import { SmartListRuleSummary } from "./SmartListRuleSummary";
 import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
 
-export function ListIndexView({ error, lists, onCreate, onNavigate }: {
+export function ListIndexView({ error, lists, onCreate, onNavigate, onRetry, retrying }: {
   error?: Error | null;
   lists: MediaListSummary[];
   onCreate: () => void;
   onNavigate: (listId: number) => void;
+  onRetry: () => void;
+  // While that read is on its way, so the retry waits for it rather than starting it over.
+  retrying: boolean;
 }) {
   const t = useT();
   return <>
     <PageHeading actions={<ActionButton variant="primary" onClick={onCreate}><FontAwesomeIcon icon={faPlus} /> {t("lists.metadata.create")}</ActionButton>} title={t("lists.view.title")} />
-    {error && <Notice state="error">{error.message}</Notice>}
-    {!error && lists.length === 0 && <Notice>{t("lists.view.empty")}</Notice>}
+    {error && <LoadError disabled={retrying} message={error.message} onRetry={onRetry} />}
+    {!error && lists.length === 0 && (
+      // The heading's button makes the first list, so the empty state only says what a list can be.
+      <EmptyState description={t("lists.view.emptyDescription")} title={t("lists.view.emptyTitle")} />
+    )}
     {lists.length > 0 && <div className={styles.coverGrid}>
       {lists.map((item) => <button className={cx(styles.coverCard, item.cover_url && styles.hasCover)} key={item.id} onClick={() => onNavigate(item.id)} type="button">
         {item.cover_url && <img alt="" loading="lazy" src={item.cover_url} style={{ objectPosition: `${item.cover_focus_x * 100}% ${item.cover_focus_y * 100}%` }} />}
@@ -32,8 +38,8 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
           {item.description && <OverflowText lines={2} tooltip={item.description}>{item.description}</OverflowText>}
         </span>
         <span className={styles.coverCount}>
-          {item.kind === "smart" && <><FontAwesomeIcon icon={faWandMagicSparkles} /> {t("lists.view.smartPrefix")}</>}
-          {t("lists.add.itemCount", { count: item.item_count })}
+          {item.kind === "smart" && <span><FontAwesomeIcon icon={faWandMagicSparkles} /> {t("lists.view.smartMark")}</span>}
+          <span>{t("lists.add.itemCount", { count: item.item_count })}</span>
         </span>
       </button>)}
     </div>}
@@ -95,6 +101,7 @@ export function ListDetailView({
   onManage,
   onNavigateBack,
   onOpenItem,
+  onReloadItems,
   onSaveItems,
   onShare,
   onSortChange,
@@ -113,7 +120,8 @@ export function ListDetailView({
   onNavigateBack: () => void;
   // A work in the library opens its detail screen, any other its catalog screen.
   onOpenItem: (item: MediaListItem) => void;
-  onSaveItems: (mediaIds: number[]) => void;
+  onReloadItems?: () => Promise<MediaListItem[]>;
+  onSaveItems: (mediaIds: number[], baseMediaIds: number[]) => void;
   onShare: () => void;
   onSortChange: (sort: SmartListSort) => void;
   /** The smart list's order as last picked, which may still be saving. */
@@ -144,6 +152,7 @@ export function ListDetailView({
         initial={list.items}
         pending={managePending}
         onCancel={onCancelManage}
+        onReload={onReloadItems}
         onSave={onSaveItems}
       /> : <>
         <div className={styles.sectionHeading}><h2>{t("lists.view.works")}</h2><ButtonRow>

@@ -29,9 +29,9 @@ function renderDetail(detail: CatalogDetail, result: SearchResult = anime, initi
   vi.mocked(getCatalogDetail).mockResolvedValue(detail);
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     {initialSeason === undefined
-      ? <CatalogDetailScreen library={[]} result={result} preferences={defaultPreferences}
+      ? <CatalogDetailScreen result={result} preferences={defaultPreferences}
           onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onOpenSeason={vi.fn()} />
-      : <SeasonScreen target={{ kind: "catalog", result }} season={initialSeason} library={[]} preferences={defaultPreferences}
+      : <SeasonScreen target={{ kind: "catalog", result }} season={initialSeason} preferences={defaultPreferences}
           onSeasonChanged={vi.fn()} onOpenSeries={vi.fn()} onOpenCatalog={vi.fn()} onOpenDetail={vi.fn()} onRemoved={vi.fn()} />}
   </QueryClientProvider>);
 }

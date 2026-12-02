@@ -6,6 +6,7 @@ from ninja import Schema
 # A field named `date` would shadow the type inside its schema.
 CalendarDate = date
 
+from apps.core.home_sections import HomeSectionKey
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Rating, Runtime
 from apps.providers.ratings.types import RatingSourceKey
@@ -249,6 +250,24 @@ class LibraryRecordOut(RecordOut):
     item: LibraryItemOut
 
 
+class LibraryPageOut(Schema):
+    """A page of a library view, and where in the view the next one starts when there is more."""
+    items: list[LibraryRecordOut]
+    next_offset: int | None
+
+
+class LibraryCountOut(Schema):
+    """A category's cards, each work's and season's latest playthrough, and all its records."""
+    cards: int
+    records: int
+
+
+class HomeSectionOut(Schema):
+    """A built-in home section's first cards, as many as the section shows."""
+    key: HomeSectionKey
+    items: list[LibraryRecordOut]
+
+
 class MediaListWriteIn(Schema):
     title: str
     description: str = ""
@@ -287,6 +306,9 @@ class SmartListOptionsOut(Schema):
 
 class MediaListItemsIn(Schema):
     media_ids: list[int]
+    # The list's works in their order as the editor read them; the save is refused if they have changed since, so a
+    # work put in or moved elsewhere is not taken out or moved back by an editor that never saw it.
+    base_media_ids: list[int]
 
 
 class CatalogPreviewOut(Schema):
@@ -356,9 +378,22 @@ class SearchPaginationOut(Schema):
     has_next: bool
 
 
+class LibraryEntryRefOut(Schema):
+    """The user's record of a work, as a link to it needs it: the record and the work's address."""
+    id: int
+    category: LibraryCategory
+    slug: str
+
+
+class SearchHitOut(SearchResultOut):
+    # The user's own record of the work, so the result opens it instead of adding the work again; null when the work is
+    # not in the user's library.
+    library_entry: LibraryEntryRefOut | None
+
+
 class SearchResponseOut(Schema):
     pagination: SearchPaginationOut
-    results: list[SearchResultOut]
+    results: list[SearchHitOut]
     problems: list[SearchProblemOut]
 
 
@@ -579,9 +614,15 @@ class StatsScoreCountOut(Schema):
 
 
 class StatsRankedRecordOut(Schema):
-    # A library record; the screen draws it from the library list.
-    id: int
+    record: LibraryRecordOut
     score: float
+
+
+class StatsRankingOut(Schema):
+    """A page of the score ranking, how many works it ranks in all, and where the next page starts when there is more."""
+    items: list[StatsRankedRecordOut]
+    total: int
+    next_offset: int | None
 
 
 class StatsSummaryOut(Schema):
@@ -593,8 +634,6 @@ class StatsSummaryOut(Schema):
     recorded_minutes: float
     status_counts: list[StatsStatusCountOut]
     score_distribution: list[StatsScoreCountOut]
-    # Highest first; ties go to the record changed last.
-    score_ranking: list[StatsRankedRecordOut]
 
 
 class StatsProgressOut(Schema):
@@ -907,7 +946,8 @@ class StatsReplayListsOut(Schema):
 class StatsReplayOut(Schema):
     """A year looked back on: what happened in it, not the library as it is now (that is the summary).
 
-    Works are given by media ID; the screen draws them from the library rows it already has.
+    Works are given by media ID, and `works` has the library row the screen draws each by, for the works the user
+    still has.
     """
 
     year: int
@@ -939,6 +979,7 @@ class StatsReplayOut(Schema):
     still_going: list[int]
     lists: StatsReplayListsOut
     activity: StatsReplayActivityOut
+    works: list[LibraryRecordOut]
 
 
 class EpisodeWatchOut(Schema):

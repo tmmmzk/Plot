@@ -20,7 +20,8 @@
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    /* A poster at least 174px wide: with the 24px gap, a column a window gains or loses comes at every 198px. */
+    grid-template-columns: repeat(auto-fill, minmax(174px, 1fr));
     justify-content: start;
     gap: 32px 24px;
     width: 100%;
@@ -41,6 +42,35 @@
   .grid .artwork {
     height: auto;
     aspect-ratio: 2 / 3;
+  }
+
+  /* A long grid drawn a row at a time. Each row's bottom padding stands for the gap the plain grid and shelf
+     put there, so the rows match `.grid`'s row gap and `.shelf`'s heading gap. */
+  .virtualRows {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .virtualProbe {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 0;
+    visibility: hidden;
+  }
+
+  .virtualRow {
+    position: absolute;
+    inset: 0 0 auto;
+    padding-bottom: 32px;
+  }
+
+  .virtualHeading {
+    padding-bottom: 16px;
+  }
+
+  .virtualRow.lastRow {
+    padding-bottom: 0;
   }
 
   .cardSlot .card {
@@ -142,6 +172,26 @@
     line-height: var(--line-height-none);
   }
 
+  /* The circle stays small, but a finger needs more: each button reaches 20px in over the count between them, not out
+     to the next card, and down to the rail's edge, not up into the poster, which opens the work. */
+  .quickProgress {
+    position: relative;
+  }
+
+  .quickProgress::before {
+    content: "";
+    position: absolute;
+    inset: -4px 0 -8px;
+  }
+
+  .quickProgress:first-child::before {
+    right: -20px;
+  }
+
+  .quickProgress:last-child::before {
+    left: -20px;
+  }
+
   .quickProgress:hover:not(:disabled) {
     color: var(--text);
   }
@@ -188,7 +238,10 @@
     background: var(--media-placeholder);
   }
 
+  /* The picture stays under the wash and whatever sits on it, also while its fade makes it a layer of its own. */
   .artwork img {
+    position: relative;
+    z-index: -1;
     display: block;
     width: 100%;
     height: 100%;
@@ -203,7 +256,6 @@
     transition: none;
   }
 
-  /* No fill mode: once the fade ends, a selected card sets the picture's opacity again. */
   .artwork img.imageFade {
     animation: global(contentReveal) var(--motion-control) var(--ease-ui);
   }
@@ -346,18 +398,18 @@
     color: var(--danger-text);
   }
 
-  /* Hover and a disabled card (already in the list) keep the same fade, not a stronger or weaker one. */
-  .selected .artwork img {
-    opacity: 0.55;
+  /* A picked card darkens under its check, and the check fades with it. It can still be picked again, so hover and
+     press deepen the wash by the same steps as on any card. */
+  .selected .artwork::before {
+    opacity: var(--image-selected-opacity);
   }
 
-  .selected:disabled .artwork::before,
-  .selected:hover:not(:active) .artwork::before {
-    opacity: 0;
+  .selected:hover .artwork::before {
+    opacity: calc(var(--image-selected-opacity) + var(--image-hover-opacity));
   }
 
-  .selected:disabled {
-    opacity: 1;
+  .selected:active:not(:disabled) .artwork::before {
+    opacity: calc(var(--image-selected-opacity) + var(--image-press-opacity));
   }
 
   .selectedMark {
@@ -367,8 +419,13 @@
     place-items: center;
     color: var(--text-inverse);
     font-size: 19px;
-    filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.5));
+    opacity: 0;
     pointer-events: none;
+    transition: opacity var(--motion-hover) var(--ease-ui);
+  }
+
+  .selected .selectedMark {
+    opacity: 1;
   }
 
   .statusIcon .statusGlyph {
@@ -451,12 +508,6 @@
     height: 12px;
   }
 
-  .skeletonAction {
-    width: 100%;
-    height: var(--button-height-compact);
-    margin-top: 12px;
-  }
-
   @media (hover: hover) and (pointer: fine) {
     .statusMetadata.nextRelease time {
       pointer-events: auto;
@@ -517,6 +568,14 @@
     .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 24px 12px;
+    }
+
+    .virtualRow {
+      padding-bottom: 24px;
+    }
+
+    .virtualHeading {
+      padding-bottom: 12px;
     }
 
     .grid .cardSlot,

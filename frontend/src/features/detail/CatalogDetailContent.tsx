@@ -17,7 +17,7 @@ import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibraryRecord } from "../../types/library";
 import type { CatalogDetail, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, DetailSection, Notice } from "../../components/ui";
+import { ActionButton, DetailSection, IconButton, LoadError } from "../../components/ui";
 import { LoadingAnnouncement } from "../../components/ui/Skeleton";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
@@ -41,8 +41,10 @@ export function CatalogDetailContent({
   nextRelease,
   onOpenCatalog,
   onOpenDetail,
+  onRetry,
   preferences,
-  result
+  result,
+  retrying
 }: {
   addLabel?: string;
   // What the server found; undefined until the details arrive.
@@ -59,15 +61,20 @@ export function CatalogDetailContent({
   model: ReturnType<typeof createCatalogDetailModel>;
   nextRelease?: CatalogDetail["next_release"];
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
+  // `replace` opens the library's screen in place of this one, as for a work just added from it.
+  onOpenDetail: (entryId: number, entry?: LibraryRecord, replace?: boolean) => void;
+  // Reads the work's details again once they failed.
+  onRetry: () => void;
   preferences: UserPreferences;
   result: SearchResult;
+  // While that read is on its way, so the retry waits for it rather than starting it over.
+  retrying: boolean;
 }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
-  const { credits, displayCatalog, displayTitle, enrichedResult, existing, rows, posterUrl } = model;
+  const { credits, displayCatalog, displayTitle, enrichedResult, rows, posterUrl } = model;
   const { game } = enrichedResult.catalog;
   // An Open Library edition is the same work, so it opens in the category this one shows.
   const openRelated = (work: ItemSummary) => onOpenCatalog({
@@ -86,21 +93,19 @@ export function CatalogDetailContent({
         actions={(
           <>
             {/* Adding takes the category and totals the details give. */}
-            <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} disabled={!existing && loading?.actions} onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
-              {existing ? t("detail.catalog.openRecord") : <><FontAwesomeIcon icon={faPlus} />{addLabel ?? t("detail.catalog.add")}</>}
+            <ActionButton variant="primary" className={detailStyles.catalogPrimaryAction} disabled={loading?.actions} onClick={() => setAdding(true)} size="large" type="button">
+              <FontAwesomeIcon icon={faPlus} />{addLabel ?? t("detail.catalog.add")}
             </ActionButton>
-            <ActionButton
-              aria-label={t("detail.catalog.addToList")}
-              className={heroStyles.catalogAddToListButton}
+            {/* The same button as on a library work's page, so adding to the library stays the one primary action. */}
+            <IconButton
+              className={heroStyles.addToListButton}
               disabled={loading?.actions}
+              label={t("detail.catalog.addToList")}
               onClick={() => setAddingToList(true)}
-              size="large"
               title={t("detail.catalog.addToList")}
-              type="button"
-              variant="primary"
             >
               <FontAwesomeIcon icon={faListUl} />
-            </ActionButton>
+            </IconButton>
           </>
         )}
         artworkPointColor={artworkPointColor}
@@ -120,7 +125,7 @@ export function CatalogDetailContent({
       />
       {error && (
         <div className={detailStyles.stateNotice}>
-          <Notice state="error">{error}</Notice>
+          <LoadError disabled={retrying} message={error} onRetry={onRetry} />
         </div>
       )}
       <div className={cx(detailStyles.body, detailStyles.catalogDetailBody, hasOverviewContent ? detailStyles.hasOverviewContent : "")}>
@@ -161,7 +166,9 @@ export function CatalogDetailContent({
         <AddTrackingDialog
           preferences={preferences}
           result={enrichedResult}
-          onAdded={(entry) => onOpenDetail(entry.id, entry)}
+          submitDisabled={loading?.actions}
+          // The catalog page of a work in the library moves to the library's own, so going back must not land on it.
+          onAdded={(entry) => onOpenDetail(entry.id, entry, true)}
           onClose={() => setAdding(false)}
         />
       )}</DialogPresence>

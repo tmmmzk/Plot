@@ -54,7 +54,6 @@ export function PosterShelf({
   title,
   items,
   emptyLabel,
-  layout = "rail",
   onOpenDetail,
   preferences,
   quickProgress = false,
@@ -70,8 +69,8 @@ export function PosterShelf({
   title: string;
   items: LibraryRecord[];
   emptyLabel: string;
-  layout?: "grid" | "rail";
-  onOpenDetail: (entryId: number) => void;
+  /** Takes the card's row too, so the detail screen draws it before its address answers. */
+  onOpenDetail: (entryId: number, entry: LibraryRecord) => void;
   preferences: UserPreferences;
   quickProgress?: boolean;
   showNextRelease?: boolean;
@@ -83,71 +82,28 @@ export function PosterShelf({
   showPlaythrough?: boolean;
 }) {
   const t = useT();
-  const showStandaloneTitle = Boolean(title) && (!items.length || layout === "grid");
+  const showStandaloneTitle = Boolean(title) && !items.length;
   return (
     <section className={cx(posterStyles.shelf, className)} ref={ref}>
       {showStandaloneTitle && <h2>{title}</h2>}
       {!items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!!items.length && (
-        layout === "grid"
-          ? <PosterGrid items={items} preferences={preferences} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showPlaythrough={showPlaythrough} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
-          : (
-              <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || t("common.posterCards.workList")}>
-                {items.map((item) => (
-                  <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showPlaythrough={showPlaythrough} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
-                ))}
-              </DragScrollRail>
-            )
+        <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || t("common.posterCards.workList")}>
+          {items.map((item) => (
+            <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showPlaythrough={showPlaythrough} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id, item)} />
+          ))}
+        </DragScrollRail>
       )}
     </section>
   );
 }
 
-export function PosterGrid({
-  items,
-  onOpenDetail,
-  preferences,
-  showDateMetadata = true,
-  showStatusIcon = true,
-  showStatusSummary = true,
-  trackingNumbers,
-  showPlaythrough = false
-}: {
-  items: LibraryRecord[];
-  onOpenDetail: (entryId: number) => void;
-  preferences: UserPreferences;
-  showDateMetadata?: boolean;
-  showStatusIcon?: boolean;
-  showStatusSummary?: boolean;
-  trackingNumbers?: Map<number, number>;
-  showPlaythrough?: boolean;
-}) {
-  return (
-    <div className={posterStyles.grid} role="list">
-      {items.map((item) => (
-        <PosterCard
-          item={item}
-          key={item.id}
-          preferences={preferences}
-          quickProgress={false}
-          showDateMetadata={showDateMetadata}
-          showPlaythrough={showPlaythrough}
-          showStatusIcon={showStatusIcon}
-          showStatusSummary={showStatusSummary}
-          trackingNumber={trackingNumbers?.get(item.id)}
-          onOpen={() => onOpenDetail(item.id)}
-        />
-      ))}
-    </div>
-  );
-}
-
 /**
- * `selected` marks a work already chosen in a picker: the picture fades and a check sits over it. With `href`
+ * `pressed` makes the card a picker's toggle: a picked work's picture darkens and a check fades in over it. With `href`
  * the card is a link that opens the work's page elsewhere in a new tab instead of a button.
  */
 export function PosterButton({
-  title, badge, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed, selected = false
+  title, badge, posterUrl, placeholder, onOpen, label, children, disabled = false, href, pressed
 }: {
   title: string;
   /** A few words beside the title that stay whole when the title is cut short. */
@@ -160,18 +116,17 @@ export function PosterButton({
   children?: ReactNode;
   disabled?: boolean;
   pressed?: boolean;
-  selected?: boolean;
 }) {
   const t = useT();
   const content = <>
     <span className={posterStyles.artwork}>
       {posterUrl ? <PosterImage key={posterUrl} url={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
-      {selected && <span className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
+      {pressed !== undefined && <span aria-hidden="true" className={posterStyles.selectedMark}><FontAwesomeIcon icon={faCheck} /></span>}
       {children}
     </span>
     <PosterCardTitle badge={badge} title={title} />
   </>;
-  const className = cx(posterStyles.card, selected && posterStyles.selected);
+  const className = cx(posterStyles.card, pressed && posterStyles.selected);
   if (href) return <a aria-label={label ?? title} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
   return (
     <button aria-pressed={pressed} disabled={disabled} aria-label={label ?? t("common.posterCards.openDetail", { title })} className={className} onClick={onOpen} type="button">
@@ -180,7 +135,7 @@ export function PosterButton({
   );
 }
 
-function PosterCard({
+export function PosterCard({
   inRail = false,
   item,
   onOpen,

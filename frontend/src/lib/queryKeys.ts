@@ -1,5 +1,6 @@
+import type { LibraryAddress, LibraryView } from "../api/library";
 import type { MediaCategory, StoredMediaType } from "../types/media";
-import type { UserPreferences } from "../types/preferences";
+import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 
 export const queryKeys = {
   app: {
@@ -8,8 +9,25 @@ export const queryKeys = {
   },
   preferences: ["preferences"] as const,
   library: {
-    all: ["library"] as const,
-    // Not under "library": the list's refetch must not take the open work with it.
+    // What the library's views share and nothing is stored at, so a change that may touch any of them reads them all again.
+    root: ["library"] as const,
+    pageRoot: ["library", "page"] as const,
+    page: (view: LibraryView) => ["library", "page", view] as const,
+    // A picker's library works by title.
+    works: (query: string, locale: UserPreferences["locale"]) => ["library", "works", query, locale] as const,
+    counts: ["library", "counts"] as const,
+    // The not-found screen's posters of the user's works.
+    posters: ["library", "posters"] as const,
+    // The home's built-in sections as drawn, so another layout reads its own cards.
+    homeRoot: ["library", "home"] as const,
+    home: (sections: BuiltinHomeSection[]) => ["library", "home", sections] as const,
+    // The record each detail or season address opens on.
+    addressRoot: ["library", "address"] as const,
+    address: (address: LibraryAddress) => ["library", "address", address] as const,
+    // The user's record of a provider's work, which decides whether its catalog page opens the library's instead.
+    lookupRoot: ["library", "lookup"] as const,
+    lookup: (provider: string, providerId: string, mediaType: string) => ["library", "lookup", provider, providerId, mediaType] as const,
+    // Not under "library": reading the library again must not take the open work with it.
     item: (mediaId?: number) => mediaId === undefined ? ["media-item"] as const : ["media-item", mediaId] as const,
     trackings: (mediaId?: number) => mediaId === undefined
       ? ["media-trackings"] as const
@@ -48,7 +66,8 @@ export const queryKeys = {
   },
   notifications: {
     channels: ["notification-channels"] as const,
-    settings: ["notification-settings"] as const
+    settings: ["notification-settings"] as const,
+    excluded: ["notification-excluded"] as const
   },
   providers: {
     all: ["providers"] as const,
@@ -69,6 +88,8 @@ export const queryKeys = {
     searchSourceOptions: ["search-source-options"] as const
   },
   search: {
+    // The search screen's pages, whose results say which works are in the library.
+    numberedRoot: ["search", "numbered"] as const,
     numbered: (
       query: string,
       category: MediaCategory | "",
@@ -95,6 +116,8 @@ export const queryKeys = {
     all: ["stats"] as const,
     activity: ["stats", "activity"] as const,
     summary: ["stats", "summary"] as const,
+    // The panel's first ten, or the dialog's pages.
+    ranking: (category: MediaCategory | null, shown: "top" | "all") => ["stats", "ranking", category ?? "all", shown] as const,
     replay: (year: number) => ["stats", "replay", year] as const
   },
   timeline: ["timeline"] as const,

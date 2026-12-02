@@ -161,10 +161,11 @@ export const settings = {
     digestTime: "하루 요약 시각",
     digestEnabled: "하루 요약 사용",
     excluded: "제외 작품",
+    noExcluded: "제외한 작품이 없습니다",
     addExcluded: "제외 작품 추가",
-    noMoreWorks: "더 추가할 작품이 없습니다",
-    missingWork: "작품 {mediaId}",
-    addWork: "작품 추가…"
+    emptyLibrary: "라이브러리에 작품이 없습니다",
+    excludeTitle: "{title} 알림에서 제외",
+    addWork: "작품 추가"
   },
   providers: {
     tmdbDescription: "API 키 또는 읽기 액세스 토큰 중 하나를 사용합니다.",
@@ -325,12 +326,10 @@ export const settings = {
     resetPasswordAndSecurity: "비밀번호 및 인증 수단 재설정"
   },
   authPosters: {
-    deselect: "선택 해제",
-    select: "선택",
     selectedPosters: "담은 포스터",
     deselectLabel: "{poster} 선택 해제",
-    // Accessible name of a selectable poster.
-    selectionLabel: "{poster} · {action}",
+    // Accessible name of a selectable poster; aria-pressed tells whether it is picked.
+    selectLabel: "{poster} 선택",
     selectPosters: "포스터 선택",
     // Dialog heading.
     pickerTitle: "포스터 선택",
@@ -344,7 +343,6 @@ export const settings = {
     results: "검색 결과",
     count: "{count}개",
     loadingPopular: "인기 포스터를 불러오는 중입니다",
-    retry: "다시 시도",
     popularPosters: "인기 포스터 목록",
     popularRank: "인기 순위",
     selectAll: "전체 선택",

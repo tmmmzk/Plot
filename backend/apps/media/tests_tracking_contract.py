@@ -21,7 +21,7 @@ from .models import (
     MAX_NOTES_LENGTH, MAX_PROGRESS, EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent,
     latest_day_on_earth, latest_watch_time,
 )
-from .test_support import tv_season
+from .test_support import library_list, tv_season
 
 
 class TrackingContractTests(TestCase):
@@ -87,7 +87,7 @@ class TrackingContractTests(TestCase):
         media_list = MediaList.objects.create(user=self.user, title="List", share_token=uuid.uuid4())
         MediaListItem.objects.create(media_list=media_list, media=media, position=0)
         responses = [
-            self.client.get("/api/media/library").json()[0]["item"],
+            library_list(self.client, self.user)[0]["item"],
             self.client.get(f"/api/media/items/{media.id}").json(),
             self.client.get(f"/api/media/lists/{media_list.id}").json()["items"][0],
         ]
@@ -100,7 +100,7 @@ class TrackingContractTests(TestCase):
             self.assert_classification(item, "manga", "game", "game")
             self.assertEqual(item["media_type"], "book")
         self.client.force_login(self.other)
-        self.assert_classification(self.client.get("/api/media/library").json()[0]["item"], "manga", "movie", "movie")
+        self.assert_classification(library_list(self.client, self.user)[0]["item"], "manga", "movie", "movie")
 
     def test_catalog_only_list_and_share_have_no_user_override(self):
         media = MediaItem.objects.create(title="TV", media_type="tv", primary_provider="tmdb", metadata={"raw": {"genres": [{"id": 16}]}})
@@ -120,7 +120,7 @@ class TrackingContractTests(TestCase):
         season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=3, playthrough=2, repeats=5, progress=2, total=4)
         foreign_parent = TrackingEntry.objects.create(user=self.other, media=media)
         TrackingEntry.objects.create(user=self.other, media=media, parent_entry=foreign_parent, season_number=1)
-        summary = {item["id"]: item for item in self.client.get("/api/media/library").json()}
+        summary = {item["id"]: item for item in library_list(self.client, self.user)}
         trackings = {item["id"]: item for item in self.client.get(f"/api/media/items/{media.id}/trackings").json()}
         # A library row and the records request give a record's scope the same way.
         self.assertEqual(trackings[parent.id]["scope"], {
@@ -140,16 +140,23 @@ class TrackingContractTests(TestCase):
             media = MediaItem.objects.create(title=f"Series {number}", media_type="tv")
             parent = TrackingEntry.objects.create(user=self.user, media=media)
             TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=number)
+        # Season cards, and the series records that group them as the works unit gives them.
+        urls = [f"/api/media/library/page?grouping=none&locale=ko-KR&unit={unit}" for unit in ("cards", "works")]
         create(1)
-        with CaptureQueriesContext(connection) as one:
-            self.client.get("/api/media/library")
+        one = {}
+        for url in urls:
+            with CaptureQueriesContext(connection) as queries:
+                self.client.get(url)
+            one[url] = len(queries)
         for number in range(2, 5):
             create(number)
-        with CaptureQueriesContext(connection) as many:
-            response = self.client.get("/api/media/library")
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(len(one), len(many))
-        self.assertFalse(any('"media_mediaitem"."metadata"' in query["sql"] for query in many.captured_queries))
+        for url in urls:
+            with self.subTest(url=url), CaptureQueriesContext(connection) as many:
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(len(response.json()["items"]), 4)
+            self.assertEqual(one[url], len(many))
+            self.assertFalse(any('"media_mediaitem"."metadata"' in query["sql"] for query in many.captured_queries))
 
     def test_a_season_keeps_its_series_records_user_and_work(self):
         media = MediaItem.objects.create(title="Series", media_type="tv")
@@ -285,10 +292,16 @@ class TrackingContractTests(TestCase):
         bare = Client(HTTP_X_PLOT_CATALOG_CONTRACT=CATALOG_CONTRACT.rsplit(",", 1)[0])
         bare.force_login(self.user)
         for path, method, payload in [
-            ("/api/media/library", "get", None),
-            # The app's first request carries the library rows too.
+            ("/api/media/library?media_id=1", "get", None),
+            # The app's first request, so an old tab is told to refresh before reading anything else.
             ("/api/bootstrap", "get", None),
             ("/api/media/timeline", "get", None),
+            ("/api/media/stats/summary", "get", None),
+            ("/api/media/stats/ranking", "get", None),
+            ("/api/media/stats/replay?year=2025", "get", None),
+            ("/api/notifications/settings", "get", None),
+            ("/api/notifications/settings/excluded", "post", {"media_id": 1}),
+            ("/api/notifications/settings/excluded", "get", None),
             ("/api/media/library", "post", {"library_category": "book"}),
             ("/api/media/episode-watches/1", "delete", None),
         ]:
@@ -297,7 +310,7 @@ class TrackingContractTests(TestCase):
             self.assertEqual(response.json()["code"], "contract_mismatch")
             # A page from before error codes reads only the detail.
             self.assertTrue(response.json()["detail"])
-        self.assertEqual(Client().get("/api/media/library").status_code, 401)
+        self.assertEqual(Client().get("/api/media/library?media_id=1").status_code, 401)
         self.assertEqual(Client().get("/api/bootstrap").status_code, 401)
         current = Client(HTTP_X_PLOT_CATALOG_CONTRACT=CATALOG_CONTRACT)
         current.force_login(self.user)

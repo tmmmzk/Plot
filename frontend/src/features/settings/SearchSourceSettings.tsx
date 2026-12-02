@@ -5,8 +5,9 @@ import { getSearchSourceOptions } from "../../api/providers";
 import { updatePreferences } from "../../api/auth";
 import { useToast } from "../../components/feedback/Toast";
 import { preferencesMutationScope } from "../../lib/preferences";
-import { Description, LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
+import { Description, LoadError, LoadingSpinner, SettingsSection, Switch } from "../../components/ui";
 import { getCategoryLabel, providerDisplayName } from "../../lib/mediaDefinitions";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import type { MediaCategory } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -33,7 +34,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
       updatePreferences({ search_sources: { [category]: sources } })
     ),
     onSuccess: async (updated) => {
-      queryClient.setQueryData(queryKeys.preferences, updated);
+      await putChanged(queryClient, queryKeys.preferences, () => updated);
       await queryClient.invalidateQueries({ queryKey: queryKeys.providers.search });
     },
     onError: (error) => showToast(error.message, "error")
@@ -45,7 +46,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
       description={t("settings.searchSources.description")}
     >
       {optionsQuery.isPending && <LoadingSpinner label={t("settings.searchSources.loading")} />}
-      {optionsQuery.error && <Notice state="error">{optionsQuery.error.message}</Notice>}
+      {optionsQuery.error && <LoadError disabled={optionsQuery.isFetching} message={optionsQuery.error.message} onRetry={() => void optionsQuery.refetch()} />}
       <div className={settingsStyles.searchSourceGroups}>
         {optionsQuery.data?.map((category) => {
           const selected = preferences.search_sources?.[category.media_type] ?? category.default_sources;

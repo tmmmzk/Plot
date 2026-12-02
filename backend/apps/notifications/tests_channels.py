@@ -94,23 +94,37 @@ class ChannelApiTests(NotificationTestCase):
     def patch_settings(self, values):
         return self.client.patch("/api/notifications/settings", data=values, content_type="application/json")
 
-    def test_settings_save_both_kinds_and_the_excluded_works(self):
+    def test_settings_save_both_kinds(self):
         self.create_discord_channel()
-        excluded = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Excluded Movie", primary_provider="tmdb", primary_provider_id="550")
-        TrackingEntry.objects.create(user=self.user, media=excluded, status=TrackingEntry.Status.PLANNED)
         self.client.force_login(self.user)
 
-        response = self.patch_settings({
-            "release_enabled": True, "lead_minutes": 180, "digest_enabled": True, "digest_time": "08:30",
-            "excluded_media_ids": [excluded.id],
-        })
+        response = self.patch_settings({"release_enabled": True, "lead_minutes": 180, "digest_enabled": True, "digest_time": "08:30"})
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
             "release_enabled": True, "lead_minutes": 180, "digest_enabled": True, "digest_time": "08:30",
-            "excluded_media_ids": [excluded.id],
         })
         self.assertEqual(self.client.get("/api/notifications/settings").json(), response.json())
+
+    def exclude(self, media_id):
+        return self.client.post("/api/notifications/settings/excluded", data={"media_id": media_id}, content_type="application/json")
+
+    def test_works_are_excluded_and_let_back_one_at_a_time(self):
+        self.create_discord_channel()
+        other = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Excluded Movie", primary_provider="tmdb", primary_provider_id="550")
+        TrackingEntry.objects.create(user=self.user, media=other, status=TrackingEntry.Status.PLANNED)
+        self.client.force_login(self.user)
+
+        self.assertEqual(self.exclude(other.id).status_code, 200)
+        response = self.exclude(self.media.id)
+        # Each change keeps the others, and adding a work already excluded changes nothing.
+        self.assertEqual(self.exclude(other.id).json(), response.json())
+        self.assertEqual(response.json(), sorted(
+            [{"id": other.id, "title": "Excluded Movie"}, {"id": self.media.id, "title": self.media.title}], key=lambda media: media["id"]
+        ))
+        removed = self.client.delete(f"/api/notifications/settings/excluded/{other.id}")
+        self.assertEqual(removed.json(), [{"id": self.media.id, "title": self.media.title}])
+        self.assertEqual(self.client.get("/api/notifications/settings/excluded").json(), removed.json())
 
     def test_settings_are_made_for_a_user_without_any(self):
         self.client.force_login(self.user)
@@ -131,8 +145,21 @@ class ChannelApiTests(NotificationTestCase):
         self.create_discord_channel()
         other_media = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Other Movie", primary_provider="tmdb", primary_provider_id="551")
         self.client.force_login(self.user)
-        self.assertEqual(self.patch_settings({"excluded_media_ids": [other_media.id]}).status_code, 400)
+        response = self.exclude(other_media.id)
+        self.assertEqual((response.status_code, response.json()["code"]), (400, "notification_excluded_not_in_library"))
         self.assertFalse(self.notification_settings.excluded_media.exists())
+
+    @patch("apps.notifications.api.MAX_EXCLUDED_MEDIA", 1)
+    def test_a_full_exclusion_list_takes_no_more(self):
+        self.create_discord_channel()
+        other = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Other Movie", primary_provider="tmdb", primary_provider_id="552")
+        TrackingEntry.objects.create(user=self.user, media=other, status=TrackingEntry.Status.PLANNED)
+        self.notification_settings.excluded_media.add(self.media)
+        self.client.force_login(self.user)
+
+        response = self.exclude(other.id)
+        self.assertEqual((response.status_code, response.json()["code"]), (400, "notification_excluded_full"))
+        self.assertEqual(list(self.notification_settings.excluded_media.values_list("id", flat=True)), [self.media.id])
 
     def test_a_channel_switches_off_and_on(self):
         self.client.force_login(self.user)
@@ -274,20 +301,16 @@ class ChannelApiTests(NotificationTestCase):
 
     def test_exclusions_still_change_after_an_excluded_work_leaves_the_library(self):
         self.create_discord_channel()
-        other = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Other Movie", primary_provider="tmdb", primary_provider_id="552")
-        TrackingEntry.objects.create(user=self.user, media=other, status=TrackingEntry.Status.PLANNED)
-        self.notification_settings.excluded_media.set([self.media, other])
+        self.notification_settings.excluded_media.set([self.media])
         self.entry.delete()
         self.client.force_login(self.user)
 
-        response = self.patch_settings({"excluded_media_ids": [self.media.id]})
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["excluded_media_ids"], [self.media.id])
-        self.assertEqual(self.patch_settings({"excluded_media_ids": []}).status_code, 200)
+        # Its chip keeps the work's title though the library no longer has it.
+        self.assertEqual(self.client.get("/api/notifications/settings/excluded").json(), [{"id": self.media.id, "title": self.media.title}])
+        response = self.client.delete(f"/api/notifications/settings/excluded/{self.media.id}")
+        self.assertEqual((response.status_code, response.json()), (200, []))
         # Once off the list, a work outside the library cannot go back on it.
-        self.assertEqual(self.patch_settings({"excluded_media_ids": [self.media.id]}).status_code, 400)
-
+        self.assertEqual(self.exclude(self.media.id).status_code, 400)
 
 class RuleMergeMigrationTests(TransactionTestCase):
     """0009 folds each user's per-channel rules into one set of settings."""

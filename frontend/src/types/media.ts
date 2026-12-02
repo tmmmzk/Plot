@@ -58,7 +58,11 @@ export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "cat
 /** The problems Plot itself names in search and Discover results; the screen words these instead of the message. */
 export type SearchProblemCode = "late" | "search_unreadable" | "response_unreadable" | "disabled";
 export type SearchProblem = { provider_key: string; provider_name: string; message: string; code: SearchProblemCode | "" };
-export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
+/** The user's record of a work, as a link to it needs it: the record and the work's address. */
+export type LibraryEntryRef = components["schemas"]["LibraryEntryRefOut"];
+/** A search result, with the user's record of the work when it is in the library. */
+export type SearchHit = SearchResult & { library_entry?: LibraryEntryRef | null };
+export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchHit[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; items: SearchResult[] };
 export type DiscoverResponse = { media_type: MediaCategory; sections: DiscoverSection[]; problems: SearchProblem[] };
 export type RelationCode = components["schemas"]["RelatedMediaOut"]["relation"];

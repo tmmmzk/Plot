@@ -19,6 +19,25 @@ export function formatDate(value: string | null, preferences: UserPreferences) {
   const format = preferences.date_format; const monthDay = formatMonthDay(month, day, format);
   return format.startsWith("yyyy") ? `${year}${format[4]}${monthDay}` : `${monthDay}${format[5]}${year}`;
 }
+/** A short count in the screen's language: 1.2만 in Korean, 12K in English. */
+export function formatCompactCount(count: number) {
+  return new Intl.NumberFormat(currentLanguage(), { notation: "compact", maximumFractionDigits: 1 }).format(count);
+}
+/** A time of day in the user's region, on the 12- or 24-hour clock they chose; null when the value does not parse. */
+export function formatTime(value: string | Date, preferences: UserPreferences) {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(preferences.locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
+  }).format(date);
+}
+/** A moment in the user's date and time formats; null when the value does not parse. */
+export function formatDateTime(value: string, preferences: UserPreferences) {
+  const time = formatTime(value, preferences);
+  return time === null ? null : `${formatDate(value, preferences)} ${time}`;
+}
 function formatDateRange(startedOn: string | null, finishedOn: string | null, preferences: UserPreferences, startedUnknown = false, finishedUnknown = false) {
   const started = startedUnknown ? t("common.format.unknownStart") : formatDate(startedOn, preferences); const finished = finishedUnknown ? t("common.format.unknownEnd") : formatDate(finishedOn, preferences);
   if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return t("common.format.noDates");

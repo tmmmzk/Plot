@@ -28,8 +28,6 @@ describe("화면 제목", () => {
     ["리스트 목록", { kind: "lists" }, ko.app.nav.lists],
     ["캘린더", { kind: "calendar" }, ko.app.nav.calendar],
     ["연도가 있는 Replay", { kind: "replay", year: 2025 }, ko.app.titles.replay.replace("{year}", "2025")],
-    ["도구 목록", { kind: "tools" }, ko.app.nav.tools],
-    ["콜라주", { kind: "tools", tool: "collage" }, ko.app.titles.collage],
     ["설정 탭", { kind: "settings", tab: "login-screen" }, ko.app.titles.settings.replace("{tab}", ko.settings.tabs["login-screen"])],
     ["정보 탭", { kind: "settings", tab: "info" }, ko.settings.tabs.info],
     ["기록에 없는 작품", { kind: "catalog", result }, "별빛 항로"],
@@ -61,7 +59,7 @@ describe("탭 제목", () => {
   });
 
   test("화면 코드를 불러오는 중 → 제목은 바로 바뀜", () => {
-    render(<AppScreens {...{ screen: { kind: "calendar" } } as ComponentProps<typeof AppScreens>} />);
+    render(<AppScreens {...{ screen: { kind: "calendar" }, detailStatus: { addressed: false }, catalogStatus: { looking: false } } as ComponentProps<typeof AppScreens>} />);
     expect(document.title).toBe("캘린더 - Plot");
   });
 

@@ -1,4 +1,4 @@
-import type { NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationSettings, NotificationSettingsPatch } from "../types/notifications";
+import type { ExcludedNotificationMedia, NotificationChannel, NotificationChannelCreate, NotificationChannelPatch, NotificationSettings, NotificationSettingsPatch } from "../types/notifications";
 import { apiFetch } from "./client";
 
 export function listNotificationChannels(): Promise<NotificationChannel[]> { return apiFetch("/api/notifications/channels"); }
@@ -13,4 +13,11 @@ export function testNotificationChannel(channelId: number): Promise<Notification
 export function getNotificationSettings(): Promise<NotificationSettings> { return apiFetch("/api/notifications/settings"); }
 export function updateNotificationSettings(patch: NotificationSettingsPatch): Promise<NotificationSettings> {
   return apiFetch("/api/notifications/settings", { method: "PATCH", body: JSON.stringify(patch) });
+}
+export function listExcludedNotificationMedia(): Promise<ExcludedNotificationMedia[]> { return apiFetch("/api/notifications/settings/excluded"); }
+export function excludeNotificationMedia(mediaId: number): Promise<ExcludedNotificationMedia[]> {
+  return apiFetch("/api/notifications/settings/excluded", { method: "POST", body: JSON.stringify({ media_id: mediaId }) });
+}
+export function includeNotificationMedia(mediaId: number): Promise<ExcludedNotificationMedia[]> {
+  return apiFetch(`/api/notifications/settings/excluded/${mediaId}`, { method: "DELETE" });
 }

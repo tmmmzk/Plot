@@ -4,7 +4,6 @@ export const lists = {
     noManual: "작품을 직접 담는 일반 리스트가 없습니다. 스마트 리스트는 조건으로만 채워집니다.",
     noLists: "만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요.",
     itemCount: "작품 {count}개",
-    adding: "추가 중",
     // Shown beside the title count of a list that already holds this title.
     added: "추가됨",
     remove: "제거"
@@ -16,18 +15,22 @@ export const lists = {
     searchAll: "전체 검색",
     searchLibrary: "라이브러리 작품 검색",
     searchTitle: "제목 검색",
+    libraryResults: "라이브러리 작품 목록",
+    searchResults: "검색 결과 목록",
+    loadingLibrary: "라이브러리 작품을 불러오는 중입니다",
     noResults: "검색 결과가 없습니다",
+    noMatchesYet: "지금까지 찾은 결과에는 일치하는 작품이 없습니다",
+    searchMore: "더 찾아보기",
     emptyLibrary: "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다.",
     searchHint: "라이브러리에 없는 작품도 제목으로 검색해 추가할 수 있습니다.",
-    alreadyAdded: "{title}: 이미 담긴 작품",
     addTitle: "{title} 리스트에 추가",
     // Poster placeholder when no image is available.
     work: "작품",
-    added: "담김",
     move: "{title} 순서 이동",
     drag: "드래그하여 순서 변경",
     remove: "{title} 제거",
     manage: "작품 관리",
+    reload: "다시 불러오기",
     empty: "리스트에 담긴 작품이 없습니다"
   },
   metadata: {
@@ -76,8 +79,9 @@ export const lists = {
     title: "리스트",
     // Section heading.
     works: "작품",
-    empty: "만든 리스트가 없습니다. 새 리스트를 만들어 주세요.",
-    smartPrefix: "스마트 · ",
+    emptyTitle: "만든 리스트가 없습니다",
+    emptyDescription: "작품을 원하는 순서로 직접 모으거나, 조건에 맞는 작품으로 자동으로 채워지는 리스트를 만들 수 있습니다.",
+    smartMark: "스마트",
     sort: "정렬",
     all: "모든 리스트",
     share: "공유",
@@ -90,7 +94,7 @@ export const lists = {
   screen: {
     rulesSaved: "조건을 저장했습니다",
     sortFailed: "정렬을 저장하지 못했습니다",
-    partialSave: "리스트 정보는 저장했습니다. 표지 변경만 다시 저장해 주세요. ({error})",
+    partialSave: "표지를 저장하지 못했습니다. 다시 저장해 주세요. ({error})",
     deleteTitle: "리스트 삭제",
     deleteDescription: "리스트만 삭제되며 라이브러리의 작품과 기록은 그대로 남습니다.",
     loadFailed: "리스트를 불러오지 못했습니다",

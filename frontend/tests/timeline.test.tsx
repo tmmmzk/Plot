@@ -54,6 +54,19 @@ beforeEach(() => {
 describe("타임라인", () => {
   const evening = { items: [harbor], records: [note, watch(2), watch(1)], months: month(2, 2) };
 
+  test("읽기 실패 → 다시 시도로 다시 읽어 기록 표시", async () => {
+    vi.mocked(getTimeline).mockRejectedValueOnce(new Error("기록 서버 응답 없음")).mockResolvedValueOnce(evening);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TimelineScreen onOpenWork={onOpenWork} preferences={defaultPreferences} />
+      </QueryClientProvider>
+    );
+    await userEvent.click(await screen.findByRole("button", { name: ko.app.retry }));
+
+    expect((await screen.findAllByText("밤의 항구")).length > 0).toBe(true);
+    expect(screen.queryByText("기록 서버 응답 없음")).toBeNull();
+  });
+
   test("같은 시즌 연속 시청 → 한 줄로 묶음", async () => {
     const rows = await show(evening);
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
@@ -76,6 +89,15 @@ describe("타임라인", () => {
   test("달 머리 → 활동/작품/에피소드 수", async () => {
     await show(evening);
     expect(screen.getByText([t("timeline.monthSummary.activities", { count: 2 }), t("timeline.monthSummary.works", { count: 1 }), t("timeline.monthSummary.episodes", { count: 2 })].join(" · "))).toBeInTheDocument();
+  });
+
+  test("같은 시각의 활동 → 서버가 준 순서 그대로", async () => {
+    const noteAt = (id: number, after: boolean) => ({ ...note, id: `activity-${id}`, activity_key: `event:${id}`, change: { before: !after, after } });
+    const rows = await show({ items: [harbor], records: [noteAt(12, true), noteAt(9, false)], months: month(2, 0) });
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+      t("timeline.action.openDetail", { title: harbor.title, action: ko.tracking.event.notes }),
+      t("timeline.action.openDetail", { title: harbor.title, action: ko.tracking.event.notesRemoved })
+    ]);
   });
 
   test("끝낸 스페셜 → 시즌 0이 아니라 스페셜", async () => {

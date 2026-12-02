@@ -1330,6 +1330,38 @@
         "title": "EpisodeWatchOut",
         "type": "object"
       },
+      "ExcludedMediaIn": {
+        "properties": {
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "ExcludedMediaIn",
+        "type": "object"
+      },
+      "ExcludedMediaOut": {
+        "description": "A work left out of notifications, with its title kept for a work since taken out of the library.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "ExcludedMediaOut",
+        "type": "object"
+      },
       "GameFacts": {
         "additionalProperties": false,
         "properties": {
@@ -1404,6 +1436,41 @@
           "released_at"
         ],
         "title": "GameFacts",
+        "type": "object"
+      },
+      "HomeSectionOut": {
+        "description": "A built-in home section's first cards, as many as the section shows.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "key": {
+            "enum": [
+              "in_progress",
+              "planned",
+              "recent",
+              "completed",
+              "highly_rated",
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book"
+            ],
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "items"
+        ],
+        "title": "HomeSectionOut",
         "type": "object"
       },
       "ImageFocusOut": {
@@ -1588,6 +1655,57 @@
         "title": "LibraryClassificationOut",
         "type": "object"
       },
+      "LibraryCountOut": {
+        "description": "A category's cards, each work's and season's latest playthrough, and all its records.",
+        "properties": {
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cards",
+          "records"
+        ],
+        "title": "LibraryCountOut",
+        "type": "object"
+      },
+      "LibraryEntryRefOut": {
+        "description": "The user's record of a work, as a link to it needs it: the record and the work's address.",
+        "properties": {
+          "category": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "slug"
+        ],
+        "title": "LibraryEntryRefOut",
+        "type": "object"
+      },
       "LibraryItemOut": {
         "description": "The work a library row belongs to, with what the library screens sort and filter by.",
         "properties": {
@@ -1701,6 +1819,35 @@
           "next_release"
         ],
         "title": "LibraryItemOut",
+        "type": "object"
+      },
+      "LibraryPageOut": {
+        "description": "A page of a library view, and where in the view the next one starts when there is more.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          }
+        },
+        "required": [
+          "items",
+          "next_offset"
+        ],
+        "title": "LibraryPageOut",
         "type": "object"
       },
       "LibraryRecordOut": {
@@ -2192,6 +2339,85 @@
           "airs_at"
         ],
         "title": "NextReleaseOut",
+        "type": "object"
+      },
+      "NotificationSettingsOut": {
+        "properties": {
+          "digest_enabled": {
+            "title": "Digest Enabled",
+            "type": "boolean"
+          },
+          "digest_time": {
+            "title": "Digest Time",
+            "type": "string"
+          },
+          "lead_minutes": {
+            "title": "Lead Minutes",
+            "type": "integer"
+          },
+          "release_enabled": {
+            "title": "Release Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "release_enabled",
+          "lead_minutes",
+          "digest_enabled",
+          "digest_time"
+        ],
+        "title": "NotificationSettingsOut",
+        "type": "object"
+      },
+      "NotificationSettingsPatchIn": {
+        "properties": {
+          "digest_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest Enabled"
+          },
+          "digest_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest Time"
+          },
+          "lead_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Minutes"
+          },
+          "release_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Enabled"
+          }
+        },
+        "title": "NotificationSettingsPatchIn",
         "type": "object"
       },
       "OverviewFacts": {
@@ -3918,6 +4144,99 @@
         "title": "ScreenFacts",
         "type": "object"
       },
+      "SearchHitOut": {
+        "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/CatalogClassificationOut"
+          },
+          "images": {
+            "$ref": "#/components/schemas/CatalogImagesOut"
+          },
+          "library_entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LibraryEntryRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/CatalogPreviewOut"
+          },
+          "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "hour",
+              "page"
+            ],
+            "title": "Progress Unit",
+            "type": "string"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "title",
+          "original_title",
+          "media_type",
+          "release_year",
+          "source",
+          "images",
+          "classification",
+          "total",
+          "preview",
+          "progress_unit",
+          "library_entry"
+        ],
+        "title": "SearchHitOut",
+        "type": "object"
+      },
       "SearchResultOut": {
         "properties": {
           "classification": {
@@ -4187,9 +4506,8 @@
       },
       "StatsRankedRecordOut": {
         "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
+          "record": {
+            "$ref": "#/components/schemas/LibraryRecordOut"
           },
           "score": {
             "title": "Score",
@@ -4197,10 +4515,44 @@
           }
         },
         "required": [
-          "id",
+          "record",
           "score"
         ],
         "title": "StatsRankedRecordOut",
+        "type": "object"
+      },
+      "StatsRankingOut": {
+        "description": "A page of the score ranking, how many works it ranks in all, and where the next page starts when there is more.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StatsRankedRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "next_offset"
+        ],
+        "title": "StatsRankingOut",
         "type": "object"
       },
       "StatsReplayActivityOut": {
@@ -4856,7 +5208,7 @@
         "type": "object"
       },
       "StatsReplayOut": {
-        "description": "A year looked back on: what happened in it, not the library as it is now (that is the summary).\n\nWorks are given by media ID; the screen draws them from the library rows it already has.",
+        "description": "A year looked back on: what happened in it, not the library as it is now (that is the summary).\n\nWorks are given by media ID, and `works` has the library row the screen draws each by, for the works the user\nstill has.",
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/StatsReplayActivityOut"
@@ -4950,6 +5302,13 @@
           "versus": {
             "$ref": "#/components/schemas/StatsReplayVersusOut"
           },
+          "works": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecordOut"
+            },
+            "title": "Works",
+            "type": "array"
+          },
           "year": {
             "title": "Year",
             "type": "integer"
@@ -4981,7 +5340,8 @@
           "taste",
           "still_going",
           "lists",
-          "activity"
+          "activity",
+          "works"
         ],
         "title": "StatsReplayOut",
         "type": "object"
@@ -5504,13 +5864,6 @@
             "title": "Score Distribution",
             "type": "array"
           },
-          "score_ranking": {
-            "items": {
-              "$ref": "#/components/schemas/StatsRankedRecordOut"
-            },
-            "title": "Score Ranking",
-            "type": "array"
-          },
           "status_counts": {
             "items": {
               "$ref": "#/components/schemas/StatsStatusCountOut"
@@ -5529,8 +5882,7 @@
           "average_score",
           "recorded_minutes",
           "status_counts",
-          "score_distribution",
-          "score_ranking"
+          "score_distribution"
         ],
         "title": "StatsSummaryOut",
         "type": "object"
@@ -6387,7 +6739,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-7,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1"
+    "version": "credits-4,titles-2,publication-3,tracking-2,contributors-1,screen-3,game-3,relations-1,overview-3,items-1,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1,lists-1"
   },
   "openapi": "3.1.0",
   "paths": {}

@@ -14,6 +14,7 @@ from apps.media.models import MediaItem, TrackingEntry
 
 from .models import UserPreferences, get_user_preferences
 from .test_support import SettingsApiTestCase, make_image_bytes, refused_field
+from apps.media.test_support import library_list
 
 
 class PreferencesApiTests(SettingsApiTestCase):
@@ -63,7 +64,7 @@ class PreferencesApiTests(SettingsApiTestCase):
         self.assertEqual(imported.status_code, 200)
         self.assertFalse(get_user_preferences(self.user).show_voice_actor_info)
 
-    def test_bootstrap_combines_user_preferences_and_compact_library(self):
+    def test_bootstrap_gives_user_and_preferences_and_the_list_gives_compact_rows(self):
         preferences = get_user_preferences(self.user)
         preferences.locale = "ja-JP"
         preferences.save(update_fields=["locale", "updated_at"])
@@ -90,11 +91,14 @@ class PreferencesApiTests(SettingsApiTestCase):
         payload = response.json()
         self.assertEqual(payload["user"]["id"], self.user.id)
         self.assertEqual(payload["preferences"]["locale"], "ja-JP")
-        self.assertEqual(payload["library"][0]["id"], entry.id)
-        self.assertEqual(payload["library"][0]["progress"]["unit"], "page")
-        self.assertNotIn("description", payload["library"][0])
-        self.assertNotIn("characters", payload["library"][0])
-        self.assertNotIn("notes", payload["library"][0])
+        # The library is read by the screens that show it, so the first request stays the same size however large it is.
+        self.assertNotIn("library", payload)
+        rows = library_list(self.client, self.user)
+        self.assertEqual(rows[0]["id"], entry.id)
+        self.assertEqual(rows[0]["progress"]["unit"], "page")
+        self.assertNotIn("description", rows[0])
+        self.assertNotIn("characters", rows[0])
+        self.assertNotIn("notes", rows[0])
 
     def test_preferences_start_from_their_defaults(self):
         response = self.client.get("/api/auth/preferences")

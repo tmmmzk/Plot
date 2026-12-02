@@ -6,10 +6,12 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from plot.test_client import CatalogClient
+
 from .details import ingest_details
 from .models import EpisodeWatch, MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
-from .replay import _category_trend, _grown_category, _longest_streak, _peak_hour
-from .test_support import tv_season
+from .replay import _category_trend, _grown_category, _longest_streak, _named_works, _peak_hour
+from .test_support import library_list, tv_season
 
 
 @override_settings(TIME_ZONE="Asia/Seoul")
@@ -197,6 +199,8 @@ class ActivityCountTests(TestCase):
         self.assertEqual((activity["current_streak"], activity["most_active_weekday"]), (0, None))
 
 class StatsRecords:
+    client_class = CatalogClient
+
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="stats-user")
         self.client.force_login(self.user)
@@ -255,10 +259,18 @@ class StatsSummaryTests(StatsRecords, TestCase):
             [("movie", 8, 1), ("anime", 9, 1), ("tv", 7, 1), ("game", 9, 1), ("manga", 5, 1)],
         )
         movie_first = TrackingEntry.objects.get(user=self.user, media=movie, playthrough=1)
-        self.assertEqual(
-            [(row["id"], row["score"]) for row in summary["score_ranking"]],
-            [(rescored.id, 9), (played.id, 8.5), (movie_first.id, 8), (watching.id, 7), (drawn.id, 5)],
-        )
+
+        def ranking(**params):
+            page = self.client.get("/api/media/stats/ranking", params).json()
+            return [(row["record"]["id"], row["score"]) for row in page["items"]], page["total"], page["next_offset"]
+
+        everything = [(rescored.id, 9), (played.id, 8.5), (movie_first.id, 8), (watching.id, 7), (drawn.id, 5)]
+        self.assertEqual(ranking(), (everything, 5, None))
+        self.assertEqual(ranking(limit=2), (everything[:2], 5, 2))
+        self.assertEqual(ranking(offset=4, limit=2), (everything[4:], 5, None))
+        # A category by the work's own, as the distribution counts it.
+        self.assertEqual(ranking(category="manga"), ([(drawn.id, 5)], 1, None))
+        self.assertEqual(ranking(category="book"), ([], 0, None))
 
     def test_summary_categories_are_the_library_rows_categories(self):
         # The record's own choice wins, then the work's automatic category, then its media type.
@@ -270,7 +282,7 @@ class StatsSummaryTests(StatsRecords, TestCase):
         self.record(pinned, library_category="game")
         self.record(self.work("movie", "분류가 없는 영화"))
 
-        rows = self.client.get("/api/media/library").json()
+        rows = library_list(self.client, self.user)
         summary = self.client.get("/api/media/stats/summary").json()
 
         library = sorted((row["item"]["classification"]["effective"], row["status"]) for row in rows)
@@ -283,7 +295,7 @@ class StatsSummaryTests(StatsRecords, TestCase):
         self.assertEqual(
             summary,
             {"work_count": 0, "completed_count": 0, "average_score": None, "recorded_minutes": 0,
-             "status_counts": [], "score_distribution": [], "score_ranking": []},
+             "status_counts": [], "score_distribution": []},
         )
 
 
@@ -636,6 +648,48 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(replay["taste"]["leader_works"], {"genres": [self.old_film.id, self.binged.id], "studios": [self.binged.id], "creators": [self.old_film.id], "sources": []})
         # Nothing known before the year had a genre yet.
         self.assertEqual(replay["taste"]["new_genres"], ["드라마", "판타지"])
+
+    def test_replay_gives_a_library_row_for_each_work_it_names(self):
+        replay = self.a_year_of_records()
+        highlights, eras, taste = replay["highlights"], replay["eras"], replay["taste"]
+        named = {
+            *(row["media_id"] for row in replay["top_works"]), *(row["media_id"] for row in replay["months"]),
+            *(highlights[key]["media_id"] for key in ("first_finished", "last_finished", "quickest", "longest", "longest_wait",
+                                                      "change_of_heart", "longest_game", "binge")),
+            *(row["media_id"] for row in highlights["rewatched"]), *highlights["dropped"], *replay["versus"]["perfect"],
+            eras["oldest"]["media_id"], eras["quickest_new"]["media_id"], *taste["leader_works"]["genres"],
+            *replay["still_going"],
+        } - {None}
+
+        rows = {row["item"]["id"]: row for row in replay["works"]}
+
+        self.assertEqual(set(rows), named)
+        # A work watched twice is drawn by its latest playthrough.
+        self.assertEqual(rows[self.again.id]["scope"]["playthrough"], 2)
+
+    def test_works_are_named_by_their_media_id_or_in_a_list_of_works(self):
+        replay = {
+            "years": [2025], "months": [{"media_id": None, "activity_count": 3}], "activity": {"hours": [7, 7]},
+            "highlights": {"quickest": {"media_id": 1, "days": 2}, "dropped": [2]}, "versus": {"perfect": [3]},
+            "taste": {"genres": [{"key": "드라마", "count": 4}], "leader_works": {"genres": [4], "studios": [5]}}, "still_going": [6],
+        }
+
+        self.assertEqual(set(_named_works(replay)), {1, 2, 3, 4, 5, 6})
+
+    def test_a_series_is_drawn_by_its_latest_playthrough_and_the_first_record_among_equals(self):
+        def series(title, *seasons):
+            media = self.work("tv", title)
+            parent = self.record(media, status="in_progress")
+            records = [self.record(media, parent_entry=parent, season_number=number, playthrough=playthrough, status="completed",
+                                   finished_on=date(2025, 5, 1)) for number, playthrough in seasons]
+            return media, parent, records
+
+        once, parent, _ = series("한 번 본 드라마", (1, 1))
+        twice, _, (_, again) = series("다시 본 드라마", (1, 1), (1, 2))
+
+        rows = {row["item"]["id"]: row["id"] for row in self.client.get("/api/media/stats/replay", {"year": 2025}).json()["works"]}
+
+        self.assertEqual((rows[once.id], rows[twice.id]), (parent.id, again.id))
 
     def test_replay_lists_what_is_still_going(self):
         replay = self.a_year_of_records()

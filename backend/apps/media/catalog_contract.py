@@ -30,10 +30,11 @@ def catalog_openapi() -> dict:
                     visit(item)
         visit(schemas[name])
 
-    for root in ("CatalogOut", "CharacterDetailOut", "PersonDetailOut", "SearchResultOut", "CatalogDetailOut", "StructureItemOut",
-                 "MediaItemOut", "TrackingRecordOut", "TrackingChangeOut", "EpisodeWatchChangeOut", "ItemChangeOut", "AddLibraryOut", "LibraryRecordOut",
-                 "MediaListItemOut", "MediaStructureOut", "StatsActivityOut", "StatsReplayOut", "StatsSummaryOut", "TimelineOut", "TrackingEventOut", "ReleaseEventOut", "MediaSeedIn", "AddLibraryItemIn", "TrackingCreateIn",
-                 "TrackingPatchIn", "ItemPatchIn", "CharacterCreditPageOut", "PerformerCreditPageOut", "RatingOut"):
+    for root in ("CatalogOut", "CharacterDetailOut", "PersonDetailOut", "SearchResultOut", "SearchHitOut", "CatalogDetailOut", "StructureItemOut",
+                 "MediaItemOut", "TrackingRecordOut", "TrackingChangeOut", "EpisodeWatchChangeOut", "ItemChangeOut", "AddLibraryOut", "LibraryRecordOut", "LibraryPageOut", "LibraryCountOut", "HomeSectionOut",
+                 "MediaListItemOut", "MediaStructureOut", "StatsActivityOut", "StatsRankingOut", "StatsReplayOut", "StatsSummaryOut", "TimelineOut", "TrackingEventOut", "ReleaseEventOut", "MediaSeedIn", "AddLibraryItemIn", "TrackingCreateIn",
+                 "TrackingPatchIn", "ItemPatchIn", "CharacterCreditPageOut", "PerformerCreditPageOut", "RatingOut",
+                 "NotificationSettingsOut", "NotificationSettingsPatchIn", "ExcludedMediaIn", "ExcludedMediaOut"):
         include(root)
     return {"openapi": schema["openapi"], "info": {"title": "Plot catalog contract", "version": CATALOG_CONTRACT}, "paths": {}, "components": {"schemas": selected}}
 

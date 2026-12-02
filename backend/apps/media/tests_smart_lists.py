@@ -12,6 +12,7 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.core.data_transfer_apply import import_user_data
+from apps.core.models import UserPreferences, get_user_preferences
 from apps.core.data_transfer_validation import validate_backup_document
 
 from .models import MediaItem, MediaList, ReleaseEvent, TrackingEntry
@@ -25,6 +26,7 @@ from .smart_lists import (
     PRESENCE_FIELDS,
     RANGE_FIELDS,
     SmartListRuleError,
+    owner_locale,
     period_bounds,
     smart_list_contract,
     set_list_kind,
@@ -181,9 +183,18 @@ class SmartListMatchingTests(TestCase):
         return TrackingEntry.objects.create(user=user or self.user, media=media, playthrough=playthrough, **fields)
 
     def matched_titles(self, rule_set):
-        media_ids = smart_list_media_ids(self.user, validate_rules(rule_set))
+        media_ids = smart_list_media_ids(self.user, validate_rules(rule_set), owner_locale(self.user))
         titles = MediaItem.objects.in_bulk(media_ids)
         return [titles[media_id].title for media_id in media_ids]
+
+    def test_title_order_follows_the_owners_language_as_the_library_does(self):
+        for title in ["Zebra Crossing", "가을 정류장", "Apple Orchard", "나비 효과"]:
+            self.entry(title)
+        self.assertEqual(self.matched_titles({"conditions": [], "sort": "title"}), ["가을 정류장", "나비 효과", "Apple Orchard", "Zebra Crossing"])
+        preferences = get_user_preferences(self.user)
+        preferences.locale = UserPreferences.Locale.ENGLISH
+        preferences.save()
+        self.assertEqual(self.matched_titles({"conditions": [], "sort": "title"}), ["Apple Orchard", "Zebra Crossing", "가을 정류장", "나비 효과"])
 
     def test_filters_status_score_and_dates_for_the_owner_only(self):
         self.entry("Match", status="completed", score=9, finished_on=date(2026, 3, 1))
@@ -325,10 +336,10 @@ class SmartListMatchingTests(TestCase):
         top_two = validate_rules(rules(sort="score", limit={"count": 2, "by": "score"}))
 
         with self.assertNumQueries(1):
-            self.assertEqual(smart_list_media_ids(self.user, top_two), [best.media_id, other.media_id])
+            self.assertEqual(smart_list_media_ids(self.user, top_two, UserPreferences.Locale.KOREAN), [best.media_id, other.media_id])
         with self.assertNumQueries(2):
             self.assertEqual(
-                smart_list_media_ids(self.user, {**top_two, "sort": "title"}),
+                smart_list_media_ids(self.user, {**top_two, "sort": "title"}, UserPreferences.Locale.KOREAN),
                 [other.media_id, best.media_id],
             )
 
@@ -495,7 +506,7 @@ class SmartListMediaConditionTests(TestCase):
         return media
 
     def titles(self, *conditions):
-        media_ids = smart_list_media_ids(self.user, validate_rules(rules(*conditions, sort="title")))
+        media_ids = smart_list_media_ids(self.user, validate_rules(rules(*conditions, sort="title")), UserPreferences.Locale.KOREAN)
         return [MediaItem.objects.get(pk=media_id).primary_provider for media_id in media_ids]
 
     def test_save_derives_filter_columns_and_facets(self):
@@ -522,7 +533,7 @@ class SmartListMediaConditionTests(TestCase):
         for values in (["SF"], ["Science Fiction"], ["Sci-Fi & Fantasy"], ["サイエンスフィクション"]):
             with self.subTest(values=values):
                 saved = {"sort": "title", "conditions": [{"field": "genre", "values": values}]}
-                media_ids = smart_list_media_ids(self.user, saved)
+                media_ids = smart_list_media_ids(self.user, saved, UserPreferences.Locale.KOREAN)
                 self.assertEqual({MediaItem.objects.get(pk=media_id).primary_provider for media_id in media_ids}, {"anilist", "tmdb"})
         self.assertEqual(validate_rules(rules({"field": "genre", "values": ["SF", "드라마", "sci_fi"]}))["conditions"][0]["values"], ["sci_fi", "drama"])
 
@@ -655,7 +666,7 @@ class SmartListApiTests(TestCase):
         list_id = self.create_smart()["id"]
         media_id = MediaItem.objects.get(title="Later").id
         self.assertEqual(self.send("post", f"/api/media/lists/{list_id}/items/{media_id}").status_code, 400)
-        self.assertEqual(self.send("put", f"/api/media/lists/{list_id}/items", {"media_ids": []}).status_code, 400)
+        self.assertEqual(self.send("put", f"/api/media/lists/{list_id}/items", {"media_ids": [], "base_media_ids": []}).status_code, 400)
         self.assertEqual(self.send("post", f"/api/media/lists/{list_id}/share").status_code, 400)
         self.assertFalse(MediaList.objects.get(pk=list_id).items.exists())
 

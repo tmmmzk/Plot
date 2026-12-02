@@ -1,10 +1,57 @@
 import type { ArtworkFocus } from "../lib/artwork";
-import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, ItemChange, LibraryClassification, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
-import type { CatalogCredits, CreditCollection, CreditPage, SearchResult } from "../types/media";
+import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, HomeSection, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
+import type { CatalogCredits, CreditCollection, CreditPage, MediaCategory, SearchResult } from "../types/media";
+import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 import { apiFetch } from "./client";
 
-export function listLibrary(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library", { signal }); }
-export function listLibraryRows(mediaId: number): Promise<LibraryRecord[]> { return apiFetch(`/api/media/library?media_id=${mediaId}`); }
+/** The longest title search the library list takes. */
+export const LIBRARY_SEARCH_MAX_LENGTH = 300;
+
+/** What a library screen shows, as the server pages it. */
+export type LibraryView = {
+  category: MediaCategory;
+  sort: UserPreferences["library_sort"];
+  grouping: UserPreferences["library_grouping"];
+  duplicates: UserPreferences["duplicate_display"];
+  locale: UserPreferences["locale"];
+  /** A title search, without the spaces around it; empty for the whole category. */
+  query: string;
+};
+
+/** The works the not-found screen shows posters of: at most 20, the high scores first and the rest newest first. */
+export function listLibraryPosters(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library/posters", { signal }); }
+export function getLibraryPage({ category, sort, grouping, duplicates, locale, query }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+  // The language goes along too: a page cut in another language's order would leave titles out between pages.
+  const params = new URLSearchParams({ category, sort, grouping, duplicates, locale, offset: String(offset) });
+  if (query) params.set("q", query);
+  return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
+}
+/** The library's works, each its latest playthrough, by title: what a picker of library works looks through. */
+export function getLibraryWorksPage(query: string, locale: UserPreferences["locale"], offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+  const params = new URLSearchParams({ unit: "works", sort: "title", grouping: "none", duplicates: "latest", locale, offset: String(offset) });
+  if (query) params.set("q", query);
+  return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
+}
+export function getLibraryCounts(signal?: AbortSignal): Promise<Record<string, LibraryCount>> { return apiFetch("/api/media/library/counts", { signal }); }
+/** The first cards of each built-in section the home draws, in its order; a list's section reads the list. */
+export function getLibraryHome(sections: BuiltinHomeSection[], signal?: AbortSignal): Promise<HomeSection[]> {
+  const params = new URLSearchParams(sections.map(({ key, limit }) => ["section", `${key}:${limit}`]));
+  return apiFetch(`/api/media/library/home?${params.toString()}`, { signal });
+}
+/** What names a work's record on the detail and season screens: the work's address, a season's address, which only a TV
+ * work answers to, or an old link's record ID. */
+export type LibraryAddress = { category: string; slug: string; season: boolean } | { entryId: number };
+/** The record an address opens on; a 404 when the library has no work there. */
+export function getLibraryRecordAt(address: LibraryAddress, signal?: AbortSignal): Promise<LibraryRecord> {
+  if ("entryId" in address) return apiFetch(`/api/media/library/entry/${address.entryId}`, { signal });
+  const params = new URLSearchParams({ category: address.category, slug: address.slug, season: String(address.season) });
+  return apiFetch(`/api/media/library/address?${params.toString()}`, { signal });
+}
+/** The user's record of a provider's work, its latest playthrough, or null when the work is not in the library. */
+export function lookupLibraryRecord(work: Pick<SearchResult, "source" | "media_type">, signal?: AbortSignal): Promise<LibraryRecord | null> {
+  const params = new URLSearchParams({ provider: work.source.provider, provider_id: work.source.id, media_type: work.media_type });
+  return apiFetch(`/api/media/library/lookup?${params.toString()}`, { signal });
+}
 export function getMediaItem(mediaId: number, signal?: AbortSignal): Promise<MediaItem> { return apiFetch(`/api/media/items/${mediaId}`, { signal }); }
 export function listMediaTrackings(mediaId: number, signal?: AbortSignal): Promise<TrackingRecord[]> { return apiFetch(`/api/media/items/${mediaId}/trackings`, { signal }); }
 export function listMediaEvents(mediaId: number, limit = 100, signal?: AbortSignal): Promise<TrackingEvent[]> { return apiFetch(`/api/media/items/${mediaId}/events?limit=${limit}`, { signal }); }

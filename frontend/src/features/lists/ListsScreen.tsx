@@ -4,25 +4,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, type ReactNode, useState } from "react";
 
 import {
-  addCatalogMediaToList, addLibraryMediaToList, convertMediaList, createMediaList, deleteMediaList,
+  convertMediaList, createMediaList, deleteMediaList,
   deleteMediaListCover, getMediaList, listMediaLists, saveMediaListItems,
   updateMediaList, updateMediaListCoverFocus, updateSmartListRules, uploadMediaListCover
 } from "../../api/lists";
+import { ApiError } from "../../api/client";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, DocumentTitle, LoadingState, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { ActionButton, DocumentTitle, LoadError, LoadingState, PageHeading, PageScreen } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
-import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibraryRecord } from "../../types/library";
 import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
-import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
+import { useListItemChange, useListPicks } from "./listMembership";
 import { type ListCoverUpdate } from "./listMetadataChanges";
 import { ListMetadataDialog } from "./ListMetadataDialog";
 import { ListDetailView, ListIndexView } from "./ListViews";
@@ -39,8 +38,7 @@ type ListDialog =
   | { kind: "share" }
   | { kind: "rules" };
 
-export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: ListItemOpeners & {
-  library: LibraryRecord[];
+export function ListsScreen({ listId, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: ListItemOpeners & {
   listId?: number;
   onNavigate: (listId?: number, options?: { editRules?: boolean }) => void;
   preferences: UserPreferences;
@@ -65,9 +63,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
 
   const createMutation = useMutation({
     mutationFn: createMediaList,
-    onSuccess: (created) => {
-      cacheMediaList(queryClient, created);
-    }
+    onSuccess: (created) => cacheMediaList(queryClient, created)
   });
   const updateMutation = useMutation({
     mutationFn: async ({ cover, id, payload }: { cover: ListCoverUpdate; id: number; payload: MediaListWrite }) => {
@@ -86,11 +82,11 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     },
     onSuccess: ({ value }) => {
       setPartialListSave(undefined);
-      cacheMediaList(queryClient, value, false);
+      return cacheMediaList(queryClient, value, false);
     },
-    onError: (error, variables) => {
+    onError: async (error, variables) => {
       if (error instanceof PartialSaveError && error.completedSteps.includes("details")) {
-        cacheMediaList(queryClient, error.savedValue, false);
+        await cacheMediaList(queryClient, error.savedValue, false);
         setPartialListSave({ id: variables.id, value: error.savedValue, payload: variables.payload });
       }
       return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });
@@ -102,8 +98,8 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
   const rulesMutation = useMutation({
     mutationFn: ({ change, listId }: { change: SmartListRulesPatch; listId: number }) => updateSmartListRules(listId, change),
     scope: rulesScope,
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated, false);
+    onSuccess: async (updated) => {
+      await cacheMediaList(queryClient, updated, false);
       showToast(t("lists.screen.rulesSaved"));
     }
   });
@@ -119,8 +115,8 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     : selectedList?.rules?.sort;
   const convertMutation = useMutation({
     mutationFn: ({ id, kind }: { id: number; kind: MediaListKind }) => convertMediaList(id, kind),
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated, false);
+    onSuccess: async (updated) => {
+      await cacheMediaList(queryClient, updated, false);
       void invalidateListMemberships(queryClient);
       setManaging(false);
     }
@@ -131,28 +127,25 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
       void removeMediaList(queryClient, deletedId);
     }
   });
-  const addLibraryMutation = useMutation({
-    mutationFn: ({ targetListId, mediaId }: { targetListId: number; mediaId: number }) => addLibraryMediaToList(targetListId, mediaId),
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated);
-      void invalidateListMemberships(queryClient);
-    }
-  });
-  const addCatalogMutation = useMutation({
-    mutationFn: ({ targetListId, result }: { targetListId: number; result: SearchResult }) => addCatalogMediaToList(targetListId, result),
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated);
-      void invalidateListMemberships(queryClient);
-    }
-  });
+  const changeListItems = useListItemChange(selectedList?.id);
+  const listPicks = useListPicks(selectedList?.id);
   const manageMutation = useMutation({
-    mutationFn: ({ targetListId, mediaIds }: { targetListId: number; mediaIds: number[] }) => saveMediaListItems(targetListId, mediaIds),
-    onSuccess: (updated) => {
-      cacheMediaList(queryClient, updated);
+    mutationFn: ({ targetListId, mediaIds, baseMediaIds }: { targetListId: number; mediaIds: number[]; baseMediaIds: number[] }) =>
+      saveMediaListItems(targetListId, mediaIds, baseMediaIds),
+    onSuccess: async (updated) => {
+      await cacheMediaList(queryClient, updated);
       void invalidateListMemberships(queryClient);
       setManaging(false);
     }
   });
+
+  // A save refused for the list having changed since editing began starts again from the list as it now is.
+  const reloadManagedItems = async () => {
+    const read = await detailQuery.refetch();
+    if (read.status !== "success") throw read.error;
+    manageMutation.reset();
+    return read.data.items;
+  };
 
   const closeDialog = () => setDialog(null);
 
@@ -197,16 +190,9 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
     dialogElement = <AddListItemsDialog
       key={dialogKey}
       current={selectedList.items}
-      library={library}
       preferences={preferences}
-      pendingKey={addLibraryMutation.isPending
-        ? `media:${addLibraryMutation.variables?.mediaId}`
-        : addCatalogMutation.isPending && addCatalogMutation.variables
-          ? `catalog:${workKey(addCatalogMutation.variables.result)}`
-          : ""}
-      error={addLibraryMutation.error?.message || addCatalogMutation.error?.message}
-      onAddCatalog={(result) => addCatalogMutation.mutateAsync({ targetListId: selectedList.id, result }).then(() => undefined)}
-      onAddLibrary={(mediaId) => addLibraryMutation.mutateAsync({ targetListId: selectedList.id, mediaId }).then(() => undefined)}
+      picks={listPicks}
+      onChange={changeListItems}
       onClose={closeDialog}
     />;
   } else if (selectedList?.kind === "smart" && selectedList.rules && dialog?.kind === "rules") {
@@ -220,7 +206,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
       onSave={(rules) => rulesMutation.mutate({ change: { conditions: rules.conditions, limit: rules.limit ?? null }, listId: selectedList.id }, { onSuccess: closeDialog })}
     />;
   } else if (selectedList && dialog?.kind === "share") {
-    dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;
+    dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => void cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;
   } else if (dialog?.kind === "delete") {
     dialogElement = <DialogFrame key={dialogKey} size="compact" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title={t("lists.screen.deleteTitle")}>
       <DestructiveActionConfirm
@@ -245,8 +231,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
   } else if (listId !== undefined && !selectedList) {
     content = <PageScreen>
       <PageHeading title={detailQuery.error ? t("lists.screen.loadFailed") : t("lists.screen.notFound")} />
-      {detailQuery.error && <Notice state="error">{detailQuery.error.message}</Notice>}
-      {detailQuery.error && <ActionButton onClick={() => void detailQuery.refetch()}>{t("detail.retry")}</ActionButton>}
+      {detailQuery.error && <LoadError message={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} />}
       <ActionButton onClick={() => onNavigate()}><FontAwesomeIcon icon={faArrowLeft} /> {t("lists.screen.back")}</ActionButton>
     </PageScreen>;
   } else {
@@ -256,7 +241,7 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
         manageError={manageMutation.error?.message}
         managePending={manageMutation.isPending}
         managing={managing}
-        onAdd={() => { addLibraryMutation.reset(); addCatalogMutation.reset(); setDialog({ kind: "add" }); }}
+        onAdd={() => setDialog({ kind: "add" })}
         onCancelManage={() => { setManaging(false); manageMutation.reset(); }}
         onDelete={() => { deleteMutation.reset(); setDialog({ kind: "delete", list: selectedList }); }}
         onEdit={() => { updateMutation.reset(); convertMutation.reset(); setPartialListSave(undefined); setDialog({ kind: "edit", list: selectedList }); }}
@@ -264,11 +249,12 @@ export function ListsScreen({ library, listId, onNavigate, onOpenCatalog, onOpen
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
         onOpenItem={(item) => openListItem(item, { onOpenCatalog, onOpenWork })}
-        onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
+        onReloadItems={manageMutation.error instanceof ApiError && manageMutation.error.code === "list_items_changed" ? reloadManagedItems : undefined}
+        onSaveItems={(mediaIds, baseMediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds, baseMediaIds })}
         onShare={() => setDialog({ kind: "share" })}
         onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}
         sort={shownSort}
-      /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
+      /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} onRetry={() => void listsQuery.refetch()} retrying={listsQuery.isFetching} />}
     </PageScreen>;
   }
 

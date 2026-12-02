@@ -130,7 +130,8 @@ export const stats: Messages["stats"] = {
     showAll: "View {count} highest rated titles",
     more: "Show more",
     empty: "No scored titles yet",
-    emptyCategory: "No scored titles in this category"
+    emptyCategory: "No scored titles in this category",
+    loading: "Loading highest rated titles"
   },
   screen: {
     title: "Stats",

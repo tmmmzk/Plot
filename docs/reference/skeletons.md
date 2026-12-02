@@ -1,6 +1,6 @@
 # 스켈레톤 규칙
 
-갱신일: 2026-11-01. 현재 코드 기준. 부품은 [Skeleton](../../frontend/src/components/ui/Skeleton.tsx)에 있다.
+부품은 [Skeleton](../../frontend/src/components/ui/Skeleton.tsx)에 있다.
 
 ## 언제 쓰는가
 

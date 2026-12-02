@@ -126,8 +126,9 @@ class BackupFileApiTests(SettingsApiTestCase):
         # Not JSON, and JSON Python reads but cannot store or read: NaN, Infinity and an integer too long to read.
         for name, content in [("invalid", b"not-json"), ("nan", b'{"a": NaN}'), ("infinity", b'{"a": -Infinity}'),
                               ("long-integer", b'{"a": ' + b"9" * 5000 + b"}"), ("deep", b"[" * 100_000 + b"]" * 100_000),
-                              # A NUL character, which PostgreSQL cannot store, anywhere in the file.
-                              ("nul", b'{"format": "plot-data-export", "media": [{"title": "a\\u0000b"}]}')]:
+                              # A NUL character or half of a character, which PostgreSQL cannot store, anywhere.
+                              ("nul", b'{"format": "plot-data-export", "media": [{"title": "a\\u0000b"}]}'),
+                              ("half", b'{"format": "plot-data-export", "media": [{"title": "a\\ud800b"}]}')]:
             with self.subTest(name=name):
                 response = self.upload(content)
                 self.assertEqual(response.status_code, 400)
@@ -312,6 +313,25 @@ class BackupRestoreTests(SettingsApiTestCase):
             with self.subTest(fields=sorted(tracking)), self.assertRaisesMessage(ApiError, "backup_file_invalid"):
                 validate_backup_document(self.backup_with_tracking(**tracking))
 
+    def test_a_restored_works_records_share_one_category(self):
+        document = self.backup_with_tracking(library_category="anime")
+        document["trackings"].append({"media_ref": "media-1", "status": "in_progress", "playthrough": 2, "library_category": ""})
+        self.import_backup(self.user, document)
+        self.assertEqual(
+            sorted(TrackingEntry.objects.filter(user=self.user, media__title="복원할 영화").values_list("playthrough", "library_category")),
+            [(1, ""), (2, "")],
+        )
+
+        # Restored beside the user's own records of the work, filed elsewhere since: the backup's filing comes back.
+        TrackingEntry.objects.filter(user=self.user, media__title="복원할 영화").update(library_category="book")
+        later = self.backup_with_tracking(library_category="")
+        later["trackings"][0]["playthrough"] = 3
+        self.import_backup(self.user, later)
+        self.assertEqual(
+            set(TrackingEntry.objects.filter(user=self.user, media__title="복원할 영화").values_list("library_category", flat=True)),
+            {""},
+        )
+
     def restored(self, **tracking):
         self.import_backup(self.user, self.backup_with_tracking(**tracking))
         return TrackingEntry.objects.get(user=self.user, media__title="복원할 영화")
@@ -377,6 +397,20 @@ class BackupRestoreTests(SettingsApiTestCase):
             for event in tracking.get("events", []):
                 event["occurred_at"] = moment
         return {"format": "plot-data-export", "version": version, "preferences": {}, "media": media, "trackings": trackings}
+
+    def test_a_merged_tv_work_takes_the_category_of_the_series_record_kept(self):
+        document = self.old_backup()
+        for tracking in document["trackings"]:
+            if tracking["media_ref"] == "merged-series" and "season_number" not in tracking:
+                # Playthrough 2 is the one kept; the others fold into it.
+                tracking["library_category"] = "anime" if tracking["playthrough"] == 2 else "movie"
+
+        self.import_backup(self.user, document)
+
+        self.assertEqual(
+            set(TrackingEntry.objects.filter(user=self.user, media__slug="merged-series").values_list("library_category", flat=True)),
+            {"anime"},
+        )
 
     def test_a_backup_from_before_one_series_record_restores_as_the_migration_merges(self):
         document = self.old_backup()
@@ -454,7 +488,7 @@ class BackupRestoreTests(SettingsApiTestCase):
         records = {
             key: TrackingEntry.objects.create(
                 user=self.user, media=media, parent_entry=series, season_number=key[0], playthrough=key[1],
-                season_title=f"시즌 {key[0]}", **fields,
+                season_title=f"시즌 {key[0]}", library_category="anime", **fields,
             )
             for key, fields in seasons.items()
         }

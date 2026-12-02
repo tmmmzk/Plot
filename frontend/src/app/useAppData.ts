@@ -1,14 +1,10 @@
-import { useT } from "../i18n";
-import { useMemo } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
 import { getAppBootstrap } from "../api/bootstrap";
 import { getMe, getPreferences } from "../api/auth";
-import { listLibrary } from "../api/library";
 import { defaultPreferences } from "../lib/mediaDefinitions";
 import { queryKeys } from "../lib/queryKeys";
 import type { AppBootstrap } from "../types/bootstrap";
-import { buildAppLibraryModel } from "./libraryModel";
 
 export function useAppBootstrap() {
   return useQuery<AppBootstrap | null>({
@@ -18,18 +14,12 @@ export function useAppBootstrap() {
 }
 
 export function useAuthenticatedAppData(initialData: AppBootstrap) {
-  const t = useT();
   const userQuery = useQuery({
     queryKey: queryKeys.app.user,
     queryFn: getMe,
     initialData: initialData.user,
     // Coming back to a tab checks the session, so one that ended shows sign-in before anything is typed.
     refetchOnWindowFocus: true
-  });
-  const libraryQuery = useQuery({
-    queryKey: queryKeys.library.all,
-    queryFn: ({ signal }) => listLibrary(signal),
-    initialData: initialData.library
   });
   const preferencesQuery = useQuery({
     queryKey: queryKeys.preferences,
@@ -39,15 +29,9 @@ export function useAuthenticatedAppData(initialData: AppBootstrap) {
   const backgroundFetchCount = useIsFetching({
     predicate: (query) => query.state.fetchStatus === "fetching" && query.state.dataUpdatedAt > 0
   });
-  const libraryModel = useMemo(
-    () => buildAppLibraryModel(t, libraryQuery.data ?? []),
-    [t, libraryQuery.data]
-  );
 
   return {
     backgroundFetchCount,
-    libraryModel,
-    libraryQuery,
     preferences: preferencesQuery.data ?? defaultPreferences,
     preferencesQuery,
     user: userQuery.data

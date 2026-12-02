@@ -9,7 +9,7 @@ import {
   faWandMagicSparkles
 } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 
 import { getReleaseEvents, refreshReleaseSchedules } from "../../api/releaseSchedules";
 import { CalendarSubscriptionDialog } from "./CalendarSubscriptionDialog";
@@ -19,11 +19,12 @@ import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, EmptyState, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, useClipped } from "../../components/ui";
+import { ActionButton, EmptyState, IconButton, LoadError, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, isClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
+import { formatTime } from "../../lib/format";
 import styles from "./calendar.module.css";
 
 type CalendarScreenProps = {
@@ -68,16 +69,6 @@ function eventDateKey(event: ReleaseEvent) {
   if (event.precision === "date" && event.release_date) return event.release_date;
   const date = new Date(event.airs_at);
   return Number.isNaN(date.getTime()) ? "" : localDateKey(date);
-}
-
-function formatTime(value: string, preferences: UserPreferences) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(preferences.locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
-  }).format(date);
 }
 
 // A game's platforms named in full up to this many; more are summed up. The backend's release_name matches.
@@ -166,7 +157,8 @@ function CalendarEventButton({
   return <CalendarGridEvent details={details} event={event} onOpenWork={onOpenWork} time={time} />;
 }
 
-// A month cell's event, whose tooltip spells out the title and details only once either line is cut off.
+// A month cell's event, whose tooltip spells out the title and details only once either line is cut off, which is read
+// when it would open.
 function CalendarGridEvent({
   details,
   event,
@@ -180,10 +172,11 @@ function CalendarGridEvent({
 }) {
   const t = useT();
   const descriptor = eventDescriptor(t, event, true);
-  const [titleRef, titleClipped] = useClipped(event.item.title);
-  const [metaRef, metaClipped] = useClipped(`${descriptor} ${time ?? ""}`);
+  const titleRef = useRef<HTMLElement>(null);
+  const metaRef = useRef<HTMLSpanElement>(null);
+  const canOpen = useCallback(() => isClipped(titleRef.current) || isClipped(metaRef.current), []);
   return (
-    <Tooltip announce={false} content={`${event.item.title} · ${details}`} disabled={!titleClipped && !metaClipped}>
+    <Tooltip announce={false} canOpen={canOpen} content={`${event.item.title} · ${details}`}>
       {(triggerProps) => (
         <button
           {...triggerProps}
@@ -226,8 +219,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
     onSuccess: (result) => {
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.releaseEvents.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.library.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.app.bootstrap })
+        queryClient.invalidateQueries({ queryKey: queryKeys.library.root })
       ]);
       showToast(
         result.media_count
@@ -331,13 +323,16 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
           </div>
         </div>
 
-        {calendarQuery.error && <Notice className={styles.notice} state="error">{calendarQuery.error.message}</Notice>}
+        {calendarQuery.error && (
+          <LoadError className={styles.notice} disabled={calendarQuery.isFetching} message={calendarQuery.error.message} onRetry={() => void calendarQuery.refetch()} />
+        )}
         {!calendarQuery.error && refreshMutation.error && !calendarQuery.data?.events.length && (
           <Notice className={styles.notice} state="error">{refreshMutation.error.message}</Notice>
         )}
-        {calendarQuery.isLoading || isInitialSync ? (
+        {/* A month not read yet, such as while offline, waits; one that could not be read shows no days rather than empty ones. */}
+        {calendarQuery.isPending || isInitialSync ? (
           <div className={styles.loading}><LoadingSpinner label={t("calendar.screen.loading")} /></div>
-        ) : resolvedView === "grid" ? (
+        ) : !calendarQuery.data ? null : resolvedView === "grid" ? (
           <div className={styles.gridViewport}>
             <div className={styles.weekdays} role="row">
               {weekdayHeaders.map((header, index) => <span key={`${header}-${index}`} role="columnheader">{header}</span>)}

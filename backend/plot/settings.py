@@ -209,6 +209,11 @@ PLOT_IMAGE_ALLOWED_HOSTS = [
     "nl.go.kr",
     "*.nl.go.kr",
 ]
+# Hosts an image from an allowed host may be redirected to, which are not allowed on their own: Open Library serves
+# older covers from the Internet Archive, whose own address redirects again to one of its data servers.
+PLOT_IMAGE_REDIRECT_HOSTS = {
+    "covers.openlibrary.org": ["archive.org", "*.archive.org"],
+}
 PLOT_IMAGE_PROXY_CACHE_SECONDS = 2_592_000
 PLOT_IMAGE_BROWSER_CACHE_SECONDS = 604_800
 PLOT_IMAGE_PROXY_CACHE_MAX_BYTES = 2_147_483_648

@@ -10,7 +10,6 @@ import {
   faHouse,
   faListUl,
   faMagnifyingGlass,
-  faToolbox,
   type IconDefinition
 } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -37,19 +36,17 @@ export const utilityNavigation: NavigationItem[] = [
   { label: "app.nav.calendar", icon: faCalendarDays, target: { kind: "calendar" } },
   { label: "app.nav.timeline", icon: faClockRotateLeft, target: { kind: "timeline" } },
   { label: "app.nav.stats", icon: faChartSimple, target: { kind: "stats" } },
-  { label: "app.nav.tools", icon: faToolbox, target: { kind: "tools" } },
   { label: "app.nav.settings", icon: faGear, target: { kind: "settings", tab: "account" } }
 ];
 
 // Whether a menu item stands for the screen shown; a work stays under the category it is shown in, which its address
-// and the provider's kind of record do not decide, Replay under stats, and each tool under tools.
+// and the provider's kind of record do not decide, and Replay under stats.
 export function isNavigationActive(target: Screen, screen: Screen, workCategory: MediaCategory | "") {
   if (target.kind === "category") {
     if (screen.kind === "category") return screen.category === target.category;
     return ["catalog", "detail", "season"].includes(screen.kind) && workCategory === target.category;
   }
   if (target.kind === "stats") return screen.kind === "stats" || screen.kind === "replay";
-  if (target.kind === "tools") return screen.kind === "tools";
   return screen.kind === target.kind;
 }
 
@@ -59,6 +56,7 @@ export function SidebarProfile({ avatar, topBar = false, username }: { avatar: s
   const [menuMounted, setMenuMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: () => completeAuthTransition("/login")
@@ -88,8 +86,18 @@ export function SidebarProfile({ avatar, topBar = false, username }: { avatar: s
   };
 
   return (
-    <div className={cx(styles.profile, topBar && styles.topBar)} ref={rootRef}>
-      <button aria-expanded={open} aria-label={t("app.account.menu", { username })} className={styles.trigger} onClick={toggleMenu} type="button">
+    <div
+      className={cx(styles.profile, topBar && styles.topBar)}
+      ref={rootRef}
+      // Escape closes the menu and gives focus back to its button, as the app's popovers do.
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }}
+    >
+      <button aria-expanded={open} aria-label={t("app.account.menu", { username })} className={styles.trigger} onClick={toggleMenu} ref={triggerRef} type="button">
         <UserAvatar avatar={avatar} username={username} />
         <OverflowText className={styles.triggerName} focusParent tooltip={username}>{username}</OverflowText>
         <FontAwesomeIcon className={cx(styles.chevron, open && styles.open)} icon={faChevronRight} />
@@ -124,7 +132,8 @@ export function DesktopSidebar({
   workCategory
 }: {
   avatar: string;
-  counts: Record<string, number>;
+  /** Each category's cards; none while they load. */
+  counts: Partial<Record<string, number>>;
   onNavigate: Navigate;
   screen: Screen;
   username: string;
@@ -149,7 +158,7 @@ export function DesktopSidebar({
           {mediaCategories(t).map((type) => (
             <SidebarItem item={{ target: { kind: "category", category: type.value } }} key={type.value} onNavigate={onNavigate} screen={screen} workCategory={workCategory}>
               <span className={styles.label}><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
-              <span className={styles.count}>{counts[type.value] ?? 0}</span>
+              <span className={styles.count}>{counts[type.value]}</span>
             </SidebarItem>
           ))}
         </div>

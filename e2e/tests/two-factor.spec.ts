@@ -31,7 +31,7 @@ test("signing in with an authenticator asks for its code after the password and 
 
   await expect(page.getByRole("heading", { name: ko.auth.twoFactorTitle, level: 1 })).toBeVisible();
   // The password alone opened nothing.
-  expect((await page.request.get("/api/media/library")).ok()).toBe(false);
+  expect((await page.request.get("/api/media/library?media_id=1")).status()).toBe(401);
   await expect(menu).toHaveCount(0);
 
   await page.getByLabel(ko.auth.code).fill(authenticatorCode(twoFactorAccount.secret));

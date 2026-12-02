@@ -22,6 +22,7 @@ from apps.media.api_schemas import (
     SearchResponseOut,
 )
 from apps.media.image_sources import ImageCacheError, public_image_payload
+from apps.media.library_lookup import library_entry_ref, provider_records
 from apps.media.image_storage import public_structure_payload, remote_artwork_point_color
 from apps.media.models import MediaItem
 from apps.media.publication import ingest_publication
@@ -74,9 +75,17 @@ def search(request, query: str, media_type: str | None = None, page: int = 1):
     total_pages = None
     if pagination and not problems and all(info.get("total_pages") is not None for info in pagination):
         total_pages = min(10000, max(info["total_pages"] for info in pagination))
+    owned = provider_records(
+        request.user, ((result.provider_key, result.provider_id, result.media_type) for result in results.results)
+    )
     return {
         "pagination": {"page": page, "total_pages": total_pages, "has_next": has_next and page < 10000},
-        "results": [catalog_result_payload(result) for result in results.results],
+        "results": [
+            {**catalog_result_payload(result), "library_entry": library_entry_ref(
+                owned.get((result.provider_key, result.provider_id, result.media_type))
+            )}
+            for result in results.results
+        ],
         "problems": [problem.__dict__ for problem in problems],
     }
 

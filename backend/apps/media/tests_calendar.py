@@ -18,6 +18,7 @@ from .publication import set_publication
 from .release_types import ReleaseScheduleError
 from .releases import ReleaseSyncResult, ScheduleRefreshResult, latest_schedule_entries
 from .serializers import next_release_payload
+from .test_support import library_list
 
 
 def publication_date_metadata():
@@ -204,17 +205,14 @@ class NextReleaseApiTests(CalendarTestCase):
         )
         self.client.force_login(self.user)
 
-        for path in ("/api/media/library", "/api/bootstrap"):
-            response = self.client.get(path)
+        response = self.client.get("/api/media/library", {"media_id": self.media.id})
 
-            self.assertEqual(response.status_code, 200)
-            payload = response.json()
-            items = payload if isinstance(payload, list) else payload["library"]
-            by_id = {item["id"]: item for item in items}
-            # The latest playthrough is the card that waits for it.
-            self.assertEqual(by_id[planned.id]["item"]["next_release"]["episode_number"], 5)
-            self.assertIsNone(by_id[self.entry.id]["item"]["next_release"])
-            self.assertIsNone(by_id[paused.id]["item"]["next_release"])
+        self.assertEqual(response.status_code, 200)
+        by_id = {item["id"]: item for item in response.json()}
+        # The latest playthrough is the card that waits for it.
+        self.assertEqual(by_id[planned.id]["item"]["next_release"]["episode_number"], 5)
+        self.assertIsNone(by_id[self.entry.id]["item"]["next_release"])
+        self.assertIsNone(by_id[paused.id]["item"]["next_release"])
 
     def test_next_release_names_every_episode_released_together(self):
         self.media.metadata = {"raw": {"status": "RELEASING"}}
@@ -229,7 +227,7 @@ class NextReleaseApiTests(CalendarTestCase):
         )
         self.client.force_login(self.user)
 
-        library = {item["id"]: item for item in self.client.get("/api/media/library").json()}
+        library = {item["id"]: item for item in library_list(self.client, self.user)}
         expected = {"episode_number": 5, "episode_numbers": [5, 6, 7]}
         next_release = library[self.entry.id]["item"]["next_release"]
         self.assertEqual({key: next_release[key] for key in expected}, expected)
@@ -254,7 +252,7 @@ class NextReleaseApiTests(CalendarTestCase):
                 media=media, source="tmdb", source_event_id=f"next-{media.id}", season_number=episode_season, episode_number=1,
                 airs_at=timezone.now() + timedelta(days=2),
             )
-            rows = self.client.get("/api/media/library").json()
+            rows = library_list(self.client, self.user)
             return [
                 (row["scope"]["season_number"], row["scope"]["playthrough"]) for row in rows
                 if row["item"]["id"] == media.id and row["item"]["next_release"]
@@ -295,7 +293,7 @@ class NextReleaseApiTests(CalendarTestCase):
         # 22:00 in Seoul on the 30th: episode 7 has aired, but episode 8 airs today and is still next.
         with patch("django.utils.timezone.now", return_value=datetime(2026, 9, 30, 13, 0, tzinfo=UTC)):
             detail = self.client.get(f"/api/media/items/{self.media.id}").json()["next_release"]
-            library = self.client.get("/api/media/library").json()
+            library = library_list(self.client, self.user)
         summary = next(item for item in library if item["id"] == self.entry.id)["item"]["next_release"]
         for next_release in (detail, summary):
             self.assertEqual(
@@ -321,7 +319,7 @@ class NextReleaseApiTests(CalendarTestCase):
             patch("django.utils.timezone.now", return_value=datetime(2028, 2, 29, 8, 0, tzinfo=UTC)),
         ):
             detail = self.client.get(f"/api/media/items/{self.media.id}").json()["next_release"]
-            library = self.client.get("/api/media/library").json()
+            library = library_list(self.client, self.user)
         summary = next(item for item in library if item["id"] == self.entry.id)["item"]["next_release"]
         for next_release in (detail, summary):
             self.assertEqual((next_release["episode_number"], next_release["release_date"]), (8, "2028-02-28"))

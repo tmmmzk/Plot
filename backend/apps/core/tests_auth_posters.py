@@ -1,5 +1,6 @@
 import json
 import tempfile
+from datetime import datetime, timezone as dt_timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from plot.test_client import CatalogClient as Client
 
 from apps.media.image_sources import (
@@ -22,6 +23,8 @@ from apps.media.image_sources import (
 from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
+from .admin_api import enforce_auth_poster_search_rate_limit
+from .api_errors import ApiError
 from .models import AuthPoster
 
 User = get_user_model()
@@ -367,3 +370,24 @@ class AuthPosterRevisionMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class AuthPosterSearchRateLimitTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    def at(self, seconds):
+        return patch("apps.media.rate_limits.timezone.now", return_value=datetime.fromtimestamp(seconds, tz=dt_timezone.utc))
+
+    def test_a_counter_left_without_expiry_blocks_only_its_own_minute(self):
+        cache.set("auth-poster-search-rate:v2:1:10", 273, timeout=None)
+        with self.at(659), self.assertRaises(ApiError) as refused:
+            enforce_auth_poster_search_rate_limit(1)
+        self.assertEqual((refused.exception.status_code, refused.exception.code), (429, "too_many_poster_searches"))
+        with self.at(660):
+            enforce_auth_poster_search_rate_limit(1)
+
+    def test_an_old_counter_without_expiry_does_not_block(self):
+        cache.set("auth-poster-search-rate:1", 273, timeout=None)
+        with self.at(600):
+            enforce_auth_poster_search_rate_limit(1)

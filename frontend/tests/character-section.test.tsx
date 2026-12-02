@@ -1,7 +1,7 @@
 import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -10,7 +10,8 @@ import { getItemCredits } from "../src/api/library";
 import { CharacterSection } from "../src/features/detail/CharacterSection";
 import type { CreditListSource } from "../src/features/detail/CreditDialog";
 import { defaultPreferences } from "../src/lib/mediaDefinitions";
-import type { CatalogCredits, CharacterDetail, PersonDetail } from "../src/types/media";
+import type { CatalogCredits, CharacterDetail, CreditPage, PersonDetail } from "../src/types/media";
+import { endInView } from "./endInView";
 import { character, credits, entity, performance, performer } from "./factories";
 
 vi.mock("../src/api/catalog", async (original) => ({ ...await original<typeof import("../src/api/catalog")>(), getCharacterDetail: vi.fn(), getCatalogCredits: vi.fn() }));
@@ -19,9 +20,9 @@ vi.mock("../src/api/library", () => ({ getItemCredits: vi.fn() }));
 const tmdbWork: CreditListSource = { kind: "library", mediaId: 1, work: { provider: "tmdb", id: "1", url: "https://www.themoviedb.org/tv/1" } };
 const anilistWork = (url: string): CreditListSource => ({ kind: "library", mediaId: 1, work: { provider: "anilist", id: "1", url } });
 
-function show(cast: CatalogCredits, { source = tmdbWork, voices = true } = {}) {
+function show(cast: CatalogCredits, { source = tmdbWork, voices = true, client = new QueryClient({ defaultOptions: { queries: { retry: false } } }) } = {}) {
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <CharacterSection credits={cast} onOpenRelated={() => {}} preferences={{ ...defaultPreferences, show_voice_actor_info: voices }} source={source} />
     </QueryClientProvider>
   );
@@ -99,6 +100,69 @@ describe("전체 보기", () => {
     await userEvent.click(screen.getByRole("button", { name: ko.common.dialogFrame.back }));
     expect(await screen.findByRole("dialog", { name: ko.detail.credits.cast })).toBeInTheDocument();
     expect(cards(screen.getByRole("dialog"))).toHaveLength(3);
+  });
+
+  const openAll = async () => {
+    await userEvent.click(screen.getAllByRole("button", { name: new RegExp(ko.detail.credits.viewAll) })[0]);
+    return screen.findByRole("dialog", { name: ko.detail.credits.cast });
+  };
+  const askedFrom = () => vi.mocked(getItemCredits).mock.calls.map((call) => call[2]);
+
+  test("끝이 보임 → 다음 페이지를 이어 받고, 실패하면 받은 카드 아래 다시 시도로 그 페이지만", async () => {
+    endInView();
+    vi.mocked(getItemCredits)
+      .mockResolvedValueOnce({ items: [actor("1", "첫 배역")], next: "p2", state: "complete" })
+      .mockRejectedValueOnce(new Error("출연진 서버 응답 없음"))
+      .mockResolvedValueOnce({ items: [actor("2", "둘째 배역")], next: null, state: "complete" });
+    show(credits({ performers: [actor("1", "첫 배역")], performerTotal: 60 }));
+    const dialog = await openAll();
+
+    expect(await within(dialog).findByText("출연진 서버 응답 없음")).toBeInTheDocument();
+    expect(within(dialog).getByText("첫 배역")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: ko.app.retry }));
+    await within(dialog).findByText("둘째 배역");
+    expect(askedFrom()).toEqual(["", "p2", "p2"]);
+  });
+
+  test("끝이 계속 보임 → 페이지가 올 때마다 다음 페이지를 이어 받음", async () => {
+    endInView();
+    vi.mocked(getItemCredits)
+      .mockResolvedValueOnce({ items: [actor("1", "첫 배역")], next: "p2", state: "complete" })
+      .mockResolvedValueOnce({ items: [actor("2", "둘째 배역")], next: "p3", state: "complete" })
+      .mockResolvedValueOnce({ items: [actor("3", "셋째 배역")], next: null, state: "complete" });
+    show(credits({ performers: [actor("1", "첫 배역")], performerTotal: 60 }));
+    const dialog = await openAll();
+
+    await within(dialog).findByText("셋째 배역");
+    expect(askedFrom()).toEqual(["", "p2", "p3"]);
+  });
+
+  test("다시 받다 실패 → 받은 카드 아래 다시 시도, 끝이 보여도 다음 페이지는 받지 않음", async () => {
+    const scrollToEnd = endInView(false);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.mocked(getItemCredits).mockResolvedValueOnce({ items: [actor("1", "첫 배역")], next: "p2", state: "complete" });
+    show(credits({ performers: [actor("1", "첫 배역")], performerTotal: 60 }), { client });
+    const dialog = await openAll();
+    await within(dialog).findByText("첫 배역");
+    vi.mocked(getItemCredits).mockRejectedValueOnce(new Error("출연진 서버 응답 없음"));
+
+    await client.invalidateQueries();
+    expect(await within(dialog).findByText("출연진 서버 응답 없음")).toBeInTheDocument();
+    await scrollToEnd();
+    expect(within(dialog).getByText("첫 배역")).toBeInTheDocument();
+    expect(askedFrom()).toEqual(["", ""]);
+
+    // The retry reads the pages again, held while that read is on its way, then the end still in view reads on.
+    let answerAgain!: (page: CreditPage) => void;
+    vi.mocked(getItemCredits)
+      .mockReturnValueOnce(new Promise((resolve) => { answerAgain = resolve; }))
+      .mockResolvedValueOnce({ items: [actor("2", "둘째 배역")], next: null, state: "complete" });
+    await userEvent.click(within(dialog).getByRole("button", { name: ko.app.retry }));
+    expect(within(dialog).getByRole("button", { name: ko.app.retry })).toBeDisabled();
+    await act(async () => answerAgain({ items: [actor("1", "첫 배역")], next: "p2", state: "complete" }));
+    await within(dialog).findByText("둘째 배역");
+    expect(within(dialog).queryByText("출연진 서버 응답 없음") === null).toBe(true);
+    expect(askedFrom()).toEqual(["", "", "", "p2"]);
   });
 
   test("AniList → 창 대신 AniList 캐릭터 탭 링크", () => {
