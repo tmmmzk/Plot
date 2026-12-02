@@ -1,6 +1,6 @@
 # 디자인 가이드
 
-갱신일: 2026-12-02. 토큰 값은 [base.css](../../frontend/src/styles/base.css)에 있습니다.
+토큰 값은 [base.css](../../frontend/src/styles/base.css)에 있습니다.
 
 ## 토큰
 

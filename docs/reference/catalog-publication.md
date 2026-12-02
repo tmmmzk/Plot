@@ -1,8 +1,6 @@
 # 출판 정보 계약
 
-갱신일: 2026-10-03. 상태: PR #82·#83으로 구현·검증하고 v0.12.0으로 릴리즈한 계약.
-
-현재 저장·API·화면·백업의 출판 규칙을 정리한다. 구현·검증 기록은 PR #82·#83에 있다.
+저장·API·화면·백업의 출판 규칙이다.
 
 ## 계약 범위
 
@@ -43,7 +41,7 @@
 | AniList manga/NOVEL | startDate/endDate·chapters/volumes와 연재 상태·작품 형식을 유지 | 판본·ISBN·출판 언어를 추정하지 않음. NOVEL의 원래 manga ID와 chapter 진행 단위 유지 |
 | 옛 Naver·수동/기타 기존 출판물 | 저장된 원본의 명확한 날짜·수량부터 변환 | 새 수집 없음. 원본이 없으면 옛 저장 정보를 legacy 근거로 제한적으로 보존. Open Library의 전체 판본 요약을 선택 판본으로 되살리지 않음 |
 
-제공처 문서와 실제 코드의 필드만 사용한다. [Open Library Books API](https://openlibrary.org/dev/docs/api/books), [Search API](https://openlibrary.org/dev/docs/api/search), [Kakao 책 검색](https://developers.kakao.com/docs/ko/daum-search/dev-guide#search-book)을 대조했다. 제공처가 구분하지 않는 작품/판본 범위나 날짜를 추가로 만들어내지 않는다.
+제공처 문서([Open Library Books API](https://openlibrary.org/dev/docs/api/books), [Search API](https://openlibrary.org/dev/docs/api/search), [Kakao 책 검색](https://developers.kakao.com/docs/ko/daum-search/dev-guide#search-book))와 실제 코드에 있는 필드만 사용한다. 제공처가 구분하지 않는 작품/판본 범위나 날짜를 추가로 만들어내지 않는다.
 
 ## 추가·갱신 규칙
 

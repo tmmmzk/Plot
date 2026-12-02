@@ -1,6 +1,6 @@
 # 다이얼로그 사용 규칙
 
-갱신일: 2026-10-03. 현재 코드 기준. #51·#52·#53과 후속 단계에서 정리한 닫기·입력 보호·확인창 규칙이다.
+다이얼로그의 배치·닫기·입력 보호·확인창 규칙이다.
 
 ## 화면에 두는 위치와 닫기
 
@@ -42,9 +42,9 @@
 
 단계 전환은 문자열 `stage`가 바뀔 때만 재생한다. 제목 변경은 사라진 입력 요소의 포커스를 복구하는 데 사용하며 전환 모션을 만들지 않는다. 크기는 `size="default"` 또는 `size="compact"`로 정한다. 공통 패널·배경·전환 스타일은 [dialog.module.css](../../frontend/src/components/dialog/dialog.module.css), 기능별 내용·배치는 해당 기능 CSS가 맡는다.
 
-## 유지한 한계와 범위
+## 한계
 
-- 닫힘 도중 새 창이 오면 퇴장 방식이 교체로 바뀌어 타이머와 모션이 다시 시작한다. 개편 당시 빠른 재열기에서 최대 약 280ms의 깜빡임을 확인했고 유지했다. 문제가 되면 남은 시간을 보존하는 방식을 검토한다.
+- 닫힘 도중 새 창이 오면 퇴장 방식이 교체로 바뀌어 타이머와 모션이 다시 시작해, 빠르게 다시 열면 최대 약 280ms 깜빡인다.
 - 100ms의 교체 구간에는 포커스가 페이지에 머물러 Esc가 창에 전달되지 않는다. 리스트 전환 뒤 조건이 캐시에 늦게 채워지면 교체 대신 닫기·열기로 보일 수 있다.
-- 브라우저 `popstate`·`beforeunload`와 시스템 뒤로가기는 공통 입력 보호 대상에 포함하지 않는다. 모바일 뒤로가기를 창 닫기로 연결하려면 history 정책을 별도로 정해야 한다.
-- [MobileChrome](../../frontend/src/components/layout/MobileChrome.tsx)의 모바일 검색은 별도 오버레이다. iOS 키보드·배경의 실기기 조사와 미해결 문제는 [Safari 조사 기록](../archive/ios-safari-overlays.md)을 보존한다.
+- 브라우저 `popstate`·`beforeunload`와 시스템 뒤로가기는 공통 입력 보호 대상이 아니다. 모바일 뒤로가기를 창 닫기로 잇는 history 처리는 없다.
+- [MobileChrome](../../frontend/src/components/layout/MobileChrome.tsx)의 모바일 검색은 별도 오버레이다. iOS 키보드·배경의 실기기 조사는 [iOS Safari 오버레이](../archive/ios-safari-overlays.md)에 있다.
