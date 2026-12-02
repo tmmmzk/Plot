@@ -583,11 +583,15 @@ class CatalogImageApiTests(ImageApiTestCase):
 
 
 class HomeBackgroundApiTests(ImageApiTestCase):
-    def upload(self, data, name="background.png", content_type="image/png", **headers):
+    def save_layout(self, data, **headers):
         headers.setdefault("HTTP_X_CSRFTOKEN", self.csrf)
-        return self.client.post(
-            "/api/auth/home-background", data={"file": SimpleUploadedFile(name, data, content_type=content_type)}, **headers,
-        )
+        return self.client.post("/api/auth/home-layout", data=data, **headers)
+
+    def upload(self, data, name="background.png", content_type="image/png", **headers):
+        return self.save_layout({"background": "replace", "file": SimpleUploadedFile(name, data, content_type=content_type)}, **headers)
+
+    def remove(self):
+        return self.save_layout({"background": "remove"})
 
     def upload_gradient(self):
         gradient = Image.frombytes("L", (256, 1), bytes(range(256))).resize((1600, 900)).convert("RGB")
@@ -636,7 +640,7 @@ class HomeBackgroundApiTests(ImageApiTestCase):
     def test_a_background_can_be_removed(self):
         background_url = self.upload_gradient()
         with self.captureOnCommitCallbacks(execute=True):
-            deleted = self.client.delete("/api/auth/home-background", HTTP_X_CSRFTOKEN=self.csrf)
+            deleted = self.remove()
         self.assertEqual(deleted.status_code, 200)
         self.assertEqual(deleted.json()["home_background_url"], "")
         self.assertEqual(self.client.get(background_url).status_code, 404)
@@ -660,7 +664,7 @@ class HomeBackgroundApiTests(ImageApiTestCase):
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
             first = upload((128, 64))
             second = upload((64, 32))
-            deleted = self.client.delete("/api/auth/home-background", HTTP_X_CSRFTOKEN=self.csrf)
+            deleted = self.remove()
             self.assertEqual(deleted.status_code, 200)
             latest = upload((96, 48))
 
@@ -681,6 +685,69 @@ class HomeBackgroundApiTests(ImageApiTestCase):
         self.assertEqual(failed.status_code, 503)
         self.assertEqual(self.client.get("/api/auth/preferences").json()["home_background_url"], previous_url)
         self.assertEqual(self.client.get(previous_url).status_code, 200)
+
+
+    def background_files(self):
+        return list(Path(self.temporary_directory.name).glob("permanent/users/*/home/background-*.webp"))
+
+    def preferences(self):
+        return self.client.get("/api/auth/preferences").json()
+
+    def test_the_background_and_sections_are_saved_together(self):
+        sections = [{"key": "completed", "limit": 12}]
+        with self.captureOnCommitCallbacks(execute=True):
+            saved = self.save_layout({
+                "background": "replace",
+                "file": SimpleUploadedFile("background.png", make_image_bytes((64, 32)), content_type="image/png"),
+                "sections": json.dumps(sections),
+            })
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertTrue(saved.json()["home_background_url"])
+        self.assertEqual(saved.json()["home_sections"], sections)
+        self.assertEqual(self.preferences()["home_sections"], sections)
+
+    def test_sections_alone_leave_the_background(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            background_url = self.upload(make_image_bytes((64, 32))).json()["home_background_url"]
+        saved = self.save_layout({"sections": json.dumps([{"key": "planned", "limit": 6}])})
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertEqual((saved.json()["home_background_url"], saved.json()["home_sections"]), (background_url, [{"key": "planned", "limit": 6}]))
+
+    def test_refused_sections_save_nothing_and_write_no_file(self):
+        before = self.preferences()
+        for sections in (
+            "not json",
+            json.dumps([{"key": "completed", "limit": 12.5}]),
+            json.dumps([{"key": "list", "list_id": 999, "limit": 12}]),
+        ):
+            refused = self.save_layout({
+                "background": "replace",
+                "file": SimpleUploadedFile("background.png", make_image_bytes((64, 32)), content_type="image/png"),
+                "sections": sections,
+            })
+            self.assertEqual(refused.status_code, 400, refused.content)
+        self.assertEqual(self.preferences(), before)
+        self.assertEqual(self.background_files(), [])
+
+    def test_a_storage_failure_keeps_the_sections_too(self):
+        before = self.preferences()
+        with patch("apps.core.api_routes.profile_images.store_home_background", side_effect=OSError("disk full")):
+            failed = self.save_layout({
+                "background": "replace",
+                "file": SimpleUploadedFile("background.png", make_image_bytes((64, 32)), content_type="image/png"),
+                "sections": json.dumps([{"key": "completed", "limit": 12}]),
+            })
+        self.assertEqual(failed.status_code, 503)
+        self.assertEqual(self.preferences(), before)
+
+    def test_a_file_comes_only_with_a_replacement(self):
+        image = make_image_bytes((64, 32))
+        for data in (
+            {"background": "replace"},
+            {"background": "keep", "file": SimpleUploadedFile("background.png", image, content_type="image/png")},
+            {"background": "swap"},
+        ):
+            self.assertEqual(self.save_layout(data).status_code, 400)
 
 
 class CustomArtworkApiTests(ImageApiTestCase):

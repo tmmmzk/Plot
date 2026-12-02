@@ -14,7 +14,6 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { listMediaLists } from "../../api/lists";
 import { artworkSelectionError } from "../../lib/artwork";
 import { clampNumber } from "../../lib/format";
-import { PartialSaveError } from "../../lib/orderedSave";
 import { getHomeSectionLabel, homeSectionOptions } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { HomeSectionPreference } from "../../types/preferences";
@@ -47,8 +46,7 @@ export default function HomeLayoutDialog({
   error?: string;
   initialSections: HomeSectionPreference[];
   onClose: () => void;
-  /** Fails with the steps saved before the failure, such as the background before the sections. */
-  onSave: (update: HomeLayoutUpdate) => Promise<unknown>;
+  onSave: (update: HomeLayoutUpdate) => void;
   pending: boolean;
 }) {
   const t = useT();
@@ -109,14 +107,8 @@ export default function HomeLayoutDialog({
     : backgroundUpdate.kind === "remove" ? "" : backgroundUrl;
   const sectionsChanged = !sameHomeSections(sections, openedSections);
   const changed = backgroundUpdate.kind !== "keep" || sectionsChanged;
-  const save = async () => {
-    try {
-      await onSave({ background: backgroundUpdate, sections: sectionsChanged ? sections : null });
-    } catch (error) {
-      // A background saved before the sections failed is not sent again; the error is shown from the save itself.
-      if (error instanceof PartialSaveError && error.completedSteps.includes("background")) setBackgroundUpdate({ kind: "keep" });
-    }
-  };
+  // One request saves both or neither, so a failed save leaves the dialog as it was to save again.
+  const save = () => onSave({ background: backgroundUpdate, sections: sectionsChanged ? sections : null });
 
   return (
     <DialogFrame
@@ -231,7 +223,7 @@ export default function HomeLayoutDialog({
           </section>
           {error && <Notice state="error">{error}</Notice>}
           <div className={dialogStyles.layoutActions}>
-            <ActionButton variant="primary" disabled={busy || !changed} loading={pending} loadingLabel={t("common.artworkCropStage.saving")} onClick={() => void save()} type="button">{t("common.artworkFocusStage.save")}</ActionButton>
+            <ActionButton variant="primary" disabled={busy || !changed} loading={pending} loadingLabel={t("common.artworkCropStage.saving")} onClick={save} type="button">{t("common.artworkFocusStage.save")}</ActionButton>
           </div>
         </>
       )}

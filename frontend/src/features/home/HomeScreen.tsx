@@ -4,12 +4,11 @@ import { faSliders } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from "../../api/auth";
+import { saveHomeLayout } from "../../api/auth";
 import { getLibraryHome } from "../../api/library";
 import { useLibraryCounts } from "../../lib/libraryCounts";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { putChanged } from "../../lib/mutationQueue";
-import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefinitions";
 import { PosterShelf } from "../../components/poster/PosterCards";
@@ -145,25 +144,17 @@ export function HomeScreen({
   }, [homeQuery.data]);
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
-    // The background goes as a file of its own before the sections, which go only when the dialog changed them; each
-    // answers with the preferences as saved.
-    mutationFn: ({ background, sections: next }: HomeLayoutUpdate) => {
-      const steps: SaveStep<UserPreferences | null, "background" | "sections">[] = [];
-      if (background.kind === "replace") steps.push({ key: "background", run: () => uploadHomeBackground(background.file) });
-      if (background.kind === "remove") steps.push({ key: "background", run: () => deleteHomeBackground() });
-      if (next) steps.push({ key: "sections", run: () => updatePreferences({ home_sections: next }) });
-      return runOrderedSave<UserPreferences | null, "background" | "sections">(null, steps);
-    },
-    onSuccess: async ({ value: updated }) => {
-      if (updated) await putChanged(queryClient, queryKeys.preferences, () => updated);
+    // The background and the sections the dialog changed go in one request, which answers with the preferences as saved.
+    mutationFn: ({ background, sections: next }: HomeLayoutUpdate) => saveHomeLayout(
+      background.kind === "replace" ? background.file : background.kind === "remove" ? null : undefined,
+      next
+    ),
+    onSuccess: async (updated) => {
+      await putChanged(queryClient, queryKeys.preferences, () => updated);
       setCustomizing(false);
     },
-    // A background saved before the sections failed shows at once. The sections may have been stored all the same, with
-    // only their answer lost, so the preferences are read again either way.
-    onError: async (error) => {
-      if (error instanceof PartialSaveError && error.savedValue) await putChanged(queryClient, queryKeys.preferences, () => error.savedValue as UserPreferences);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.preferences });
-    }
+    // The save may have been stored with only its answer lost, so the preferences are read again.
+    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.preferences })
   });
   const layoutError = preferencesMutation.error;
 
@@ -208,13 +199,11 @@ export function HomeScreen({
         <DialogPresence>{customizing && (
           <HomeLayoutDialog
             backgroundUrl={preferences.home_background_url}
-            error={layoutError instanceof PartialSaveError && layoutError.completedSteps.includes("background")
-              ? t("home.layout.partialSave", { error: layoutError.message })
-              : layoutError?.message}
+            error={layoutError?.message}
             initialSections={sections}
             pending={preferencesMutation.isPending}
             onClose={() => setCustomizing(false)}
-            onSave={(next) => preferencesMutation.mutateAsync(next)}
+            onSave={(next) => preferencesMutation.mutate(next)}
           />
         )}</DialogPresence>
       </Suspense>
