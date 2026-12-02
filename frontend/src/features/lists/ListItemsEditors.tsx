@@ -13,7 +13,7 @@ import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterPresentation, PosterSummary } from "../../components/poster/PosterLayout";
 import { PosterPickerItem } from "../../components/poster/PosterPickerItem";
 import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
-import { ActionButton, ButtonRow, IconButton, Notice, SegmentedControl } from "../../components/ui";
+import { ActionButton, ButtonRow, IconButton, Notice, PagesEnd, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { catalogCategory, getCategoryLabel, getProviderName } from "../../lib/mediaDefinitions";
@@ -23,7 +23,7 @@ import type { MediaCategory, SearchResponse, SearchResult } from "../../types/me
 import type { UserPreferences } from "../../types/preferences";
 import { cx } from "../../lib/cx";
 import styles from "./lists.module.css";
-import { LibraryWorkPicker, PickerPagesEnd } from "../library/LibraryWorkPicker";
+import { LibraryWorkPicker } from "../library/LibraryWorkPicker";
 import { useLatestCallback } from "../../lib/useLatestCallback";
 import pickerStyles from "../library/picker.module.css";
 import { DialogActions } from "../../components/dialog/DialogActions";
@@ -139,7 +139,7 @@ export function AddListItemsDialog({
                   value={result}
                 />;
               })}
-              <PickerPagesEnd loadingLabel={t("common.searchSkeleton.loading")} more={paused ? t("lists.items.searchMore") : undefined} pages={catalogQuery} />
+              <PagesEnd loadingLabel={t("common.searchSkeleton.loading")} more={paused ? t("lists.items.searchMore") : undefined} pages={catalogQuery} />
             </PosterGridFrame>
           )}
         </div>

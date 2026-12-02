@@ -1,12 +1,12 @@
 import { useT, type Translate } from "../../i18n";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { getStatsRanking } from "../../api/activity";
-import { ActionButton, LoadError, LoadingSpinner, Notice, OverflowText, Select } from "../../components/ui";
+import { ActionButton, LoadError, LoadingSpinner, Notice, OverflowText, PagesEnd, Select } from "../../components/ui";
 import { getTrackingNumber, playthroughLabel } from "../../lib/librarySelectors";
 import { getCategoryLabel, mediaCategories } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -124,7 +124,6 @@ export function ScoreRankingPanel({ categories }: { categories: MediaCategory[] 
  */
 function RankingPages({ category, first }: { category: MediaCategory | null; first: StatsRanking }) {
   const t = useT();
-  const endRef = useRef<HTMLDivElement | null>(null);
   const pages = useInfiniteQuery({
     queryKey: queryKeys.stats.ranking(category, "all"),
     queryFn: ({ pageParam, signal }) => getStatsRanking(category, pageParam, RANKING_PAGE, signal),
@@ -134,22 +133,10 @@ function RankingPages({ category, first }: { category: MediaCategory | null; fir
     gcTime: 0
   });
   const items = useMemo(() => addRanks(pages.data?.pages.flatMap((page) => page.items) ?? []), [pages.data]);
-  const { error, fetchNextPage, hasNextPage, isError, isFetching, isFetchingNextPage, isFetchNextPageError, refetch } = pages;
-  useEffect(() => {
-    const end = endRef.current;
-    if (!end || !hasNextPage || isFetching || isError) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
-    }, { rootMargin: "240px" });
-    observer.observe(end);
-    return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isError, isFetching]);
   return (
     <>
       <RankingList items={items} />
-      {isFetchingNextPage && <div className={statsStyles.rankingLoading}><LoadingSpinner label={t("stats.ranking.loading")} /></div>}
-      {isError && <LoadError className={statsStyles.rankingLoading} message={error.message} onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())} />}
-      <div aria-hidden="true" ref={endRef} />
+      <PagesEnd className={statsStyles.rankingLoading} loadingLabel={t("stats.ranking.loading")} pages={pages} />
     </>
   );
 }

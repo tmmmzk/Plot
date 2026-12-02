@@ -1,12 +1,12 @@
 import { useT } from "../../i18n";
-import { keepPreviousData, type UseInfiniteQueryResult, useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 
 import { getLibraryWorksPage, LIBRARY_SEARCH_MAX_LENGTH } from "../../api/library";
 import { PosterGridFrame } from "../../components/poster/PosterLayout";
 import { PosterPickerItem } from "../../components/poster/PosterPickerItem";
 import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
-import { ActionButton, LoadError, LoadingSpinner, Notice, TextInput } from "../../components/ui";
+import { Notice, PagesEnd, TextInput } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import { getCategoryLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
@@ -84,47 +84,9 @@ export function LibraryWorkPicker({ emptyLabel, isPicked, locale, onTextChange, 
             title={item.title}
             value={item}
           />)}
-          <PickerPagesEnd loadingLabel={t("lists.items.loadingLibrary")} pages={pages} />
+          <PagesEnd loadingLabel={t("lists.items.loadingLibrary")} pages={pages} />
         </PosterGridFrame>
       )}
     </div>
   );
-}
-
-type PickerPages = Pick<UseInfiniteQueryResult, "error" | "fetchNextPage" | "hasNextPage" | "isError" | "isFetching" | "isFetchingNextPage" | "isFetchNextPageError" | "refetch">;
-
-/**
- * A picker grid's last row, which reads the next page as it comes into the grid's view: the next page's spinner or a
- * failed read with its retry, which stops the pages until retried. Given `more`, the pages wait for its button instead.
- */
-export function PickerPagesEnd({ loadingLabel, more, pages }: { loadingLabel: string; more?: string; pages: PickerPages }) {
-  const endRef = useRef<HTMLDivElement | null>(null);
-  const { error, fetchNextPage, hasNextPage, isError, isFetching, isFetchingNextPage, isFetchNextPageError, refetch } = pages;
-  useEffect(() => {
-    const end = endRef.current;
-    if (!end || !hasNextPage || isFetching || isError || more) return;
-    // The grid scrolls inside the dialog, so the end is watched coming into the grid's view.
-    const observer = new IntersectionObserver((entries) => {
-      // A read again that started since this render finishes first, as the library screens' pages do.
-      if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage({ cancelRefetch: false });
-    }, { root: end.parentElement, rootMargin: "240px" });
-    observer.observe(end);
-    return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isError, isFetching, more]);
-  return <>
-    {isFetchingNextPage && <div className={pickerStyles.pickerStatus}><LoadingSpinner label={loadingLabel} /></div>}
-    {more && hasNextPage && !isFetching && !isError && (
-      <div className={pickerStyles.pickerStatus}>
-        <ActionButton size="compact" onClick={() => void fetchNextPage({ cancelRefetch: false })}>{more}</ActionButton>
-      </div>
-    )}
-    {isError && (
-      <LoadError
-        className={pickerStyles.pickerStatus}
-        message={error?.message}
-        onRetry={() => void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch())}
-      />
-    )}
-    <div aria-hidden="true" className={pickerStyles.pickerEnd} ref={endRef} />
-  </>;
 }

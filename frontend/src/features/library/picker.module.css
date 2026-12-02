@@ -49,18 +49,6 @@
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
-/* The grid's last row: the next page's spinner or its error, and the mark that reads the next page. */
-.pickerStatus,
-.pickerEnd {
-  grid-column: 1 / -1;
-}
-
-.pickerStatus {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-}
-
 @media (max-width: 600px) {
   .pickerDialog {
     --dialog-max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));

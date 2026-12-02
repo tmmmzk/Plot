@@ -17,7 +17,7 @@ import { clampNumber } from "../../lib/format";
 import { getHomeSectionLabel, homeSectionOptions } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { HomeSectionPreference } from "../../types/preferences";
-import { ActionButton, Description, FormField, IconButton, Notice, Select } from "../../components/ui";
+import { ActionButton, Description, FormField, IconButton, LoadError, Notice, Select } from "../../components/ui";
 import { SmartListMark } from "../lists/SmartListMark";
 import { canAddHomeSection, homeSectionId, isListSection, listSectionId, MAX_HOME_SECTIONS, newHomeSection, sameHomeSections } from "./homeSections";
 import { cx } from "../../lib/cx";
@@ -211,6 +211,8 @@ export default function HomeLayoutDialog({
               </Select>}</FormField>
               <ActionButton disabled={busy || full || !nextId} onClick={() => nextId && setSections((current) => [...current, newHomeSection(nextId)])} type="button"><FontAwesomeIcon icon={faPlus} />{t("detail.catalog.add")}</ActionButton>
             </div>
+            {/* Without the lists, a list's section goes by the plain name and no list is offered to add. */}
+            {listsQuery.isError && <LoadError disabled={listsQuery.isFetching} message={listsQuery.error.message} onRetry={() => void listsQuery.refetch()} />}
             {full && <Notice>{t("home.layout.maxSections", { max: MAX_HOME_SECTIONS })}</Notice>}
           </section>
           {error && <Notice state="error">{error}</Notice>}
