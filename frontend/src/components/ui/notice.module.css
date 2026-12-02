@@ -26,6 +26,14 @@
     color: var(--notice-color, var(--warning-text));
   }
 
+  /* A failed read: its message with the button that reads it again beneath. */
+  .loadError {
+    display: grid;
+    flex-shrink: 0;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+
   /* Half a line into each side by default, so between grid or flex gaps the line costs one gap. */
   .formError {
     min-height: calc(14px * var(--line-height-body));
