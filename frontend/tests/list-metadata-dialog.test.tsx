@@ -83,3 +83,15 @@ describe("기존 표지 위치 옮기기", () => {
     expect(await closingQuestion()).toBeNull();
   });
 });
+
+test("일부 저장 뒤 → 저장 버튼과 닫기 확인이 같은 저장값과 비교", async () => {
+  const list: MediaList = {
+    id: 1, title: "봄", description: "", kind: "manual", cover_url: "", cover_focus_x: 0.5, cover_focus_y: 0.5, has_custom_cover: false,
+    item_count: 0, rules: null, share_path: "", items: [], created_at: "", updated_at: ""
+  };
+  // The dialog opened on "봄" and its partial save stored "여름"; the field is back on "봄".
+  render(<DialogPresence><ListMetadataDialog baseline={{ ...list, title: "여름" }} initial={list} onClose={() => {}} onSave={() => {}} pending={false} /></DialogPresence>);
+  expect(screen.getByRole("button", { name: ko.detail.artwork.save }).hasAttribute("disabled")).toBe(false);
+  await userEvent.click(screen.getAllByRole("button", { name: ko.common.dialogFrame.close })[0]);
+  expect(document.querySelector("[role=alertdialog]") !== null).toBe(true);
+});
