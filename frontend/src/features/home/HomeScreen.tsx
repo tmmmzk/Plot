@@ -9,6 +9,7 @@ import { getLibraryHome } from "../../api/library";
 import { useLibraryCounts } from "../../lib/libraryCounts";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { putChanged } from "../../lib/mutationQueue";
+import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefinitions";
 import { PosterShelf } from "../../components/poster/PosterCards";
@@ -19,7 +20,7 @@ import type { LibraryRecord } from "../../types/library";
 import type { ListItemOpeners } from "../lists/openListItem";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { HomeListSection } from "./HomeListSection";
-import { homeSectionId, isListSection } from "./homeSections";
+import { homeSectionId, isListSection, sameHomeSections } from "./homeSections";
 import { LoadError, LoadingState, PageHeading, PageHeadingAction, PageScreen } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useOverArtwork } from "../../components/artwork/overArtwork";
@@ -144,17 +145,27 @@ export function HomeScreen({
   }, [homeQuery.data]);
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
-    mutationFn: async ({ background, sections }: HomeLayoutUpdate) => {
-      if (background.kind === "replace") await uploadHomeBackground(background.file);
-      if (background.kind === "remove") await deleteHomeBackground();
-      return updatePreferences({ home_sections: sections });
+    // The background goes as a file of its own before the sections, which go only when changed; each answers with the
+    // preferences as saved.
+    mutationFn: ({ background, sections: next }: HomeLayoutUpdate) => {
+      const steps: SaveStep<UserPreferences | null, "background" | "sections">[] = [];
+      if (background.kind === "replace") steps.push({ key: "background", run: () => uploadHomeBackground(background.file) });
+      if (background.kind === "remove") steps.push({ key: "background", run: () => deleteHomeBackground() });
+      if (!sameHomeSections(next, sections)) steps.push({ key: "sections", run: () => updatePreferences({ home_sections: next }) });
+      return runOrderedSave<UserPreferences | null, "background" | "sections">(null, steps);
     },
-    onSuccess: async (updated) => {
-      await putChanged(queryClient, queryKeys.preferences, () => updated);
+    onSuccess: async ({ value: updated }) => {
+      if (updated) await putChanged(queryClient, queryKeys.preferences, () => updated);
       setCustomizing(false);
     },
-    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.preferences })
+    // A background saved before the sections failed shows at once. The sections may have been stored all the same, with
+    // only their answer lost, so the preferences are read again either way.
+    onError: async (error) => {
+      if (error instanceof PartialSaveError && error.savedValue) await putChanged(queryClient, queryKeys.preferences, () => error.savedValue as UserPreferences);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.preferences });
+    }
   });
+  const layoutError = preferencesMutation.error;
 
   return (
     <PageScreen className={cx(libraryStyles.emptyStateScreen, homeStyles.screen, overArtwork && homeStyles.overArtwork)} ref={screenRef}>
@@ -197,11 +208,13 @@ export function HomeScreen({
         <DialogPresence>{customizing && (
           <HomeLayoutDialog
             backgroundUrl={preferences.home_background_url}
-            error={preferencesMutation.error?.message}
+            error={layoutError instanceof PartialSaveError && layoutError.completedSteps.includes("background")
+              ? t("home.layout.partialSave", { error: layoutError.message })
+              : layoutError?.message}
             initialSections={sections}
             pending={preferencesMutation.isPending}
             onClose={() => setCustomizing(false)}
-            onSave={(next) => preferencesMutation.mutate(next)}
+            onSave={(next) => preferencesMutation.mutateAsync(next)}
           />
         )}</DialogPresence>
       </Suspense>

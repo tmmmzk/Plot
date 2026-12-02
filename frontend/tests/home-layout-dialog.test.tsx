@@ -22,7 +22,7 @@ test("리스트 읽기 실패 → 오류와 다시 시도, 다시 읽으면 리�
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <DialogPresence>
-        <HomeLayoutDialog backgroundUrl="" initialSections={[{ key: "list", list_id: 5, limit: 12 }]} onClose={() => {}} onSave={() => {}} pending={false} />
+        <HomeLayoutDialog backgroundUrl="" initialSections={[{ key: "list", list_id: 5, limit: 12 }]} onClose={() => {}} onSave={async () => {}} pending={false} />
       </DialogPresence>
     </QueryClientProvider>
   );

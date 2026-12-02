@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { deleteHomeBackground, updatePreferences } from "../src/api/auth";
 import { getLibraryCounts, getLibraryHome } from "../src/api/library";
-import { getMediaList } from "../src/api/lists";
+import { getMediaList, listMediaLists } from "../src/api/lists";
 import { HomeScreen } from "../src/features/home/HomeScreen";
 import { t } from "../src/i18n";
 import { defaultPreferences, getHomeSectionLabel } from "../src/lib/mediaDefinitions";
@@ -20,7 +21,13 @@ vi.mock("../src/api/library", async (original) => ({
 }));
 vi.mock("../src/api/lists", async (original) => ({
   ...await original<typeof import("../src/api/lists")>(),
-  getMediaList: vi.fn()
+  getMediaList: vi.fn(),
+  listMediaLists: vi.fn()
+}));
+vi.mock("../src/api/auth", async (original) => ({
+  ...await original<typeof import("../src/api/auth")>(),
+  deleteHomeBackground: vi.fn(),
+  updatePreferences: vi.fn()
 }));
 
 const counts = (cards: number): Record<string, LibraryCount> => ({ movie: { cards, records: cards }, anime: { cards: 0, records: 0 } });
@@ -33,7 +40,7 @@ function renderHome(preferences: UserPreferences = defaultPreferences, onOpenDet
     </QueryClientProvider>
   );
   const { rerender } = render(home(preferences));
-  return { onOpenDetail, showLayout: (shown: UserPreferences) => rerender(home(shown)) };
+  return { client, onOpenDetail, showLayout: (shown: UserPreferences) => rerender(home(shown)) };
 }
 
 beforeEach(() => {
@@ -150,4 +157,46 @@ test("리스트 섹션 읽기 실패 → 다시 시도로 다시 읽어 리스�
   await userEvent.click(screen.getByRole("button", { name: t("app.retry") }));
 
   expect(await screen.findByRole("heading", { name: "주말에 볼 영화" })).toBeInTheDocument();
+});
+
+describe("홈 구성 저장", () => {
+  // A home with a background, whose layout dialog the tests open.
+  const withBackground: UserPreferences = { ...defaultPreferences, home_background_url: "/media/home/harbor-dawn.jpg" };
+  async function openLayout() {
+    vi.mocked(getLibraryHome).mockResolvedValue([]);
+    vi.mocked(listMediaLists).mockResolvedValue([]);
+    vi.mocked(deleteHomeBackground).mockResolvedValue({ ...withBackground, home_background_url: "" });
+    const { client } = renderHome(withBackground);
+    await userEvent.click(screen.getByRole("button", { name: t("home.screen.edit") }));
+    const dialog = await screen.findByRole("dialog", { name: t("home.layout.title") });
+    await userEvent.click(within(dialog).getByRole("button", { name: t("home.layout.remove") }));
+    return { client, dialog };
+  }
+  const save = (dialog: HTMLElement) => userEvent.click(within(dialog).getByRole("button", { name: t("common.artworkFocusStage.save") }));
+
+  test("배경 저장 뒤 섹션 저장 실패 → 창을 열어 두고, 다시 저장하면 섹션만", async () => {
+    vi.mocked(updatePreferences)
+      .mockRejectedValueOnce(new Error("설정 서버 응답 없음"))
+      .mockImplementationOnce(async (changes) => ({ ...withBackground, home_background_url: "", ...changes }));
+    const { client, dialog } = await openLayout();
+    await userEvent.click(within(dialog).getAllByRole("button", { name: t("home.layout.removeSection") })[0]);
+    await save(dialog);
+    expect(await within(dialog).findByText(t("home.layout.partialSave", { error: "설정 서버 응답 없음" }))).toBeInTheDocument();
+    // The removed background shows at once; the sections, which the server may have stored anyway, are read again.
+    expect(client.getQueryData<UserPreferences>(["preferences"])?.home_background_url).toBe("");
+    expect(client.getQueryState(["preferences"])?.isInvalidated).toBe(true);
+
+    await save(dialog);
+    await waitFor(() => expect(screen.queryByRole("dialog") === null).toBe(true));
+    expect(deleteHomeBackground).toHaveBeenCalledOnce();
+    expect(updatePreferences).toHaveBeenCalledTimes(2);
+  });
+
+  test("배경만 바꿈 → 섹션은 보내지 않음", async () => {
+    const { dialog } = await openLayout();
+    await save(dialog);
+    await waitFor(() => expect(screen.queryByRole("dialog") === null).toBe(true));
+    expect(deleteHomeBackground).toHaveBeenCalledOnce();
+    expect(updatePreferences).not.toHaveBeenCalled();
+  });
 });
