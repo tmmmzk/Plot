@@ -3,12 +3,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
 import { createNotificationChannel, deleteNotificationChannel, getNotificationSettings, listNotificationChannels, testNotificationChannel, updateNotificationChannel, updateNotificationSettings } from "../src/api/notifications";
+import { DialogPresence } from "../src/components/dialog/DialogPresence";
 import { ToastProvider } from "../src/components/feedback/Toast";
+import { ko } from "../src/i18n/ko";
+import { NotificationChannelDialog } from "../src/features/settings/NotificationChannelDialog";
 import { addressConfigKeys, channelDraftIsComplete, channelDraftTouched, channelEditDraft, channelEditIsComplete, channelEditPayload, channelPayload, droppedSecretKeys, emptyChannelDraft, keptSecretKeys, providerConnectionConfigurations, providerOptions } from "../src/features/settings/notificationConfig";
 import { useNotificationSettings } from "../src/features/settings/useNotificationSettings";
 import { queryKeys } from "../src/lib/queryKeys";
@@ -351,4 +355,17 @@ test("스위치 저장 중에 채널 추가 → 저장이 끝난 뒤 다시 읽�
   expect(listNotificationChannels).toHaveBeenCalledTimes(2);
   expect(result.current.channelsQuery.data).toEqual([{ ...channel, enabled: false }, created]);
   client.clear();
+});
+
+test("연결 수정 창이 열린 동안 연결을 다시 읽음 → 입력도 변경 판단도 연 때의 연결 기준", async () => {
+  const onClose = vi.fn();
+  const props = {
+    deleteError: null, deletePending: false, onClose, onDelete: vi.fn(), onSave: vi.fn(), onTest: vi.fn(),
+    saveError: "", savePending: false, testPending: false
+  };
+  const { rerender } = render(<DialogPresence><NotificationChannelDialog channel={channel} {...props} /></DialogPresence>);
+  rerender(<DialogPresence><NotificationChannelDialog channel={{ ...channel, name: "다른 탭에서 바꾼 이름" }} {...props} /></DialogPresence>);
+  expect((screen.getByLabelText(ko.settings.notificationChannel.name) as HTMLInputElement).value).toBe(channel.name);
+  await userEvent.click(screen.getAllByRole("button", { name: ko.common.dialogFrame.close })[0]);
+  expect(onClose).toHaveBeenCalledOnce();
 });
