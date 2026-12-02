@@ -131,6 +131,8 @@ export function SeasonEpisodesSection({
           seasonNumber={seasonNumber}
           watches={(episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === selectedEpisode.number)}
           onClose={() => setSelectedEpisode(null)}
+          onRetry={() => void episodeWatchesQuery.refetch()}
+          retrying={episodeWatchesQuery.isFetching}
         />
       )}</DialogPresence>
     </>

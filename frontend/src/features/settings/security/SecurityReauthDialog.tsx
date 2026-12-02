@@ -5,7 +5,8 @@ import { type FormEvent, useState } from "react";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { enterSecuritySudo, enterSecuritySudoWithPasskey, getSecurityStatus } from "../../../api/security";
 import type { SecurityStatus } from "../../../types/auth";
-import { ActionButton, FormError, FormField, Notice, PasswordField, SegmentedControl, TextInput } from "../../../components/ui";
+import { ActionButton, FormError, FormField, LoadError, Notice, PasswordField, SegmentedControl, TextInput } from "../../../components/ui";
+import { putChanged } from "../../../lib/mutationQueue";
 import { queryKeys } from "../../../lib/queryKeys";
 import settingsStyles from "../settings.module.css";
 
@@ -34,8 +35,8 @@ export function SecurityReauthDialog({
     mutationFn: () => method === "credentials"
       ? enterSecuritySudo({ current_password: password, code: status?.totp_enabled ? code : undefined })
       : enterSecuritySudoWithPasskey(),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<SecurityStatus>(queryKeys.security, updated);
+    onSuccess: async (updated) => {
+      await putChanged<SecurityStatus>(queryClient, queryKeys.security, () => updated);
       onAuthenticated();
     }
   });
@@ -56,7 +57,7 @@ export function SecurityReauthDialog({
         {securityQuery.isPending ? (
           <Notice state="loading">{t("settings.securityReauth.loading")}</Notice>
         ) : securityQuery.error ? (
-          <Notice state="error">{securityQuery.error.message}</Notice>
+          <LoadError disabled={securityQuery.isFetching} message={securityQuery.error.message} onRetry={() => void securityQuery.refetch()} />
         ) : (
           <form className={settingsStyles.securityDialogForm} onSubmit={submit}>
             <p className={settingsStyles.securityDialogCopy}>

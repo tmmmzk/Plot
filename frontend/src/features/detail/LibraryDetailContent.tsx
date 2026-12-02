@@ -214,6 +214,8 @@ export function LibraryDetailContent({
           loading={eventsQuery.isLoading}
           preferences={preferences}
           onClose={() => onActivityOpenChange(false)}
+          onRetry={() => void eventsQuery.refetch()}
+          retrying={eventsQuery.isFetching}
         />
       )}</DialogPresence>
       <DialogPresence>{artworkOpen && <MediaArtworkDialog item={item} onClose={() => setArtworkOpen(false)} />}</DialogPresence>

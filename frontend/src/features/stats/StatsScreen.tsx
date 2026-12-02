@@ -11,7 +11,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
 import type { StatsSummary } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, PageHeading, PageScreen } from "../../components/ui";
+import { LoadError, LoadingSpinner, PageHeading, PageScreen } from "../../components/ui";
 import statsStyles from "./stats.module.css";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
@@ -59,7 +59,7 @@ export function StatsScreen({ onOpenReplay, preferences }: {
         </span>
       </button>
       {summaryQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.screen.loading")} /></div>}
-      {summaryQuery.error && <Notice state="error">{summaryQuery.error.message}</Notice>}
+      {summaryQuery.error && <LoadError disabled={summaryQuery.isFetching} message={summaryQuery.error.message} onRetry={() => void summaryQuery.refetch()} />}
       {summary && charts && (
         <>
           <StatsSummaryCards locale={preferences.locale} summary={summary} />

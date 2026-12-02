@@ -28,10 +28,10 @@ export function CatalogDetailScreen({ onOpenCatalog, onOpenDetail, onOpenSeason,
     <CatalogDetailContent artworkPointColor={detailQuery.data?.images.point_color}
       error={waiting ? undefined : detailQuery.error?.message} loading={waiting || detailQuery.isLoading ? workDetailLoading(result) : undefined}
       model={model} nextRelease={detailQuery.data?.next_release}
-      onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} preferences={preferences} result={result}
+      onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} onRetry={() => void detailQuery.refetch()} retrying={detailQuery.isFetching} preferences={preferences} result={result}
     >
       {(openRelated) => <CatalogStructureSection error={waiting ? undefined : baseQuery.error?.message} loading={waiting || baseQuery.isLoading}
-        mediaType={result.media_type} posterUrl={result.images.poster.url} preferences={preferences}
+        mediaType={result.media_type} onRetry={() => void baseQuery.refetch()} retrying={baseQuery.isFetching} posterUrl={result.images.poster.url} preferences={preferences}
         structure={baseQuery.data} workTitles={[result.title, model.enrichedResult.original_title]} onOpenSeason={onOpenSeason} onOpenRelated={openRelated} />}
     </CatalogDetailContent>
   );

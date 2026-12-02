@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCatalogSettings, updateCatalogSettings } from "../../api/providers";
 import { useToast } from "../../components/feedback/Toast";
 import { LoadError, SettingsRows, SettingsSection, SettingsSelectRow } from "../../components/ui";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import type { CatalogSettings, MetadataCountry, MetadataLanguage } from "../../types/providers";
 import { readProviderResultsAgain } from "./providerResults";
@@ -35,11 +36,9 @@ export function CatalogSettingsSection({ embedded = false }: { embedded?: boolea
   const settingsQuery = useQuery({ queryKey: queryKeys.providers.catalogSettings, queryFn: getCatalogSettings });
   const mutation = useMutation({
     mutationFn: updateCatalogSettings,
-    // A read already on its way left before the save, so it is dropped rather than let land over the answer.
-    onMutate: () => queryClient.cancelQueries({ queryKey: queryKeys.providers.catalogSettings }),
     onError: (error) => showToast(error.message || t("settings.catalog.saveFailed"), "error"),
     onSuccess: async (saved) => {
-      queryClient.setQueryData(queryKeys.providers.catalogSettings, saved);
+      await putChanged(queryClient, queryKeys.providers.catalogSettings, () => saved);
       await Promise.all([
         readProviderResultsAgain(queryClient),
         queryClient.invalidateQueries({ queryKey: queryKeys.characters.all }),

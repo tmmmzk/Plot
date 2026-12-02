@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updatePreferences } from "../../api/auth";
 import { useToast } from "../../components/feedback/Toast";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow, Switch } from "../../components/ui";
@@ -19,8 +20,8 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: updatePreferences,
-    onSuccess: (updated, patch) => {
-      queryClient.setQueryData(queryKeys.preferences, updated);
+    onSuccess: async (updated, patch) => {
+      await putChanged(queryClient, queryKeys.preferences, () => updated);
       // Titles sort by the region's collation, so the library and the lists read their order again.
       if (patch.locale) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.library.root });

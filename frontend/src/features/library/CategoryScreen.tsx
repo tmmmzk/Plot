@@ -7,6 +7,7 @@ import type { LibraryView } from "../../api/library";
 import { useLibraryCounts } from "../../lib/libraryCounts";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { cx } from "../../lib/cx";
+import { putChanged } from "../../lib/mutationQueue";
 import { queryKeys } from "../../lib/queryKeys";
 import { type PosterGridGroup, VirtualPosterGrid } from "../../components/poster/VirtualPosterGrid";
 import { PosterGridSkeleton } from "../../components/poster/PosterSkeleton";
@@ -63,7 +64,7 @@ export function CategoryScreen({
   const preferenceMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
-    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
+    onSuccess: (updated) => putChanged(queryClient, queryKeys.preferences, () => updated)
   });
   // Each status once, in the server's order within it; a card whose status changed joins its new status at once.
   const groups = useMemo<PosterGridGroup[]>(

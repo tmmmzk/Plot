@@ -123,6 +123,24 @@ test("리스트 삭제 → 창을 닫고 모든 리스트로 이동", async () =
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
+test("리스트 목록 읽기 실패 → 다시 시도로 다시 읽어 목록 표시", async () => {
+  vi.mocked(listMediaLists).mockRejectedValueOnce(new Error("목록 서버 응답 없음"));
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ToastProvider>
+        <ListsScreen listId={undefined} onNavigate={onNavigate} onOpenCatalog={() => {}} onOpenWork={() => {}} preferences={defaultPreferences} />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+  expect(await screen.findByText("목록 서버 응답 없음")).toBeInTheDocument();
+
+  vi.mocked(listMediaLists).mockResolvedValue([list({ title: "주말에 볼 영화" })]);
+  await userEvent.click(screen.getByRole("button", { name: ko.app.retry }));
+
+  expect(await screen.findByText("주말에 볼 영화")).toBeInTheDocument();
+  expect(screen.queryByText("목록 서버 응답 없음")).toBeNull();
+});
+
 test("리스트가 없음 → 무엇을 만들 수 있는지 안내", async () => {
   show(undefined);
   expect(await screen.findByText(ko.lists.view.emptyTitle)).toBeInTheDocument();

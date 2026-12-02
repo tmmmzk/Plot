@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPosters } from "../../../api/admin";
 import { AUTH_POSTER_RANKING_CACHE_TTL_MS } from "../../../lib/cache";
 import { useLeavingItems } from "../../../lib/leavingItems";
+import { putChanged } from "../../../lib/mutationQueue";
 import { queryKeys } from "../../../lib/queryKeys";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../../components/dialog/DialogPresence";
@@ -372,7 +373,7 @@ export default function AuthPosterSettings() {
   const saveMutation = useMutation({
     mutationFn: updateAuthPosters,
     onSuccess: async (updated) => {
-      queryClient.setQueryData(queryKeys.authPosters.admin, updated);
+      await putChanged(queryClient, queryKeys.authPosters.admin, () => updated);
       setDraftPosters(null);
       setManaging(false);
       await queryClient.invalidateQueries({ queryKey: queryKeys.authPosters.public });
@@ -441,7 +442,7 @@ export default function AuthPosterSettings() {
         title={t("settings.authPosters.title")}
       >
         {selectedQuery.isLoading && <AuthPostersSkeleton />}
-        {selectedQuery.error && <Notice state="error">{selectedQuery.error.message}</Notice>}
+        {selectedQuery.error && <LoadError disabled={selectedQuery.isFetching} message={selectedQuery.error.message} onRetry={() => void selectedQuery.refetch()} />}
         {selectedQuery.data && (
           <div>
             <Reveal open={managing}>

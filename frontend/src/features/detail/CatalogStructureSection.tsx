@@ -18,6 +18,7 @@ export function CatalogStructureSection({
   mediaType,
   onOpenRelated,
   onRetry,
+  retrying,
   onOpenSeason,
   posterUrl,
   preferences,
@@ -32,7 +33,9 @@ export function CatalogStructureSection({
   mediaType: StoredMediaType;
   onOpenRelated: (work: ItemSummary) => void;
   // Asks for what failed again.
-  onRetry?: () => void;
+  onRetry: () => void;
+  // While that read is on its way, so the retry waits for it rather than starting it over.
+  retrying: boolean;
   onOpenSeason?: (season: string) => void;
   posterUrl: string;
   preferences: UserPreferences;
@@ -45,7 +48,7 @@ export function CatalogStructureSection({
   useEffect(() => setVisibleCount(24), [season, structure?.selected_group]);
 
   if (loading && !structure) return <StructureSkeleton mediaType={mediaType} seasonDetail={season !== undefined} />;
-  if (error && !structure) return <section className={structureStyles.section}><Notice state="error">{error}</Notice></section>;
+  if (error && !structure) return <section className={structureStyles.section}><LoadError disabled={retrying} message={error} onRetry={onRetry} /></section>;
   if (!structure) return null;
 
   const showGroups = mediaType === "tv" && season === undefined && structure.groups.length > 0;
@@ -82,7 +85,7 @@ export function CatalogStructureSection({
           {visibleCount < shownItems.length && <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)} type="button">{t("detail.structure.more")}</ActionButton>}
         </div>
       )}
-      {error && (onRetry ? <LoadError message={error} onRetry={onRetry} /> : <Notice state="error">{error}</Notice>)}
+      {error && <LoadError disabled={retrying} message={error} onRetry={onRetry} />}
       {!!structure.related.length && <RelatedMediaRail preferences={preferences} related={structure.related} onOpenRelated={onOpenRelated} />}
     </section>
   );

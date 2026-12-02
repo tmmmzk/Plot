@@ -125,3 +125,16 @@ test("라이브러리 시즌 응답 전 → 작품 제목은 바로 표시", () 
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("등대지기의 밤");
   expect(screen.getByRole("button", { name: t("detail.season.selection", { label: t("media.seasons.number", { number: 1 }) }) })).toBeInTheDocument();
 });
+
+test("상세 읽기 실패 → 다시 시도로 다시 읽어 상세 표시", async () => {
+  vi.mocked(listMediaTrackings).mockResolvedValue([]);
+  vi.mocked(getMediaItem).mockRejectedValueOnce(new Error("등대 서버 응답 없음"));
+  renderScreen(detail);
+  expect(await screen.findByText("등대 서버 응답 없음")).toBeInTheDocument();
+
+  vi.mocked(getMediaItem).mockResolvedValue(mediaItem({ title: "등대지기의 밤", refreshed: false, catalog: { ...emptyCatalog, overview: { description: "등대에 남은 사람", genres: [], rating: null, source_material: null } } }));
+  await userEvent.click(screen.getByRole("button", { name: ko.app.retry }));
+
+  expect(await screen.findByText("등대에 남은 사람")).toBeInTheDocument();
+  expect(screen.queryByText("등대 서버 응답 없음")).toBeNull();
+});

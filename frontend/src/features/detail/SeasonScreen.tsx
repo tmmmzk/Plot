@@ -56,7 +56,7 @@ function LibrarySeasonScreen({ onOpenCatalog, onOpenSeries, onRemoved, onSeasonC
   const { baseQuery, eventsQuery, groupCreditsQuery, groupQuery, itemQuery, requestedQuery, selectedGroup, structure, trackingsQuery } = data;
   const item = itemQuery.data;
   if (itemQuery.error || !item) {
-    return <PageScreen><Notice state="error">{itemQuery.error?.message ?? t("detail.loading.failed")}</Notice></PageScreen>;
+    return <PageScreen><LoadError disabled={itemQuery.isFetching} message={itemQuery.error?.message ?? t("detail.loading.failed")} onRetry={() => void itemQuery.refetch()} /></PageScreen>;
   }
   const current = seasonData(structure, requestedQuery, groupCreditsQuery, season);
   if (!structure && requestedQuery.isError && baseQuery.isError) {
@@ -100,11 +100,11 @@ function CatalogSeasonScreen({ onOpenCatalog, onOpenDetail, onOpenSeries, onSeas
       headingContent={<SeasonNavigation groups={structure?.groups ?? []} onChange={onSeasonChanged} season={season}
         workTitles={[result.title, model.enrichedResult.original_title]} />}
       error={detailQuery.error?.message} loading={detailQuery.isLoading ? seasonDetailLoading(model.loading) : model.loading}
-      model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} onOpenSeries={onOpenSeries}
+      model={model} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} onOpenSeries={onOpenSeries} onRetry={() => void detailQuery.refetch()} retrying={detailQuery.isFetching}
       preferences={preferences} result={result}
     >
       {(openRelated) => <CatalogStructureSection error={requestedQuery.error?.message} items={current.items} loading={!structure}
-        onRetry={() => void requestedQuery.refetch()}
+        onRetry={() => void requestedQuery.refetch()} retrying={requestedQuery.isFetching}
         mediaType={result.media_type} posterUrl={result.images.poster.url} preferences={preferences}
         season={season} structure={structure} workTitles={[result.title, model.enrichedResult.original_title]} onOpenRelated={openRelated} />}
     </CatalogDetailContent>

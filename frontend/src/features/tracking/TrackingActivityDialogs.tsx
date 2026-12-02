@@ -2,6 +2,7 @@ import { type Translate, useT } from "../../i18n";
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";
 import { playthroughArgs, playthroughLabel, sortEpisodeWatches } from "../../lib/librarySelectors";
 import { episodeTitle } from "../../lib/mediaDefinitions";
+import { putChanged } from "../../lib/mutationQueue";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowUpRightFromSquare, faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
@@ -11,7 +12,7 @@ import { createEpisodeWatch, deleteEpisodeWatch, deleteTrackingEvent } from "../
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import type { EpisodeWatch, MediaItem, StructureItem, TrackingEvent } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, IconButton, Notice, OverflowText } from "../../components/ui";
+import { ActionButton, IconButton, LoadError, Notice, OverflowText } from "../../components/ui";
 import { activityEventText } from "./activityText";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
@@ -24,7 +25,9 @@ export function EpisodeWatchDialog({
   error,
   loading,
   onClose,
+  onRetry,
   preferences,
+  retrying,
   seasonNumber,
   watches
 }: {
@@ -33,7 +36,11 @@ export function EpisodeWatchDialog({
   error?: string;
   loading: boolean;
   onClose: () => void;
+  // Reads the watches again once they failed.
+  onRetry: () => void;
   preferences: UserPreferences;
+  // While that read is on its way, so the retry waits for it rather than starting it over.
+  retrying: boolean;
   seasonNumber: number;
   watches: EpisodeWatch[];
 }) {
@@ -96,7 +103,7 @@ export function EpisodeWatchDialog({
       </div>
 
       {loading && <Notice state="loading">{t("tracking.watch.loading")}</Notice>}
-      {error && <Notice state="error">{error}</Notice>}
+      {error && <LoadError disabled={retrying} message={error} onRetry={onRetry} />}
       {!loading && !error && !sortedWatches.length && <Notice>{t("tracking.watch.empty")}</Notice>}
       {!!sortedWatches.length && (
         <section className={cx(activityStyles.section, activityStyles.historySection)}>
@@ -218,7 +225,9 @@ export function ActivityHistoryDialog({
   item,
   loading,
   preferences,
-  onClose
+  onClose,
+  onRetry,
+  retrying
 }: {
   error?: string;
   events: TrackingEvent[];
@@ -226,14 +235,18 @@ export function ActivityHistoryDialog({
   loading: boolean;
   preferences: UserPreferences;
   onClose: () => void;
+  // Reads the history again once it failed.
+  onRetry: () => void;
+  // While that read is on its way, so the retry waits for it rather than starting it over.
+  retrying: boolean;
 }) {
   const t = useT();
   const queryClient = useQueryClient();
   const [deletingEvent, setDeletingEvent] = useState<TrackingEvent | null>(null);
   const deleteMutation = useMutation({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
-    onSuccess: (_, eventId) => {
-      queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
+    onSuccess: async (_, eventId) => {
+      await putChanged<TrackingEvent[]>(queryClient, queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
       void queryClient.invalidateQueries({ queryKey: queryKeys.stats.activity });
       void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
       setDeletingEvent(null);
@@ -261,7 +274,7 @@ export function ActivityHistoryDialog({
       onClose={onClose}
     >
       {loading && <Notice state="loading">{t("tracking.activity.loading")}</Notice>}
-      {error && <Notice state="error">{error}</Notice>}
+      {error && <LoadError disabled={retrying} message={error} onRetry={onRetry} />}
       {!loading && !error && !events.length && <Notice>{t("tracking.activity.empty")}</Notice>}
       {!!events.length && (
         <ol className={activityStyles.activityHistoryList}>
