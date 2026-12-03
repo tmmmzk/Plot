@@ -60,7 +60,7 @@ export const common = {
   artworkFocusStage: {
     save: "저장",
     // Screen-reader instruction for the focus control.
-    focusPosition: "중심으로 보일 위치를 선택해 주세요. 현재 가로 {x}%, 세로 {y}%",
+    focusPosition: "중심으로 보일 위치를 선택해 주세요. 현재 가로 {x}%, 세로 {y}%.",
     loadingImage: "이미지를 불러오는 중입니다",
     imageReadFailed: "이미지를 읽지 못했습니다",
     listCover: "리스트 표지",

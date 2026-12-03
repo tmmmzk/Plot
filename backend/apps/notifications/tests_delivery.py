@@ -478,8 +478,8 @@ class EnglishNotificationWordingTests(SimpleTestCase):
 
         now = timezone.make_aware(datetime.combine(today, time(9)))
         for events, body in (
-            (batch(3), "**Harbor Lights** — Season 2 Episode 3, airing today."),
-            (batch(3, 4), "**Harbor Lights** — Season 2 Episodes 3–4, airing today."),
+            (batch(3), "**Harbor Lights**: Season 2 Episode 3, airing today."),
+            (batch(3, 4), "**Harbor Lights**: Season 2 Episodes 3–4, airing today."),
         ):
             with self.subTest(body=body):
                 self.assertEqual(release_notification_message(events, language="en", now=now)[1], body)

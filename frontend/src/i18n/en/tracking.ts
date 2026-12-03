@@ -6,7 +6,7 @@ export const tracking: Messages["tracking"] = {
     deleteDescription: "Deletes the {time} watch and recalculates season progress.",
     deleting: "Deleting watch",
     title: "Log episode",
-    episode: "Season {season} · Episode {episode}",
+    episode: "Season {season}, Episode {episode}",
     count: "Watched {count}×",
     historyCount: "{count}×",
     loading: "Loading watch history",

@@ -5,7 +5,7 @@ export const apiErrors: Messages["apiErrors"] = {
   csrf_failed: "Security check failed. Refresh the page and try again.",
   invalid_request: "Please check your request",
 
-  authentication_required: "로그인이 만료되었습니다. 다시 로그인해 주세요.",
+  authentication_required: "Your session has expired. Please sign in again.",
   registration_closed: "New accounts cannot be created right now",
   login_failed: "Incorrect email or password",
   login_identifier_too_long: "Sign-in name must be {max_length} characters or fewer",
@@ -22,7 +22,7 @@ export const apiErrors: Messages["apiErrors"] = {
   username_taken: "This username is already in use",
   email_taken: "This email is already registered",
   username_or_email_taken: "This username or email is already in use",
-  email_change_reauth_required: "Confirm it's you to change your email",
+  email_change_reauth_required: "Confirm it’s you to change your email",
   current_password_incorrect: "Current password is incorrect",
   password_too_short: "Password must be at least {min_length} characters",
   password_too_long: "Password must be {max_length} characters or fewer",
@@ -31,12 +31,12 @@ export const apiErrors: Messages["apiErrors"] = {
   password_entirely_numeric: "Password cannot be only numbers",
   password_rejected: "This password cannot be used",
 
-  reauth_required: "Confirm it's you to continue",
+  reauth_required: "Confirm it’s you to continue",
   current_password_required: "Enter your current password",
   password_and_code_required: "Enter your current password and verification code",
   credentials_invalid: "Incorrect credentials",
   too_many_attempts: "Too many attempts. Please try again shortly.",
-  no_passkey_for_reauth: "No passkey is available to confirm it's you",
+  no_passkey_for_reauth: "No passkey is available to confirm it’s you",
 
   two_factor_already_enabled: "Two-factor authentication is already set up",
   two_factor_setup_expired: "Two-factor authentication setup timed out. Please start again.",
@@ -137,7 +137,7 @@ export const apiErrors: Messages["apiErrors"] = {
 
   list_title_required: "Enter a list title",
   list_items_full: "A list can contain up to {max_count} titles",
-  list_items_changed: "This list has changed since you opened it. Reload it and edit again",
+  list_items_changed: "This list has changed since you opened it. Reload it and edit again.",
   library_work_not_found: "Could not find the title in your library",
 
   notification_not_found: "Notification not found",

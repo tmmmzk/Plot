@@ -136,7 +136,7 @@ export const media = {
     sports: "스포츠",
     supernatural: "초자연",
     arcade: "아케이드",
-    cardAndBoard: "카드·보드",
+    cardAndBoard: "보드·카드",
     fighting: "격투",
     hackAndSlash: "핵 앤 슬래시",
     indie: "인디",

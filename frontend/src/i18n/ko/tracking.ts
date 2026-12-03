@@ -4,7 +4,7 @@ export const tracking = {
     deleteDescription: "{time} 시청 기록을 삭제합니다. 시즌 진행도가 다시 계산됩니다.",
     deleting: "시청 기록 삭제 중",
     title: "에피소드 추적",
-    episode: "시즌 {season} · 에피소드 {episode}",
+    episode: "시즌 {season} 에피소드 {episode}",
     count: "시청 {count}회",
     historyCount: "{count}회",
     loading: "시청 기록을 불러오는 중입니다",
@@ -51,7 +51,7 @@ export const tracking = {
   form: {
     season: "시즌",
     status: "상태",
-    automaticCategory: "자동 ({category})",
+    automaticCategory: "자동({category})",
     pages: "읽은 페이지",
     chapters: "진행 챕터",
     playTime: "플레이 시간",

@@ -375,7 +375,7 @@ class IgdbScheduleSyncTests(ReleaseSyncTestCase):
         event = ReleaseEvent.objects.get(media=game)
         self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
         self.assertEqual((event.label, event.platforms), ("", ["PC", "PlayStation 5"]))
-        self.assertEqual(release_name(event), "출시 · PC, PlayStation 5")
+        self.assertEqual(release_name(event), "출시(PC, PlayStation 5)")
         self.assertEqual(result.event_count, 1)
 
     @patch("apps.media.release_providers.igdb.client")

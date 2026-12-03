@@ -61,7 +61,7 @@ export function SecurityReauthDialog({
         ) : (
           <form className={settingsStyles.securityDialogForm} onSubmit={submit}>
             <p className={settingsStyles.securityDialogCopy}>
-              {description ?? t("settings.securityReauth.beforeChange")} {status?.totp_enabled ? t("settings.securityReauth.credentialsWithCode") : t("settings.securityReauth.credentials")}
+              {t(status?.totp_enabled ? "settings.securityReauth.credentialsWithCode" : "settings.securityReauth.credentials", { before: description ?? t("settings.securityReauth.beforeChange") })}
               {!!status?.passkeys.length && t("settings.securityReauth.passkeyAlternative")}
             </p>
             {!!status?.passkeys.length && (

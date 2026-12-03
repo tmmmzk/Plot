@@ -63,8 +63,8 @@ class ReleaseDescriptorTests(SimpleTestCase):
             (release("podcast"), "공개"),
             (release(release_type=ReleaseEvent.ReleaseType.THEATRICAL, region="KR"), "한국 극장 개봉"),
             (release(release_type=ReleaseEvent.ReleaseType.DIGITAL), "디지털 공개"),
-            (release("game", platforms=["PC", "Switch"]), "출시 · PC, Switch"),
-            (release("game", platforms=["PC", "PS5", "Switch", "Xbox"]), "출시 · PC, PS5, Switch 외"),
+            (release("game", platforms=["PC", "Switch"]), "출시(PC, Switch)"),
+            (release("game", platforms=["PC", "PS5", "Switch", "Xbox"]), "출시(PC, PS5, Switch 외)"),
             # Saved before the fields, in a form the migration could not read back.
             (release(label="특별 상영"), "특별 상영"),
         ):

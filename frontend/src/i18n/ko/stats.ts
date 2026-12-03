@@ -42,7 +42,7 @@ export const stats = {
     busiestDay: " · 가장 바빴던 날은 {date}({count}건)",
     activityDetail: "활동 {count}건{busiestDay}",
     activityLabel: "{name} 활동 {count}건",
-    counts: "활동 {activities}건 · 작품 {works}개",
+    counts: "활동 {activities}건, 작품 {works}개",
     episodes: "에피소드 {count}화",
     first: "첫 작품 · {date}",
     last: "마지막 작품 · {date}",
@@ -75,7 +75,7 @@ export const stats = {
     providerAverage: "제공자 평균",
     // Screen-reader description of the score comparison.
     scoreLabel: "나 {me}점, 모두 {all}점",
-    scoreTitle: "나 {me} · 모두 {all}"
+    scoreTitle: "나 {me}, 모두 {all}"
   },
   eras: {
     title: "시간 여행",
@@ -95,7 +95,7 @@ export const stats = {
   },
   taste: {
     workCount: "{count}편",
-    comparison: "올해 {count}편 · 작년 {previous}편",
+    comparison: "올해 {count}편, 작년 {previous}편",
     studio: "제작사",
     creator: "감독·작가",
     title: "취향",

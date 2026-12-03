@@ -29,9 +29,9 @@ export const calendar: Messages["calendar"] = {
       US: "United States",
       JP: "Japan"
     },
-    withCountry: "{release} · {country}",
-    withPlatforms: "{release} · {platforms}",
-    withMorePlatforms: "{release} · {platforms}, and more"
+    withCountry: "{release}, {country}",
+    withPlatforms: "{release} on {platforms}",
+    withMorePlatforms: "{release} on {platforms}, and more"
   },
   screen: {
     refreshed: "Refreshed schedules for {count:title/titles}",
@@ -71,8 +71,8 @@ export const calendar: Messages["calendar"] = {
     download: "Download",
     create: "Create subscription URL",
     helpBeforeGoogle: "Copy the URL and paste it into ",
-    helpBeforeApple: " (‘From URL’), ",
-    helpBeforeOutlook: " (‘New Calendar Subscription’), or ",
-    helpAfterOutlook: " (‘Subscribe from web’)."
+    helpBeforeApple: " (“From URL”), ",
+    helpBeforeOutlook: " (“New Calendar Subscription”), or ",
+    helpAfterOutlook: " (“Subscribe from web”)."
   }
 };

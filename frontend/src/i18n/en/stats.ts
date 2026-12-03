@@ -42,7 +42,7 @@ export const stats: Messages["stats"] = {
     busiestDay: " · Busiest day: {date} ({count})",
     activityDetail: "{count:activity/activities}{busiestDay}",
     activityLabel: "{name}: {count:activity/activities}",
-    counts: "{activities:activity/activities} · {works:title/titles}",
+    counts: "{activities:activity/activities}, {works:title/titles}",
     episodes: "{count:episode/episodes}",
     first: "First title · {date}",
     last: "Last title · {date}",
@@ -74,7 +74,7 @@ export const stats: Messages["stats"] = {
     me: "Me",
     providerAverage: "Provider average",
     scoreLabel: "Me {me}, everyone {all}",
-    scoreTitle: "Me {me} · All {all}"
+    scoreTitle: "Me {me}, all {all}"
   },
   eras: {
     title: "Time travel",
@@ -94,7 +94,7 @@ export const stats: Messages["stats"] = {
   },
   taste: {
     workCount: "{count:title/titles}",
-    comparison: "{count} this year · {previous} last year",
+    comparison: "{count} this year, {previous} last year",
     studio: "Studios",
     creator: "Creators & authors",
     title: "Taste",
