@@ -6313,11 +6313,29 @@
             "type": "array"
           },
           "months": {
-            "items": {
-              "$ref": "#/components/schemas/TimelineMonthOut"
-            },
-            "title": "Months",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TimelineMonthOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           },
           "records": {
             "items": {
@@ -6330,7 +6348,8 @@
         "required": [
           "items",
           "records",
-          "months"
+          "months",
+          "next_cursor"
         ],
         "title": "TimelineOut",
         "type": "object"
@@ -6834,7 +6853,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-4,titles-2,publication-3,tracking-3,contributors-1,screen-3,game-3,relations-1,overview-3,items-2,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1,lists-2"
+    "version": "credits-4,titles-2,publication-3,tracking-3,contributors-1,screen-3,game-3,relations-1,overview-3,items-2,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-2,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1,lists-2"
   },
   "openapi": "3.1.0",
   "paths": {}

@@ -11,4 +11,7 @@ export function getStatsRanking(category: MediaCategory | null, offset: number, 
   return apiFetch(`/api/media/stats/ranking?${params}`, { signal });
 }
 export function getStatsReplay(year: number): Promise<StatsReplay> { return apiFetch(`/api/media/stats/replay?year=${year}`); }
-export function getTimeline(signal?: AbortSignal): Promise<Timeline> { return apiFetch("/api/media/timeline", { signal }); }
+/** A page of the timeline, newest first; the first without a cursor, the next with the page's `next_cursor`. */
+export function getTimeline(cursor: string, signal?: AbortSignal): Promise<Timeline> {
+  return apiFetch(`/api/media/timeline${cursor ? `?${new URLSearchParams({ cursor })}` : ""}`, { signal });
+}

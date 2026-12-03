@@ -4,7 +4,7 @@ from ninja.security import SessionAuth
 
 from apps.core.api_errors import ApiError
 
-CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-3,contributors-1,screen-3,game-3,relations-1,overview-3,items-2,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-1,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1,lists-2"
+CATALOG_CONTRACT = "credits-4,titles-2,publication-3,tracking-3,contributors-1,screen-3,game-3,relations-1,overview-3,items-2,structure-4,classification-1,summary-1,watches-1,library-8,preview-1,activity-2,people-1,ratings-5,releases-2,discover-1,stats-1,notifications-1,lists-2"
 
 
 # Every stored version this release reads; an older one is upgraded when the domain is next written.
