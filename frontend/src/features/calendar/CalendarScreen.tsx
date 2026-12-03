@@ -244,7 +244,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
   const weekdayHeaders = Array.from({ length: 7 }, (_, index) => {
     const weekday = (firstWeekday + index) % 7;
     const anchor = new Date(2024, 0, 7 + weekday);
-    return new Intl.DateTimeFormat(preferences.locale, { weekday: "short" }).format(anchor);
+    return new Intl.DateTimeFormat(preferences.language, { weekday: "short" }).format(anchor);
   });
   const daysInMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0).getDate();
   const leadingDays = (currentMonth.getDay() - firstWeekday + 7) % 7;
@@ -253,7 +253,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
     const day = index - leadingDays + 1;
     return day >= 1 && day <= daysInMonth ? day : null;
   });
-  const monthLabel = new Intl.DateTimeFormat(preferences.locale, {
+  const monthLabel = new Intl.DateTimeFormat(preferences.language, {
     month: "long",
     year: "numeric"
   }).format(currentMonth);
@@ -402,7 +402,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
             {listDays.map(([key, events]) => {
               const [year, monthNumber, day] = key.split("-").map(Number);
               const date = new Date(year, monthNumber - 1, day);
-              const label = new Intl.DateTimeFormat(preferences.locale, {
+              const label = new Intl.DateTimeFormat(preferences.language, {
                 day: "numeric",
                 month: "long",
                 weekday: "short"
@@ -433,7 +433,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
         <DialogFrame
           className={styles.daySheet}
           onClose={() => setSelectedDayKey(null)}
-          title={t("calendar.screen.dayTitle", { date: new Intl.DateTimeFormat(preferences.locale, {
+          title={t("calendar.screen.dayTitle", { date: new Intl.DateTimeFormat(preferences.language, {
             day: "numeric",
             month: "long",
             weekday: "short"

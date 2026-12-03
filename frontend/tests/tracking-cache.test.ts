@@ -84,7 +84,7 @@ describe("기록 변경 반영", () => {
 });
 
 describe("받아 둔 라이브러리 페이지", () => {
-  const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", locale: "ko-KR", query: "" } as const;
+  const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", language: "ko", query: "" } as const;
   const pages = (...items: LibraryRecord[][]) => ({ pages: items.map((page, index) => ({ items: page, next_offset: index + 1 })), pageParams: items.map((_, index) => index) });
   const loaded = () => client.getQueryData<ReturnType<typeof pages>>(queryKeys.library.page(view))?.pages.map((page) => page.items);
 
@@ -260,7 +260,7 @@ describe("받아 둔 홈 섹션", () => {
 
 describe("제공처에서 작품 정보를 다시 받음", () => {
   test("라이브러리 화면과 검색 결과 다시 받기, 변경 횟수가 늘고 열린 작품은 그대로", async () => {
-    const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", locale: "ko-KR", query: "" } as const;
+    const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", language: "ko", query: "" } as const;
     const search = queryKeys.search.numbered("ferry", "", {}, 1);
     const keys = [queryKeys.library.page(view), queryKeys.library.home([{ key: "recent", limit: 12 }]), queryKeys.library.counts, queryKeys.library.posters,
       queryKeys.library.lookup("tmdb", "10", "movie"), search];

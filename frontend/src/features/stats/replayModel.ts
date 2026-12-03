@@ -39,7 +39,7 @@ function progressDetail(t: Translate, amount: number, unit: ProgressUnit) {
 export type ReplayRecord = { key: string; value: string | [string, string]; unit: string; sentence: string; mediaIds: number[]; detail?: string };
 
 /** The records the year has something for, in the order the page tells them. */
-export function replayRecords(t: Translate, replay: StatsReplay, locale: UserPreferences["locale"]): ReplayRecord[] {
+export function replayRecords(t: Translate, replay: StatsReplay, language: UserPreferences["language"]): ReplayRecord[] {
   const { highlights } = replay;
   const records: ReplayRecord[] = [];
   if (highlights.quickest) {
@@ -68,7 +68,7 @@ export function replayRecords(t: Translate, replay: StatsReplay, locale: UserPre
   // Added later than the rest, so they give way to them when the page has no room.
   if (highlights.most_time) {
     const { amount, media_id: mediaId, minutes, unit } = highlights.most_time;
-    const time = replayDuration(t, minutes, locale);
+    const time = replayDuration(t, minutes, language);
     records.push({ key: "mostTime", value: time.text, unit: time.unit, sentence: t("stats.records.mostTime"), mediaIds: [mediaId], detail: progressDetail(t, amount, unit) });
   }
   if (highlights.reunion) {
@@ -91,17 +91,17 @@ export function releaseColumns(replay: StatsReplay, slots = 24) {
 }
 
 /** Minutes as whole hours from an hour up, else as whole minutes. */
-export function replayDuration(t: Translate, minutes: number, locale: UserPreferences["locale"]) {
+export function replayDuration(t: Translate, minutes: number, language: UserPreferences["language"]) {
   const [value, unit] = minutes >= 60 ? [Math.round(minutes / 60), t("media.progressUnits.hour")] : [Math.round(minutes), t("lists.rules.minuteUnit")];
-  return { value, text: value.toLocaleString(locale), unit };
+  return { value, text: value.toLocaleString(language), unit };
 }
 
 /** The year in one sentence: the works finished and, when there is any, the time spent; else the days recorded. The year
 itself is in the title above it. */
-export function replaySentence(t: Translate, replay: StatsReplay, thisYear: boolean, locale: UserPreferences["locale"]) {
+export function replaySentence(t: Translate, replay: StatsReplay, thisYear: boolean, language: UserPreferences["language"]) {
   if (replay.completed_count) {
     // Books and games are not counted as time, so a year of them alone has works finished and no time.
-    const time = replayDuration(t, replay.recorded_minutes, locale);
+    const time = replayDuration(t, replay.recorded_minutes, language);
     return time.value
       ? t("stats.hero.completedWithTime", { text: time.text, unit: time.unit, count: replay.completed_count })
       : t("stats.hero.completedSentence", { count: replay.completed_count });
@@ -166,8 +166,8 @@ export function categoryView(t: Translate, taste: Pick<StatsReplay["taste"], "ca
 }
 
 /** How much a change from last year reads as: "+12" or "-3", none when there was nothing to compare with. */
-export function difference(t: Translate, now: number, before: number | undefined, locale: UserPreferences["locale"]) {
+export function difference(t: Translate, now: number, before: number | undefined, language: UserPreferences["language"]) {
   if (before === undefined || before === 0) return null;
   const change = Math.round(now - before);
-  return change === 0 ? t("stats.difference.same") : t("stats.difference.changed", { sign: change > 0 ? "+" : "", change: change.toLocaleString(locale) });
+  return change === 0 ? t("stats.difference.same") : t("stats.difference.changed", { sign: change > 0 ? "+" : "", change: change.toLocaleString(language) });
 }

@@ -15,6 +15,8 @@ export const tracking = {
     add: "기록 추가",
     adding: "추가 중",
     date: "날짜",
+    am: "오전",
+    pm: "오후",
     time: "시각",
     period: "오전 또는 오후",
     // Accessible labels for the time selectors.

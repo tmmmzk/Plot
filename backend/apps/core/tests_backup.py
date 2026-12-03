@@ -25,11 +25,10 @@ from .test_support import SettingsApiTestCase
 class BackupFileApiTests(SettingsApiTestCase):
     def a_library_to_back_up(self):
         preferences = get_user_preferences(self.user)
-        preferences.locale = "ja-JP"
         preferences.language = "en"
         preferences.library_sort = "progress"
         preferences.home_sections = [{"key": "recent", "limit": 8}]
-        preferences.save(update_fields=["locale", "language", "library_sort", "home_sections", "updated_at"])
+        preferences.save(update_fields=["language", "library_sort", "home_sections", "updated_at"])
         self.media = MediaItem.objects.create(
             media_type="tv", title="Backup TV", primary_provider="tmdb", primary_provider_id="backup-tv", metadata={"overview": "backup"},
         )
@@ -73,7 +72,7 @@ class BackupFileApiTests(SettingsApiTestCase):
         self.assertIn("attachment;", exported["Content-Disposition"])
         payload = json.loads(exported.content)
         self.assertEqual((payload["format"], payload["version"]), ("plot-data-export", 3))
-        self.assertEqual(payload["preferences"]["locale"], "ja-JP")
+        self.assertNotIn("locale", payload["preferences"])
         self.assertEqual(payload["preferences"]["language"], "en")
         self.assertEqual(payload["preferences"]["library_sort"], "progress")
         self.assertEqual((len(payload["media"]), len(payload["trackings"])), (1, 2))
@@ -86,7 +85,11 @@ class BackupFileApiTests(SettingsApiTestCase):
         exported = self.a_library_to_back_up()
         self.another_user_with_a_library()
 
-        imported = self.upload(exported.content, self.imported_client)
+        # A backup from before the region setting was dropped still holds it, and it is passed over.
+        document = json.loads(exported.content)
+        document["preferences"]["locale"] = "ja-JP"
+
+        imported = self.upload(json.dumps(document).encode(), self.imported_client)
 
         self.assertEqual(imported.status_code, 200)
         self.assertEqual(imported.json(), {"media_count": 1, "tracking_count": 2, "episode_watch_count": 1, "event_count": 1})
@@ -98,7 +101,7 @@ class BackupFileApiTests(SettingsApiTestCase):
         event = entry.events.get()
         self.assertEqual((event.payload, event.occurred_at), ({"from": 1, "to": 2}, self.occurred_at))
         preferences = get_user_preferences(self.imported_user)
-        self.assertEqual((preferences.locale, preferences.library_sort), ("ja-JP", "progress"))
+        self.assertEqual((preferences.language, preferences.library_sort), ("en", "progress"))
         self.assertEqual(preferences.home_sections, [{"key": "recent", "limit": 8}])
         restored_list = MediaList.objects.get(user=self.imported_user, backup_id=self.media_list.backup_id)
         self.assertEqual(restored_list.description, "백업할 리스트")

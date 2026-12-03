@@ -10,7 +10,7 @@ from .image_sources import list_cover_image_url, media_image_url
 from .media_summary import media_summary, normalized_metadata
 from .models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from .serializers import catalog_backdrop_url, catalog_preview
-from .smart_lists import SmartListRuleError, owner_locale, public_rules, smart_list_media_ids, validate_rules
+from .smart_lists import SmartListRuleError, owner_language, public_rules, smart_list_media_ids, validate_rules
 from .tracking_contract import classification_payload, stored_item_summary
 
 MAX_LIST_ITEMS = 500
@@ -20,7 +20,7 @@ LIST_COVER_ACTIONS = {"keep", "remove", "replace", "focus"}
 
 def list_media_ids(media_list: MediaList) -> list[int]:
     if media_list.kind == MediaList.Kind.SMART:
-        return smart_list_media_ids(media_list.user_id, media_list.rules, owner_locale(media_list.user_id))
+        return smart_list_media_ids(media_list.user_id, media_list.rules, owner_language(media_list.user_id))
     return list(media_list.items.order_by("position", "id").values_list("media_id", flat=True))
 
 
@@ -107,10 +107,10 @@ def list_summary_payloads(user) -> list[dict]:
         )
     )
     smart_lists = [media_list for media_list in media_lists if media_list.kind == MediaList.Kind.SMART]
-    locale = owner_locale(user) if smart_lists else ""
+    language = owner_language(user) if smart_lists else ""
     for media_list in smart_lists:
         # One query gives both the capped count and the first item for the automatic cover.
-        media_ids = smart_list_media_ids(user, media_list.rules, locale)
+        media_ids = smart_list_media_ids(user, media_list.rules, language)
         media_list.annotated_item_count = len(media_ids)
         media_list.cover_media_id = media_ids[0] if media_ids else None
     cover_media_ids = {media_list.cover_media_id for media_list in media_lists if media_list.cover_media_id}

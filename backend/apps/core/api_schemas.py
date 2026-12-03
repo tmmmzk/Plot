@@ -62,7 +62,6 @@ class PreferencesOut(Schema):
     date_format: str
     time_format: str
     week_starts_on: str
-    locale: str
     language: str
     set_finished_on_complete: bool
     set_started_on_progress: bool
@@ -84,7 +83,6 @@ class PreferencesPatchIn(Schema):
     date_format: str | None = None
     time_format: str | None = None
     week_starts_on: str | None = None
-    locale: str | None = None
     language: str | None = None
     set_finished_on_complete: bool | None = None
     set_started_on_progress: bool | None = None

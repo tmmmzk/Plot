@@ -13,22 +13,22 @@ export type LibraryView = {
   sort: UserPreferences["library_sort"];
   grouping: UserPreferences["library_grouping"];
   duplicates: UserPreferences["duplicate_display"];
-  locale: UserPreferences["locale"];
+  language: UserPreferences["language"];
   /** A title search, without the spaces around it; empty for the whole category. */
   query: string;
 };
 
 /** The works the not-found screen shows posters of: at most 20, the high scores first and the rest newest first. */
 export function listLibraryPosters(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library/posters", { signal }); }
-export function getLibraryPage({ category, sort, grouping, duplicates, locale, query }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+export function getLibraryPage({ category, sort, grouping, duplicates, language, query }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
   // The language goes along too: a page cut in another language's order would leave titles out between pages.
-  const params = new URLSearchParams({ category, sort, grouping, duplicates, locale, offset: String(offset) });
+  const params = new URLSearchParams({ category, sort, grouping, duplicates, language, offset: String(offset) });
   if (query) params.set("q", query);
   return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
 }
 /** The library's works, each its latest playthrough, by title: what a picker of library works looks through. */
-export function getLibraryWorksPage(query: string, locale: UserPreferences["locale"], offset: number, signal?: AbortSignal): Promise<LibraryPage> {
-  const params = new URLSearchParams({ unit: "works", sort: "title", grouping: "none", duplicates: "latest", locale, offset: String(offset) });
+export function getLibraryWorksPage(query: string, language: UserPreferences["language"], offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+  const params = new URLSearchParams({ unit: "works", sort: "title", grouping: "none", duplicates: "latest", language, offset: String(offset) });
   if (query) params.set("q", query);
   return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
 }

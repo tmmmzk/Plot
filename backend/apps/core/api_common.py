@@ -28,7 +28,6 @@ def preferences_payload(preferences: UserPreferences) -> dict:
         "date_format": preferences.date_format,
         "time_format": preferences.time_format,
         "week_starts_on": preferences.week_starts_on,
-        "locale": preferences.locale,
         "language": preferences.language,
         "set_finished_on_complete": preferences.set_finished_on_complete,
         "set_started_on_progress": preferences.set_started_on_progress,

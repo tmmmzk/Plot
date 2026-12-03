@@ -22,10 +22,10 @@ function renderSettings() {
 const invalidatedKeys = (invalidate: ReturnType<typeof renderSettings>) => invalidate.mock.calls.map(([filters]) => filters?.queryKey);
 
 describe("일반 설정 저장", () => {
-  test("지역 변경 → 제목 정렬이 바뀌는 라이브러리와 리스트를 다시 읽음", async () => {
+  test("언어 변경 → 제목 정렬이 바뀌는 라이브러리와 리스트를 다시 읽음", async () => {
     vi.mocked(updatePreferences).mockImplementation(async (patch) => ({ ...defaultPreferences, ...patch }));
     const invalidate = renderSettings();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: ko.settings.general.locale }), "en-US");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: ko.settings.general.language }), "en");
     await waitFor(() => expect(invalidatedKeys(invalidate)).toEqual([queryKeys.library.root, queryKeys.lists.all, queryKeys.lists.detailRoot]));
   });
 

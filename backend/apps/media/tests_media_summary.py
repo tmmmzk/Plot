@@ -368,9 +368,9 @@ class MediaSummaryQueryTests(TestCase):
 
     def test_library_pages_read_summary_columns_with_constant_queries(self):
         self.add_entries(1, 1)
-        _, single = self.captured_get("/api/media/library/page?grouping=none&locale=ko-KR")
+        _, single = self.captured_get("/api/media/library/page?grouping=none&language=ko")
         self.add_entries(2, 4)
-        response, many = self.captured_get("/api/media/library/page?grouping=none&locale=ko-KR")
+        response, many = self.captured_get("/api/media/library/page?grouping=none&language=ko")
 
         self.assert_skips_metadata(many)
         self.assertEqual(len(many), len(single))

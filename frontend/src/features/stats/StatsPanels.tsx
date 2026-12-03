@@ -20,7 +20,7 @@ import statsStyles from "./stats.module.css";
 const ALL_CATEGORIES = "__all_categories__";
 
 type StatsSummaryCardsProps = {
-  locale: UserPreferences["locale"];
+  language: UserPreferences["language"];
   summary: StatsSummary;
 };
 
@@ -32,14 +32,14 @@ type RankedRecord = ScoredRecord & {
 };
 
 /** Compact completion, score, and time summaries at the top of the stats page. */
-export function StatsSummaryCards({ locale, summary }: StatsSummaryCardsProps) {
+export function StatsSummaryCards({ language, summary }: StatsSummaryCardsProps) {
   const t = useT();
   return (
     <dl aria-label={t("stats.summary.label")} className={cx(statsStyles.summary, statsStyles.overviewSummary)}>
-      <SummaryCard label={t("stats.summary.completed")} secondaryValue={`/ ${summary.work_count}`} value={summary.completed_count.toLocaleString(locale)} />
+      <SummaryCard label={t("stats.summary.completed")} secondaryValue={`/ ${summary.work_count}`} value={summary.completed_count.toLocaleString(language)} />
       <SummaryCard label={t("detail.metadata.averageScore")} secondaryValue="/ 10" value={summary.average_score === null ? "-" : summary.average_score.toFixed(1)} />
       {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
-      <SummaryCard label={t("stats.summary.estimatedTime")} unit={t("lists.rules.minuteUnit")} value={Math.round(summary.recorded_minutes).toLocaleString(locale)} />
+      <SummaryCard label={t("stats.summary.estimatedTime")} unit={t("lists.rules.minuteUnit")} value={Math.round(summary.recorded_minutes).toLocaleString(language)} />
     </dl>
   );
 }

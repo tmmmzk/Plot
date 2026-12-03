@@ -22,7 +22,7 @@ import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 
-export default function NotificationSettings({ locale }: { locale: UserPreferences["locale"] }) {
+export default function NotificationSettings({ language }: { language: UserPreferences["language"] }) {
   const t = useT();
   const [creating, setCreating] = useState(false);
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
@@ -79,7 +79,7 @@ export default function NotificationSettings({ locale }: { locale: UserPreferenc
     {/* A read that fails once settings are shown leaves them as they are, with a retry. */}
     {loadError}
     {!(settingsQuery.error && !settingsQuery.data) && <NotificationKinds onChange={(patch) => settingsMutation.mutate(patch)} settings={settingsQuery.data} />}
-    <ExcludedWorks locale={locale} />
+    <ExcludedWorks language={language} />
 
     <DialogPresence>{creating && <NotificationConnectionDialog
       draft={channelForm}
@@ -157,7 +157,7 @@ function NotificationKinds({ onChange, settings }: {
 }
 
 /** The works left out of notifications: their chips, and a dialog that picks more from the library. */
-function ExcludedWorks({ locale }: { locale: UserPreferences["locale"] }) {
+function ExcludedWorks({ language }: { language: UserPreferences["language"] }) {
   const t = useT();
   const [picking, setPicking] = useState(false);
   const { changeExcluded, excludedQuery } = useExcludedNotificationMedia();
@@ -182,7 +182,7 @@ function ExcludedWorks({ locale }: { locale: UserPreferences["locale"] }) {
     <DialogPresence>{picking && excluded && <ExcludeWorksDialog
       excluded={excluded}
       loadError={loadError}
-      locale={locale}
+      language={language}
       onClose={() => setPicking(false)}
       onToggle={changeExcluded}
     />}</DialogPresence>
@@ -193,10 +193,10 @@ function ExcludedWorks({ locale }: { locale: UserPreferences["locale"] }) {
  * Library works to leave out of notifications, each shown at once as it is picked and let back in when picked again,
  * saved behind it; the dialog stays open for more.
  */
-function ExcludeWorksDialog({ excluded, loadError, locale, onClose, onToggle }: {
+function ExcludeWorksDialog({ excluded, loadError, language, onClose, onToggle }: {
   excluded: ExcludedNotificationMedia[];
   loadError: ReactNode;
-  locale: UserPreferences["locale"];
+  language: UserPreferences["language"];
   onClose: () => void;
   onToggle: (work: ExcludedNotificationMedia, excluded: boolean) => void;
 }) {
@@ -209,7 +209,7 @@ function ExcludeWorksDialog({ excluded, loadError, locale, onClose, onToggle }: 
       <LibraryWorkPicker
         emptyLabel={t("settings.notifications.emptyLibrary")}
         isPicked={(work) => saved.has(work.id)}
-        locale={locale}
+        language={language}
         onTextChange={setText}
         onToggle={(work, exclude) => onToggle({ id: work.id, title: work.title }, exclude)}
         pickLabel={(title) => t("settings.notifications.excludeTitle", { title })}

@@ -222,8 +222,8 @@ function buildMonths(t: Translate, records: TimelineActivity[], counts: Timeline
     });
     return {
       key,
-      label: formatMonth(key, preferences.locale),
-      summary: formatMonthSummary(t, countsByMonth.get(key), preferences.locale),
+      label: formatMonth(key, preferences.language),
+      summary: formatMonthSummary(t, countsByMonth.get(key), preferences.language),
       days: [...dayRecords.entries()].map(([dayKey, recordsForDay]) => ({
         key: dayKey,
         label: formatDay(dayKey, preferences.date_format),
@@ -244,18 +244,18 @@ function groupDayRecords(records: TimelineActivity[]) {
   return [...groups.entries()].map(([key, groupedRecords]) => ({ key, records: groupedRecords }));
 }
 
-function formatMonthSummary(t: Translate, counts: TimelineMonthSummary | undefined, locale: UserPreferences["locale"]) {
+function formatMonthSummary(t: Translate, counts: TimelineMonthSummary | undefined, language: UserPreferences["language"]) {
   if (!counts) return "";
   return [
-    t("timeline.monthSummary.activities", { count: counts.activity_count.toLocaleString(locale) }),
-    t("timeline.monthSummary.works", { count: counts.work_count.toLocaleString(locale) }),
-    counts.episode_count ? t("timeline.monthSummary.episodes", { count: counts.episode_count.toLocaleString(locale) }) : null
+    t("timeline.monthSummary.activities", { count: counts.activity_count.toLocaleString(language) }),
+    t("timeline.monthSummary.works", { count: counts.work_count.toLocaleString(language) }),
+    counts.episode_count ? t("timeline.monthSummary.episodes", { count: counts.episode_count.toLocaleString(language) }) : null
   ].filter(Boolean).join(" · ");
 }
 
-function formatMonth(key: string, locale: UserPreferences["locale"]) {
+function formatMonth(key: string, language: UserPreferences["language"]) {
   const [year, month] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC", year: "numeric" })
+  return new Intl.DateTimeFormat(language, { month: "long", timeZone: "UTC", year: "numeric" })
     .format(new Date(Date.UTC(year, month - 1, 1)));
 }
 

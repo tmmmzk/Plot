@@ -62,7 +62,7 @@ export function StatsScreen({ onOpenReplay, preferences }: {
       {summaryQuery.error && <LoadError disabled={summaryQuery.isFetching} message={summaryQuery.error.message} onRetry={() => void summaryQuery.refetch()} />}
       {summary && charts && (
         <>
-          <StatsSummaryCards locale={preferences.locale} summary={summary} />
+          <StatsSummaryCards language={preferences.language} summary={summary} />
           <Suspense fallback={<div className={statsStyles.chartsLoading}><LoadingSpinner label={t("stats.screen.chartsLoading")} /></div>}>
             <StatsCharts {...charts} mediaSeries={mediaSeries(t)} statusSeries={statusSeries(t)} />
           </Suspense>
