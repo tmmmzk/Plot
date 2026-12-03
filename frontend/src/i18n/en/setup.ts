@@ -6,7 +6,7 @@ export const setup: Messages["setup"] = {
     import: "Import existing data?",
     basics: "Display settings",
     providers: "Provider settings",
-    complete: "You're all set"
+    complete: "You’re all set"
   },
   importedInLibrary: "Your imported entries are saved in your library.",
   skip: "Skip",

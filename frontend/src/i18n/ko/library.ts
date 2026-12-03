@@ -1,6 +1,6 @@
 export const library = {
   category: {
-    recordCount: "작품 {count}개 · 기록 {records}개",
+    recordCount: "작품 {count}개, 기록 {records}개",
     emptyDescription: "{category} 둘러보기에서 작품을 찾아 라이브러리에 추가해 보세요.",
     emptyTitle: "{category} 라이브러리가 비어 있습니다",
     search: "{category} 제목 검색",

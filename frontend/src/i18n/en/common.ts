@@ -59,7 +59,7 @@ export const common: Messages["common"] = {
   },
   artworkFocusStage: {
     save: "Save",
-    focusPosition: "Choose the focal point. Currently {x}% horizontal, {y}% vertical",
+    focusPosition: "Choose the focal point. Currently {x}% horizontal, {y}% vertical.",
     loadingImage: "Loading image",
     imageReadFailed: "Could not read image",
     listCover: "List cover",
@@ -179,7 +179,7 @@ export const common: Messages["common"] = {
     csrfFailed: "Could not prepare security token",
     responseReadFailed: "Could not read server response",
     serverFailed: "The server could not process the request. Please try again shortly.",
-    hostRejected: "The server rejected this host address. Check the server's host configuration.",
+    hostRejected: "The server rejected this host address. Check the server’s host configuration.",
     invalidRequest: "Please check your request",
     invalidResponse: "Invalid server response format",
     timeout: "The request timed out",

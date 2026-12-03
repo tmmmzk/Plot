@@ -30,8 +30,8 @@ export const calendar = {
       JP: "일본"
     },
     withCountry: "{country} {release}",
-    withPlatforms: "{release} · {platforms}",
-    withMorePlatforms: "{release} · {platforms} 외"
+    withPlatforms: "{release}({platforms})",
+    withMorePlatforms: "{release}({platforms} 외)"
   },
   screen: {
     refreshed: "작품 {count}개의 일정을 새로고침했습니다",
