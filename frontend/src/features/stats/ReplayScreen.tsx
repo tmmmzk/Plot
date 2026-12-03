@@ -109,7 +109,7 @@ export function ReplayScreen({ onChangeYear, onOpenWork, preferences, year }: {
           <ReplayHero language={language} replay={replay} />
           <div className={styles.grid}>
             <TopWorksSection replay={replay} works={works} />
-            <MonthsSection formatDay={view.formatDay} replay={replay} works={works} />
+            <MonthsSection formatDay={view.formatDay} formatMonth={view.formatMonth} replay={replay} works={works} />
             <RecordsSection records={view.records} works={works} />
             <VersusSection replay={replay} works={works} />
             <ErasSection replay={replay} works={works} />
@@ -125,10 +125,17 @@ export function ReplayScreen({ onChangeYear, onOpenWork, preferences, year }: {
 
 function viewModel(t: Translate, replay: StatsReplay, language: UserPreferences["language"]) {
   const dayFormatter = new Intl.DateTimeFormat(language, { month: "long", day: "numeric", timeZone: "UTC" });
+  const monthFormatters = {
+    long: new Intl.DateTimeFormat(language, { month: "long", timeZone: "UTC" }),
+    short: new Intl.DateTimeFormat(language, { month: "short", timeZone: "UTC" })
+  };
   const palette = replayPalette(replay);
   const minutes = Math.round(replay.recorded_minutes);
   return {
     formatDay: (value: string) => dayFormatter.format(new Date(`${value}T00:00:00Z`)),
+    // Only the month is named, so any year will do; a month key's year need not have four digits.
+    formatMonth: (value: string, width: keyof typeof monthFormatters) =>
+      monthFormatters[width].format(new Date(Date.UTC(2000, Number(value.slice(-2)) - 1, 1))),
     palette,
     records: replayRecords(t, replay, language),
     progress: [

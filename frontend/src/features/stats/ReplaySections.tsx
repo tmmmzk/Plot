@@ -222,7 +222,14 @@ export function TopWorksSection({ replay, works }: { replay: StatsReplay; works:
 
 /** The months as their works' posters over bars of their activity, each naming its numbers on hover, and the year's
 moments under them. */
-export function MonthsSection({ formatDay, replay, works }: { formatDay: (value: string) => string; replay: StatsReplay; works: ReplayWorks }) {
+type MonthsSectionProps = {
+  formatDay: (value: string) => string;
+  formatMonth: (value: string, width: "long" | "short") => string;
+  replay: StatsReplay;
+  works: ReplayWorks;
+};
+
+export function MonthsSection({ formatDay, formatMonth, replay, works }: MonthsSectionProps) {
   const t = useT();
   const [shown, setShown] = useState<string | null>(null);
   if (!replay.months.some((month) => month.activity_count)) return null;
@@ -236,7 +243,7 @@ export function MonthsSection({ formatDay, replay, works }: { formatDay: (value:
     <ReplaySection title={t("stats.months.title")}>
       {busiestRow && (
         <p className={styles.lead}>
-          {t("stats.months.busiest", { month: Number(busiestRow.month.slice(5)) })}
+          {t("stats.months.busiest", { month: formatMonth(busiestRow.month, "long") })}
           <span>{t("stats.months.activityDetail", {
             count: busiestRow.activity_count,
             busiestDay: busiestDay ? t("stats.months.busiestDay", { date: formatDay(busiestDay.date), count: busiestDay.count }) : ""
@@ -247,7 +254,7 @@ export function MonthsSection({ formatDay, replay, works }: { formatDay: (value:
         {replay.months.map((month) => {
           const row = works.get(month.media_id);
           const state = month.month === busiest ? styles.isBusiest : month.month > thisMonth ? styles.isAhead : undefined;
-          const name = t("stats.months.month", { month: Number(month.month.slice(5)) });
+          const name = formatMonth(month.month, "short");
           return (
             <li
               aria-label={t("stats.months.activityLabel", { name, count: month.activity_count })}

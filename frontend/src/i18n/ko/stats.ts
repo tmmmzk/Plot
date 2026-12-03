@@ -38,10 +38,9 @@ export const stats = {
   },
   months: {
     title: "한 해의 흐름",
-    busiest: "{month}월에 가장 바빴어요",
+    busiest: "{month}에 가장 바빴어요",
     busiestDay: " · 가장 바빴던 날은 {date}({count}건)",
     activityDetail: "활동 {count}건{busiestDay}",
-    month: "{month}월",
     activityLabel: "{name} 활동 {count}건",
     counts: "활동 {activities}건 · 작품 {works}개",
     episodes: "에피소드 {count}화",

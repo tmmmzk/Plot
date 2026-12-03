@@ -38,10 +38,9 @@ export const stats: Messages["stats"] = {
   },
   months: {
     title: "Through the year",
-    busiest: "Most active in month {month}",
+    busiest: "Most active in {month}",
     busiestDay: " · Busiest day: {date} ({count})",
     activityDetail: "{count} activities{busiestDay}",
-    month: "{month}",
     activityLabel: "{name}: {count} activities",
     counts: "{activities} activities · {works} titles",
     episodes: "{count} episodes",
