@@ -88,9 +88,9 @@ export const detail: Messages["detail"] = {
     episode: "Episode {number}",
     unnamedEpisode: "Episode",
     untitled: "Untitled",
-    episodeCount: "{count} episodes",
+    episodeCount: "{count:episode/episodes}",
     noRecords: "No entries",
-    pages: "{count} pages",
+    pages: "{count:page/pages}",
     minutes: "{minutes} min",
     openOriginal: "Open {title} on source site",
     original: "Open on source site",
@@ -177,7 +177,7 @@ export const detail: Messages["detail"] = {
     notFound: "No rating found on external sites",
     loadFailed: "Could not load ratings",
     loading: "Loading {source} rating",
-    scored: "{count} ratings",
+    scored: "{count:rating/ratings}",
     noRatings: "No ratings yet",
     mean: "Mean {score}",
     share: "{count} · {percent}%",
@@ -200,7 +200,7 @@ export const detail: Messages["detail"] = {
     poster: "{title} poster",
     enlarge: "Enlarge",
     openSeries: "View series",
-    moreGenres: "Show {count} more genres: {genres}",
+    moreGenres: "Show {count:more genre/more genres}: {genres}",
     readMore: "Read more",
     banner: "{title} banner image",
     bannerLabel: "Banner image",
@@ -216,7 +216,7 @@ export const detail: Messages["detail"] = {
     normally: "Main + extras",
     completely: "Completionist",
     heading: "Estimated playtime",
-    records: " · {count} reports"
+    records: " · {count:report/reports}"
   },
   nextRelease: {
     heading: "Next airing"

@@ -86,7 +86,7 @@ export const settings: Messages["settings"] = {
   data: {
     cacheDeleted: "Cleared cache",
     exported: "Created data backup file",
-    imported: "Imported {mediaCount} titles and {trackingCount} entries",
+    imported: "Imported {mediaCount:title/titles} and {trackingCount:entry/entries}",
     fileTooLarge: "Backup files must be under 25 MB",
     exportDescription: "Exports your library, lists, season entries, episode watches, activity history, and display settings as a JSON file.",
     importDescription: "Importing updates matching titles and entries from the file while keeping existing entries not in the file. Passwords and security settings are not included.",
@@ -382,7 +382,7 @@ export const settings: Messages["settings"] = {
     totp: "Two-factor authentication",
     using: "Enabled",
     loading: "Loading security settings",
-    remainingCodes: "{count} recovery codes remaining",
+    remainingCodes: "{count:recovery code/recovery codes} remaining",
     passkeyDescription: "Sign in without a password using fingerprint, face recognition, or device lock.",
     passkey: "Passkeys",
     registered: "Added {date}{lastUsed}",

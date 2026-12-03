@@ -1,4 +1,4 @@
-import { useT } from "../../i18n";
+import { countWord, useT } from "../../i18n";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -275,7 +275,7 @@ function SortableHomeSection({
           type="number"
           value={section.limit}
         />
-        <span aria-hidden="true">{t("home.layout.countUnit")}</span>
+        <span aria-hidden="true">{countWord(t("home.layout.countUnit"), section.limit)}</span>
       </label>
       <div className={dialogStyles.layoutRowActions}>
         <IconButton disabled={disabled} label={t("home.layout.removeSection")} onClick={onRemove} title={t("home.layout.removeSection")}><FontAwesomeIcon icon={faXmark} /></IconButton>

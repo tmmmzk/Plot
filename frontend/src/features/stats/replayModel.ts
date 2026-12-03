@@ -1,4 +1,4 @@
-import type { Translate } from "../../i18n";
+import { countWord, type Translate } from "../../i18n";
 import { type DitherColor, plotColors } from "../../components/dither/DitherBackdrop";
 import type { StatsReplay } from "../../types/activity";
 import type { MediaCategory, ProgressUnit } from "../../types/media";
@@ -60,10 +60,10 @@ export function replayRecords(t: Translate, replay: StatsReplay, language: UserP
     records.push({ key: "game", value: String(Number(highlights.longest_game.hours.toFixed(1))), unit: t("media.progressUnits.hour"), sentence: t("stats.records.game"), mediaIds: [highlights.longest_game.media_id] });
   }
   if (highlights.rewatched.length) {
-    records.push({ key: "rewatched", value: String(highlights.rewatched.length), unit: t("stats.units.work"), sentence: t("stats.records.rewatched"), mediaIds: highlights.rewatched.map((work) => work.media_id) });
+    records.push({ key: "rewatched", value: String(highlights.rewatched.length), unit: countWord(t("stats.units.work"), highlights.rewatched.length), sentence: t("stats.records.rewatched"), mediaIds: highlights.rewatched.map((work) => work.media_id) });
   }
   if (highlights.dropped.length) {
-    records.push({ key: "dropped", value: String(highlights.dropped.length), unit: t("stats.units.work"), sentence: t("stats.records.dropped"), mediaIds: highlights.dropped });
+    records.push({ key: "dropped", value: String(highlights.dropped.length), unit: countWord(t("stats.units.work"), highlights.dropped.length), sentence: t("stats.records.dropped"), mediaIds: highlights.dropped });
   }
   // Added later than the rest, so they give way to them when the page has no room.
   if (highlights.most_time) {

@@ -21,7 +21,7 @@ export const home: Messages["home"] = {
     move: "{label}: reorder",
     reorder: "Reorder",
     limit: "{label} item limit",
-    countUnit: "items",
+    countUnit: "item/items",
     removeSection: "Remove from home"
   },
   list: {

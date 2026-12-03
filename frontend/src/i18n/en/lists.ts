@@ -5,7 +5,7 @@ export const lists: Messages["lists"] = {
     loading: "Loading lists",
     noManual: "You have no custom lists. Smart lists are populated automatically by conditions.",
     noLists: "You have no lists yet. Create a new list on the Lists screen first.",
-    itemCount: "{count} titles",
+    itemCount: "{count:title/titles}",
     added: "Added",
     remove: "Remove"
   },
@@ -38,8 +38,8 @@ export const lists: Messages["lists"] = {
     manualDescription: "Select titles yourself and arrange them in any order.",
     smart: "Smart list",
     smartDescription: "Automatically displays library titles that match your conditions.",
-    convertManual: "The {count} titles currently matching your conditions will be kept in order, and the conditions will be removed. You can then add and reorder titles manually.",
-    convertSmart: "The {count} manually added titles will be removed, and titles matching your conditions will be shown automatically.{shareWarning}",
+    convertManual: "The {count:title/titles} currently matching your conditions will be kept in order, and the conditions will be removed. You can then add and reorder titles manually.",
+    convertSmart: "The {count:manually added title/manually added titles} will be removed, and titles matching your conditions will be shown automatically.{shareWarning}",
     shareWarning: " The share link will also be disabled.",
     unsavedConversion: " Unsaved changes ({fields}) will not be applied.",
     adjustCover: "Adjust cover position",
@@ -119,7 +119,7 @@ export const lists: Messages["lists"] = {
     limitOrder: "Limit sort order",
     limitCount: "Limit count",
     countPlaceholder: "Count",
-    countUnit: "titles",
+    countUnit: "title/titles",
     unsaved: "Your condition changes will not be saved.",
     edit: "Edit conditions",
     empty: "Without conditions, all titles in your library are included. With multiple conditions, only titles matching all of them are shown.",
@@ -185,12 +185,12 @@ export const lists: Messages["lists"] = {
     sortFinished: "Finish date",
     sortScore: "My score",
     sortAdded: "Date added",
-    lastDaysSummary: "Last {days} days",
-    beforeDaysSummary: "Over {days} days ago",
+    lastDaysSummary: "Last {days:day/days}",
+    beforeDaysSummary: "Over {days:day/days} ago",
     dateMin: "{label}: from {value}",
     numberMin: "{label}: {value} or more",
     dateMax: "{label}: until {value}",
     numberMax: "{label}: {value} or less",
-    limitSummary: "Limit: {order}, {count} titles"
+    limitSummary: "Limit: {order}, {count:title/titles}"
   }
 };

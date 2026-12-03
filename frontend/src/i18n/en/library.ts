@@ -2,7 +2,7 @@ import type { Messages } from "../ko";
 
 export const library: Messages["library"] = {
   category: {
-    recordCount: "{count} titles · {records} entries",
+    recordCount: "{count:title/titles} · {records:entry/entries}",
     emptyDescription: "{category}: find titles in Discover and add them to your library.",
     emptyTitle: "{category} library is empty",
     search: "Search {category} titles",

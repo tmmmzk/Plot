@@ -71,12 +71,37 @@ function lookup(language: Language, key: string) {
   return typeof value === "string" ? value : undefined;
 }
 
+const particles = new Set(["을", "이", "은", "과", "으로"]);
+const pluralRules = new Map<string, Intl.PluralRules>();
+
+/** Which of a word's forms a count takes, `title/titles` for English; a word with one form, as Korean words are, as it is.
+ * The count is read as shown: "1,234" is a thousand and more, and "1.0" keeps its decimal, so it takes "years". */
+function countForm(language: Language, forms: string, count: string | number) {
+  const [one, other] = forms.split("/");
+  if (other === undefined) return forms;
+  const shown = String(count).replace(/,/g, "");
+  // Plural rules count at most 100 decimals; a few are enough to tell "1.0" from "1".
+  const decimals = Math.min(shown.split(".")[1]?.length ?? 0, 20);
+  const key = `${language}:${decimals}`;
+  let rules = pluralRules.get(key);
+  if (!rules) pluralRules.set(key, rules = new Intl.PluralRules(language, { minimumFractionDigits: decimals }));
+  return rules.select(Number(shown)) === "one" ? one : other;
+}
+
+/** A unit shown beside a number the screen draws itself, in the form the number takes: " title" or " titles". */
+export function countWord(text: string, count: string | number) {
+  return countForm(current, text, count);
+}
+
 function translate(language: Language, key: string, params?: Record<string, string | number>) {
   const text = lookup(language, key) ?? key;
   // `{name:을}` puts the particle its last sound takes after the value, for Korean text about names it cannot know.
-  return params ? text.replace(/\{(\w+)(?::(을|이|은|과|으로))?\}/g, (place, name: string, particle?: Particle) => {
+  // `{count:title/titles}` writes the count and the word in the form it takes: "1 title", "2 titles".
+  return params ? text.replace(/\{(\w+)(?::([^}]+))?\}/g, (place, name: string, option?: string) => {
     if (!(name in params)) return place;
-    return particle ? withParticle(String(params[name]), particle) : String(params[name]);
+    const value = params[name];
+    if (option?.includes("/")) return `${value} ${countForm(language, option, value)}`;
+    return option && particles.has(option) ? withParticle(String(value), option as Particle) : String(value);
   }) : text;
 }
 

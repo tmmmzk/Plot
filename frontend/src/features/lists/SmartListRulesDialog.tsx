@@ -1,4 +1,4 @@
-import { useT } from "../../i18n";
+import { countWord, useT } from "../../i18n";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useQuery } from "@tanstack/react-query";
@@ -190,7 +190,7 @@ function LimitControl({ disabled, limit, onChange }: { disabled: boolean; limit:
       value={limit.count}
       onChange={(event) => onChange({ ...limit, count: event.target.value })}
     />
-    <span aria-hidden="true">{t("lists.rules.countUnit")}</span>
+    <span aria-hidden="true">{countWord(t("lists.rules.countUnit"), limit.count)}</span>
   </span>;
 }
 
