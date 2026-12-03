@@ -1,124 +1,92 @@
 from django.db import transaction
-from django.shortcuts import get_object_or_404
-from ninja import File, UploadedFile
+from django.http import Http404
 
 from apps.core.api_errors import ApiError
 from apps.core.csrf import require_csrf
 from apps.media.contract import catalog_auth
-from apps.media.api_schemas import ArtworkFocusIn, ItemChangeOut
+from apps.media.api_schemas import ItemChangeOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
-from apps.media.image_sources import CUSTOM_ARTWORK_KINDS, ImageSourceError
+from apps.media.image_sources import ImageSourceError
 from apps.media.image_errors import custom_image_error
 from apps.media.image_focus import validate_focus_coordinate
-from apps.media.image_storage import prune_custom_artwork, store_custom_artwork
+from apps.media.image_storage import prune_custom_artwork, store_custom_artworks
 from apps.media.models import UserMediaArtwork
 from apps.media.serializers import item_change_payload
 
 from . import router
 from .items import lock_item_entry
 
-
-def validate_artwork_kind(kind: str) -> str:
-    if kind not in CUSTOM_ARTWORK_KINDS:
-        raise ApiError(400, "invalid_request")
-    return kind
+MAX_ARTWORK_BYTES = 15_728_640
+ARTWORK_ACTIONS = {"poster": {"keep", "remove", "replace"}, "backdrop": {"keep", "remove", "replace", "focus"}}
 
 
-@router.post("/items/{media_id}/artwork/{kind}", response=ItemChangeOut, auth=catalog_auth)
-@transaction.atomic
-def upload_item_artwork(request, media_id: int, kind: str, file: File[UploadedFile]):
-    require_csrf(request)
-    kind = validate_artwork_kind(kind)
-    focus_x = (
-        validate_focus_coordinate(request.POST.get("focus_x", 0.5), "가로")
-        if kind == "backdrop"
-        else 0.5
-    )
-    focus_y = (
-        validate_focus_coordinate(request.POST.get("focus_y", 0.5), "세로")
-        if kind == "backdrop"
-        else 0.5
-    )
-    entry = lock_item_entry(request.user, media_id)
-    maximum_bytes = 15_728_640
-    if file.size and file.size > maximum_bytes:
+def _artwork_content(file) -> bytes:
+    if file.size and file.size > MAX_ARTWORK_BYTES:
         raise ApiError(400, "image_too_large", max_mb=15)
     try:
-        content = file.read(maximum_bytes + 1)
+        content = file.read(MAX_ARTWORK_BYTES + 1)
     except OSError as exc:
         raise ApiError(400, "image_unreadable") from exc
-    if len(content) > maximum_bytes:
+    if len(content) > MAX_ARTWORK_BYTES:
         raise ApiError(400, "image_too_large", max_mb=15)
+    return content
+
+
+@router.post("/items/{media_id}/artwork", response=ItemChangeOut, auth=catalog_auth)
+@transaction.atomic
+def save_item_artwork(request, media_id: int):
+    """Saves the work's poster and backdrop together or not at all. `poster` keeps, removes or replaces (with
+    `poster_file`) the poster; `backdrop` does the same with `backdrop_file`, or moves it (`focus_x`/`focus_y`)."""
+    require_csrf(request)
+    actions = {kind: request.POST.get(kind, "keep") for kind in ARTWORK_ACTIONS}
+    files = {kind: request.FILES.get(f"{kind}_file") for kind in ARTWORK_ACTIONS}
+    if any(
+        actions[kind] not in allowed or (actions[kind] == "replace") != (files[kind] is not None)
+        for kind, allowed in ARTWORK_ACTIONS.items()
+    ):
+        raise ApiError(400, "invalid_request")
+    focus = None
+    if actions["backdrop"] in {"replace", "focus"}:
+        focus = (
+            validate_focus_coordinate(request.POST.get("focus_x"), "가로"),
+            validate_focus_coordinate(request.POST.get("focus_y"), "세로"),
+        )
+    contents = {kind: _artwork_content(file) for kind, file in files.items() if file is not None}
+    entry = lock_item_entry(request.user, media_id)
+    artwork = UserMediaArtwork.objects.select_for_update().filter(user=request.user, media=entry.media).first()
+    if actions["backdrop"] == "focus" and (artwork is None or not artwork.backdrop_revision):
+        raise Http404
     try:
-        revision, point_color = store_custom_artwork(request.user.id, entry.media_id, kind, content)
+        stored = store_custom_artworks(request.user.id, entry.media_id, contents)
     except ImageSourceError as exc:
         raise custom_image_error(exc) from exc
+    if artwork is None and stored:
+        artwork = UserMediaArtwork(user=request.user, media=entry.media)
 
-    artwork, _ = UserMediaArtwork.objects.select_for_update().get_or_create(
-        user=request.user,
-        media=entry.media,
-    )
-    revision_field = f"{kind}_revision"
-    color_field = f"{kind}_point_color"
-    setattr(artwork, revision_field, revision)
-    setattr(artwork, color_field, point_color)
-    update_fields = [revision_field, color_field, "updated_at"]
-    if kind == "backdrop":
-        artwork.backdrop_focus_x = focus_x
-        artwork.backdrop_focus_y = focus_y
-        update_fields.extend(["backdrop_focus_x", "backdrop_focus_y"])
-    artwork.save(update_fields=update_fields)
-    transaction.on_commit(
-        lambda: prune_custom_artwork(request.user.id, entry.media_id, kind, keep_revision=revision)
-    )
-    artwork = ensure_entry_artwork_point_color(entry, artwork)
-    return item_change_payload(entry, artwork)
-
-
-@router.patch("/items/{media_id}/artwork/backdrop/focus", response=ItemChangeOut, auth=catalog_auth)
-@transaction.atomic
-def update_item_backdrop_focus(request, media_id: int, payload: ArtworkFocusIn):
-    require_csrf(request)
-    entry = lock_item_entry(request.user, media_id)
-    artwork = get_object_or_404(
-        UserMediaArtwork.objects.select_for_update(),
-        user=request.user,
-        media=entry.media,
-        backdrop_revision__gt="",
-    )
-    artwork.backdrop_focus_x = validate_focus_coordinate(payload.x, "가로")
-    artwork.backdrop_focus_y = validate_focus_coordinate(payload.y, "세로")
-    artwork.save(update_fields=["backdrop_focus_x", "backdrop_focus_y", "updated_at"])
-    return item_change_payload(entry, artwork)
-
-
-@router.delete("/items/{media_id}/artwork/{kind}", response=ItemChangeOut, auth=catalog_auth)
-@transaction.atomic
-def delete_item_artwork(request, media_id: int, kind: str):
-    require_csrf(request)
-    kind = validate_artwork_kind(kind)
-    entry = lock_item_entry(request.user, media_id)
-    artwork = (
-        UserMediaArtwork.objects.select_for_update()
-        .filter(user=request.user, media=entry.media)
-        .first()
-    )
     if artwork is not None:
-        revision_field = f"{kind}_revision"
-        color_field = f"{kind}_point_color"
-        setattr(artwork, revision_field, "")
-        setattr(artwork, color_field, "")
-        other_field = "backdrop_revision" if kind == "poster" else "poster_revision"
-        if getattr(artwork, other_field):
-            update_fields = [revision_field, color_field, "updated_at"]
-            if kind == "backdrop":
-                artwork.backdrop_focus_x = 0.5
-                artwork.backdrop_focus_y = 0.5
-                update_fields.extend(["backdrop_focus_x", "backdrop_focus_y"])
-            artwork.save(update_fields=update_fields)
+        for kind, action in actions.items():
+            if action in {"replace", "remove"}:
+                revision, point_color = stored.get(kind, ("", ""))
+                setattr(artwork, f"{kind}_revision", revision)
+                setattr(artwork, f"{kind}_point_color", point_color)
+        if actions["backdrop"] == "remove":
+            focus = (0.5, 0.5)
+        if focus is not None:
+            artwork.backdrop_focus_x, artwork.backdrop_focus_y = focus
+        if artwork.poster_revision or artwork.backdrop_revision:
+            artwork.save()
         else:
-            artwork.delete()
+            if artwork.pk is not None:
+                artwork.delete()
             artwork = None
-    transaction.on_commit(lambda: prune_custom_artwork(request.user.id, entry.media_id, kind))
+
+    for kind, action in actions.items():
+        if action in {"replace", "remove"}:
+            keep_revision = stored[kind][0] if kind in stored else ""
+            transaction.on_commit(
+                lambda kind=kind, keep_revision=keep_revision: prune_custom_artwork(
+                    request.user.id, entry.media_id, kind, keep_revision=keep_revision,
+                )
+            )
     artwork = ensure_entry_artwork_point_color(entry, artwork)
     return item_change_payload(entry, artwork)

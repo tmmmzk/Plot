@@ -164,7 +164,6 @@ export const detail = {
     unsaved: "{labels} 변경은 저장되지 않습니다.",
     apply: "변경 적용",
     preparing: "이미지 준비 중",
-    partialSave: "배경 이미지를 저장하지 못했습니다. 다시 저장해 주세요. ({error})",
     save: "변경 저장"
   },
   rating: {

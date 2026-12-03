@@ -9,6 +9,12 @@ export const artworkConfig = {
 export type ArtworkFocus = { x: number; y: number };
 
 export const defaultArtworkFocus: ArtworkFocus = { x: 0.5, y: 0.5 };
+/** What a save does to one of a work's images: keep it, remove it, replace it with a file or move the backdrop. */
+export type ArtworkUpdate =
+  | { kind: "keep" }
+  | { kind: "remove" }
+  | { kind: "replace"; file: File; focus?: ArtworkFocus }
+  | { kind: "focus"; focus: ArtworkFocus };
 
 export function artworkFocusCoordinate(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value)
