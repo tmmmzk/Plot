@@ -24,15 +24,19 @@ export const animeSeasons = (t: Translate) => [
 export const progressWords = (t: Translate): Partial<Record<ProgressUnit, { label: string; unit: string }>> => ({
   item: { label: t("stats.progress.movie"), unit: t("stats.units.work") },
   episode: { label: t("stats.progress.episode"), unit: t("lists.rules.episodeUnit") },
-  chapter: { label: t("stats.progress.chapter"), unit: t("lists.rules.episodeUnit") },
+  chapter: { label: t("stats.progress.chapter"), unit: t("stats.units.chapter") },
   page: { label: t("stats.progress.page"), unit: t("lists.rules.pageUnit") },
   hour: { label: t("stats.progress.hour"), unit: t("media.progressUnits.hour") }
 });
 
 /** A record's progress as a detail, "12화"; none for a film, which is one. */
 function progressDetail(t: Translate, amount: number, unit: ProgressUnit) {
-  const word = unit === "item" ? undefined : progressWords(t)[unit]?.unit;
-  return word && `${amount}${word}`;
+  const value = String(amount);
+  if (unit === "episode") return t("lists.rules.episodeValue", { value });
+  if (unit === "chapter") return t("common.format.chapterQuantity", { value });
+  if (unit === "page") return t("lists.rules.pageValue", { value });
+  if (unit === "hour") return t("common.format.hours", { value });
+  return undefined;
 }
 
 /** One of the year's records: a big number, or a change from one to another, what it means, and the works it is about. */

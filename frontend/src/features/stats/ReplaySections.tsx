@@ -435,7 +435,7 @@ export function ErasSection({ replay, works }: { replay: StatsReplay; works: Rep
       </div>
       <Bars
         data={columns.map((column) => ({
-          label: column.from === column.to ? `${column.from}` : `${column.from}–${String(column.to).slice(2)}`,
+          label: column.from === column.to ? `${column.from}` : t("common.format.numberRange", { min: column.from, max: String(column.to).slice(2) }),
           value: column.count,
           highlight: column.to === replay.year
         }))}
@@ -525,7 +525,7 @@ function CategoryBars({ grown, rows }: Pick<NonNullable<ReturnType<typeof catego
             <Clipped>{row.label}</Clipped>
             <span className={styles.tasteBar}>{row.share > 0 && <span style={{ inlineSize: `${(row.share / most) * 100}%` }} />}</span>
             <span>{percent(row.share)}%</span>
-            {change !== null && <span>{change > 0 ? "+" : change < 0 ? "−" : ""}{Math.abs(change)}%p</span>}
+            {change !== null && <span>{t("stats.taste.pointChange", { value: `${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs(change)}` })}</span>}
           </li>
         );
       })}

@@ -30,6 +30,7 @@ export const stats: Messages["stats"] = {
   },
   units: {
     work: " title/ titles",
+    chapter: "ch",
     yearsApart: " yr gap"
   },
   topWorks: {
@@ -98,7 +99,8 @@ export const stats: Messages["stats"] = {
     studio: "Studios",
     creator: "Creators & authors",
     title: "Taste",
-    firsts: "New discoveries this year"
+    firsts: "New discoveries this year",
+    pointChange: "{value}pp"
   },
   numbers: {
     total: "{count:activity/activities}",

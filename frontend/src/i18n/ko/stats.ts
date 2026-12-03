@@ -30,6 +30,7 @@ export const stats = {
   },
   units: {
     work: "편",
+    chapter: "화",
     yearsApart: "년 만"
   },
   topWorks: {
@@ -99,7 +100,9 @@ export const stats = {
     studio: "제작사",
     creator: "감독·작가",
     title: "취향",
-    firsts: "올해 처음 만났어요"
+    firsts: "올해 처음 만났어요",
+    // Change in share from last year, in percentage points.
+    pointChange: "{value}%p"
   },
   numbers: {
     total: "활동 {count}건",
