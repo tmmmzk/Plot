@@ -87,6 +87,12 @@ DATABASES = {
         "PASSWORD": os.getenv("POSTGRES_PASSWORD", "plot"),
         "HOST": os.getenv("POSTGRES_HOST", "db"),
         "PORT": os.getenv("POSTGRES_PORT", "5432"),
+        # Each gunicorn thread keeps its connection across requests instead of opening one per
+        # request, which costs several milliseconds. The health check replaces a connection a
+        # database restart broke at the start of the next request. Kept connections number about
+        # workers x threads; provider search threads open short-lived ones on top and close them.
+        "CONN_MAX_AGE": 600,
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 
