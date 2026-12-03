@@ -13,24 +13,15 @@ MAX_EXCLUDED_MEDIA = 500
 TEST_NOTIFICATION_COOLDOWN_SECONDS = 10
 
 
-def channel_name(value: Any) -> str:
-    if not isinstance(value, str):
-        raise ApiError(400, "invalid_request")
+def channel_name(value: str) -> str:
     name = value.strip()
     if not name or len(name) > 80:
         raise ApiError(400, "notification_name_length")
     return name
 
 
-def channel_provider(value: Any) -> str:
-    allowed = {choice for choice, _ in NotificationChannel.Provider.choices}
-    if value not in allowed:
-        raise ApiError(400, "invalid_request")
-    return value
-
-
-def check_lead_minutes(value: Any) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 10_080:
+def check_lead_minutes(value: int) -> int:
+    if not 0 <= value <= 10_080:
         raise ApiError(400, "invalid_request")
     return value
 

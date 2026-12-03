@@ -12,7 +12,6 @@ from ..api_common import (
     TEST_NOTIFICATION_COOLDOWN_SECONDS,
     channel_name,
     channel_payload,
-    channel_provider,
     raise_test_failure,
     user_channel,
     user_settings,
@@ -35,7 +34,7 @@ def create_notification_channel(request, payload: NotificationChannelCreateIn):
     require_csrf(request)
     if NotificationChannel.objects.filter(user=request.user).count() >= MAX_NOTIFICATION_CHANNELS:
         raise ApiError(400, "notification_channels_full", max_count=MAX_NOTIFICATION_CHANNELS)
-    provider = channel_provider(payload.provider)
+    provider = payload.provider
     config, destination_label = validate_channel_config(provider, payload.config)
     channel = NotificationChannel(
         user=request.user,

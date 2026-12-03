@@ -1,14 +1,19 @@
 """Request and response shapes of the notification API."""
 
 from datetime import datetime, time
-from typing import Any
+from typing import Any, Literal
 
 from ninja import Schema
+
+from .models import NotificationChannel
+
+# The services a channel can send through.
+ChannelProvider = Literal[*NotificationChannel.Provider.values]
 
 
 class NotificationChannelCreateIn(Schema):
     name: str
-    provider: str
+    provider: ChannelProvider
     enabled: bool = True
     config: dict[str, Any]
 
