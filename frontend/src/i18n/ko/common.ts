@@ -20,7 +20,12 @@ export const common = {
     volumeQuantity: "{value}권",
     estimatedVolumeQuantity: "약 {value}권",
     // Joins short words that belong together, such as a person's roles or the names of changed fields.
-    wordSeparator: "·"
+    wordSeparator: "·",
+    // Number ranges run on; dates, which have spaces of their own, are spaced from the sign.
+    numberRange: "{min}~{max}",
+    dateRange: "{start} ~ {end}",
+    dateFrom: "{start} ~",
+    dateUntil: "~ {end}"
   },
   librarySelectors: {
     playthrough: {
@@ -159,7 +164,8 @@ export const common = {
     minimumLabel: "{ariaLabel} 최소",
     minimum: "최소",
     maximumLabel: "{ariaLabel} 최대",
-    maximum: "최대"
+    maximum: "최대",
+    separator: "~"
   },
   secretInput: {
     removedPlaceholder: "저장하면 기존 값이 삭제됩니다",

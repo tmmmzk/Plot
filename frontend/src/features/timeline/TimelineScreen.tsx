@@ -6,7 +6,7 @@ import { getTimeline } from "../../api/activity";
 import { LoadError, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, PagesEnd } from "../../components/ui";
 import { formatMonthDay, formatTime } from "../../lib/format";
 import { playthroughLabel } from "../../lib/librarySelectors";
-import { getCategoryLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { episodeSeasonPrefix, getCategoryLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Timeline, TimelineItem, TimelineMonthSummary, TimelineRecord } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
@@ -171,8 +171,9 @@ function episodeActionText(t: Translate, records: TimelineActivity[]) {
     .map((record) => record.episode?.number)
     .filter((number): number is number => number !== undefined))]
     .sort((left, right) => left - right);
-  const season = first.record.season_number === null ? "" : `${seasonNumberLabel(t, first.record.season_number)} `;
-  if (numbers.length === 0) return t("timeline.action.episodes", { season });
+  const seasonNumber = first.record.season_number;
+  if (numbers.length === 0) return t("timeline.action.episodes", { season: seasonNumber === null ? "" : `${seasonNumberLabel(t, seasonNumber)} ` });
+  const season = seasonNumber === null ? "" : episodeSeasonPrefix(t, seasonNumber);
   if (numbers.length === 1) return t("timeline.action.episodeNumber", { season, numbers: numbers[0] });
   const consecutive = numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);
   if (consecutive) return t("timeline.action.episodeRange", { season, first: numbers[0], last: numbers[numbers.length - 1] });

@@ -1,7 +1,7 @@
 import { type Translate, useT } from "../../i18n";
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";
 import { playthroughArgs, playthroughLabel, sortEpisodeWatches } from "../../lib/librarySelectors";
-import { episodeTitle } from "../../lib/mediaDefinitions";
+import { episodeSeasonPrefix, episodeTitle } from "../../lib/mediaDefinitions";
 import { putChanged } from "../../lib/mutationQueue";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowUpRightFromSquare, faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
@@ -91,7 +91,7 @@ export function EpisodeWatchDialog({
         {episode.image_url ? <img alt="" src={episode.image_url} /> : <span className={activityStyles.imagePlaceholder}>E{episode.number}</span>}
         <div>
           <OverflowText as="strong" tooltip={title}>{title}</OverflowText>
-          <span>{t("tracking.watch.episode", { season: seasonNumber, episode: episode.number ?? "" })}</span>
+          <span>{t("tracking.watch.episode", { season: episodeSeasonPrefix(t, seasonNumber), episode: episode.number ?? "" })}</span>
           <em>{t("tracking.watch.count", { count: watches.length })}</em>
         </div>
         {/* The episode card opens this dialog, so the provider's page is reached from here. */}

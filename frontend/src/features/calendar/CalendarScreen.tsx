@@ -21,7 +21,7 @@ import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, EmptyState, IconButton, LoadError, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, isClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { episodeNumbersLabel, episodeSeasonPrefix } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
 import { formatTime, spokenLabel } from "../../lib/format";
@@ -105,12 +105,12 @@ export function eventDescriptor(
   if (event.kind === "release") return releaseName(t, event);
   if (event.episode_numbers.length === 0) return event.label || t("media.progressUnits.episode");
   if (compact) {
-    const episodes = episodeNumbersLabel(event.episode_numbers, (number) => `E${String(number).padStart(2, "0")}`);
-    if (event.season_number === null) return `EP ${episodeNumbersLabel(event.episode_numbers)}`;
+    const episodes = episodeNumbersLabel(t, event.episode_numbers, (number) => `E${String(number).padStart(2, "0")}`);
+    if (event.season_number === null) return `EP ${episodeNumbersLabel(t, event.episode_numbers, String)}`;
     return event.season_number === 0 ? t("calendar.event.special", { episodes }) : `S${String(event.season_number).padStart(2, "0")}${episodes}`;
   }
-  const season = event.season_number === null ? "" : `${seasonNumberLabel(t, event.season_number)} `;
-  return t(event.episode_numbers.length > 1 ? "calendar.event.episodes" : "calendar.event.episode", { season, episodes: episodeNumbersLabel(event.episode_numbers) });
+  const season = event.season_number === null ? "" : episodeSeasonPrefix(t, event.season_number);
+  return t(event.episode_numbers.length > 1 ? "calendar.event.episodes" : "calendar.event.episode", { season, episodes: episodeNumbersLabel(t, event.episode_numbers) });
 }
 
 function CalendarEventButton({

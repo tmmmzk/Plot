@@ -42,7 +42,7 @@ export function formatDateTime(value: string, preferences: UserPreferences) {
 }
 function formatDateRange(startedOn: string | null, finishedOn: string | null, preferences: UserPreferences, startedUnknown = false, finishedUnknown = false) {
   const started = startedUnknown ? t("common.format.unknownStart") : formatDate(startedOn, preferences); const finished = finishedUnknown ? t("common.format.unknownEnd") : formatDate(finishedOn, preferences);
-  if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return t("common.format.noDates");
+  if (started && finished) return t("common.format.dateRange", { start: started, end: finished }); if (started) return t("common.format.dateFrom", { start: started }); if (finished) return t("common.format.dateUntil", { end: finished }); return t("common.format.noDates");
 }
 type RecordDates = { started: { date?: string | null; unknown?: boolean } | null; finished: { date?: string | null; unknown?: boolean } | null };
 export function formatRecordDates({ started, finished }: RecordDates, preferences: UserPreferences) {

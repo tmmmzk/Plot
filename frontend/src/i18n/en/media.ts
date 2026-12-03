@@ -201,6 +201,8 @@ export const media: Messages["media"] = {
   seasons: {
     special: "Special",
     number: "Season {number}",
+    numberPrefix: "Season {number}, ",
+    specialPrefix: "Special ",
     winter: "Winter",
     spring: "Spring",
     summer: "Summer",

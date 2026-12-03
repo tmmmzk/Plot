@@ -21,7 +21,11 @@ export const common: Messages["common"] = {
     estimatedChapterQuantity: "~Ch. {value}",
     volumeQuantity: "Vol. {value}",
     estimatedVolumeQuantity: "~Vol. {value}",
-    wordSeparator: ", "
+    wordSeparator: ", ",
+    numberRange: "{min}–{max}",
+    dateRange: "{start} – {end}",
+    dateFrom: "{start} –",
+    dateUntil: "– {end}"
   },
   librarySelectors: {
     playthrough: {
@@ -156,7 +160,8 @@ export const common: Messages["common"] = {
     minimumLabel: "{ariaLabel} (minimum)",
     minimum: "Min",
     maximumLabel: "{ariaLabel} (maximum)",
-    maximum: "Max"
+    maximum: "Max",
+    separator: "–"
   },
   secretInput: {
     removedPlaceholder: "Existing value will be removed when saved",
