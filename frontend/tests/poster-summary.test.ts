@@ -2,7 +2,7 @@ import { ko } from "../src/i18n/ko";
 import { setLanguage, t } from "../src/i18n";
 import { describe, expect, test } from "vitest";
 
-import { getNextRelease, getPosterSummaryText, getRowPoster, getRowSeasonLabel, getShortProgress, getTrackingNumbers, playthroughArgs, playthroughLabel } from "../src/lib/librarySelectors";
+import { getNextRelease, getPosterSummaryText, getProgressPercent, getRowPoster, getRowSeasonLabel, getShortProgress, getTrackingNumbers, playthroughArgs, playthroughLabel } from "../src/lib/librarySelectors";
 import { storedMediaType } from "../src/lib/mediaDefinitions";
 import { libraryRecord, workScope } from "./factories";
 
@@ -72,5 +72,18 @@ describe("포스터 요약", () => {
     const media = { media_type: "tv", next_release } as const;
     expect(getNextRelease(libraryRecord({ item: media }))).toEqual(next_release);
     expect(getNextRelease(libraryRecord({ item: { ...media, next_release: { ...next_release, airs_at: "2000-01-01T00:00:00Z" } } }))).toBeNull();
+  });
+});
+
+describe("진행률", () => {
+  test("딱 떨어지는 몫 → 서버 규칙처럼 정확한 값", () => {
+    expect(getProgressPercent(libraryRecord({ status: "in_progress", progress: { value: 11, total: 20, unit: "episode" } }))).toBe(55);
+    expect(getProgressPercent(libraryRecord({ status: "in_progress", progress: { value: 7, total: 25, unit: "page" } }))).toBe(28);
+    expect(getProgressPercent(libraryRecord({ status: "in_progress", progress: { value: 1.1, total: 11, unit: "hour" } }))).toBe(10);
+  });
+
+  test("전체 없음 → 완료는 100, 나머지는 0", () => {
+    expect(getProgressPercent(libraryRecord({ status: "completed", progress: { value: 3, total: null, unit: "item" } }))).toBe(100);
+    expect(getProgressPercent(libraryRecord({ status: "in_progress", progress: { value: 3, total: null, unit: "item" } }))).toBe(0);
   });
 });

@@ -69,7 +69,15 @@ export function playthroughLabel(t: Translate, mediaType: StoredMediaType, playt
 }
 /** What a record of the kind is called: read, played, or watched. The detail screen names its records and their buttons by it. */
 export function getRecordSectionLabel(mediaType: StoredMediaType) { if (mediaType === "book" || mediaType === "manga") return t("common.librarySelectors.readingRecords"); if (mediaType === "game") return t("common.librarySelectors.playRecords"); return t("common.librarySelectors.watchRecords"); }
-export function getProgressPercent(item: Pick<LibraryRecord, "progress" | "status">) { const { value, total } = item.progress; if (!total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(value / total * 100, 0), 100); }
+/**
+ * The server's progress share. Progress is kept in tenths; from whole tenths one division gives the float nearest
+ * the true share, so a whole share such as 11 of 20 or 1.1 of 11 comes out exact and matches the server.
+ */
+export function getProgressPercent(item: Pick<LibraryRecord, "progress" | "status">) {
+  const { value, total } = item.progress;
+  if (!total) return item.status === "completed" ? 100 : 0;
+  return Math.min(Math.max(Math.round(value * 10) * 10 / total, 0), 100);
+}
 export function sortRecords(records: TrackingRecord[]) { return [...records].sort((a, b) => b.scope.playthrough - a.scope.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }
 function episodeWatchTimestamp(watch: EpisodeWatch) {
   return watch.watched_at_unknown || !watch.watched_at ? Number.NEGATIVE_INFINITY : dateTime(watch.watched_at);
