@@ -5,7 +5,7 @@ from threading import Barrier
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import close_old_connections
+from django.db import close_old_connections, connections
 from django.db.models.query import QuerySet
 from django.test import Client, RequestFactory
 from plot.test_client import CatalogClient as Client
@@ -287,7 +287,7 @@ class CalendarSubscriptionConcurrencyTests(TransactionTestCase):
                 request.user = user
                 return create_calendar_subscription(request).content
             finally:
-                close_old_connections()
+                connections.close_all()
 
         with patch.object(QuerySet, "create", simultaneous_create):
             with ThreadPoolExecutor(max_workers=2) as executor:
