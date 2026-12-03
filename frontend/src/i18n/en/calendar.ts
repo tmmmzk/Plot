@@ -4,7 +4,8 @@ export const calendar: Messages["calendar"] = {
   event: {
     release: "Release",
     special: "Special {episodes}",
-    episodes: "{season}Episode {episodes}"
+    episode: "{season}Episode {episodes}",
+    episodes: "{season}Episodes {episodes}"
   },
   release: {
     types: {
@@ -33,7 +34,7 @@ export const calendar: Messages["calendar"] = {
     withMorePlatforms: "{release} · {platforms}, and more"
   },
   screen: {
-    refreshed: "Refreshed schedules for {count} titles",
+    refreshed: "Refreshed schedules for {count:title/titles}",
     nothingToRefresh: "No schedules to refresh",
     refreshFailed: "Could not refresh schedules",
     emptyLibrary: "No title schedules to show on the calendar",
@@ -48,9 +49,9 @@ export const calendar: Messages["calendar"] = {
     monthly: "Month",
     list: "List",
     loading: "Loading schedules",
-    showDay: "View {count} events on {date}",
+    showDay: "View {count:event/events} on {date}",
     schedule: "REL",
-    eventCount: "{count} events",
+    eventCount: "{count:event/events}",
     dayTitle: "Events on {date}",
     emptyDescription: "Airing and release schedules for titles tracked in your library appear here."
   },

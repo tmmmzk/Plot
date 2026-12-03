@@ -1,4 +1,4 @@
-import { useT } from "../../i18n";
+import { countWord, useT } from "../../i18n";
 import NumberFlow from "@number-flow/react";
 import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -164,7 +164,7 @@ export function ReplayHero({ language, replay }: { language: Language; replay: S
         <dl className={styles.heroNumbers}>
           <div>
             <dt>{t("stats.hero.completed")}</dt>
-            <dd><strong><RollingNumber language={language} value={replay.completed_count} /></strong>{t("stats.units.work")}</dd>
+            <dd><strong><RollingNumber language={language} value={replay.completed_count} /></strong>{countWord(t("stats.units.work"), replay.completed_count)}</dd>
             <Delta value={difference(t, replay.completed_count, before?.completed_count, language)} />
           </div>
           <div>
@@ -629,7 +629,7 @@ export function NumbersSection({ cards, language, preferences, replay }: {
           {cards.map(({ amount, label, unit }) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd><strong>{amount.toLocaleString(language, { maximumFractionDigits: 1 })}</strong>{unit}</dd>
+              <dd><strong>{amount.toLocaleString(language, { maximumFractionDigits: 1 })}</strong>{countWord(unit, amount)}</dd>
             </div>
           ))}
         </dl>

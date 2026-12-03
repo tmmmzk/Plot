@@ -52,14 +52,17 @@ def release_descriptor(batch: list[ReleaseEvent], *, language: str = DEFAULT_LAN
             return message(language, "release.descriptor.specialEpisodes", episodes=episodes)
         return f"S{event.season_number:02d}{episodes}"
     numbers_label = episode_numbers_label(numbers)
+    several = len(numbers) > 1
     if event.season_number is None:
-        return message(language, "release.descriptor.episodes", numbers=numbers_label)
+        key = "release.descriptor.episodes" if several else "release.descriptor.episodeNumber"
+        return message(language, key, numbers=numbers_label)
     season = (
         message(language, "release.descriptor.special")
         if event.season_number == 0
         else message(language, "release.descriptor.season", number=event.season_number)
     )
-    return message(language, "release.descriptor.seasonEpisodes", season=season, numbers=numbers_label)
+    key = "release.descriptor.seasonEpisodes" if several else "release.descriptor.seasonEpisode"
+    return message(language, key, season=season, numbers=numbers_label)
 
 
 def episode_numbers_label(numbers: list[int], format=str) -> str:

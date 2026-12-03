@@ -2,6 +2,7 @@ export const calendar = {
   event: {
     release: "공개",
     special: "스페셜 {episodes}",
+    episode: "{season}에피소드 {episodes}",
     episodes: "{season}에피소드 {episodes}"
   },
   // A release's own name: TMDB's kind of release, or else the work's kind; with the country it is dated for,

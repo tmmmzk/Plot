@@ -2,7 +2,7 @@ import type { Messages } from "../ko";
 
 export const stats: Messages["stats"] = {
   recordingHours: {
-    peakLabel: "Most active hour: {peak}:00, {days} days",
+    peakLabel: "Most active hour: {peak}:00, {days:day/days}",
     hour: "{hour}:00",
     lead: "Mostly logged around {hour}"
   },
@@ -22,32 +22,32 @@ export const stats: Messages["stats"] = {
     completed: "Completed",
     activeDays: "Active days",
     estimatedTime: "Estimated time",
-    completedWithTime: "Finished {count} titles and spent {text} {unit}",
-    completedSentence: "Finished {count} titles",
-    activeSentence: "Logged activity on {days} days",
+    completedWithTime: "Finished {count:title/titles} and spent {text} {unit}",
+    completedSentence: "Finished {count:title/titles}",
+    activeSentence: "Logged activity on {days:day/days}",
     emptyThisYear: "Nothing logged this year yet",
     empty: "Nothing logged"
   },
   units: {
-    work: " titles",
+    work: " title/ titles",
     yearsApart: " yr gap"
   },
   topWorks: {
     title: "Titles of the year",
-    activity: "{count} activities"
+    activity: "{count:activity/activities}"
   },
   months: {
     title: "Through the year",
     busiest: "Most active in {month}",
     busiestDay: " · Busiest day: {date} ({count})",
-    activityDetail: "{count} activities{busiestDay}",
-    activityLabel: "{name}: {count} activities",
-    counts: "{activities} activities · {works} titles",
-    episodes: "{count} episodes",
+    activityDetail: "{count:activity/activities}{busiestDay}",
+    activityLabel: "{name}: {count:activity/activities}",
+    counts: "{activities:activity/activities} · {works:title/titles}",
+    episodes: "{count:episode/episodes}",
     first: "First title · {date}",
     last: "Last title · {date}",
     binge: "Biggest binge · {date}",
-    bingeEpisodes: "{count} episodes in a day"
+    bingeEpisodes: "{count:episode/episodes} in a day"
   },
   records: {
     title: "Year in records",
@@ -66,7 +66,7 @@ export const stats: Messages["stats"] = {
   },
   versus: {
     title: "You vs. everyone",
-    perfect: "{count} titles rated 10",
+    perfect: "{count:title/titles} rated 10",
     more: "+{count} more",
     generous: "Rated {gap} pts higher than average",
     harsh: "Rated {gap} pts lower than average",
@@ -78,9 +78,9 @@ export const stats: Messages["stats"] = {
   },
   eras: {
     title: "Time travel",
-    averageAge: "Watched titles released {age} years ago on average",
+    averageAge: "Watched titles released {age:year/years} ago on average",
     workTime: "Release eras",
-    newWorks: "{fresh} new releases from {year}",
+    newWorks: "{fresh:new release/new releases} from {year}",
     noNewWorks: "No {year} releases",
     splitLabel: "{fresh} new, {old} older",
     newCount: "New {count}",
@@ -88,12 +88,12 @@ export const stats: Messages["stats"] = {
     oldest: "Oldest title",
     releaseYear: "Released in {year}",
     quickest: "Fastest to catch a new release",
-    quickestDays: "Started {days} days after release",
+    quickestDays: "Started {days:day/days} after release",
     quickestToday: "Started on release day",
     animeSeasons: "{year} seasonal anime"
   },
   taste: {
-    workCount: "{count} titles",
+    workCount: "{count:title/titles}",
     comparison: "{count} this year · {previous} last year",
     studio: "Studios",
     creator: "Creators & authors",
@@ -101,18 +101,18 @@ export const stats: Messages["stats"] = {
     firsts: "New discoveries this year"
   },
   numbers: {
-    total: "{count} activities",
+    total: "{count:activity/activities}",
     streak: "{streak}-day longest streak",
     weekday: "Most active on {weekday}",
     recorded: "Logged {total}",
     busiestWeekday: "Most on {weekday}",
     title: "Year in numbers",
-    graphLabel: "Graph showing {count} activities in {year}"
+    graphLabel: "Graph showing {count:activity/activities} in {year}"
   },
   closing: {
     title: "The story continues",
-    going: "Still in progress with {count} titles",
-    lists: "Created {count} lists",
+    going: "Still in progress with {count:title/titles}",
+    lists: "Created {count:list/lists}",
     more: "+{count} more"
   },
   charts: {
@@ -126,7 +126,7 @@ export const stats: Messages["stats"] = {
     title: "Highest rated titles",
     category: "Category",
     allCategories: "All categories",
-    showAll: "View {count} highest rated titles",
+    showAll: "View {count:highest rated title/highest rated titles}",
     more: "Show more",
     empty: "No scored titles yet",
     emptyCategory: "No scored titles in this category",

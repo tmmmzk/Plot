@@ -104,6 +104,7 @@ export const common: Messages["common"] = {
     workList: "Title list",
     openDetail: "View details for {title}",
     nextEpisode: "{season}Episode {episodes}{schedule}",
+    nextEpisodes: "{season}Episodes {episodes}{schedule}",
     accessibleTitle: "{title}{description}{nextRelease}",
     quickProgress: "Quick progress for {controlName}",
     decreaseProgress: "Decrease progress for {controlName} by 1",

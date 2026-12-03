@@ -37,6 +37,22 @@ class ReleaseDescriptorTests(SimpleTestCase):
                 self.assertEqual(release_descriptor(events, compact=True), compact)
                 self.assertEqual(release_descriptor(events), full)
 
+    def test_english_names_one_episode_or_several(self):
+        def batch(season_number, *numbers):
+            return [
+                ReleaseEvent(kind=ReleaseEvent.Kind.EPISODE, season_number=season_number, episode_number=number)
+                for number in numbers
+            ]
+
+        for events, full in (
+            (batch(2, 3), "Season 2 Episode 3"),
+            (batch(2, 3, 4), "Season 2 Episodes 3–4"),
+            (batch(None, 7), "Episode 7"),
+            (batch(None, 1, 3), "Episodes 1, 3"),
+        ):
+            with self.subTest(full=full):
+                self.assertEqual(release_descriptor(events, language="en"), full)
+
     def test_a_release_is_named_by_its_fields(self):
         def release(media_type="movie", **fields):
             return [ReleaseEvent(kind=ReleaseEvent.Kind.RELEASE, media=MediaItem(media_type=media_type), **fields)]

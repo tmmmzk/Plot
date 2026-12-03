@@ -173,7 +173,7 @@ function episodeActionText(t: Translate, records: TimelineActivity[]) {
     .sort((left, right) => left - right);
   const season = first.record.season_number === null ? "" : `${seasonNumberLabel(t, first.record.season_number)} `;
   if (numbers.length === 0) return t("timeline.action.episodes", { season });
-  if (numbers.length === 1) return t("timeline.action.episodeNumbers", { season, numbers: numbers[0] });
+  if (numbers.length === 1) return t("timeline.action.episodeNumber", { season, numbers: numbers[0] });
   const consecutive = numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);
   if (consecutive) return t("timeline.action.episodeRange", { season, first: numbers[0], last: numbers[numbers.length - 1] });
   return t("timeline.action.episodeNumbers", { season, numbers: numbers.join(", ") });

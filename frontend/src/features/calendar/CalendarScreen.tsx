@@ -110,7 +110,7 @@ export function eventDescriptor(
     return event.season_number === 0 ? t("calendar.event.special", { episodes }) : `S${String(event.season_number).padStart(2, "0")}${episodes}`;
   }
   const season = event.season_number === null ? "" : `${seasonNumberLabel(t, event.season_number)} `;
-  return t("calendar.event.episodes", { season, episodes: episodeNumbersLabel(event.episode_numbers) });
+  return t(event.episode_numbers.length > 1 ? "calendar.event.episodes" : "calendar.event.episode", { season, episodes: episodeNumbersLabel(event.episode_numbers) });
 }
 
 function CalendarEventButton({
