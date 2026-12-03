@@ -139,3 +139,54 @@ class SecurityStatusOut(Schema):
     passkey_rp_id: str | None
     passkey_user_id: str | None
     sudo_mode_expires_at: datetime | None
+
+
+class ManagedUserOut(Schema):
+    id: int
+    username: str
+    email: str
+    avatar_data_url: str
+    role: str
+    is_active: bool
+    last_login: datetime | None
+
+
+class ManagedUserCreateIn(Schema):
+    username: str
+    email: str
+    password: str
+    current_password: str
+    role: str = "user"
+
+
+class ManagedUserUpdateIn(Schema):
+    current_password: str
+    is_active: bool | None = None
+    role: str | None = None
+
+
+class ManagedUserPasswordResetIn(Schema):
+    current_password: str
+    new_password: str
+    reset_security: bool = False
+
+
+class AuthPosterOut(Schema):
+    tmdb_id: int
+    media_type: str
+    title: str
+    year: int | None
+    poster_path: str
+    image_url: str
+
+
+class AuthPosterSelectionIn(Schema):
+    tmdb_id: int
+    media_type: str
+    title: str
+    year: int | None = None
+    poster_path: str
+
+
+class AuthPostersUpdateIn(Schema):
+    posters: list[AuthPosterSelectionIn]

@@ -23,7 +23,7 @@ from apps.media.image_sources import (
 from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
-from .admin_api import enforce_auth_poster_search_rate_limit
+from .admin_common import enforce_auth_poster_search_rate_limit
 from .api_errors import ApiError
 from .models import AuthPoster
 
@@ -98,7 +98,7 @@ class AuthPosterApiTests(TestCase):
         self.assertEqual(Client().get("/api/admin/auth-posters/search", {"query": "example"}).status_code, 401)
         self.assertEqual(self.user_client.get("/api/admin/auth-posters/search", {"query": "example"}).status_code, 403)
 
-    @patch("apps.core.admin_api.search_provider_cached")
+    @patch("apps.core.api_routes.auth_posters.search_provider_cached")
     def test_search_previews_only_valid_tmdb_posters_through_the_proxy(self, search):
         search.return_value = ProviderSearchResults([
             ProviderSearchResult(
@@ -127,7 +127,7 @@ class AuthPosterApiTests(TestCase):
         self.assertEqual(self.put(self.user_client, self.user_csrf, payload).status_code, 403)
         self.assertFalse(AuthPoster.objects.exists())
 
-    @patch("apps.core.admin_api.cache_auth_poster")
+    @patch("apps.core.admin_common.cache_auth_poster")
     def test_saved_posters_appear_on_the_sign_in_page_from_this_server_only(self, cache_poster):
         self.assertEqual(self.put(self.admin_client, self.admin_csrf, [self.selection()]).status_code, 200)
         self.assertEqual(list(AuthPoster.objects.values_list("position", flat=True)), [0])
@@ -145,7 +145,7 @@ class AuthPosterApiTests(TestCase):
         self.assertFalse(manifest["registration_open"])
         self.assertNotIn("image.tmdb.org", public_response.content.decode())
 
-    @patch("apps.core.admin_api.cache_auth_poster")
+    @patch("apps.core.admin_common.cache_auth_poster")
     def test_the_sign_in_posters_are_cached_until_they_change(self, cache_poster):
         self.put(self.admin_client, self.admin_csrf, [self.selection()])
         public_response = Client().get("/api/auth/posters")
@@ -174,7 +174,7 @@ class AuthPosterApiTests(TestCase):
             open_response = Client().get("/api/auth/posters")
         self.assertTrue(open_response.json()["registration_open"])
 
-    @patch("apps.core.admin_api.popular_tmdb_cached")
+    @patch("apps.core.api_routes.auth_posters.popular_tmdb_cached")
     def test_ranking_returns_balanced_validated_tmdb_candidates(self, popular):
         popular.return_value = [
             ProviderSearchResult(
@@ -212,7 +212,7 @@ class AuthPosterApiTests(TestCase):
         self.assertTrue(all(item["image_url"].startswith("/images/proxy/") for item in response.json()))
         popular.assert_called_once_with(self.provider, ["movie", "tv"], limit=30)
 
-    @patch("apps.core.admin_api.popular_tmdb_cached", side_effect=httpx.ReadTimeout("timed out"))
+    @patch("apps.core.api_routes.auth_posters.popular_tmdb_cached", side_effect=httpx.ReadTimeout("timed out"))
     def test_ranking_reports_tmdb_timeout_without_exposing_upstream_details(self, popular):
         response = self.admin_client.get("/api/admin/auth-posters/ranking")
 
@@ -220,7 +220,7 @@ class AuthPosterApiTests(TestCase):
         self.assertEqual(response.json()["code"], "tmdb_timeout")
         self.assertNotIn("api_key", response.content.decode())
 
-    @patch("apps.core.admin_api.cache_auth_poster")
+    @patch("apps.core.admin_common.cache_auth_poster")
     def test_update_accepts_thirty_posters_and_rejects_more(self, cache_poster):
         posters = [
             self.selection(tmdb_id=index + 1, poster_path=f"/poster-{index + 1}.jpg")
@@ -239,7 +239,7 @@ class AuthPosterApiTests(TestCase):
         self.assertEqual(AuthPoster.objects.count(), 30)
         self.assertEqual(cache_poster.call_count, 30)
 
-    @patch("apps.core.admin_api.cache_auth_poster")
+    @patch("apps.core.admin_common.cache_auth_poster")
     def test_invalid_poster_path_is_rejected_before_fetch(self, cache_poster):
         response = self.put(
             self.admin_client,
@@ -251,7 +251,7 @@ class AuthPosterApiTests(TestCase):
         self.assertFalse(AuthPoster.objects.exists())
         cache_poster.assert_not_called()
 
-    @patch("apps.core.admin_api.cache_auth_poster", side_effect=ImageFetchError("unavailable"))
+    @patch("apps.core.admin_common.cache_auth_poster", side_effect=ImageFetchError("unavailable"))
     def test_cache_failure_preserves_previous_selection(self, cache_poster):
         previous = AuthPoster.objects.create(
             tmdb_id=7,

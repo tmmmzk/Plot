@@ -1,4 +1,4 @@
-from apps.core.admin_api import router as admin_router
+from apps.core.api import admin_router
 from apps.core.api_common import preferences_payload, user_payload
 from apps.core.api_errors import ApiError
 from apps.core.api import router as core_router
