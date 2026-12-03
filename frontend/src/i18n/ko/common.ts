@@ -105,6 +105,7 @@ export const common = {
     workList: "작품 목록",
     openDetail: "{title} 상세 보기",
     nextEpisode: "{season}에피소드 {episodes}{schedule}",
+    nextEpisodes: "{season}에피소드 {episodes}{schedule}",
     accessibleTitle: "{title}{description}{nextRelease}",
     quickProgress: "{controlName} 진행량 빠른 변경",
     decreaseProgress: "{controlName} 진행량 1 감소",

@@ -9,7 +9,7 @@ import detailStyles from "./detail.module.css";
 export function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRelease; preferences: UserPreferences }) {
   const t = useT();
   if (!isNextReleaseAhead(nextRelease)) return null;
-  const episodes = t("detail.structure.episode", { number: episodeNumbersLabel(nextRelease.episode_numbers) });
+  const episodes = t(nextRelease.episode_numbers.length > 1 ? "detail.structure.episodes" : "detail.structure.episode", { number: episodeNumbersLabel(nextRelease.episode_numbers) });
   const episode =
     nextRelease.season_number === null ? episodes : `${seasonNumberLabel(t, nextRelease.season_number)} · ${episodes}`;
   const schedule = formatNextRelease(nextRelease, preferences);

@@ -49,5 +49,6 @@
 - `{name:을}`처럼 조사가 붙은 자리는 한국어 문장에만 쓴다. 다른 언어에서는 `{name}`으로 쓴다.
 - 수 뒤에 명사가 오면 `{count:title/titles}`처럼 단수/복수 형태를 함께 적는다. 수와 그 수에 맞는 형태가 같이 들어간다(`1 title`, `2 titles`). "ep", "min"처럼 형태가 하나인 줄임말은 그대로 둔다.
 - 숫자 옆에 따로 붙는 단위 문구(`stats.units.work` 등)도 `title/titles`처럼 적고, 코드는 `countWord()`로 수에 맞는 형태를 고른다.
+- 에피소드 번호처럼 개수 자리가 없는 목록은 하나일 때와 여럿일 때 키를 나눈다(`episode`/`episodes`). 한국어는 두 키에 같은 문구를 쓴다.
 - 회차 문구(`common.librarySelectors.playthrough`의 `watch`·`read`·`play`, 회차 시청 창의 `tracking.watch.playthrough`)에는 `{playthrough}`(몇 번째 회차, 처음이 1) 대신 `{repeat}`(다시 본 번호, 회차−1)를 쓸 수 있다. 한국어는 "3회차", 영어는 "Rewatch #2"처럼 언어마다 맞는 쪽을 고른다. 회차 표시는 2회차부터만 나온다.
 - 한국어 문구를 고치면 그 키의 다른 언어도 뜻이 맞는지 같이 본다.

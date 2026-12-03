@@ -31,6 +31,7 @@ export const timeline = {
     completedWork: "작품을 완료했어요",
     completedSeason: "{name:을} 완료했어요",
     episodes: "{season}에피소드를 봤어요",
+    episodeNumber: "{season}{numbers}화를 봤어요",
     episodeNumbers: "{season}{numbers}화를 봤어요",
     episodeRange: "{season}{first}화부터 {last}화까지 봤어요"
   },

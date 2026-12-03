@@ -86,6 +86,7 @@ export const detail: Messages["detail"] = {
     refreshing: "Refreshing structure",
     empty: "Nothing released yet",
     episode: "Episode {number}",
+    episodes: "Episodes {number}",
     unnamedEpisode: "Episode",
     untitled: "Untitled",
     episodeCount: "{count:episode/episodes}",

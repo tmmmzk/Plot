@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timedelta
 from unittest.mock import patch
 
 from django.db import connection
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -15,7 +15,7 @@ from apps.media.release_dates import date_only_fields
 from apps.media.releases import latest_schedule_entries
 
 from . import delivery as delivery_module
-from .delivery import dispatch_due_release_notifications
+from .delivery import dispatch_due_release_notifications, release_notification_message
 from .models import DigestNotificationDelivery, NotificationChannel, NotificationSettings, ReleaseNotificationDelivery
 from .sender import SEND_FAILED
 from .test_support import NotificationTestCase
@@ -228,7 +228,7 @@ class DeliveryTests(NotificationTestCase):
         "notification.schedule.today": "today",
         "notification.schedule.atTime": "{day} at {time}",
         "release.descriptor.season": "Season {number}",
-        "release.descriptor.seasonEpisodes": "{season} Episode {numbers}",
+        "release.descriptor.seasonEpisode": "{season} Episode {numbers}",
     })
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_an_english_reader_gets_the_message_in_english(self, send):
@@ -460,3 +460,26 @@ class DeliveryTests(NotificationTestCase):
         too_late = dispatch_due_release_notifications(now=self.now + timedelta(minutes=16))
         self.assertEqual([first.failed_count, retry.failed_count, too_late.failed_count], [1, 1, 0])
         self.assertEqual(ReleaseNotificationDelivery.objects.get().attempt_count, 2)
+
+
+class EnglishNotificationWordingTests(SimpleTestCase):
+    def test_one_episode_or_several_read_as_one_sentence(self):
+        today = date(2026, 12, 3)
+        media = MediaItem(title="Harbor Lights")
+
+        def batch(*numbers):
+            return [
+                ReleaseEvent(
+                    kind=ReleaseEvent.Kind.EPISODE, media=media, season_number=2, episode_number=number,
+                    **date_only_fields(today),
+                )
+                for number in numbers
+            ]
+
+        now = timezone.make_aware(datetime.combine(today, time(9)))
+        for events, body in (
+            (batch(3), "**Harbor Lights** — Season 2 Episode 3, airing today."),
+            (batch(3, 4), "**Harbor Lights** — Season 2 Episodes 3–4, airing today."),
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(release_notification_message(events, language="en", now=now)[1], body)

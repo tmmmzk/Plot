@@ -86,6 +86,7 @@ export const detail = {
     refreshing: "작품 구성 갱신 중",
     empty: "아직 공개된 항목이 없습니다",
     episode: "에피소드 {number}",
+    episodes: "에피소드 {number}",
     // An episode, edition or related work its provider gives no name.
     unnamedEpisode: "에피소드",
     untitled: "제목 없음",

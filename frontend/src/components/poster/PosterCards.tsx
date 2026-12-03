@@ -185,7 +185,7 @@ export function PosterCard({
   const nextReleaseSeason = nextRelease?.season_number ?? null;
   const otherSeason = item.scope.season_number !== null && nextReleaseSeason !== null && nextReleaseSeason !== item.scope.season_number;
   const nextReleaseText = showNextRelease && nextRelease
-    ? t("common.posterCards.nextEpisode", { season: otherSeason ? `${seasonNumberLabel(t, nextReleaseSeason)} ` : "", episodes: episodeNumbersLabel(nextRelease.episode_numbers), schedule: nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : "" })
+    ? t(nextRelease.episode_numbers.length > 1 ? "common.posterCards.nextEpisodes" : "common.posterCards.nextEpisode", { season: otherSeason ? `${seasonNumberLabel(t, nextReleaseSeason)} ` : "", episodes: episodeNumbersLabel(nextRelease.episode_numbers), schedule: nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : "" })
     : "";
   const { title } = item.item;
   const season = getRowSeasonLabel(t, item);

@@ -4,7 +4,8 @@ export const calendar: Messages["calendar"] = {
   event: {
     release: "Release",
     special: "Special {episodes}",
-    episodes: "{season}Episode {episodes}"
+    episode: "{season}Episode {episodes}",
+    episodes: "{season}Episodes {episodes}"
   },
   release: {
     types: {

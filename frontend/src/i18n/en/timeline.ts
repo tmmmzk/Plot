@@ -33,7 +33,8 @@ export const timeline: Messages["timeline"] = {
     completedWork: "Completed title",
     completedSeason: "Completed {name}",
     episodes: "Watched {season}episodes",
-    episodeNumbers: "Watched {season}Episode {numbers}",
+    episodeNumber: "Watched {season}Episode {numbers}",
+    episodeNumbers: "Watched {season}Episodes {numbers}",
     episodeRange: "Watched {season}Episodes {first}–{last}"
   },
   monthSummary: {
