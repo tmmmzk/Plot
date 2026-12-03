@@ -3,9 +3,9 @@ import type { Messages } from "../ko";
 export const timeline: Messages["timeline"] = {
   heatmap: {
     title: "Activity",
-    activeDays: "{days} active days",
+    activeDays: "{days:active day/active days}",
     loading: "Loading activity",
-    graphLabel: "Graph showing {count} activities over the past year"
+    graphLabel: "Graph showing {count:activity/activities} over the past year"
   },
   summary: {
     label: "Activity summary",
@@ -17,7 +17,7 @@ export const timeline: Messages["timeline"] = {
     activity: "activities"
   },
   graph: {
-    dayActivity: "{date} · {count} activities",
+    dayActivity: "{date} · {count:activity/activities}",
     dayEmpty: "{date} · No activity",
     less: "Less",
     more: "More"
@@ -33,12 +33,13 @@ export const timeline: Messages["timeline"] = {
     completedWork: "Completed title",
     completedSeason: "Completed {name}",
     episodes: "Watched {season}episodes",
-    episodeNumbers: "Watched {season}Episode {numbers}",
+    episodeNumber: "Watched {season}Episode {numbers}",
+    episodeNumbers: "Watched {season}Episodes {numbers}",
     episodeRange: "Watched {season}Episodes {first}–{last}"
   },
   monthSummary: {
-    activities: "{count} activities",
-    works: "{count} titles",
-    episodes: "{count} episodes"
+    activities: "{count:activity/activities}",
+    works: "{count:title/titles}",
+    episodes: "{count:episode/episodes}"
   }
 };

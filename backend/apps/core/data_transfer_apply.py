@@ -80,7 +80,6 @@ def import_user_data(
         "date_format": {value for value, _ in UserPreferences.DateFormat.choices},
         "time_format": {value for value, _ in UserPreferences.TimeFormat.choices},
         "week_starts_on": {value for value, _ in UserPreferences.WeekStartsOn.choices},
-        "locale": {value for value, _ in UserPreferences.Locale.choices},
         "language": {value for value, _ in UserPreferences.Language.choices},
         "library_grouping": {value for value, _ in UserPreferences.LibraryGrouping.choices},
         "duplicate_display": {value for value, _ in UserPreferences.DuplicateDisplay.choices},

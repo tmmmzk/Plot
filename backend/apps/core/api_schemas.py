@@ -1,4 +1,5 @@
-from typing import Annotated, Literal
+from datetime import datetime
+from typing import Annotated, Any, Literal
 
 from ninja import Schema
 from pydantic import Field
@@ -61,7 +62,6 @@ class PreferencesOut(Schema):
     date_format: str
     time_format: str
     week_starts_on: str
-    locale: str
     language: str
     set_finished_on_complete: bool
     set_started_on_progress: bool
@@ -83,7 +83,6 @@ class PreferencesPatchIn(Schema):
     date_format: str | None = None
     time_format: str | None = None
     week_starts_on: str | None = None
-    locale: str | None = None
     language: str | None = None
     set_finished_on_complete: bool | None = None
     set_started_on_progress: bool | None = None
@@ -102,3 +101,90 @@ class DataImportOut(Schema):
     tracking_count: int
     episode_watch_count: int
     event_count: int
+
+
+class SecuritySudoIn(Schema):
+    current_password: str = ""
+    code: str = ""
+
+
+class CodeIn(Schema):
+    code: str
+
+
+class PasskeyRegistrationIn(Schema):
+    name: str = ""
+    credential: dict[str, Any]
+
+
+class PasskeyAuthenticationIn(Schema):
+    credential: dict[str, Any]
+
+
+class PasskeyOut(Schema):
+    id: int
+    credential_id: str
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+    backed_up: bool
+
+
+class SecurityStatusOut(Schema):
+    totp_enabled: bool
+    recovery_codes_remaining: int
+    passkeys: list[PasskeyOut]
+    passkey_rp_id: str | None
+    passkey_user_id: str | None
+    sudo_mode_expires_at: datetime | None
+
+
+class ManagedUserOut(Schema):
+    id: int
+    username: str
+    email: str
+    avatar_data_url: str
+    role: str
+    is_active: bool
+    last_login: datetime | None
+
+
+class ManagedUserCreateIn(Schema):
+    username: str
+    email: str
+    password: str
+    current_password: str
+    role: str = "user"
+
+
+class ManagedUserUpdateIn(Schema):
+    current_password: str
+    is_active: bool | None = None
+    role: str | None = None
+
+
+class ManagedUserPasswordResetIn(Schema):
+    current_password: str
+    new_password: str
+    reset_security: bool = False
+
+
+class AuthPosterOut(Schema):
+    tmdb_id: int
+    media_type: str
+    title: str
+    year: int | None
+    poster_path: str
+    image_url: str
+
+
+class AuthPosterSelectionIn(Schema):
+    tmdb_id: int
+    media_type: str
+    title: str
+    year: int | None = None
+    poster_path: str
+
+
+class AuthPostersUpdateIn(Schema):
+    posters: list[AuthPosterSelectionIn]

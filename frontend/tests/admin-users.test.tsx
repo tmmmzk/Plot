@@ -68,7 +68,7 @@ describe("사용자 관리 창의 저장하지 않은 변경", () => {
     await userEvent.click(active());
     await press(ko.settings.adminUsers.resetPassword);
     await type(ko.settings.adminUsers.newPassword, "new-secret");
-    expect(await closingQuestion()).toBe(t("settings.adminUsers.discardChanges", { changes: [ko.settings.adminUsers.accountSettings, ko.settings.adminUsers.passwordChangesLabel].join("·") }));
+    expect(await closingQuestion()).toBe(t("settings.adminUsers.discardChanges", { changes: [ko.settings.adminUsers.accountSettings, ko.settings.adminUsers.passwordChangesLabel].join(", ") }));
   });
 
   test("단계를 오감 → 두 단계 입력 모두 유지", async () => {

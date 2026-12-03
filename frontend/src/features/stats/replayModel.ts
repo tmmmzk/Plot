@@ -1,4 +1,4 @@
-import type { Translate } from "../../i18n";
+import { countWord, type Translate } from "../../i18n";
 import { type DitherColor, plotColors } from "../../components/dither/DitherBackdrop";
 import type { StatsReplay } from "../../types/activity";
 import type { MediaCategory, ProgressUnit } from "../../types/media";
@@ -24,22 +24,26 @@ export const animeSeasons = (t: Translate) => [
 export const progressWords = (t: Translate): Partial<Record<ProgressUnit, { label: string; unit: string }>> => ({
   item: { label: t("stats.progress.movie"), unit: t("stats.units.work") },
   episode: { label: t("stats.progress.episode"), unit: t("lists.rules.episodeUnit") },
-  chapter: { label: t("stats.progress.chapter"), unit: t("lists.rules.episodeUnit") },
+  chapter: { label: t("stats.progress.chapter"), unit: t("stats.units.chapter") },
   page: { label: t("stats.progress.page"), unit: t("lists.rules.pageUnit") },
   hour: { label: t("stats.progress.hour"), unit: t("media.progressUnits.hour") }
 });
 
 /** A record's progress as a detail, "12화"; none for a film, which is one. */
 function progressDetail(t: Translate, amount: number, unit: ProgressUnit) {
-  const word = unit === "item" ? undefined : progressWords(t)[unit]?.unit;
-  return word && `${amount}${word}`;
+  const value = String(amount);
+  if (unit === "episode") return t("lists.rules.episodeValue", { value });
+  if (unit === "chapter") return t("common.format.chapterQuantity", { value });
+  if (unit === "page") return t("lists.rules.pageValue", { value });
+  if (unit === "hour") return t("common.format.hours", { value });
+  return undefined;
 }
 
 /** One of the year's records: a big number, or a change from one to another, what it means, and the works it is about. */
 export type ReplayRecord = { key: string; value: string | [string, string]; unit: string; sentence: string; mediaIds: number[]; detail?: string };
 
 /** The records the year has something for, in the order the page tells them. */
-export function replayRecords(t: Translate, replay: StatsReplay, locale: UserPreferences["locale"]): ReplayRecord[] {
+export function replayRecords(t: Translate, replay: StatsReplay, language: UserPreferences["language"]): ReplayRecord[] {
   const { highlights } = replay;
   const records: ReplayRecord[] = [];
   if (highlights.quickest) {
@@ -60,15 +64,15 @@ export function replayRecords(t: Translate, replay: StatsReplay, locale: UserPre
     records.push({ key: "game", value: String(Number(highlights.longest_game.hours.toFixed(1))), unit: t("media.progressUnits.hour"), sentence: t("stats.records.game"), mediaIds: [highlights.longest_game.media_id] });
   }
   if (highlights.rewatched.length) {
-    records.push({ key: "rewatched", value: String(highlights.rewatched.length), unit: t("stats.units.work"), sentence: t("stats.records.rewatched"), mediaIds: highlights.rewatched.map((work) => work.media_id) });
+    records.push({ key: "rewatched", value: String(highlights.rewatched.length), unit: countWord(t("stats.units.work"), highlights.rewatched.length), sentence: t("stats.records.rewatched"), mediaIds: highlights.rewatched.map((work) => work.media_id) });
   }
   if (highlights.dropped.length) {
-    records.push({ key: "dropped", value: String(highlights.dropped.length), unit: t("stats.units.work"), sentence: t("stats.records.dropped"), mediaIds: highlights.dropped });
+    records.push({ key: "dropped", value: String(highlights.dropped.length), unit: countWord(t("stats.units.work"), highlights.dropped.length), sentence: t("stats.records.dropped"), mediaIds: highlights.dropped });
   }
   // Added later than the rest, so they give way to them when the page has no room.
   if (highlights.most_time) {
     const { amount, media_id: mediaId, minutes, unit } = highlights.most_time;
-    const time = replayDuration(t, minutes, locale);
+    const time = replayDuration(t, minutes, language);
     records.push({ key: "mostTime", value: time.text, unit: time.unit, sentence: t("stats.records.mostTime"), mediaIds: [mediaId], detail: progressDetail(t, amount, unit) });
   }
   if (highlights.reunion) {
@@ -91,17 +95,17 @@ export function releaseColumns(replay: StatsReplay, slots = 24) {
 }
 
 /** Minutes as whole hours from an hour up, else as whole minutes. */
-export function replayDuration(t: Translate, minutes: number, locale: UserPreferences["locale"]) {
+export function replayDuration(t: Translate, minutes: number, language: UserPreferences["language"]) {
   const [value, unit] = minutes >= 60 ? [Math.round(minutes / 60), t("media.progressUnits.hour")] : [Math.round(minutes), t("lists.rules.minuteUnit")];
-  return { value, text: value.toLocaleString(locale), unit };
+  return { value, text: value.toLocaleString(language), unit };
 }
 
 /** The year in one sentence: the works finished and, when there is any, the time spent; else the days recorded. The year
 itself is in the title above it. */
-export function replaySentence(t: Translate, replay: StatsReplay, thisYear: boolean, locale: UserPreferences["locale"]) {
+export function replaySentence(t: Translate, replay: StatsReplay, thisYear: boolean, language: UserPreferences["language"]) {
   if (replay.completed_count) {
     // Books and games are not counted as time, so a year of them alone has works finished and no time.
-    const time = replayDuration(t, replay.recorded_minutes, locale);
+    const time = replayDuration(t, replay.recorded_minutes, language);
     return time.value
       ? t("stats.hero.completedWithTime", { text: time.text, unit: time.unit, count: replay.completed_count })
       : t("stats.hero.completedSentence", { count: replay.completed_count });
@@ -166,8 +170,8 @@ export function categoryView(t: Translate, taste: Pick<StatsReplay["taste"], "ca
 }
 
 /** How much a change from last year reads as: "+12" or "-3", none when there was nothing to compare with. */
-export function difference(t: Translate, now: number, before: number | undefined, locale: UserPreferences["locale"]) {
+export function difference(t: Translate, now: number, before: number | undefined, language: UserPreferences["language"]) {
   if (before === undefined || before === 0) return null;
   const change = Math.round(now - before);
-  return change === 0 ? t("stats.difference.same") : t("stats.difference.changed", { sign: change > 0 ? "+" : "", change: change.toLocaleString(locale) });
+  return change === 0 ? t("stats.difference.same") : t("stats.difference.changed", { sign: change > 0 ? "+" : "", change: change.toLocaleString(language) });
 }

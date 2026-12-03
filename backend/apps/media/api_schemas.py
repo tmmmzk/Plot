@@ -145,11 +145,6 @@ class ImageFocusOut(Schema):
     y: float
 
 
-class ArtworkFocusIn(Schema):
-    x: float
-    y: float
-
-
 class BackdropImageOut(BackdropOut):
     default_url: str
     custom: bool
@@ -511,6 +506,11 @@ class ItemChangeOut(Schema):
     library: list[LibraryRecordOut]
 
 
+class TrackingSaveOut(TrackingChangeOut):
+    """After a record form's save, which may also set the work's category: the work then comes too."""
+    item: MediaItemOut | None = None
+
+
 class AddLibraryOut(TrackingChangeOut):
     item: MediaItemOut
 
@@ -672,11 +672,13 @@ class TimelineMonthOut(Schema):
 
 
 class TimelineOut(Schema):
-    # Each work once; its activities name it by ID.
+    # A page of activities, newest first; each work they belong to once, which they name by ID.
     items: list[TimelineItemOut]
     records: list[TimelineRecordOut]
-    # Each month with activity, newest first.
-    months: list[TimelineMonthOut]
+    # Each month with activity, newest first, on the first page only.
+    months: list[TimelineMonthOut] | None
+    # Read the page after this one with it; none on the last page.
+    next_cursor: str | None
 
 
 class StatsReplayActivityOut(Schema):

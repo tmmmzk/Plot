@@ -22,6 +22,14 @@ from .tracking_state import (
 from .tracking_totals import provider_total
 
 
+def set_work_category(user, media: MediaItem, override: str | None) -> str:
+    """The user's category for a work, kept on every one of their records of it: each season and playthrough. None
+    returns the work to its automatic category. Returns the value the records now hold."""
+    category = override or ""
+    TrackingEntry.objects.filter(user=user, media=media).update(library_category=category)
+    return category
+
+
 def create_tracking_entry(
     user,
     media: MediaItem,
@@ -37,11 +45,10 @@ def create_tracking_entry(
     # A media-row lock serializes playthrough allocation for every user/media pair.
     # The database uniqueness constraint remains the final invariant.
     media = MediaItem.objects.select_for_update().get(id=media.id)
-    category = payload.library_category_override or ""
-    if "library_category_override" not in payload.model_fields_set:
-        category = TrackingEntry.objects.filter(user=user, media=media).exclude(library_category="").values_list("library_category", flat=True).first() or ""
+    if "library_category_override" in payload.model_fields_set:
+        category = set_work_category(user, media, payload.library_category_override)
     else:
-        TrackingEntry.objects.filter(user=user, media=media).update(library_category=category)
+        category = TrackingEntry.objects.filter(user=user, media=media).exclude(library_category="").values_list("library_category", flat=True).first() or ""
     playthrough = (
         TrackingEntry.objects.filter(user=user, media=media, season_number=season_number).aggregate(value=Max("playthrough"))["value"] or 0
     ) + 1

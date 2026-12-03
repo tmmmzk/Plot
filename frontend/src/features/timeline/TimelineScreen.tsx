@@ -1,12 +1,12 @@
 import { useT, type Translate } from "../../i18n";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { getTimeline } from "../../api/activity";
-import { LoadError, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen } from "../../components/ui";
+import { LoadError, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, PagesEnd } from "../../components/ui";
 import { formatMonthDay, formatTime } from "../../lib/format";
 import { playthroughLabel } from "../../lib/librarySelectors";
-import { getCategoryLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { episodeSeasonPrefix, getCategoryLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Timeline, TimelineItem, TimelineMonthSummary, TimelineRecord } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
@@ -46,14 +46,18 @@ export function TimelineScreen({
   preferences: UserPreferences;
 }) {
   const t = useT();
-  const timelineQuery = useQuery({
+  // Read a page at a time as the end comes into view. The pages continue from where the last one ended, so an
+  // activity added meanwhile shows when they are read again from the top.
+  const timelineQuery = useInfiniteQuery({
     queryKey: queryKeys.timeline,
-    queryFn: ({ signal }) => getTimeline(signal)
+    queryFn: ({ pageParam, signal }) => getTimeline(pageParam, signal),
+    initialPageParam: "",
+    getNextPageParam: (page) => page.next_cursor ?? undefined
   });
-  const months = useMemo(
-    () => buildMonths(t, timelineActivities(timelineQuery.data), timelineQuery.data?.months ?? [], preferences),
-    [t, preferences, timelineQuery.data]
-  );
+  const months = useMemo(() => {
+    const pages = timelineQuery.data?.pages ?? [];
+    return buildMonths(t, timelineActivities(pages), pages[0]?.months ?? [], preferences);
+  }, [t, preferences, timelineQuery.data]);
 
   return (
     <PageScreen className={styles.page} utility>
@@ -64,8 +68,8 @@ export function TimelineScreen({
         {timelineQuery.isLoading && (
           <div className={styles.loading}><LoadingSpinner label={t("timeline.screen.loading")} /></div>
         )}
-        {timelineQuery.error && <LoadError disabled={timelineQuery.isFetching} message={timelineQuery.error.message} onRetry={() => void timelineQuery.refetch()} />}
-        {!timelineQuery.isLoading && !timelineQuery.error && months.length === 0 && (
+        {timelineQuery.isError && months.length === 0 && <LoadError disabled={timelineQuery.isFetching} message={timelineQuery.error.message} onRetry={() => void timelineQuery.refetch()} />}
+        {timelineQuery.isSuccess && months.length === 0 && (
           <Notice>{t("timeline.screen.empty")}</Notice>
         )}
         {months.length > 0 && (
@@ -99,17 +103,25 @@ export function TimelineScreen({
             ))}
           </div>
         )}
+        {months.length > 0 && <PagesEnd inPage loadingLabel={t("timeline.screen.loading")} pages={timelineQuery} />}
       </section>
     </PageScreen>
   );
 }
 
-function timelineActivities(timeline: Timeline | undefined): TimelineActivity[] {
-  if (!timeline) return [];
-  const items = new Map(timeline.items.map((item) => [item.id, item]));
-  return timeline.records.flatMap((record) => {
+/**
+ * The pages' activities in order, each with its work, which a page gives once for the activities it holds. An activity
+ * another device moved past the page edge while the pages were read can come twice; it shows once, where it came first,
+ * until the pages are read again.
+ */
+function timelineActivities(pages: Timeline[]): TimelineActivity[] {
+  const items = new Map(pages.flatMap((page) => page.items).map((item) => [item.id, item]));
+  const seen = new Set<string>();
+  return pages.flatMap((page) => page.records).flatMap((record) => {
     const item = items.get(record.item_id);
-    return item ? [{ ...record, item }] : [];
+    if (!item || seen.has(record.id)) return [];
+    seen.add(record.id);
+    return [{ ...record, item }];
   });
 }
 
@@ -159,9 +171,10 @@ function episodeActionText(t: Translate, records: TimelineActivity[]) {
     .map((record) => record.episode?.number)
     .filter((number): number is number => number !== undefined))]
     .sort((left, right) => left - right);
-  const season = first.record.season_number === null ? "" : `${seasonNumberLabel(t, first.record.season_number)} `;
-  if (numbers.length === 0) return t("timeline.action.episodes", { season });
-  if (numbers.length === 1) return t("timeline.action.episodeNumbers", { season, numbers: numbers[0] });
+  const seasonNumber = first.record.season_number;
+  if (numbers.length === 0) return t("timeline.action.episodes", { season: seasonNumber === null ? "" : `${seasonNumberLabel(t, seasonNumber)} ` });
+  const season = seasonNumber === null ? "" : episodeSeasonPrefix(t, seasonNumber);
+  if (numbers.length === 1) return t("timeline.action.episodeNumber", { season, numbers: numbers[0] });
   const consecutive = numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);
   if (consecutive) return t("timeline.action.episodeRange", { season, first: numbers[0], last: numbers[numbers.length - 1] });
   return t("timeline.action.episodeNumbers", { season, numbers: numbers.join(", ") });
@@ -210,8 +223,8 @@ function buildMonths(t: Translate, records: TimelineActivity[], counts: Timeline
     });
     return {
       key,
-      label: formatMonth(key, preferences.locale),
-      summary: formatMonthSummary(t, countsByMonth.get(key), preferences.locale),
+      label: formatMonth(key, preferences.language),
+      summary: formatMonthSummary(t, countsByMonth.get(key), preferences.language),
       days: [...dayRecords.entries()].map(([dayKey, recordsForDay]) => ({
         key: dayKey,
         label: formatDay(dayKey, preferences.date_format),
@@ -232,18 +245,18 @@ function groupDayRecords(records: TimelineActivity[]) {
   return [...groups.entries()].map(([key, groupedRecords]) => ({ key, records: groupedRecords }));
 }
 
-function formatMonthSummary(t: Translate, counts: TimelineMonthSummary | undefined, locale: UserPreferences["locale"]) {
+function formatMonthSummary(t: Translate, counts: TimelineMonthSummary | undefined, language: UserPreferences["language"]) {
   if (!counts) return "";
   return [
-    t("timeline.monthSummary.activities", { count: counts.activity_count.toLocaleString(locale) }),
-    t("timeline.monthSummary.works", { count: counts.work_count.toLocaleString(locale) }),
-    counts.episode_count ? t("timeline.monthSummary.episodes", { count: counts.episode_count.toLocaleString(locale) }) : null
-  ].filter(Boolean).join(" · ");
+    t("timeline.monthSummary.activities", { count: counts.activity_count.toLocaleString(language) }),
+    t("timeline.monthSummary.works", { count: counts.work_count.toLocaleString(language) }),
+    counts.episode_count ? t("timeline.monthSummary.episodes", { count: counts.episode_count.toLocaleString(language) }) : null
+  ].filter(Boolean).join(", ");
 }
 
-function formatMonth(key: string, locale: UserPreferences["locale"]) {
+function formatMonth(key: string, language: UserPreferences["language"]) {
   const [year, month] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC", year: "numeric" })
+  return new Intl.DateTimeFormat(language, { month: "long", timeZone: "UTC", year: "numeric" })
     .format(new Date(Date.UTC(year, month - 1, 1)));
 }
 

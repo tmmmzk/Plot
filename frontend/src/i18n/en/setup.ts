@@ -6,7 +6,7 @@ export const setup: Messages["setup"] = {
     import: "Import existing data?",
     basics: "Display settings",
     providers: "Provider settings",
-    complete: "You're all set"
+    complete: "You’re all set"
   },
   importedInLibrary: "Your imported entries are saved in your library.",
   skip: "Skip",
@@ -25,7 +25,7 @@ export const setup: Messages["setup"] = {
     import: "Import",
     importing: "Importing",
     cancelFile: "Clear selection",
-    imported: "Imported {media} titles and {trackings} entries",
+    imported: "Imported {media:title/titles} and {trackings:entry/entries}",
     tooLarge: "Choose a file under 25 MB",
     empty: "This file is empty. Please choose a valid backup file.",
     notJson: "Choose a JSON file exported from Plot",

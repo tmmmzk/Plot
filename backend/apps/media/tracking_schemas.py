@@ -5,12 +5,13 @@ from typing import Literal
 from ninja import Schema
 
 from apps.core.api_errors import ApiError
-from .models import TrackingEntry
+from .models import MediaItem, TrackingEntry
 
 # A field named `date` would shadow the type inside its schema.
 CalendarDate = date
 
-LibraryCategory = Literal["movie", "tv", "anime", "manga", "game", "book"]
+# The stored kinds, so a kind added there reaches every schema that takes one.
+LibraryCategory = Literal[*MediaItem.MediaType.values]
 
 
 class RecordProgressIn(Schema):
@@ -36,6 +37,8 @@ class TrackingCreateIn(Schema):
     score: float | None = None
     dates: RecordDatesIn | None = None
     notes: str = ""
+    # The work's category, saved with the record. Omitted keeps it; null returns it to the automatic one.
+    library_category_override: LibraryCategory | None = None
 
 
 class TrackingPatchIn(Schema):
@@ -45,6 +48,8 @@ class TrackingPatchIn(Schema):
     score: float | None = None
     dates: RecordDatesIn | None = None
     notes: str | None = None
+    # The work's category, saved with the record. Omitted keeps it; null returns it to the automatic one.
+    library_category_override: LibraryCategory | None = None
 
 
 class SourceIn(Schema):
@@ -73,7 +78,6 @@ class MediaSeedIn(Schema):
 class AddLibraryItemIn(TrackingCreateIn):
     """A work for the library and its first record."""
     item: MediaSeedIn
-    library_category_override: LibraryCategory | None = None
 
 
 @dataclass(frozen=True)
@@ -129,6 +133,7 @@ class TrackingEntryPatchIn(Schema):
     started_on_unknown: bool | None = None
     finished_on_unknown: bool | None = None
     notes: str | None = None
+    library_category_override: LibraryCategory | None = None
 
 
 class ProgressAdjustmentIn(Schema):
@@ -148,7 +153,7 @@ def _date_fields(name: str, value: RecordDateIn | None) -> dict:
 def record_fields(payload: TrackingCreateIn | TrackingPatchIn) -> dict:
     """The flat record fields the payload sets, keeping omission distinct from null."""
     sent = payload.model_fields_set
-    fields = {name: getattr(payload, name) for name in ("status", "score", "notes") if name in sent}
+    fields = {name: getattr(payload, name) for name in ("status", "score", "notes", "library_category_override") if name in sent}
     if "progress" in sent:
         if payload.progress is None:
             raise ApiError(400, "invalid_request")
@@ -169,8 +174,6 @@ def create_input(payload: TrackingCreateIn) -> TrackingEntryCreateIn:
     fields = record_fields(payload)
     if fields.get("progress", 0) is None:
         raise ApiError(400, "invalid_request")
-    if isinstance(payload, AddLibraryItemIn) and "library_category_override" in payload.model_fields_set:
-        fields["library_category_override"] = payload.library_category_override
     return TrackingEntryCreateIn(**fields)
 
 

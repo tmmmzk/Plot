@@ -185,7 +185,7 @@ describe("검색 화면", () => {
       vi.mocked(searchMedia).mockResolvedValue(answer([{ ...volume("1", "yes24", { creators: ["가상 작가"], edition: "기타" }), release_year: 2026 }]));
       show();
       expect(await screen.findByText("가상 작가 · 2026")).toBeInTheDocument();
-      expect(cards()[0]).toHaveAccessibleName("책 1 상세 보기 · 가상 작가 · 2026 · YES24");
+      expect(cards()[0]).toHaveAccessibleName("책 1 상세 보기, 가상 작가, 2026, YES24");
     });
 
     test("제공처 여럿 → 요약마다 제공처", async () => {
@@ -199,7 +199,7 @@ describe("검색 화면", () => {
       vi.mocked(searchMedia).mockResolvedValue(answer([volume("1")]));
       show();
       await screen.findByText("책 1");
-      expect(cards()[0]).toHaveAccessibleName("책 1 상세 보기 · YES24");
+      expect(cards()[0]).toHaveAccessibleName("책 1 상세 보기, YES24");
       expect(screen.queryByText(/정보 없음|미상|undefined/)).not.toBeInTheDocument();
     });
   });

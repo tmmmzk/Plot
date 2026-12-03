@@ -2,6 +2,7 @@ export const calendar = {
   event: {
     release: "공개",
     special: "스페셜 {episodes}",
+    episode: "{season}에피소드 {episodes}",
     episodes: "{season}에피소드 {episodes}"
   },
   // A release's own name: TMDB's kind of release, or else the work's kind; with the country it is dated for,
@@ -29,8 +30,8 @@ export const calendar = {
       JP: "일본"
     },
     withCountry: "{country} {release}",
-    withPlatforms: "{release} · {platforms}",
-    withMorePlatforms: "{release} · {platforms} 외"
+    withPlatforms: "{release}({platforms})",
+    withMorePlatforms: "{release}({platforms} 외)"
   },
   screen: {
     refreshed: "작품 {count}개의 일정을 새로고침했습니다",

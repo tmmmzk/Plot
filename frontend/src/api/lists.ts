@@ -1,4 +1,4 @@
-import type { MediaList, MediaListKind, MediaListSummary, MediaListWrite, SmartListOptions, SmartListPreview, SmartListRules, SmartListRulesPatch } from "../types/lists";
+import type { ListCoverUpdate, MediaList, MediaListKind, MediaListSummary, MediaListWrite, SmartListOptions, SmartListPreview, SmartListRules, SmartListRulesPatch } from "../types/lists";
 import type { SearchResult, StoredMediaType } from "../types/media";
 import { additionSeed } from "./library";
 import { apiFetch } from "./client";
@@ -29,7 +29,19 @@ export function updateSmartListRules(listId: number, rules: SmartListRulesPatch)
 export function convertMediaList(listId: number, kind: MediaListKind): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/kind`, { method: "POST", body: JSON.stringify({ kind }) }); }
 export function getMediaList(listId: number, signal?: AbortSignal): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}`, { signal }); }
 export function createMediaList(payload: MediaListWrite): Promise<MediaList> { return apiFetch("/api/media/lists", { method: "POST", body: JSON.stringify(payload) }); }
-export function updateMediaList(listId: number, payload: MediaListWrite): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}`, { method: "PUT", body: JSON.stringify(payload) }); }
+/** A list's title, description and cover, saved together or not at all. */
+export function saveMediaListDetails(listId: number, details: Pick<MediaListWrite, "title" | "description">, cover: ListCoverUpdate): Promise<MediaList> {
+  const body = new FormData();
+  body.append("title", details.title);
+  body.append("description", details.description);
+  body.append("cover", cover.kind);
+  if (cover.kind === "replace") body.append("file", cover.file);
+  if (cover.kind === "replace" || cover.kind === "focus") {
+    body.append("focus_x", String(cover.focus.x));
+    body.append("focus_y", String(cover.focus.y));
+  }
+  return apiFetch(`/api/media/lists/${listId}/details`, { method: "POST", body });
+}
 export function deleteMediaList(listId: number): Promise<{ ok: boolean }> { return apiFetch(`/api/media/lists/${listId}`, { method: "DELETE" }); }
 export function addLibraryMediaToList(listId: number, mediaId: number): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/items/${mediaId}`, { method: "POST" }); }
 export function addCatalogMediaToList(listId: number, result: SearchResult): Promise<MediaList> {
@@ -40,9 +52,3 @@ export function removeMediaFromList(listId: number, work: ListWork): Promise<Med
 export function saveMediaListItems(listId: number, mediaIds: number[], baseMediaIds: number[]): Promise<MediaList> {
   return apiFetch(`/api/media/lists/${listId}/items`, { method: "PUT", body: JSON.stringify({ media_ids: mediaIds, base_media_ids: baseMediaIds }) });
 }
-export function uploadMediaListCover(listId: number, file: File, focus: { x: number; y: number }): Promise<MediaList> {
-  const body = new FormData(); body.append("file", file); body.append("focus_x", String(focus.x)); body.append("focus_y", String(focus.y));
-  return apiFetch(`/api/media/lists/${listId}/cover`, { method: "POST", body });
-}
-export function updateMediaListCoverFocus(listId: number, focus: { x: number; y: number }): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/cover/focus`, { method: "PATCH", body: JSON.stringify(focus) }); }
-export function deleteMediaListCover(listId: number): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/cover`, { method: "DELETE" }); }

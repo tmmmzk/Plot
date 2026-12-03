@@ -1,4 +1,4 @@
-import { useT } from "../../i18n";
+import { countWord, useT } from "../../i18n";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -14,7 +14,6 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { listMediaLists } from "../../api/lists";
 import { artworkSelectionError } from "../../lib/artwork";
 import { clampNumber } from "../../lib/format";
-import { PartialSaveError } from "../../lib/orderedSave";
 import { getHomeSectionLabel, homeSectionOptions } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { HomeSectionPreference } from "../../types/preferences";
@@ -31,7 +30,8 @@ type HomeBackgroundUpdate =
 
 export type HomeLayoutUpdate = {
   background: HomeBackgroundUpdate;
-  sections: HomeSectionPreference[];
+  // Null when the sections are as the dialog opened on them.
+  sections: HomeSectionPreference[] | null;
 };
 
 export default function HomeLayoutDialog({
@@ -46,11 +46,12 @@ export default function HomeLayoutDialog({
   error?: string;
   initialSections: HomeSectionPreference[];
   onClose: () => void;
-  /** Fails with the steps saved before the failure, such as the background before the sections. */
-  onSave: (update: HomeLayoutUpdate) => Promise<unknown>;
+  onSave: (update: HomeLayoutUpdate) => void;
   pending: boolean;
 }) {
   const t = useT();
+  // The sections as opened are what changes are told from, not the preferences as read again while the dialog is open.
+  const [openedSections] = useState(initialSections);
   const [sections, setSections] = useState(() => initialSections.map((section) => ({ ...section })));
   const [backgroundFile, setBackgroundFile] = useState<File>();
   const [backgroundUpdate, setBackgroundUpdate] = useState<HomeBackgroundUpdate>({ kind: "keep" });
@@ -104,15 +105,10 @@ export default function HomeLayoutDialog({
   const previewUrl = backgroundUpdate.kind === "replace"
     ? replacementPreviewUrl
     : backgroundUpdate.kind === "remove" ? "" : backgroundUrl;
-  const changed = backgroundUpdate.kind !== "keep" || !sameHomeSections(sections, initialSections);
-  const save = async () => {
-    try {
-      await onSave({ background: backgroundUpdate, sections });
-    } catch (error) {
-      // A background saved before the sections failed is not sent again; the error is shown from the save itself.
-      if (error instanceof PartialSaveError && error.completedSteps.includes("background")) setBackgroundUpdate({ kind: "keep" });
-    }
-  };
+  const sectionsChanged = !sameHomeSections(sections, openedSections);
+  const changed = backgroundUpdate.kind !== "keep" || sectionsChanged;
+  // One request saves both or neither, so a failed save leaves the dialog as it was to save again.
+  const save = () => onSave({ background: backgroundUpdate, sections: sectionsChanged ? sections : null });
 
   return (
     <DialogFrame
@@ -227,7 +223,7 @@ export default function HomeLayoutDialog({
           </section>
           {error && <Notice state="error">{error}</Notice>}
           <div className={dialogStyles.layoutActions}>
-            <ActionButton variant="primary" disabled={busy || !changed} loading={pending} loadingLabel={t("common.artworkCropStage.saving")} onClick={() => void save()} type="button">{t("common.artworkFocusStage.save")}</ActionButton>
+            <ActionButton variant="primary" disabled={busy || !changed} loading={pending} loadingLabel={t("common.artworkCropStage.saving")} onClick={save} type="button">{t("common.artworkFocusStage.save")}</ActionButton>
           </div>
         </>
       )}
@@ -279,7 +275,7 @@ function SortableHomeSection({
           type="number"
           value={section.limit}
         />
-        <span aria-hidden="true">{t("home.layout.countUnit")}</span>
+        <span aria-hidden="true">{countWord(t("home.layout.countUnit"), section.limit)}</span>
       </label>
       <div className={dialogStyles.layoutRowActions}>
         <IconButton disabled={disabled} label={t("home.layout.removeSection")} onClick={onRemove} title={t("home.layout.removeSection")}><FontAwesomeIcon icon={faXmark} /></IconButton>

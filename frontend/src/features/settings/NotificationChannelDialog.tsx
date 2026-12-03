@@ -1,5 +1,5 @@
 import { type Translate, useT } from "../../i18n";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormError, FormField, Select, TextInput } from "../../components/ui";
@@ -15,7 +15,7 @@ export function channelDestinationIdentifier(t: Translate, channel: Notification
   return segments[segments.length - 1] ?? channel.destination_label;
 }
 
-export function NotificationChannelDialog({ channel, deleteError, deletePending, onClose, onDelete, onSave, onTest, saveError, savePending, testPending }: {
+export function NotificationChannelDialog({ channel: currentChannel, deleteError, deletePending, onClose, onDelete, onSave, onTest, saveError, savePending, testPending }: {
   channel: NotificationChannel;
   deleteError: Error | null;
   deletePending: boolean;
@@ -29,8 +29,10 @@ export function NotificationChannelDialog({ channel, deleteError, deletePending,
 }) {
   const t = useT();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  // Starts from the channel as opened; a save closes the dialog, so a refetch never resets what is being typed.
-  const initialDraft = useMemo(() => channelEditDraft(channel), [channel]);
+  // The channel as opened is what the form edits and is compared with; a save closes the dialog, so a refetch while it is
+  // open changes neither what is typed nor what it counts as changed.
+  const [channel] = useState(currentChannel);
+  const [initialDraft] = useState(() => channelEditDraft(channel));
   const [name, setName] = useState(channel.name);
   const [draft, setDraft] = useState<ChannelDraft>(initialDraft);
   const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());

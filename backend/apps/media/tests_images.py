@@ -583,11 +583,15 @@ class CatalogImageApiTests(ImageApiTestCase):
 
 
 class HomeBackgroundApiTests(ImageApiTestCase):
-    def upload(self, data, name="background.png", content_type="image/png", **headers):
+    def save_layout(self, data, **headers):
         headers.setdefault("HTTP_X_CSRFTOKEN", self.csrf)
-        return self.client.post(
-            "/api/auth/home-background", data={"file": SimpleUploadedFile(name, data, content_type=content_type)}, **headers,
-        )
+        return self.client.post("/api/auth/home-layout", data=data, **headers)
+
+    def upload(self, data, name="background.png", content_type="image/png", **headers):
+        return self.save_layout({"background": "replace", "file": SimpleUploadedFile(name, data, content_type=content_type)}, **headers)
+
+    def remove(self):
+        return self.save_layout({"background": "remove"})
 
     def upload_gradient(self):
         gradient = Image.frombytes("L", (256, 1), bytes(range(256))).resize((1600, 900)).convert("RGB")
@@ -636,7 +640,7 @@ class HomeBackgroundApiTests(ImageApiTestCase):
     def test_a_background_can_be_removed(self):
         background_url = self.upload_gradient()
         with self.captureOnCommitCallbacks(execute=True):
-            deleted = self.client.delete("/api/auth/home-background", HTTP_X_CSRFTOKEN=self.csrf)
+            deleted = self.remove()
         self.assertEqual(deleted.status_code, 200)
         self.assertEqual(deleted.json()["home_background_url"], "")
         self.assertEqual(self.client.get(background_url).status_code, 404)
@@ -660,7 +664,7 @@ class HomeBackgroundApiTests(ImageApiTestCase):
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
             first = upload((128, 64))
             second = upload((64, 32))
-            deleted = self.client.delete("/api/auth/home-background", HTTP_X_CSRFTOKEN=self.csrf)
+            deleted = self.remove()
             self.assertEqual(deleted.status_code, 200)
             latest = upload((96, 48))
 
@@ -683,6 +687,69 @@ class HomeBackgroundApiTests(ImageApiTestCase):
         self.assertEqual(self.client.get(previous_url).status_code, 200)
 
 
+    def background_files(self):
+        return list(Path(self.temporary_directory.name).glob("permanent/users/*/home/background-*.webp"))
+
+    def preferences(self):
+        return self.client.get("/api/auth/preferences").json()
+
+    def test_the_background_and_sections_are_saved_together(self):
+        sections = [{"key": "completed", "limit": 12}]
+        with self.captureOnCommitCallbacks(execute=True):
+            saved = self.save_layout({
+                "background": "replace",
+                "file": SimpleUploadedFile("background.png", make_image_bytes((64, 32)), content_type="image/png"),
+                "sections": json.dumps(sections),
+            })
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertTrue(saved.json()["home_background_url"])
+        self.assertEqual(saved.json()["home_sections"], sections)
+        self.assertEqual(self.preferences()["home_sections"], sections)
+
+    def test_sections_alone_leave_the_background(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            background_url = self.upload(make_image_bytes((64, 32))).json()["home_background_url"]
+        saved = self.save_layout({"sections": json.dumps([{"key": "planned", "limit": 6}])})
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertEqual((saved.json()["home_background_url"], saved.json()["home_sections"]), (background_url, [{"key": "planned", "limit": 6}]))
+
+    def test_refused_sections_save_nothing_and_write_no_file(self):
+        before = self.preferences()
+        for sections in (
+            "not json",
+            json.dumps([{"key": "completed", "limit": 12.5}]),
+            json.dumps([{"key": "list", "list_id": 999, "limit": 12}]),
+        ):
+            refused = self.save_layout({
+                "background": "replace",
+                "file": SimpleUploadedFile("background.png", make_image_bytes((64, 32)), content_type="image/png"),
+                "sections": sections,
+            })
+            self.assertEqual(refused.status_code, 400, refused.content)
+        self.assertEqual(self.preferences(), before)
+        self.assertEqual(self.background_files(), [])
+
+    def test_a_storage_failure_keeps_the_sections_too(self):
+        before = self.preferences()
+        with patch("apps.core.api_routes.profile_images.store_home_background", side_effect=OSError("disk full")):
+            failed = self.save_layout({
+                "background": "replace",
+                "file": SimpleUploadedFile("background.png", make_image_bytes((64, 32)), content_type="image/png"),
+                "sections": json.dumps([{"key": "completed", "limit": 12}]),
+            })
+        self.assertEqual(failed.status_code, 503)
+        self.assertEqual(self.preferences(), before)
+
+    def test_a_file_comes_only_with_a_replacement(self):
+        image = make_image_bytes((64, 32))
+        for data in (
+            {"background": "replace"},
+            {"background": "keep", "file": SimpleUploadedFile("background.png", image, content_type="image/png")},
+            {"background": "swap"},
+        ):
+            self.assertEqual(self.save_layout(data).status_code, 400)
+
+
 class CustomArtworkApiTests(ImageApiTestCase):
     poster_source = "https://images.example.com/original-poster.jpg"
     backdrop_source = "https://images.example.com/original-backdrop.jpg"
@@ -695,30 +762,35 @@ class CustomArtworkApiTests(ImageApiTestCase):
         )
         TrackingEntry.objects.create(user=self.user, media=self.media)
 
-    def upload(self, kind, size, **fields):
+    def save(self, **fields):
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(
-                f"/api/media/items/{self.media.id}/artwork/{kind}",
-                data={"file": SimpleUploadedFile(f"{kind}.png", make_image_bytes(size), content_type="image/png"), **fields},
-                HTTP_X_CSRFTOKEN=self.csrf,
-            )
-        self.assertEqual(response.status_code, 200)
+            return self.client.post(f"/api/media/items/{self.media.id}/artwork", data=fields, HTTP_X_CSRFTOKEN=self.csrf)
+
+    @staticmethod
+    def image(kind, size):
+        return SimpleUploadedFile(f"{kind}.png", make_image_bytes(size), content_type="image/png")
+
+    def upload(self, kind, size, **fields):
+        response = self.save(**{kind: "replace", f"{kind}_file": self.image(kind, size), **fields})
+        self.assertEqual(response.status_code, 200, response.content)
         return response.json()["item"]["images"]
 
     def upload_both(self):
-        self.upload("poster", (2000, 3000))
-        return self.upload("backdrop", (3200, 1800), focus_x="0.72", focus_y="0.28")
+        response = self.save(
+            poster="replace", poster_file=self.image("poster", (2000, 3000)),
+            backdrop="replace", backdrop_file=self.image("backdrop", (3200, 1800)), focus_x="0.72", focus_y="0.28",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["item"]["images"]
 
     def move_focus(self, x, y):
-        return self.client.patch(
-            f"/api/media/items/{self.media.id}/artwork/backdrop/focus",
-            data=json.dumps({"x": x, "y": y}), content_type="application/json", HTTP_X_CSRFTOKEN=self.csrf,
-        )
+        return self.save(backdrop="focus", focus_x=str(x), focus_y=str(y))
 
     def remove(self, kind):
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.delete(f"/api/media/items/{self.media.id}/artwork/{kind}", HTTP_X_CSRFTOKEN=self.csrf)
-        return response.json()["item"]["images"]
+        return self.save(**{kind: "remove"}).json()["item"]["images"]
+
+    def artwork_files(self):
+        return sorted(path.name.split("-")[0] for path in Path(self.temporary_directory.name).glob("permanent/users/*/media/**/*.webp"))
 
     def test_uploaded_artwork_replaces_the_provider_images_everywhere_the_work_shows(self):
         images = self.upload_both()
@@ -821,10 +893,57 @@ class CustomArtworkApiTests(ImageApiTestCase):
         self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=self.media).exists())
 
     def test_an_unreadable_image_is_refused(self):
-        response = self.client.post(
-            f"/api/media/items/{self.media.id}/artwork/poster",
-            data={"file": SimpleUploadedFile("broken.png", b"not-an-image", content_type="image/png")},
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
+        response = self.save(poster="replace", poster_file=SimpleUploadedFile("broken.png", b"not-an-image", content_type="image/png"))
         self.assertEqual(response.status_code, 400)
         self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=self.media).exists())
+
+    def test_removing_both_at_once_drops_the_artwork(self):
+        self.upload_both()
+        images = self.save(poster="remove", backdrop="remove").json()["item"]["images"]
+        self.assertFalse(images["poster"]["custom"] or images["backdrop"]["custom"])
+        self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=self.media).exists())
+        self.assertEqual(self.artwork_files(), [])
+
+    def test_one_changes_while_the_other_is_kept(self):
+        before = self.upload_both()
+        images = self.upload("poster", (600, 900))
+        self.assertNotEqual(images["poster"]["url"], before["poster"]["url"])
+        self.assertEqual(images["backdrop"]["url"], before["backdrop"]["url"])
+        self.assertAlmostEqual(images["backdrop"]["focus"]["x"], 0.72)
+        self.assertEqual(self.artwork_files(), ["backdrop", "poster"])
+
+    def test_a_refused_backdrop_saves_no_poster_either(self):
+        before = self.upload_both()
+        artwork = UserMediaArtwork.objects.get(user=self.user, media=self.media)
+        refusals = [
+            {"backdrop": "replace", "backdrop_file": SimpleUploadedFile("broken.png", b"not-an-image", content_type="image/png"), "focus_x": "0.5", "focus_y": "0.5"},
+            {"backdrop": "replace", "backdrop_file": self.image("backdrop", (3200, 1800)), "focus_x": "1.5", "focus_y": "0.5"},
+            {"backdrop": "replace"},
+            {"backdrop": "focus"},
+            {"backdrop": "paint"},
+        ]
+        for fields in refusals:
+            with self.subTest(fields={key: value for key, value in fields.items() if not key.endswith("_file")}):
+                response = self.save(poster="replace", poster_file=self.image("poster", (600, 900)), **fields)
+                self.assertEqual(response.status_code, 400, response.content)
+                stored = UserMediaArtwork.objects.get(user=self.user, media=self.media)
+                self.assertEqual((stored.poster_revision, stored.backdrop_revision), (artwork.poster_revision, artwork.backdrop_revision))
+                self.assertEqual(self.artwork_files(), ["backdrop", "poster"])
+        self.assertEqual(self.client.get(f"/api/media/items/{self.media.id}").json()["images"]["poster"]["url"], before["poster"]["url"])
+
+    def test_a_file_comes_only_with_a_replacement(self):
+        for fields in (
+            {"poster": "focus"},
+            {"poster": "keep", "poster_file": self.image("poster", (600, 900))},
+            {"backdrop": "remove", "backdrop_file": self.image("backdrop", (3200, 1800))},
+        ):
+            with self.subTest(fields=list(fields)):
+                self.assertEqual(self.save(**fields).status_code, 400)
+        self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=self.media).exists())
+
+    def test_moving_a_backdrop_that_is_gone_saves_nothing(self):
+        self.upload("poster", (600, 900))
+        poster = UserMediaArtwork.objects.get(user=self.user, media=self.media).poster_revision
+        response = self.save(poster="remove", backdrop="focus", focus_x="0.2", focus_y="0.2")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(UserMediaArtwork.objects.get(user=self.user, media=self.media).poster_revision, poster)

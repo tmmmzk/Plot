@@ -1,7 +1,6 @@
-import { t } from "../src/i18n";
 import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -95,20 +94,15 @@ describe("기록 수정", () => {
     expect(updateTracking).not.toHaveBeenCalled();
   });
 
-  test("기록 저장 뒤 분류 실패 → 창을 열어 두고, 다시 저장하면 분류만", async () => {
+  test("기록과 카테고리 바꿈 → 기록 요청 하나에 분류를 담아 저장", async () => {
     const onClose = vi.fn();
-    vi.mocked(updateItemCategory).mockRejectedValueOnce(new Error("분류 서버 응답 없음"));
     edit(finishedBook, book(), { onClose });
     await chooseCategory("manga");
     await typeScore("7");
     await save();
-    expect(await screen.findByText(t("tracking.edit.categorySaveFailed", { error: "분류 서버 응답 없음" }))).toBeInTheDocument();
-    expect(screen.getByLabelText(ko.detail.metadata.category)).toHaveValue("manga");
-
-    await save();
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(updateTracking).toHaveBeenCalledOnce();
-    expect(updateItemCategory).toHaveBeenCalledTimes(2);
+    expect(updateTracking).toHaveBeenCalledExactlyOnceWith(2, expect.objectContaining({ score: 7, library_category_override: "manga" }));
+    expect(updateItemCategory).not.toHaveBeenCalled();
   });
 
   test("저장 중 → 입력 칸을 막아 둠", async () => {
@@ -130,6 +124,7 @@ describe("기록 수정", () => {
     await save();
     expect(await screen.findByText("날짜는 날짜 하나 또는 모름 중 하나로 보내야 합니다")).toBeInTheDocument();
     expect(updateItemCategory).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(ko.detail.metadata.category)).toHaveValue("manga");
   });
 
   test.each([
@@ -194,58 +189,12 @@ describe("기록 추가", () => {
     expect(payload).not.toHaveProperty("playthrough");
   });
 
-  test("카테고리 안 바꿈 → 작품 분류 저장 안 함", async () => {
+  test("카테고리 안 바꿈 → 분류는 보내지 않음", async () => {
     edit(finishedBook, book(), { createNew: true });
     await save();
     await waitFor(() => expect(createPlaythrough).toHaveBeenCalledOnce());
+    expect(vi.mocked(createPlaythrough).mock.calls[0][1]).not.toHaveProperty("library_category_override");
     expect(updateItemCategory).not.toHaveBeenCalled();
-  });
-
-  test("새 회차 뒤 분류 실패 → 다시 저장은 회차를 또 만들지 않고 만든 회차를 고침", async () => {
-    const onClose = vi.fn();
-    vi.mocked(updateItemCategory).mockRejectedValueOnce(new Error("분류 서버 응답 없음"));
-    edit(finishedBook, book(), { createNew: true, onClose });
-    await chooseCategory("manga");
-    await save();
-    expect(await screen.findByText(t("tracking.edit.categorySaveFailed", { error: "분류 서버 응답 없음" }))).toBeInTheDocument();
-
-    await typeScore("8");
-    await save();
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(createPlaythrough).toHaveBeenCalledOnce();
-    expect(updateTracking).toHaveBeenCalledExactlyOnceWith(3, expect.objectContaining({ score: 8 }));
-    expect(updateItemCategory).toHaveBeenCalledTimes(2);
-  });
-
-  test("새 회차 뒤 분류 실패 → 서버가 정한 값을 보여 주고, 다시 저장은 분류만", async () => {
-    const onClose = vi.fn();
-    // The second reading is of the revised edition, which the server counts at 320 pages.
-    const revised = trackingRecord({ id: 3, status: "planned", progress: { value: 0, total: 320, unit: "page" }, scope: workScope({ playthrough: 2 }) });
-    vi.mocked(createPlaythrough).mockResolvedValueOnce({ ...change, entry_id: 3, trackings: [finishedBook, revised] });
-    vi.mocked(updateItemCategory).mockRejectedValueOnce(new Error("분류 서버 응답 없음"));
-    edit(finishedBook, book(), { createNew: true, onClose });
-    await chooseCategory("manga");
-    await save();
-    await screen.findByText(t("tracking.edit.categorySaveFailed", { error: "분류 서버 응답 없음" }));
-    expect(screen.getByLabelText(ko.tracking.form.totalProgress)).toHaveValue(320);
-    expect(screen.getByLabelText(ko.detail.metadata.category)).toHaveValue("manga");
-
-    await save();
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(updateTracking).not.toHaveBeenCalled();
-  });
-
-  test("새 회차 뒤 분류 실패 → 닫을 때는 이미 만든 기록이 아니라 남은 변경을 알림", async () => {
-    vi.mocked(updateItemCategory).mockRejectedValueOnce(new Error("분류 서버 응답 없음"));
-    edit(finishedBook, book(), { createNew: true });
-    await chooseCategory("manga");
-    await save();
-    await screen.findByText(t("tracking.edit.categorySaveFailed", { error: "분류 서버 응답 없음" }));
-
-    await userEvent.click(screen.getAllByRole("button", { name: ko.common.dialogFrame.close })[0]);
-    const question = await screen.findByRole("alertdialog");
-    expect(within(question).getByText(ko.tracking.edit.unsaved)).toBeInTheDocument();
-    expect(within(question).queryByText(ko.tracking.edit.unsavedNew)).toBeNull();
   });
 
   test("시리즈에서 시즌 고른 첫 기록 저장 중 → 시즌은 바꿀 수 없음", async () => {
@@ -261,11 +210,12 @@ describe("기록 추가", () => {
     expect(screen.getByLabelText(ko.tracking.form.season)).toBeDisabled();
   });
 
-  test("카테고리 바꿈 → 작품 분류도 저장", async () => {
+  test("카테고리 바꿈 → 새 회차 요청에 분류를 담아 저장", async () => {
     edit(finishedBook, book(), { createNew: true });
     await chooseCategory("manga");
     await save();
-    await waitFor(() => expect(updateItemCategory).toHaveBeenCalledExactlyOnceWith(2, "manga"));
+    await waitFor(() => expect(createPlaythrough).toHaveBeenCalledExactlyOnceWith(2, expect.objectContaining({ library_category_override: "manga" })));
+    expect(updateItemCategory).not.toHaveBeenCalled();
   });
 });
 

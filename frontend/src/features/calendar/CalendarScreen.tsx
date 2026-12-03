@@ -21,10 +21,10 @@ import type { ReleaseEvent } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, EmptyState, IconButton, LoadError, LoadingSpinner, Notice, OverflowText, PageHeading, PageScreen, SegmentedControl, Tooltip, isClipped } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { episodeNumbersLabel, episodeSeasonPrefix } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
-import { formatTime } from "../../lib/format";
+import { formatTime, spokenLabel } from "../../lib/format";
 import styles from "./calendar.module.css";
 
 type CalendarScreenProps = {
@@ -105,12 +105,12 @@ export function eventDescriptor(
   if (event.kind === "release") return releaseName(t, event);
   if (event.episode_numbers.length === 0) return event.label || t("media.progressUnits.episode");
   if (compact) {
-    const episodes = episodeNumbersLabel(event.episode_numbers, (number) => `E${String(number).padStart(2, "0")}`);
-    if (event.season_number === null) return `EP ${episodeNumbersLabel(event.episode_numbers)}`;
+    const episodes = episodeNumbersLabel(t, event.episode_numbers, (number) => `E${String(number).padStart(2, "0")}`);
+    if (event.season_number === null) return `EP ${episodeNumbersLabel(t, event.episode_numbers, String)}`;
     return event.season_number === 0 ? t("calendar.event.special", { episodes }) : `S${String(event.season_number).padStart(2, "0")}${episodes}`;
   }
-  const season = event.season_number === null ? "" : `${seasonNumberLabel(t, event.season_number)} `;
-  return t("calendar.event.episodes", { season, episodes: episodeNumbersLabel(event.episode_numbers) });
+  const season = event.season_number === null ? "" : episodeSeasonPrefix(t, event.season_number);
+  return t(event.episode_numbers.length > 1 ? "calendar.event.episodes" : "calendar.event.episode", { season, episodes: episodeNumbersLabel(t, event.episode_numbers) });
 }
 
 function CalendarEventButton({
@@ -135,7 +135,7 @@ function CalendarEventButton({
   if (variant === "list") {
     return (
       <button
-        aria-label={`${event.item.title} ${details}`}
+        aria-label={spokenLabel(`${event.item.title} · ${details}`)}
         className={styles.listEvent}
         onClick={() => onOpenWork(event.item)}
         type="button"
@@ -176,11 +176,11 @@ function CalendarGridEvent({
   const metaRef = useRef<HTMLSpanElement>(null);
   const canOpen = useCallback(() => isClipped(titleRef.current) || isClipped(metaRef.current), []);
   return (
-    <Tooltip announce={false} canOpen={canOpen} content={`${event.item.title} · ${details}`}>
+    <Tooltip announce={false} canOpen={canOpen} content={`${event.item.title} - ${details}`}>
       {(triggerProps) => (
         <button
           {...triggerProps}
-          aria-label={`${event.item.title} · ${details}`}
+          aria-label={spokenLabel(`${event.item.title} · ${details}`)}
           className={styles.gridEvent}
           onClick={() => onOpenWork(event.item)}
           type="button"
@@ -244,7 +244,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
   const weekdayHeaders = Array.from({ length: 7 }, (_, index) => {
     const weekday = (firstWeekday + index) % 7;
     const anchor = new Date(2024, 0, 7 + weekday);
-    return new Intl.DateTimeFormat(preferences.locale, { weekday: "short" }).format(anchor);
+    return new Intl.DateTimeFormat(preferences.language, { weekday: "short" }).format(anchor);
   });
   const daysInMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0).getDate();
   const leadingDays = (currentMonth.getDay() - firstWeekday + 7) % 7;
@@ -253,7 +253,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
     const day = index - leadingDays + 1;
     return day >= 1 && day <= daysInMonth ? day : null;
   });
-  const monthLabel = new Intl.DateTimeFormat(preferences.locale, {
+  const monthLabel = new Intl.DateTimeFormat(preferences.language, {
     month: "long",
     year: "numeric"
   }).format(currentMonth);
@@ -402,7 +402,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
             {listDays.map(([key, events]) => {
               const [year, monthNumber, day] = key.split("-").map(Number);
               const date = new Date(year, monthNumber - 1, day);
-              const label = new Intl.DateTimeFormat(preferences.locale, {
+              const label = new Intl.DateTimeFormat(preferences.language, {
                 day: "numeric",
                 month: "long",
                 weekday: "short"
@@ -433,7 +433,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
         <DialogFrame
           className={styles.daySheet}
           onClose={() => setSelectedDayKey(null)}
-          title={t("calendar.screen.dayTitle", { date: new Intl.DateTimeFormat(preferences.locale, {
+          title={t("calendar.screen.dayTitle", { date: new Intl.DateTimeFormat(preferences.language, {
             day: "numeric",
             month: "long",
             weekday: "short"

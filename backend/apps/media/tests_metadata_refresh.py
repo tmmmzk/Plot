@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.db import close_old_connections, connection
+from django.db import close_old_connections, connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
 from plot.test_client import CatalogClient as Client, addition_request
@@ -540,7 +540,7 @@ class MetadataRefreshConcurrencyTests(TransactionTestCase):
                     cursor.execute("SET lock_timeout = '5s'")
                 metadata.enrich_media_for_detail(MediaItem.objects.get(pk=media.pk))
             finally:
-                close_old_connections()
+                connections.close_all()
 
         def edit():
             close_old_connections()
@@ -553,7 +553,7 @@ class MetadataRefreshConcurrencyTests(TransactionTestCase):
                 api_started.set()
                 adjust_library_progress(user, entry.pk, ProgressAdjustmentIn(delta=1))
             finally:
-                close_old_connections()
+                connections.close_all()
 
         with patch("apps.providers.search.fetch_provider_detail", return_value={"episodes": 24}), patch(
             "apps.media.metadata.reconcile_entry_totals", side_effect=reconcile_while_edit_waits,

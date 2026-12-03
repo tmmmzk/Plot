@@ -4,7 +4,7 @@ export const tracking = {
     deleteDescription: "{time} 시청 기록을 삭제합니다. 시즌 진행도가 다시 계산됩니다.",
     deleting: "시청 기록 삭제 중",
     title: "에피소드 추적",
-    episode: "시즌 {season} · 에피소드 {episode}",
+    episode: "{season}에피소드 {episode}",
     count: "시청 {count}회",
     historyCount: "{count}회",
     loading: "시청 기록을 불러오는 중입니다",
@@ -15,6 +15,8 @@ export const tracking = {
     add: "기록 추가",
     adding: "추가 중",
     date: "날짜",
+    am: "오전",
+    pm: "오후",
     time: "시각",
     period: "오전 또는 오후",
     // Accessible labels for the time selectors.
@@ -34,7 +36,6 @@ export const tracking = {
   edit: {
     chooseSeason: "기록을 추가할 시즌을 선택해 주세요",
     missingRecord: "기록을 추가할 작품 기록을 찾지 못했습니다",
-    categorySaveFailed: "분류를 저장하지 못했습니다. 다시 저장해 주세요. ({error})",
     completedSeasons: "공개된 시즌 {count}개를 일괄 완료했습니다",
     unsavedNew: "입력한 기록은 저장되지 않습니다.",
     unsaved: "기록 변경은 저장되지 않습니다.",
@@ -50,7 +51,7 @@ export const tracking = {
   form: {
     season: "시즌",
     status: "상태",
-    automaticCategory: "자동 ({category})",
+    automaticCategory: "자동({category})",
     pages: "읽은 페이지",
     chapters: "진행 챕터",
     playTime: "플레이 시간",

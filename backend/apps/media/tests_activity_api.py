@@ -1,6 +1,7 @@
 """Exercise the activity a user's records leave: a work's history, the timeline and the activity heatmap."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
 
 from django.db import connection
 from django.test import override_settings
@@ -203,18 +204,125 @@ class TimelineApiTests(MediaApiTestCase):
         record = next(record for record in response.json()["records"] if record["id"] == f"activity-{event.id}")
         self.assertEqual(record["change"], {"before": False, "after": True})
 
-    def test_every_record_comes_in_one_response(self):
+    def read_pages(self):
+        pages, cursor = [], ""
+        # A cursor that goes nowhere would read the same page forever.
+        for _ in range(50):
+            response = self.client.get("/api/media/timeline", {"cursor": cursor} if cursor else {})
+            self.assertEqual(response.status_code, 200)
+            pages.append(response.json())
+            cursor = pages[-1]["next_cursor"]
+            if cursor is None:
+                return pages
+        self.fail("The pages did not end")
+
+    def test_the_timeline_comes_in_pages_of_a_hundred(self):
         events = TrackingEvent.objects.bulk_create([
             TrackingEvent(entry=self.entry, kind="progress_changed", payload={"from": offset, "to": offset + 1, "source": "patch"})
             for offset in range(205)
         ])
 
-        response = self.client.get("/api/media/timeline")
+        pages = self.read_pages()
 
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        self.assertTrue({f"activity-{event.id}" for event in events}.issubset({record["id"] for record in payload["records"]}))
-        self.assertNotIn("next_cursor", payload)
+        self.assertEqual([len(page["records"]) for page in pages], [100, 100, 5])
+        ids = [record["id"] for page in pages for record in page["records"]]
+        self.assertEqual(ids, [f"activity-{event.id}" for event in reversed(events)])
+        # The month headings count the whole timeline, so only the first page carries them.
+        self.assertEqual(pages[0]["months"][0]["activity_count"], 205)
+        self.assertEqual([page["months"] for page in pages[1:]], [None, None])
+        self.assertEqual([item["id"] for item in pages[2]["items"]], [self.media.id])
+
+    def test_pages_keep_the_order_of_activities_at_the_same_moment(self):
+        day = timezone.localdate() - timedelta(days=2)
+        day_start = at_local_hour(day, 0)
+        tv = MediaItem.objects.create(media_type="tv", title="Midnight Show")
+        season = tv_season(self.user, tv, 1)
+        for number in (1, 2):
+            EpisodeWatch.objects.create(entry=season, episode_number=number, watched_at=day_start)
+        for kind in ("score_changed", "notes_changed"):
+            event = TrackingEvent.objects.create(entry=self.entry, kind=kind, payload={"source": "patch"})
+            TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=day_start)
+        for title in ("Finished First", "Finished Second"):
+            media = MediaItem.objects.create(media_type="movie", title=title)
+            TrackingEntry.objects.create(user=self.user, media=media, status="completed", finished_on=day)
+        late = TrackingEvent.objects.create(entry=self.entry, kind="score_changed", payload={"source": "patch"})
+        TrackingEvent.objects.filter(pk=late.pk).update(occurred_at=at_local_hour(day, 9))
+
+        whole = [record["id"] for record in self.read_pages()[0]["records"]]
+        self.assertEqual([record_id.split("-")[0] for record_id in whole[1:]], ["episode"] * 2 + ["activity"] * 2 + ["completion"] * 2)
+        for size in (1, 2, 3):
+            with self.subTest(size=size), patch("apps.media.activity.TIMELINE_PAGE_SIZE", size):
+                self.assertEqual([record["id"] for page in self.read_pages() for record in page["records"]], whole)
+
+    @override_settings(TIME_ZONE="America/Havana")
+    def test_pages_go_past_completions_on_a_day_whose_midnight_repeats(self):
+        # Havana's clocks went back from 1:00 to 0:00 on this day, so its midnight came twice.
+        day = date(2025, 11, 2)
+        finished = []
+        for title in ("Finished First", "Finished Second", "Finished Third"):
+            media = MediaItem.objects.create(media_type="movie", title=title)
+            finished.append(TrackingEntry.objects.create(user=self.user, media=media, status="completed", finished_on=day))
+
+        with patch("apps.media.activity.TIMELINE_PAGE_SIZE", 1):
+            ids = [record["id"] for page in self.read_pages() for record in page["records"]]
+
+        self.assertEqual(ids, [f"completion-{entry.id}" for entry in reversed(finished)])
+
+    @override_settings(TIME_ZONE="America/St_Johns")
+    def test_activities_follow_the_day_they_show_on_when_the_clock_goes_back_past_midnight(self):
+        # St. John's clocks went back a minute after midnight: 7 November began at 02:30 UTC, and from 02:31 UTC the
+        # clocks showed the 6th again, so the watches after it show before the one just past midnight.
+        tv = MediaItem.objects.create(media_type="tv", title="Late Show")
+        season = tv_season(self.user, tv, 1)
+        past_midnight, later, latest = (
+            EpisodeWatch.objects.create(entry=season, episode_number=number, watched_at=watched_at)
+            for number, watched_at in enumerate(
+                (datetime(2010, 11, 7, 2, 30, 30, tzinfo=UTC), datetime(2010, 11, 7, 2, 50, tzinfo=UTC), datetime(2010, 11, 7, 3, tzinfo=UTC)),
+                start=1,
+            )
+        )
+        media = MediaItem.objects.create(media_type="movie", title="Finished at Midnight")
+        finished = TrackingEntry.objects.create(user=self.user, media=media, status="completed", finished_on=date(2010, 11, 7))
+
+        whole = [record["id"] for record in self.read_pages()[0]["records"]]
+        with patch("apps.media.activity.TIMELINE_PAGE_SIZE", 1):
+            paged = [record["id"] for page in self.read_pages() for record in page["records"]]
+
+        self.assertEqual(whole, [
+            f"episode-{past_midnight.id}", f"completion-{finished.id}", f"episode-{latest.id}", f"episode-{later.id}",
+        ])
+        self.assertEqual(paged, whole)
+
+    def test_pages_go_past_a_completion_on_the_first_day_a_date_can_hold(self):
+        media = MediaItem.objects.create(media_type="movie", title="Finished Long Ago")
+        oldest = TrackingEntry.objects.create(user=self.user, media=media, status="completed", finished_on=date.min)
+        newer = TrackingEntry.objects.create(user=self.user, media=MediaItem.objects.create(media_type="movie", title="Finished Later"), status="completed", finished_on=date(2020, 1, 1))
+
+        with patch("apps.media.activity.TIMELINE_PAGE_SIZE", 1):
+            ids = [record["id"] for page in self.read_pages() for record in page["records"]]
+
+        self.assertEqual(ids, [f"completion-{newer.id}", f"completion-{oldest.id}"])
+
+    def test_pages_and_days_come_from_the_day_the_database_puts_an_activity_on(self):
+        # Python's zone rules may disagree with the database's; the cursor must follow the database, which cuts pages.
+        days = [timezone.localdate() - timedelta(days=offset) for offset in (3, 4)]
+        events = []
+        for day in days:
+            event = TrackingEvent.objects.create(entry=self.entry, kind="score_changed", payload={"source": "patch"})
+            TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=at_local_hour(day, 12))
+            events.append(event)
+
+        with patch("apps.media.activity.TIMELINE_PAGE_SIZE", 1), patch("apps.media.activity.timezone.localdate", return_value=date(2000, 1, 1)):
+            records = [record for page in self.read_pages() for record in page["records"]]
+
+        self.assertEqual([(record["id"], record["occurred_on"]) for record in records], [
+            (f"activity-{event.id}", day.isoformat()) for event, day in zip(events, days)
+        ])
+
+    def test_a_cursor_the_timeline_did_not_give_is_refused(self):
+        for cursor in ("not-a-cursor", "x" * 600):
+            with self.subTest(cursor=cursor[:12]):
+                self.assertEqual(self.client.get("/api/media/timeline", {"cursor": cursor}).status_code, 400)
 
 
 class ActivityHeatmapApiTests(MediaApiTestCase):

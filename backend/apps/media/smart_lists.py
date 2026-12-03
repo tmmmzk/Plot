@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from django.db.models import Case, CharField, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Value, When
+from django.db.models import Case, CharField, Count, Exists, F, OuterRef, Q, Subquery, When
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
@@ -13,7 +13,7 @@ from apps.core.models import UserPreferences
 from apps.providers.genres import rule_genre_keys
 
 from .categories import effective_category_expression
-from .library_list import collated_title
+from .library_list import collated_title, progress_percent
 from .media_summary import MAX_COUNT
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
 from .release_dates import upcoming_release_q
@@ -315,13 +315,7 @@ def matching_entries(user, rules: dict[str, Any]):
     entries = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
     fields = {condition["field"] for condition in rules["conditions"]}
     if "progress" in fields:
-        # Same as the library's progress sort: without a total, completed counts as done.
-        entries = entries.annotate(progress_percent=Case(
-            When(total__gt=0, then=F("progress") * 100 / F("total")),
-            When(status=TrackingEntry.Status.COMPLETED, then=Value(Decimal(100))),
-            default=Value(Decimal(0)),
-            output_field=DecimalField(),
-        ))
+        entries = entries.annotate(progress_percent=progress_percent())
     if "repeats" in fields:
         # Per work, not per entry: otherwise "1회차 이하" would also match every rewatched work's first entry. A TV
         # series record stays at one and its seasons count their own playthroughs, so a TV work compares its
@@ -349,9 +343,9 @@ def matching_entries(user, rules: dict[str, Any]):
     return entries
 
 
-def _first_media_ids(entries, order: str, cap: int, locale: str) -> list[int]:
+def _first_media_ids(entries, order: str, cap: int, language: str) -> list[int]:
     """First distinct works in the requested order, then by title in the owner's language, up to ``cap``."""
-    entries = entries.order_by(*SORT_ORDERS[order], collated_title(locale).asc(), "id")
+    entries = entries.order_by(*SORT_ORDERS[order], collated_title(language).asc(), "id")
     media_ids: dict[int, None] = {}
     for media_id in entries.values_list("media_id", flat=True).iterator():
         media_ids.setdefault(media_id, None)
@@ -360,12 +354,12 @@ def _first_media_ids(entries, order: str, cap: int, locale: str) -> list[int]:
     return list(media_ids)
 
 
-def owner_locale(user) -> str:
+def owner_language(user) -> str:
     """The language a list's owner reads titles in, which orders them as the owner's library screens do."""
-    return UserPreferences.objects.filter(user=user).values_list("locale", flat=True).first() or UserPreferences.Locale.KOREAN
+    return UserPreferences.objects.filter(user=user).values_list("language", flat=True).first() or UserPreferences.Language.KOREAN
 
 
-def smart_list_media_ids(user, rules: dict[str, Any], locale: str) -> list[int]:
+def smart_list_media_ids(user, rules: dict[str, Any], language: str) -> list[int]:
     """Matching media in rule order, each listed once, capped like manual lists.
 
     A limit first keeps the top works by its own order, then those show in the rules' sort, so
@@ -376,10 +370,10 @@ def smart_list_media_ids(user, rules: dict[str, Any], locale: str) -> list[int]:
     limit = rules.get("limit")
     cap = smart_list_cap(rules)
     order = limit["by"] if limit else rules["sort"]
-    chosen = _first_media_ids(entries, order, cap, locale)
+    chosen = _first_media_ids(entries, order, cap, language)
     if order == rules["sort"]:
         return chosen
-    return _first_media_ids(entries.filter(media_id__in=chosen), rules["sort"], cap, locale)
+    return _first_media_ids(entries.filter(media_id__in=chosen), rules["sort"], cap, language)
 
 
 def smart_list_cap(rules: dict[str, Any]) -> int:

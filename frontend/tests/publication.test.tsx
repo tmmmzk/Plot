@@ -121,7 +121,7 @@ describe("구성 목록 줄", () => {
     const item = { id: "edition", title: "판본", description: "", duration_minutes: null, external_url: "", image_url: "", number: null,
       publishers: ["첫 출판사", "둘째 출판사", "셋째 출판사"], pages: 240, released_at: date("1991-11", "month") };
     render(<StructureItemRow item={item} preferences={defaultPreferences} />);
-    expect(screen.getByText(`첫 출판사 · 둘째 출판사 · ${t("detail.structure.pages", { count: 240 })} · 1991-11`)).toBeInTheDocument();
+    expect(screen.getByText(`첫 출판사, 둘째 출판사 · ${t("detail.structure.pages", { count: 240 })} · 1991-11`)).toBeInTheDocument();
   });
 
   test("에피소드 → 회차 번호/방영일/러닝타임과 평점", () => {

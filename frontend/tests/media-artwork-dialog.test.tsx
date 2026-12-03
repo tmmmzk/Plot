@@ -3,15 +3,16 @@ import { ko } from "../src/i18n/ko";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { saveItemArtwork } from "../src/api/library";
 import { DialogPresence } from "../src/components/dialog/DialogPresence";
 import { ToastProvider } from "../src/components/feedback/Toast";
 import { MediaArtworkDialog } from "../src/features/detail/MediaArtworkDialog";
 import type { MediaItem } from "../src/types/library";
 import { mediaItem } from "./factories";
 
-vi.mock("../src/api/library", () => ({ deleteItemArtwork: vi.fn(), updateItemBackdropFocus: vi.fn(), uploadItemArtwork: vi.fn() }));
+vi.mock("../src/api/library", () => ({ saveItemArtwork: vi.fn() }));
 // Object URLs need a real browser; a preview shows which file it is.
 vi.mock("../src/components/artwork/imageProcessing", () => ({ useObjectUrl: (file?: File) => file ? `preview:${file.name}` : "" }));
 // Cropping and placing draw on a canvas; the dialog only needs their results, so each step is a few buttons.
@@ -94,6 +95,39 @@ describe("작품 이미지 단계", () => {
     const preview = within(option(ko.common.artwork.backdrop)).getByRole("img", { name: t("common.artworkOption.preview", { title: "배경" }) });
     expect(preview).toHaveAttribute("src", "preview:cropped.webp");
     expect(preview).toHaveStyle({ objectPosition: "20% 70%" });
+  });
+});
+
+describe("저장", () => {
+  beforeEach(() => vi.mocked(saveItemArtwork).mockReset());
+
+  test("포스터 교체와 배경 위치 이동 → 한 요청으로 저장하고 닫힘", async () => {
+    vi.mocked(saveItemArtwork).mockResolvedValue({ item: mediaItem({ id: 2 }), library: [] });
+    const { onClose } = open(true);
+    await choose(ko.common.artwork.poster, image("poster.png"));
+    await press("자르기 완료");
+    await press(ko.common.artworkOption.adjustPosition);
+    await press("위치 적용");
+    await press(ko.detail.artwork.save);
+    expect(saveItemArtwork).toHaveBeenCalledExactlyOnceWith(
+      2, { kind: "replace", file: expect.objectContaining({ name: "cropped.webp" }) }, { kind: "focus", focus: { x: 0.2, y: 0.7 } }
+    );
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  test("실패 → 안내하고 입력을 둔 채, 다시 저장하면 둘 다 다시 보냄", async () => {
+    vi.mocked(saveItemArtwork).mockRejectedValueOnce(new Error("배경 실패")).mockResolvedValue({ item: mediaItem({ id: 2 }), library: [] });
+    const { onClose } = open(true);
+    await choose(ko.common.artwork.poster, image("poster.png"));
+    await press("자르기 완료");
+    await userEvent.click(within(option(ko.common.artwork.backdrop)).getByRole("button", { name: ko.common.artworkOption.reset }));
+    await press(ko.detail.artwork.save);
+    expect(await screen.findByText("배경 실패")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    await press(ko.detail.artwork.save);
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(vi.mocked(saveItemArtwork).mock.calls[1]).toEqual(vi.mocked(saveItemArtwork).mock.calls[0]);
+    expect(vi.mocked(saveItemArtwork).mock.calls[1][2]).toEqual({ kind: "remove" });
   });
 });
 

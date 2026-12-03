@@ -39,7 +39,7 @@ def _event_uid(event: ReleaseEvent) -> str:
 
 
 def _summary(batch: list[ReleaseEvent], language: str) -> str:
-    return f"{batch[0].media.title} · {release_descriptor(batch, language=language, compact=True)}"
+    return f"{batch[0].media.title} - {release_descriptor(batch, language=language, compact=True)}"
 
 
 def _description(batch: list[ReleaseEvent], language: str) -> str:

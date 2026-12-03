@@ -103,15 +103,14 @@ class LibraryOrderTests(LibraryListTestCase):
     def test_titles_compare_in_the_screen_language(self):
         titles = ["Zebra Crossing", "가을 정류장", "Apple Orchard", "あおぞら", "나비 효과"]
         ids = {title: self.record(self.work(title)).id for title in titles}
-        # Each language's order as the browser compares it (`localeCompare` with the locale).
+        # Each language's order as the browser compares it (`localeCompare` with the language).
         expected = {
-            "ko-KR": ["가을 정류장", "나비 효과", "Apple Orchard", "Zebra Crossing", "あおぞら"],
-            "en-US": ["Apple Orchard", "Zebra Crossing", "가을 정류장", "나비 효과", "あおぞら"],
-            "ja-JP": ["Apple Orchard", "Zebra Crossing", "あおぞら", "가을 정류장", "나비 효과"],
+            "ko": ["가을 정류장", "나비 효과", "Apple Orchard", "Zebra Crossing", "あおぞら"],
+            "en": ["Apple Orchard", "Zebra Crossing", "가을 정류장", "나비 효과", "あおぞら"],
         }
-        for locale, order in expected.items():
-            with self.subTest(locale=locale):
-                self.assertEqual(self.shown(sort="title", grouping="none", locale=locale), [ids[title] for title in order])
+        for language, order in expected.items():
+            with self.subTest(language=language):
+                self.assertEqual(self.shown(sort="title", grouping="none", language=language), [ids[title] for title in order])
 
     def test_a_works_cards_stay_together_in_season_and_playthrough_order_under_its_title(self):
         harbor = self.work("Harbor Lights", MediaItem.MediaType.TV)
@@ -144,10 +143,10 @@ class LibraryOrderTests(LibraryListTestCase):
         same_year = self.record(self.work("가을 정류장", release_year=2023))
 
         self.assertEqual(
-            self.shown(sort="release", grouping="none", locale="ko-KR"), [same_year.id, later.id, older.id, undated.id]
+            self.shown(sort="release", grouping="none", language="ko"), [same_year.id, later.id, older.id, undated.id]
         )
         self.assertEqual(
-            self.shown(sort="release", grouping="none", locale="en-US"), [later.id, same_year.id, older.id, undated.id]
+            self.shown(sort="release", grouping="none", language="en"), [later.id, same_year.id, older.id, undated.id]
         )
 
     def test_progress_counts_a_finished_record_without_a_total_as_whole_and_any_other_as_none(self):
@@ -167,6 +166,13 @@ class LibraryOrderTests(LibraryListTestCase):
         tenth_of_eleven = self.record(self.work("Wide Road"), status="in_progress", progress="1.1", total=11, minutes_ago=20)
 
         self.assertEqual(self.shown(sort="progress", grouping="none"), [tenth_of_one.id, tenth_of_eleven.id])
+
+    def test_equal_repeating_shares_end_on_the_newer_record(self):
+        # Exact decimals divide these to 16 and 20 places, which would compare unequal.
+        older = self.record(self.work("Far Road"), status="in_progress", progress=180, total=14000, minutes_ago=20)
+        newer = self.record(self.work("Near Road"), status="in_progress", progress=18, total=1400, minutes_ago=10)
+
+        self.assertEqual(self.shown(sort="progress", grouping="none"), [newer.id, older.id])
 
     def test_records_updated_at_the_same_moment_end_on_the_newer_record(self):
         older = self.record(self.work("Twin Peaks Road"))
@@ -261,7 +267,7 @@ class LibraryPageApiTests(LibraryListTestCase):
 
     def test_pages_and_counts_are_served_with_titles_in_the_users_language(self):
         preferences = get_user_preferences(self.user)
-        preferences.locale = UserPreferences.Locale.ENGLISH
+        preferences.language = UserPreferences.Language.ENGLISH
         preferences.save()
         autumn = self.record(self.work("가을 정류장"))
         apple = self.record(self.work("Apple Orchard"))
@@ -275,7 +281,7 @@ class LibraryPageApiTests(LibraryListTestCase):
         self.assertEqual(rest["items"][0]["item"]["title"], "가을 정류장")
         self.assertIsNone(rest["next_offset"])
         # The language a screen names holds for its pages, whatever the setting says by then.
-        korean = self.client.get("/api/media/library/page", {"sort": "title", "grouping": "none", "locale": "ko-KR"}).json()
+        korean = self.client.get("/api/media/library/page", {"sort": "title", "grouping": "none", "language": "ko"}).json()
         self.assertEqual([row["id"] for row in korean["items"]], [autumn.id, apple.id])
         self.assertEqual(self.client.get("/api/media/library/counts").json()["anime"], {"cards": 2, "records": 2})
 
@@ -288,7 +294,7 @@ class LibraryPageApiTests(LibraryListTestCase):
         self.assertEqual([row["id"] for row in page["items"]], [work.id])
 
     def test_a_view_the_screens_do_not_offer_is_refused(self):
-        refused = ({"sort": "score"}, {"limit": 0}, {"offset": -1}, {"unit": "seasons"}, {"category": "comic"}, {"locale": "fr-FR"})
+        refused = ({"sort": "score"}, {"limit": 0}, {"offset": -1}, {"unit": "seasons"}, {"category": "comic"}, {"language": "ja"})
         for view in refused:
             with self.subTest(view=view):
                 response = self.client.get("/api/media/library/page", view)

@@ -4,7 +4,7 @@ import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { deleteItemArtwork, updateItemBackdropFocus, uploadItemArtwork } from "../../api/library";
+import { saveItemArtwork } from "../../api/library";
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
 import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
@@ -13,14 +13,14 @@ import {
   artworkFocusCoordinate,
   artworkSelectionError,
   defaultArtworkFocus,
-  type ArtworkFocus
+  type ArtworkFocus,
+  type ArtworkUpdate
 } from "../../lib/artwork";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, Notice } from "../../components/ui";
 import { applyItemChange } from "../../lib/trackingCache";
-import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
-import type { ItemChange, MediaItem } from "../../types/library";
+import type { MediaItem } from "../../types/library";
 import styles from "./MediaArtworkDialog.module.css";
 import { DialogActions } from "../../components/dialog/DialogActions";
 
@@ -31,11 +31,6 @@ type EditorStage =
   | { kind: "select" }
   | { kind: "crop"; target: CropTarget }
   | { kind: "focus"; target: FocusTarget; previous?: CropTarget };
-type ArtworkUpdate =
-  | { kind: "keep" }
-  | { kind: "remove" }
-  | { kind: "replace"; file: File; focus?: ArtworkFocus }
-  | { kind: "focus"; focus: ArtworkFocus };
 
 export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose: () => void }) {
   const t = useT();
@@ -43,7 +38,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
   const [stage, setStage] = useState<EditorStage>({ kind: "select" });
   const focusTarget = stage.kind === "focus" ? stage.target : undefined;
   const focusDraft = useArtworkFocusDraft(focusTarget);
-  const [posterUpdate, setPosterUpdate] = useState<ArtworkUpdate>({ kind: "keep" });
+  const [posterUpdate, setPosterUpdate] = useState<Exclude<ArtworkUpdate, { kind: "focus" }>>({ kind: "keep" });
   const [backdropUpdate, setBackdropUpdate] = useState<ArtworkUpdate>({ kind: "keep" });
   const [selectionError, setSelectionError] = useState("");
   const [cropProcessing, setCropProcessing] = useState(false);
@@ -51,35 +46,13 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
   const backdropReplacementUrl = useObjectUrl(backdropUpdate.kind === "replace" ? backdropUpdate.file : undefined);
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
-      // Each step answers with the work and its library rows; the last answer is the current one.
-      const steps: SaveStep<ItemChange | null, ArtworkKind>[] = [];
-      if (posterUpdate.kind === "replace") {
-        steps.push({ key: "poster", run: () => uploadItemArtwork(item.id, "poster", posterUpdate.file) });
-      } else if (posterUpdate.kind === "remove") {
-        steps.push({ key: "poster", run: () => deleteItemArtwork(item.id, "poster") });
-      }
-      if (backdropUpdate.kind === "replace") {
-        steps.push({ key: "backdrop", run: () => uploadItemArtwork(item.id, "backdrop", backdropUpdate.file, backdropUpdate.focus) });
-      } else if (backdropUpdate.kind === "remove") {
-        steps.push({ key: "backdrop", run: () => deleteItemArtwork(item.id, "backdrop") });
-      } else if (backdropUpdate.kind === "focus") {
-        steps.push({ key: "backdrop", run: () => updateItemBackdropFocus(item.id, backdropUpdate.focus) });
-      }
-      return runOrderedSave<ItemChange | null, ArtworkKind>(null, steps);
-    },
-    onSuccess: ({ value: change }) => {
-      if (change) void applyItemChange(queryClient, change);
+    mutationFn: () => saveItemArtwork(item.id, posterUpdate, backdropUpdate),
+    onSuccess: (change) => {
+      void applyItemChange(queryClient, change);
       onClose();
     },
-    onError: (error) => {
-      if (error instanceof PartialSaveError) {
-        if (error.savedValue) void applyItemChange(queryClient, error.savedValue as ItemChange);
-        if (error.completedSteps.includes("poster")) setPosterUpdate({ kind: "keep" });
-        if (error.completedSteps.includes("backdrop")) setBackdropUpdate({ kind: "keep" });
-      }
-      void queryClient.invalidateQueries({ queryKey: queryKeys.library.item(item.id) });
-    }
+    // The dialog keeps the input; the work is read again in case only the answer was lost, without holding the error back.
+    onError: () => void queryClient.invalidateQueries({ queryKey: queryKeys.library.item(item.id) })
   });
 
   const selectFile = (kind: ArtworkKind, file?: File) => {
@@ -157,7 +130,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
     <DialogFrame
       closeDisabled={busy}
       dirty={posterUnsaved || backdropUnsaved}
-      discardDescription={t("detail.artwork.unsaved", { labels: unsavedLabels.join("·") })}
+      discardDescription={t("detail.artwork.unsaved", { labels: unsavedLabels.join(t("common.format.wordSeparator")) })}
       onBack={stage.kind !== "select" ? goBack : undefined}
       onClose={onClose}
       stage={stage.kind}
@@ -217,11 +190,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
             />
           </div>
           {(selectionError || saveMutation.error) && (
-            <Notice state="error">{selectionError || (
-              saveMutation.error instanceof PartialSaveError && saveMutation.error.completedSteps.length
-                ? t("detail.artwork.partialSave", { error: saveMutation.error.message })
-                : saveMutation.error?.message
-            )}</Notice>
+            <Notice state="error">{selectionError || saveMutation.error?.message}</Notice>
           )}
           <DialogActions>
             <ActionButton

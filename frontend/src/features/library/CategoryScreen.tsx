@@ -49,7 +49,7 @@ export function CategoryScreen({
     sort: preferences.library_sort ?? "recent",
     grouping: preferences.library_grouping ?? "status",
     duplicates: preferences.duplicate_display ?? "latest",
-    locale: preferences.locale,
+    language: preferences.language,
     query
   };
   const { query: pagesQuery, rows: visible, loadMore, retry, empty } = useLibraryPages(view);

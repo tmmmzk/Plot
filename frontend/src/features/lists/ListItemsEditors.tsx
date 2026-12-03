@@ -101,7 +101,7 @@ export function AddListItemsDialog({
         <LibraryWorkPicker
           emptyLabel={t("lists.items.emptyLibrary")}
           isPicked={(work) => isPicked(listWorkKey(work))}
-          locale={preferences.locale}
+          language={preferences.language}
           onTextChange={setLibraryText}
           onToggle={(work, picked) => onChange(picked ? { kind: "library", work } : { kind: "remove", work })}
           pickLabel={pickLabel}

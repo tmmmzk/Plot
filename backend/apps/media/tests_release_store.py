@@ -4,7 +4,7 @@ from threading import Barrier
 from unittest.mock import patch
 
 from django.conf import settings
-from django.db import IntegrityError, close_old_connections, connection, transaction
+from django.db import IntegrityError, close_old_connections, connection, connections, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.utils import timezone
@@ -33,7 +33,7 @@ class ReleaseStoreConcurrencyTests(TransactionTestCase):
             try:
                 return persist_release_definitions(media, "tmdb", [definition], refreshed_at)
             finally:
-                close_old_connections()
+                connections.close_all()
 
         with patch.object(release_store, "write_release_definitions", write_together):
             with ThreadPoolExecutor(max_workers=2) as executor:

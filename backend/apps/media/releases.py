@@ -238,7 +238,7 @@ def sync_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
 
     if errors:
         raise ReleaseScheduleError(
-            " · ".join(dict.fromkeys(errors)), blocked_sources=blocked_sources, failed_media_ids=failed_media_ids,
+            " / ".join(dict.fromkeys(errors)), blocked_sources=blocked_sources, failed_media_ids=failed_media_ids,
         )
     return ReleaseSyncResult(
         media_count=len(unique_media),

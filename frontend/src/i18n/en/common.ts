@@ -20,7 +20,12 @@ export const common: Messages["common"] = {
     chapterQuantity: "Ch. {value}",
     estimatedChapterQuantity: "~Ch. {value}",
     volumeQuantity: "Vol. {value}",
-    estimatedVolumeQuantity: "~Vol. {value}"
+    estimatedVolumeQuantity: "~Vol. {value}",
+    wordSeparator: ", ",
+    numberRange: "{min}–{max}",
+    dateRange: "{start} – {end}",
+    dateFrom: "{start} –",
+    dateUntil: "– {end}"
   },
   librarySelectors: {
     playthrough: {
@@ -36,9 +41,6 @@ export const common: Messages["common"] = {
   nextRelease: {
     today: "Today",
     daysUntil: "In {daysUntil}d"
-  },
-  orderedSave: {
-    saveFailed: "Could not save changes"
   },
   passkeys: {
     unsupported: "Passkeys are not supported in this browser",
@@ -62,7 +64,7 @@ export const common: Messages["common"] = {
   },
   artworkFocusStage: {
     save: "Save",
-    focusPosition: "Choose the focal point. Currently {x}% horizontal, {y}% vertical",
+    focusPosition: "Choose the focal point. Currently {x}% horizontal, {y}% vertical.",
     loadingImage: "Loading image",
     imageReadFailed: "Could not read image",
     listCover: "List cover",
@@ -107,6 +109,7 @@ export const common: Messages["common"] = {
     workList: "Title list",
     openDetail: "View details for {title}",
     nextEpisode: "{season}Episode {episodes}{schedule}",
+    nextEpisodes: "{season}Episodes {episodes}{schedule}",
     accessibleTitle: "{title}{description}{nextRelease}",
     quickProgress: "Quick progress for {controlName}",
     decreaseProgress: "Decrease progress for {controlName} by 1",
@@ -157,7 +160,8 @@ export const common: Messages["common"] = {
     minimumLabel: "{ariaLabel} (minimum)",
     minimum: "Min",
     maximumLabel: "{ariaLabel} (maximum)",
-    maximum: "Max"
+    maximum: "Max",
+    separator: "–"
   },
   secretInput: {
     removedPlaceholder: "Existing value will be removed when saved",
@@ -181,7 +185,7 @@ export const common: Messages["common"] = {
     csrfFailed: "Could not prepare security token",
     responseReadFailed: "Could not read server response",
     serverFailed: "The server could not process the request. Please try again shortly.",
-    hostRejected: "The server rejected this host address. Check the server's host configuration.",
+    hostRejected: "The server rejected this host address. Check the server’s host configuration.",
     invalidRequest: "Please check your request",
     invalidResponse: "Invalid server response format",
     timeout: "The request timed out",

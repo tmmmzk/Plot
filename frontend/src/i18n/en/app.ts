@@ -43,7 +43,7 @@ export const app: Messages["app"] = {
   titles: {
     search: "Search",
     searchResults: "Search results for {query}",
-    settings: "{tab} — Settings",
+    settings: "{tab} - Settings",
     replay: "{year} Replay",
     untitledWork: "Details"
   },

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { libraryChangeCount } from "../src/lib/libraryChanges";
 import { queryKeys } from "../src/lib/queryKeys";
-import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidateTrackingQueries, readLibraryAgain } from "../src/lib/trackingCache";
+import { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, applyTrackingSave, invalidateTrackingQueries, readLibraryAgain } from "../src/lib/trackingCache";
 import type { EpisodeWatch, LibraryRecord, TrackingChange, TrackingRecord } from "../src/types/library";
 import { libraryRecord, mediaItem, trackingRecord, workScope } from "./factories";
 
@@ -37,6 +37,24 @@ describe("기록 변경 반영", () => {
     expect(invalidated(queryKeys.library.posters)).toBe(true);
   });
 
+  test("분류를 담은 기록 저장 → 기록 목록과 작품을 함께 교체하고 작품이 보이는 화면은 다시 받기", async () => {
+    cache().setQueryData(queryKeys.library.trackings(10), [record(3)]);
+    client.setQueryData(queryKeys.library.item(10), mediaItem({ id: 10 }));
+    client.setQueryData(queryKeys.timeline, { items: [], records: [], months: [] });
+    const manga = mediaItem({ id: 10, classification: { automatic: "book", override: "manga", effective: "manga" } });
+    await applyTrackingSave(client, { ...change(10, [record(3, 4)], [row(3, 10, 4)]), item: manga });
+    expect(client.getQueryData(queryKeys.library.trackings(10))).toEqual([record(3, 4)]);
+    expect(client.getQueryData(queryKeys.library.item(10))).toEqual(manga);
+    expect(invalidated(queryKeys.timeline)).toBe(true);
+  });
+
+  test("분류 없는 기록 저장 → 작품은 그대로", async () => {
+    const book = mediaItem({ id: 10 });
+    cache().setQueryData(queryKeys.library.item(10), book);
+    await applyTrackingSave(client, { ...change(10, [record(3)], [row(3, 10)]), item: null });
+    expect(client.getQueryData(queryKeys.library.item(10))).toBe(book);
+  });
+
   test("기록을 지움 → 화면에 없는 포스터 답은 지운 기록이 있을 때만 버림", async () => {
     cache().setQueryData(queryKeys.library.posters, [row(2, 10), row(4, 11)]);
     // Another work's record, and a step of the poster's own record, keep the answer.
@@ -66,7 +84,7 @@ describe("기록 변경 반영", () => {
 });
 
 describe("받아 둔 라이브러리 페이지", () => {
-  const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", locale: "ko-KR", query: "" } as const;
+  const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", language: "ko", query: "" } as const;
   const pages = (...items: LibraryRecord[][]) => ({ pages: items.map((page, index) => ({ items: page, next_offset: index + 1 })), pageParams: items.map((_, index) => index) });
   const loaded = () => client.getQueryData<ReturnType<typeof pages>>(queryKeys.library.page(view))?.pages.map((page) => page.items);
 
@@ -242,7 +260,7 @@ describe("받아 둔 홈 섹션", () => {
 
 describe("제공처에서 작품 정보를 다시 받음", () => {
   test("라이브러리 화면과 검색 결과 다시 받기, 변경 횟수가 늘고 열린 작품은 그대로", async () => {
-    const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", locale: "ko-KR", query: "" } as const;
+    const view = { category: "anime", sort: "recent", grouping: "status", duplicates: "latest", language: "ko", query: "" } as const;
     const search = queryKeys.search.numbered("ferry", "", {}, 1);
     const keys = [queryKeys.library.page(view), queryKeys.library.home([{ key: "recent", limit: 12 }]), queryKeys.library.counts, queryKeys.library.posters,
       queryKeys.library.lookup("tmdb", "10", "movie"), search];

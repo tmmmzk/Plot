@@ -331,7 +331,7 @@ export function ManagedUserDialog({
       className={settingsStyles.managedUserDialog}
       closeDisabled={updatePending || passwordPending}
       dirty={unsaved.length > 0}
-      discardDescription={t("settings.adminUsers.discardChanges", { changes: unsaved.join("·") })}
+      discardDescription={t("settings.adminUsers.discardChanges", { changes: unsaved.join(", ") })}
       onBack={view === "password" ? openManage : undefined}
       onClose={onClose}
       stage={view}

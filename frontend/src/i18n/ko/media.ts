@@ -136,7 +136,7 @@ export const media = {
     sports: "스포츠",
     supernatural: "초자연",
     arcade: "아케이드",
-    cardAndBoard: "카드·보드",
+    cardAndBoard: "보드·카드",
     fighting: "격투",
     hackAndSlash: "핵 앤 슬래시",
     indie: "인디",
@@ -199,6 +199,9 @@ export const media = {
   seasons: {
     special: "스페셜",
     number: "시즌 {number}",
+    // Before an episode's own name: "시즌 2 에피소드 3", "스페셜 에피소드 3".
+    numberPrefix: "시즌 {number} ",
+    specialPrefix: "스페셜 ",
     winter: "겨울",
     spring: "봄",
     summer: "여름",

@@ -56,9 +56,10 @@ describe("시각과 큰 수", () => {
   // Without a zone, so it reads as the same local time wherever the tests run.
   const moment = "2026-12-02T15:05:00";
 
-  test("시각 → 지역과 12시간/24시간 설정을 따름", () => {
-    expect(formatTime(moment, { ...defaultPreferences, time_format: "24h" })).toBe("15:05");
-    expect(formatTime(moment, { ...defaultPreferences, locale: "en-US", time_format: "12h" })).toBe("03:05 PM");
+  test("시각 → 12시간/24시간 설정과 화면 언어의 오전/오후", () => {
+    expect(formatTime(moment, { ...defaultPreferences, language: "en", time_format: "24h" })).toBe("15:05");
+    expect(formatTime(moment, { ...defaultPreferences, language: "en", time_format: "12h" })).toBe("03:05 PM");
+    expect(formatTime(moment, { ...defaultPreferences, language: "ko", time_format: "12h" })).toBe("오후 03:05");
   });
 
   test("날짜와 시각 → 날짜 형식을 따르고, 읽지 못하면 없음", () => {

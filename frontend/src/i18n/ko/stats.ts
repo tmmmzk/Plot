@@ -30,6 +30,7 @@ export const stats = {
   },
   units: {
     work: "편",
+    chapter: "화",
     yearsApart: "년 만"
   },
   topWorks: {
@@ -38,12 +39,11 @@ export const stats = {
   },
   months: {
     title: "한 해의 흐름",
-    busiest: "{month}월에 가장 바빴어요",
+    busiest: "{month}에 가장 바빴어요",
     busiestDay: " · 가장 바빴던 날은 {date}({count}건)",
     activityDetail: "활동 {count}건{busiestDay}",
-    month: "{month}월",
     activityLabel: "{name} 활동 {count}건",
-    counts: "활동 {activities}건 · 작품 {works}개",
+    counts: "활동 {activities}건, 작품 {works}개",
     episodes: "에피소드 {count}화",
     first: "첫 작품 · {date}",
     last: "마지막 작품 · {date}",
@@ -76,7 +76,7 @@ export const stats = {
     providerAverage: "제공자 평균",
     // Screen-reader description of the score comparison.
     scoreLabel: "나 {me}점, 모두 {all}점",
-    scoreTitle: "나 {me} · 모두 {all}"
+    scoreTitle: "나 {me}, 모두 {all}"
   },
   eras: {
     title: "시간 여행",
@@ -96,11 +96,13 @@ export const stats = {
   },
   taste: {
     workCount: "{count}편",
-    comparison: "올해 {count}편 · 작년 {previous}편",
+    comparison: "올해 {count}편, 작년 {previous}편",
     studio: "제작사",
     creator: "감독·작가",
     title: "취향",
-    firsts: "올해 처음 만났어요"
+    firsts: "올해 처음 만났어요",
+    // Change in share from last year, in percentage points.
+    pointChange: "{value}%p"
   },
   numbers: {
     total: "활동 {count}건",

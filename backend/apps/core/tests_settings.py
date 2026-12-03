@@ -66,8 +66,8 @@ class PreferencesApiTests(SettingsApiTestCase):
 
     def test_bootstrap_gives_user_and_preferences_and_the_list_gives_compact_rows(self):
         preferences = get_user_preferences(self.user)
-        preferences.locale = "ja-JP"
-        preferences.save(update_fields=["locale", "updated_at"])
+        preferences.language = "en"
+        preferences.save(update_fields=["language", "updated_at"])
         media = MediaItem.objects.create(
             media_type="book",
             title="Bootstrap Book",
@@ -90,7 +90,7 @@ class PreferencesApiTests(SettingsApiTestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["user"]["id"], self.user.id)
-        self.assertEqual(payload["preferences"]["locale"], "ja-JP")
+        self.assertEqual(payload["preferences"]["language"], "en")
         # The library is read by the screens that show it, so the first request stays the same size however large it is.
         self.assertNotIn("library", payload)
         rows = library_list(self.client, self.user)
@@ -123,7 +123,6 @@ class PreferencesApiTests(SettingsApiTestCase):
             "date_format": "yyyy.mm.dd",
             "time_format": "12h",
             "week_starts_on": "sunday",
-            "locale": "ja-JP",
             "language": "en",
             "set_finished_on_complete": False,
             "complete_all_tv_seasons": True,

@@ -1,8 +1,8 @@
-import type { ArtworkFocus } from "../lib/artwork";
-import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, HomeSection, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
+import { defaultArtworkFocus, type ArtworkUpdate } from "../lib/artwork";
+import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, HomeSection, ItemChange, LibraryClassification, LibraryCount, LibraryPage, LibraryRecord, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord, TrackingSave } from "../types/library";
 import type { CatalogCredits, CreditCollection, CreditPage, MediaCategory, SearchResult } from "../types/media";
 import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
-import { apiFetch } from "./client";
+import { apiFetch, requestTimeoutMs } from "./client";
 
 /** The longest title search the library list takes. */
 export const LIBRARY_SEARCH_MAX_LENGTH = 300;
@@ -13,22 +13,22 @@ export type LibraryView = {
   sort: UserPreferences["library_sort"];
   grouping: UserPreferences["library_grouping"];
   duplicates: UserPreferences["duplicate_display"];
-  locale: UserPreferences["locale"];
+  language: UserPreferences["language"];
   /** A title search, without the spaces around it; empty for the whole category. */
   query: string;
 };
 
 /** The works the not-found screen shows posters of: at most 20, the high scores first and the rest newest first. */
 export function listLibraryPosters(signal?: AbortSignal): Promise<LibraryRecord[]> { return apiFetch("/api/media/library/posters", { signal }); }
-export function getLibraryPage({ category, sort, grouping, duplicates, locale, query }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+export function getLibraryPage({ category, sort, grouping, duplicates, language, query }: LibraryView, offset: number, signal?: AbortSignal): Promise<LibraryPage> {
   // The language goes along too: a page cut in another language's order would leave titles out between pages.
-  const params = new URLSearchParams({ category, sort, grouping, duplicates, locale, offset: String(offset) });
+  const params = new URLSearchParams({ category, sort, grouping, duplicates, language, offset: String(offset) });
   if (query) params.set("q", query);
   return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
 }
 /** The library's works, each its latest playthrough, by title: what a picker of library works looks through. */
-export function getLibraryWorksPage(query: string, locale: UserPreferences["locale"], offset: number, signal?: AbortSignal): Promise<LibraryPage> {
-  const params = new URLSearchParams({ unit: "works", sort: "title", grouping: "none", duplicates: "latest", locale, offset: String(offset) });
+export function getLibraryWorksPage(query: string, language: UserPreferences["language"], offset: number, signal?: AbortSignal): Promise<LibraryPage> {
+  const params = new URLSearchParams({ unit: "works", sort: "title", grouping: "none", duplicates: "latest", language, offset: String(offset) });
   if (query) params.set("q", query);
   return apiFetch(`/api/media/library/page?${params.toString()}`, { signal });
 }
@@ -81,18 +81,27 @@ export function createEpisodeWatch(entryId: number, seasonNumber: number, episod
 export function deleteEpisodeWatch(watchId: number): Promise<EpisodeWatchChange> { return apiFetch(`/api/media/episode-watches/${watchId}`, { method: "DELETE" }); }
 export function refreshMediaItem(mediaId: number): Promise<ItemChange> { return apiFetch(`/api/media/items/${mediaId}/refresh`, { method: "POST" }); }
 export function updateItemCategory(mediaId: number, category: LibraryClassification["override"]): Promise<ItemChange> { return apiFetch(`/api/media/items/${mediaId}`, { method: "PATCH", body: JSON.stringify({ library_category_override: category }) }); }
-export function uploadItemArtwork(mediaId: number, kind: "poster" | "backdrop", file: File, focus?: ArtworkFocus): Promise<ItemChange> {
-  const body = new FormData(); body.append("file", file);
-  if (kind === "backdrop" && focus) { body.append("focus_x", String(focus.x)); body.append("focus_y", String(focus.y)); }
-  return apiFetch(`/api/media/items/${mediaId}/artwork/${kind}`, { method: "POST", body });
+/** A work's poster and backdrop, saved together or not at all. */
+export function saveItemArtwork(mediaId: number, poster: Exclude<ArtworkUpdate, { kind: "focus" }>, backdrop: ArtworkUpdate): Promise<ItemChange> {
+  const body = new FormData();
+  body.append("poster", poster.kind);
+  if (poster.kind === "replace") body.append("poster_file", poster.file);
+  body.append("backdrop", backdrop.kind);
+  if (backdrop.kind === "replace") body.append("backdrop_file", backdrop.file);
+  if (backdrop.kind === "replace" || backdrop.kind === "focus") {
+    const focus = backdrop.focus ?? defaultArtworkFocus;
+    body.append("focus_x", String(focus.x));
+    body.append("focus_y", String(focus.y));
+  }
+  // Each file gets the time of a whole request.
+  const files = Number(poster.kind === "replace") + Number(backdrop.kind === "replace");
+  return apiFetch(`/api/media/items/${mediaId}/artwork`, { method: "POST", body }, Math.max(files, 1) * requestTimeoutMs);
 }
-export function updateItemBackdropFocus(mediaId: number, focus: ArtworkFocus): Promise<ItemChange> { return apiFetch(`/api/media/items/${mediaId}/artwork/backdrop/focus`, { method: "PATCH", body: JSON.stringify(focus) }); }
-export function deleteItemArtwork(mediaId: number, kind: "poster" | "backdrop"): Promise<ItemChange> { return apiFetch(`/api/media/items/${mediaId}/artwork/${kind}`, { method: "DELETE" }); }
 export function addToLibrary(payload: AddLibraryPayload): Promise<AddLibraryResult> { return apiFetch("/api/media/library", { method: "POST", body: JSON.stringify(payload) }); }
 // A record's requests answer with every record of its work and their library rows.
-export function createPlaythrough(entryId: number, input: TrackingInput): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${entryId}/playthroughs`, { method: "POST", body: JSON.stringify(input) }); }
-export function createSeasonTracking(parentId: number, seasonNumber: number, input: TrackingInput): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${parentId}/seasons/${seasonNumber}`, { method: "POST", body: JSON.stringify(input) }); }
-export function updateTracking(entryId: number, input: TrackingInput): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${entryId}`, { method: "PATCH", body: JSON.stringify(input) }); }
+export function createPlaythrough(entryId: number, input: TrackingInput): Promise<TrackingSave> { return apiFetch(`/api/media/trackings/${entryId}/playthroughs`, { method: "POST", body: JSON.stringify(input) }); }
+export function createSeasonTracking(parentId: number, seasonNumber: number, input: TrackingInput): Promise<TrackingSave> { return apiFetch(`/api/media/trackings/${parentId}/seasons/${seasonNumber}`, { method: "POST", body: JSON.stringify(input) }); }
+export function updateTracking(entryId: number, input: TrackingInput): Promise<TrackingSave> { return apiFetch(`/api/media/trackings/${entryId}`, { method: "PATCH", body: JSON.stringify(input) }); }
 export function deleteTracking(entryId: number): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${entryId}`, { method: "DELETE" }); }
 export function adjustTrackingProgress(entryId: number, delta: -1 | 1): Promise<TrackingChange> { return apiFetch(`/api/media/trackings/${entryId}/progress`, { method: "POST", body: JSON.stringify({ delta }) }); }
 

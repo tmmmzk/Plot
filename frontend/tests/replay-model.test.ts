@@ -28,7 +28,7 @@ describe("Replay 기록 카드", () => {
       rewatched: [{ media_id: 5, playthrough: 2, first_year: 2022 }], reunion: { media_id: 5, first_year: 2022 }, dropped: [],
       most_time: { media_id: 6, minutes: 3600, amount: 60, unit: "episode" }
     }
-  }), "ko-KR");
+  }), "ko");
   const card = (key: string) => records().find((item) => item.key === key)!;
 
   test("그해 있는 기록만, 나중에 더한 기록은 뒤에", () => {
@@ -114,7 +114,7 @@ describe("Replay 문구", () => {
   });
 
   test.each([[39, 16, t("stats.difference.changed", { sign: "+", change: "23" })], [5, 0, null]])("%i, 작년 %i → %o", (now, before, text) => {
-    expect(difference(t, now, before, "ko-KR")).toBe(text);
+    expect(difference(t, now, before, "ko")).toBe(text);
   });
 
   const year = (completed: number, minutes: number, activeDays = 0) => replay({ completed_count: completed, recorded_minutes: minutes, activity: { active_days: activeDays } });
@@ -127,6 +127,6 @@ describe("Replay 문구", () => {
     ["올해 기록 없음", year(0, 0), true, ko.stats.hero.emptyThisYear],
     ["지난해 기록 없음", year(0, 0), false, ko.stats.hero.empty]
   ])("첫 문장: %s → %s", (_, shown, thisYear, sentence) => {
-    expect(replaySentence(t, shown, thisYear, "ko-KR")).toBe(sentence);
+    expect(replaySentence(t, shown, thisYear, "ko")).toBe(sentence);
   });
 });

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.db import DatabaseError, close_old_connections, connection, transaction
+from django.db import DatabaseError, close_old_connections, connection, connections, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
@@ -324,7 +324,7 @@ class MediaSummarySyncConcurrencyTests(TransactionTestCase):
                     return "55P03"
                 raise
             finally:
-                close_old_connections()
+                connections.close_all()
 
         with ThreadPoolExecutor(max_workers=1) as executor:
             def derive_during_edit(*args):
@@ -368,9 +368,9 @@ class MediaSummaryQueryTests(TestCase):
 
     def test_library_pages_read_summary_columns_with_constant_queries(self):
         self.add_entries(1, 1)
-        _, single = self.captured_get("/api/media/library/page?grouping=none&locale=ko-KR")
+        _, single = self.captured_get("/api/media/library/page?grouping=none&language=ko")
         self.add_entries(2, 4)
-        response, many = self.captured_get("/api/media/library/page?grouping=none&locale=ko-KR")
+        response, many = self.captured_get("/api/media/library/page?grouping=none&language=ko")
 
         self.assert_skips_metadata(many)
         self.assertEqual(len(many), len(single))

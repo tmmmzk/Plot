@@ -18,7 +18,14 @@ export const common = {
     chapterQuantity: "{value}화",
     estimatedChapterQuantity: "약 {value}화",
     volumeQuantity: "{value}권",
-    estimatedVolumeQuantity: "약 {value}권"
+    estimatedVolumeQuantity: "약 {value}권",
+    // Joins short words that belong together, such as a person's roles or the names of changed fields.
+    wordSeparator: "·",
+    // Number ranges run on; dates, which have spaces of their own, are spaced from the sign.
+    numberRange: "{min}~{max}",
+    dateRange: "{start} ~ {end}",
+    dateFrom: "{start} ~",
+    dateUntil: "~ {end}"
   },
   librarySelectors: {
     playthrough: {
@@ -34,9 +41,6 @@ export const common = {
   nextRelease: {
     today: "오늘",
     daysUntil: "{daysUntil}일 후"
-  },
-  orderedSave: {
-    saveFailed: "변경을 저장하지 못했습니다"
   },
   passkeys: {
     unsupported: "이 브라우저에서는 패스키를 사용할 수 없습니다",
@@ -63,7 +67,7 @@ export const common = {
   artworkFocusStage: {
     save: "저장",
     // Screen-reader instruction for the focus control.
-    focusPosition: "중심으로 보일 위치를 선택해 주세요. 현재 가로 {x}%, 세로 {y}%",
+    focusPosition: "중심으로 보일 위치를 선택해 주세요. 현재 가로 {x}%, 세로 {y}%.",
     loadingImage: "이미지를 불러오는 중입니다",
     imageReadFailed: "이미지를 읽지 못했습니다",
     listCover: "리스트 표지",
@@ -108,6 +112,7 @@ export const common = {
     workList: "작품 목록",
     openDetail: "{title} 상세 보기",
     nextEpisode: "{season}에피소드 {episodes}{schedule}",
+    nextEpisodes: "{season}에피소드 {episodes}{schedule}",
     accessibleTitle: "{title}{description}{nextRelease}",
     quickProgress: "{controlName} 진행량 빠른 변경",
     decreaseProgress: "{controlName} 진행량 1 감소",
@@ -159,7 +164,8 @@ export const common = {
     minimumLabel: "{ariaLabel} 최소",
     minimum: "최소",
     maximumLabel: "{ariaLabel} 최대",
-    maximum: "최대"
+    maximum: "최대",
+    separator: "~"
   },
   secretInput: {
     removedPlaceholder: "저장하면 기존 값이 삭제됩니다",

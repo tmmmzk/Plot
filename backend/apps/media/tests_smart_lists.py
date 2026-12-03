@@ -26,7 +26,7 @@ from .smart_lists import (
     PRESENCE_FIELDS,
     RANGE_FIELDS,
     SmartListRuleError,
-    owner_locale,
+    owner_language,
     period_bounds,
     smart_list_contract,
     set_list_kind,
@@ -183,7 +183,7 @@ class SmartListMatchingTests(TestCase):
         return TrackingEntry.objects.create(user=user or self.user, media=media, playthrough=playthrough, **fields)
 
     def matched_titles(self, rule_set):
-        media_ids = smart_list_media_ids(self.user, validate_rules(rule_set), owner_locale(self.user))
+        media_ids = smart_list_media_ids(self.user, validate_rules(rule_set), owner_language(self.user))
         titles = MediaItem.objects.in_bulk(media_ids)
         return [titles[media_id].title for media_id in media_ids]
 
@@ -192,7 +192,7 @@ class SmartListMatchingTests(TestCase):
             self.entry(title)
         self.assertEqual(self.matched_titles({"conditions": [], "sort": "title"}), ["가을 정류장", "나비 효과", "Apple Orchard", "Zebra Crossing"])
         preferences = get_user_preferences(self.user)
-        preferences.locale = UserPreferences.Locale.ENGLISH
+        preferences.language = UserPreferences.Language.ENGLISH
         preferences.save()
         self.assertEqual(self.matched_titles({"conditions": [], "sort": "title"}), ["Apple Orchard", "Zebra Crossing", "가을 정류장", "나비 효과"])
 
@@ -292,6 +292,19 @@ class SmartListMatchingTests(TestCase):
         with self.assertRaises(SmartListRuleError):
             validate_rules(rules({"field": "progress", "min": 101}))
 
+    def test_a_whole_share_meets_its_bound_exactly(self):
+        # Divided first in floating point, 11 of 20 comes to 55.00000000000001 and misses "at most 55".
+        self.entry("Eleven of twenty", status="in_progress", progress=11, total=20)
+        self.entry("Seven of twenty-five", status="in_progress", progress=7, total=25)
+        self.entry("Tenth of eleven", status="in_progress", progress="1.1", total=11)
+
+        def titles(minimum=None, maximum=None):
+            return self.matched_titles(rules({"field": "progress", "min": minimum, "max": maximum}, sort="title"))
+
+        self.assertEqual(titles(minimum=55, maximum=55), ["Eleven of twenty"])
+        self.assertEqual(titles(minimum=28, maximum=28), ["Seven of twenty-five"])
+        self.assertEqual(titles(minimum=10, maximum=10), ["Tenth of eleven"])
+
     def test_limit_picks_by_its_order_and_shows_in_the_sort(self):
         self.entry("Zeta", score=9)
         self.entry("Alpha", score=8)
@@ -336,10 +349,10 @@ class SmartListMatchingTests(TestCase):
         top_two = validate_rules(rules(sort="score", limit={"count": 2, "by": "score"}))
 
         with self.assertNumQueries(1):
-            self.assertEqual(smart_list_media_ids(self.user, top_two, UserPreferences.Locale.KOREAN), [best.media_id, other.media_id])
+            self.assertEqual(smart_list_media_ids(self.user, top_two, UserPreferences.Language.KOREAN), [best.media_id, other.media_id])
         with self.assertNumQueries(2):
             self.assertEqual(
-                smart_list_media_ids(self.user, {**top_two, "sort": "title"}, UserPreferences.Locale.KOREAN),
+                smart_list_media_ids(self.user, {**top_two, "sort": "title"}, UserPreferences.Language.KOREAN),
                 [other.media_id, best.media_id],
             )
 
@@ -506,7 +519,7 @@ class SmartListMediaConditionTests(TestCase):
         return media
 
     def titles(self, *conditions):
-        media_ids = smart_list_media_ids(self.user, validate_rules(rules(*conditions, sort="title")), UserPreferences.Locale.KOREAN)
+        media_ids = smart_list_media_ids(self.user, validate_rules(rules(*conditions, sort="title")), UserPreferences.Language.KOREAN)
         return [MediaItem.objects.get(pk=media_id).primary_provider for media_id in media_ids]
 
     def test_save_derives_filter_columns_and_facets(self):
@@ -533,7 +546,7 @@ class SmartListMediaConditionTests(TestCase):
         for values in (["SF"], ["Science Fiction"], ["Sci-Fi & Fantasy"], ["サイエンスフィクション"]):
             with self.subTest(values=values):
                 saved = {"sort": "title", "conditions": [{"field": "genre", "values": values}]}
-                media_ids = smart_list_media_ids(self.user, saved, UserPreferences.Locale.KOREAN)
+                media_ids = smart_list_media_ids(self.user, saved, UserPreferences.Language.KOREAN)
                 self.assertEqual({MediaItem.objects.get(pk=media_id).primary_provider for media_id in media_ids}, {"anilist", "tmdb"})
         self.assertEqual(validate_rules(rules({"field": "genre", "values": ["SF", "드라마", "sci_fi"]}))["conditions"][0]["values"], ["sci_fi", "drama"])
 
@@ -640,7 +653,6 @@ class SmartListApiTests(TestCase):
         self.assertEqual(response.json()["title"], "다른 탭에서 바꾼 제목")
         self.assertEqual([item["title"] for item in response.json()["items"]], ["Later"])
 
-        self.assertEqual(self.send("put", f"/api/media/lists/{created['id']}", {"title": "계획", "kind": "manual"}).status_code, 400)
         invalid = {"rules": {"conditions": [{"field": "status", "values": []}]}}
         self.assertEqual(self.send("patch", f"/api/media/lists/{created['id']}/rules", invalid).status_code, 400)
         manual = self.send("post", "/api/media/lists", {"title": "수동"}).json()

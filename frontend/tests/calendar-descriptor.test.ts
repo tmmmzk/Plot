@@ -1,5 +1,5 @@
 import { ko } from "../src/i18n/ko";
-import { t } from "../src/i18n";
+import { setLanguage, t } from "../src/i18n";
 import { describe, expect, test } from "vitest";
 
 import { eventDescriptor, releaseName } from "../src/features/calendar/CalendarScreen";
@@ -23,13 +23,24 @@ describe("캘린더 일정 이름", () => {
   });
 
   test.each([
-    [2, [1, 2, 3, 4, 5, 6, 7, 8], "S02E01–E08", t("calendar.event.episodes", { season: `${t("media.seasons.number", { number: 2 })} `, episodes: "1–8" })],
-    [0, [1, 2], t("calendar.event.special", { episodes: "E01–E02" }), t("calendar.event.episodes", { season: `${ko.media.seasons.special} `, episodes: "1–2" })],
-    [null, [10, 11, 12], "EP 10–12", t("calendar.event.episodes", { season: "", episodes: "10–12" })],
+    [2, [1, 2, 3, 4, 5, 6, 7, 8], "S02E01–E08", t("calendar.event.episodes", { season: `${t("media.seasons.number", { number: 2 })} `, episodes: "1~8" })],
+    [0, [1, 2], t("calendar.event.special", { episodes: "E01–E02" }), t("calendar.event.episodes", { season: `${ko.media.seasons.special} `, episodes: "1~2" })],
+    [null, [10, 11, 12], "EP 10–12", t("calendar.event.episodes", { season: "", episodes: "10~12" })],
     [1, [1, 3, 5], "S01E01, E03, E05", t("calendar.event.episodes", { season: `${t("media.seasons.number", { number: 1 })} `, episodes: "1, 3, 5" })]
   ])("함께 공개된 회차: 시즌 %s %j → 칸은 %s, 목록은 %s", (season, numbers, compact, full) => {
     expect(eventDescriptor(t, episode(season, numbers), true)).toBe(compact);
     expect(eventDescriptor(t, episode(season, numbers))).toBe(full);
+  });
+
+  test("영어 → 시즌 번호 뒤 쉼표와 엔대시 범위, 스페셜은 쉼표 없이, 칸의 코드는 그대로", () => {
+    try {
+      setLanguage("en");
+      expect([episode(2, [3]), episode(2, [1, 2, 3]), episode(0, [1, 2]), episode(null, [7])].map((event) => eventDescriptor(t, event)))
+        .toEqual(["Season 2, Episode 3", "Season 2, Episodes 1–3", "Special Episodes 1–2", "Episode 7"]);
+      expect(eventDescriptor(t, episode(2, [1, 2, 3]), true)).toBe("S02E01–E03");
+    } finally {
+      setLanguage("ko");
+    }
   });
 });
 

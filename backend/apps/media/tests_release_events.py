@@ -28,14 +28,32 @@ class ReleaseDescriptorTests(SimpleTestCase):
             ]
 
         for events, compact, full in (
-            (batch(2, 3, 1, 2), "S02E01–E03", "시즌 2 에피소드 1–3"),
-            (batch(0, 1, 2), "스페셜 E01–E02", "스페셜 에피소드 1–2"),
-            (batch(None, 10, 11, 12), "EP 10–12", "에피소드 10–12"),
+            (batch(2, 3, 1, 2), "S02E01–E03", "시즌 2 에피소드 1~3"),
+            (batch(0, 1, 2), "스페셜 E01–E02", "스페셜 에피소드 1~2"),
+            (batch(None, 10, 11, 12), "EP 10–12", "에피소드 10~12"),
             (batch(1, 1, 3, 5), "S01E01, E03, E05", "시즌 1 에피소드 1, 3, 5"),
         ):
             with self.subTest(full=full):
                 self.assertEqual(release_descriptor(events, compact=True), compact)
                 self.assertEqual(release_descriptor(events), full)
+
+    def test_english_names_one_episode_or_several_with_a_comma_after_the_season(self):
+        def batch(season_number, *numbers):
+            return [
+                ReleaseEvent(kind=ReleaseEvent.Kind.EPISODE, season_number=season_number, episode_number=number)
+                for number in numbers
+            ]
+
+        for events, full in (
+            (batch(2, 3), "Season 2, Episode 3"),
+            (batch(2, 3, 4), "Season 2, Episodes 3–4"),
+            (batch(0, 1), "Special Episode 1"),
+            (batch(0, 1, 2), "Special Episodes 1–2"),
+            (batch(None, 7), "Episode 7"),
+            (batch(None, 1, 3), "Episodes 1, 3"),
+        ):
+            with self.subTest(full=full):
+                self.assertEqual(release_descriptor(events, language="en"), full)
 
     def test_a_release_is_named_by_its_fields(self):
         def release(media_type="movie", **fields):
@@ -47,8 +65,8 @@ class ReleaseDescriptorTests(SimpleTestCase):
             (release("podcast"), "공개"),
             (release(release_type=ReleaseEvent.ReleaseType.THEATRICAL, region="KR"), "한국 극장 개봉"),
             (release(release_type=ReleaseEvent.ReleaseType.DIGITAL), "디지털 공개"),
-            (release("game", platforms=["PC", "Switch"]), "출시 · PC, Switch"),
-            (release("game", platforms=["PC", "PS5", "Switch", "Xbox"]), "출시 · PC, PS5, Switch 외"),
+            (release("game", platforms=["PC", "Switch"]), "출시(PC, Switch)"),
+            (release("game", platforms=["PC", "PS5", "Switch", "Xbox"]), "출시(PC, PS5, Switch 외)"),
             # Saved before the fields, in a form the migration could not read back.
             (release(label="특별 상영"), "특별 상영"),
         ):

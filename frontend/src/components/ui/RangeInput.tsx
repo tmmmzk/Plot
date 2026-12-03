@@ -43,7 +43,7 @@ export function RangeInput({
   return (
     <span className={cx(styles.range, className)}>
       <TextInput {...inputProps} aria-label={t("common.rangeInput.minimumLabel", { ariaLabel })} placeholder={numeric ? t("common.rangeInput.minimum") : undefined} value={value.min} onChange={(event) => onChange({ ...value, min: event.target.value })} />
-      <span aria-hidden="true" className={styles.separator}>~</span>
+      <span aria-hidden="true" className={styles.separator}>{t("common.rangeInput.separator")}</span>
       <TextInput {...inputProps} aria-label={t("common.rangeInput.maximumLabel", { ariaLabel })} placeholder={numeric ? t("common.rangeInput.maximum") : undefined} value={value.max} onChange={(event) => onChange({ ...value, max: event.target.value })} />
     </span>
   );

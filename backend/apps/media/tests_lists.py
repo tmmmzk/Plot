@@ -2,6 +2,7 @@ import io
 import json
 import shutil
 import tempfile
+from pathlib import Path
 
 from PIL import Image
 from django.contrib.auth import get_user_model
@@ -204,13 +205,16 @@ class MediaListApiTests(TestCase):
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=media).exists())
         self.assertTrue(MediaListItem.objects.filter(media=media).exists())
 
+    def save_details(self, list_id, title="주말 영화", description="같이 볼 것", **fields):
+        return self.client.post(f"/api/media/lists/{list_id}/details", data={"title": title, "description": description, **fields})
+
+    def cover_files(self, list_id):
+        return list(Path(self.image_root).glob(f"permanent/users/*/lists/{list_id}/cover-*"))
+
     def test_custom_cover_can_be_uploaded_and_reset_to_automatic(self):
         list_id = self.create_list().json()["id"]
         self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[0].media_id}")
-        upload = self.client.post(
-            f"/api/media/lists/{list_id}/cover",
-            data={"file": image_upload(), "focus_x": "0.25", "focus_y": "0.75"},
-        )
+        upload = self.save_details(list_id, cover="replace", file=image_upload(), focus_x="0.25", focus_y="0.75")
 
         self.assertEqual(upload.status_code, 200)
         payload = upload.json()
@@ -223,29 +227,101 @@ class MediaListApiTests(TestCase):
         with Image.open(io.BytesIO(b"".join(cover_response.streaming_content))) as cover:
             self.assertLess(cover.width, cover.height)
 
-        adjusted = self.client.patch(
-            f"/api/media/lists/{list_id}/cover/focus",
-            data=json.dumps({"x": 0.8, "y": 0.2}),
-            content_type="application/json",
-        )
+        adjusted = self.save_details(list_id, cover="focus", focus_x="0.8", focus_y="0.2")
         self.assertEqual(adjusted.status_code, 200)
-        self.assertEqual(adjusted.json()["cover_focus_x"], 0.8)
-        self.assertEqual(adjusted.json()["cover_focus_y"], 0.2)
+        self.assertEqual((adjusted.json()["cover_focus_x"], adjusted.json()["cover_focus_y"]), (0.8, 0.2))
+        self.assertEqual(adjusted.json()["cover_url"], payload["cover_url"])
 
-        reset = self.client.delete(f"/api/media/lists/{list_id}/cover")
+        reset = self.save_details(list_id, cover="remove")
         self.assertEqual(reset.status_code, 200)
         self.assertFalse(reset.json()["has_custom_cover"])
         self.assertEqual(reset.json()["cover_focus_x"], 0.5)
         self.assertEqual(reset.json()["cover_focus_y"], 0.5)
         self.assertEqual(reset.json()["cover_url"], reset.json()["items"][0]["images"]["poster"]["url"])
 
+    def test_details_and_cover_are_saved_together(self):
+        list_id = self.create_list().json()["id"]
+
+        response = self.save_details(list_id, title="  밤 영화 ", description=" 새 설명 ", cover="replace", file=image_upload(), focus_x="0.3", focus_y="0.6")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        stored = MediaList.objects.get(pk=list_id)
+        self.assertEqual((stored.title, stored.description), ("밤 영화", "새 설명"))
+        self.assertTrue(stored.cover_revision)
+        self.assertEqual((stored.cover_focus_x, stored.cover_focus_y), (0.3, 0.6))
+
+    def test_details_alone_keep_the_cover(self):
+        list_id = self.create_list().json()["id"]
+        self.save_details(list_id, cover="replace", file=image_upload(), focus_x="0.3", focus_y="0.6")
+        revision = MediaList.objects.get(pk=list_id).cover_revision
+
+        response = self.save_details(list_id, title="이름만")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        stored = MediaList.objects.get(pk=list_id)
+        self.assertEqual((stored.title, stored.cover_revision, stored.cover_focus_x), ("이름만", revision, 0.3))
+
+    def test_refused_save_changes_nothing(self):
+        list_id = self.create_list().json()["id"]
+        refusals = [
+            ({"title": "  "}, "list_title_required"),
+            ({"title": "x" * 161}, "invalid_request"),
+            ({"title": "새 이름", "cover": "replace", "file": image_upload(), "focus_x": "2", "focus_y": "0.5"}, "invalid_request"),
+            ({"title": "새 이름", "cover": "replace", "file": SimpleUploadedFile("cover.png", b"not an image", content_type="image/png"), "focus_x": "0.5", "focus_y": "0.5"}, None),
+            ({"title": "새 이름", "cover": "replace"}, "invalid_request"),
+            ({"title": "새 이름", "cover": "keep", "file": image_upload()}, "invalid_request"),
+            ({"title": "새 이름", "cover": "paint"}, "invalid_request"),
+        ]
+        for fields, code in refusals:
+            with self.subTest(fields={key: value for key, value in fields.items() if key != "file"}):
+                response = self.save_details(list_id, **fields)
+                self.assertEqual(response.status_code, 400, response.content)
+                if code:
+                    self.assertEqual(response.json()["code"], code)
+                stored = MediaList.objects.get(pk=list_id)
+                self.assertEqual((stored.title, stored.cover_revision), ("주말 영화", ""))
+                self.assertEqual(self.cover_files(list_id), [])
+
+    def test_text_that_cannot_be_stored_is_refused_before_the_cover_is_written(self):
+        list_id = self.create_list().json()["id"]
+
+        response = self.save_details(list_id, title="새\x00이름", cover="replace", file=image_upload(), focus_x="0.5", focus_y="0.5")
+
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(MediaList.objects.get(pk=list_id).title, "주말 영화")
+        self.assertEqual(self.cover_files(list_id), [])
+
+    def test_form_line_breaks_are_stored_as_in_a_created_list(self):
+        list_id = self.create_list().json()["id"]
+
+        response = self.save_details(list_id, description="첫 줄\r\n" + "가" * 9_994)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(MediaList.objects.get(pk=list_id).description, "첫 줄\n" + "가" * 9_994)
+
+    def test_moving_a_cover_that_is_gone_changes_nothing(self):
+        list_id = self.create_list().json()["id"]
+
+        response = self.save_details(list_id, title="새 이름", cover="focus", focus_x="0.2", focus_y="0.2")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(MediaList.objects.get(pk=list_id).title, "주말 영화")
+
+    def test_details_of_another_users_list_are_not_saved(self):
+        other = MediaList.objects.create(user=self.other_user, title="남의 리스트")
+
+        response = self.save_details(other.id, title="바꿈")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(MediaList.objects.get(pk=other.id).title, "남의 리스트")
+
     def test_sharing_is_read_only_revocable_and_rotates_links(self):
         list_id = self.create_list().json()["id"]
         self.assertEqual(self.client.get(f"/api/media/lists/{list_id}").json()["share_path"], "")
         self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[0].media_id}")
         self.client.post(
-            f"/api/media/items/{self.entries[0].media_id}/artwork/poster",
-            data={"file": image_upload("poster.png")},
+            f"/api/media/items/{self.entries[0].media_id}/artwork",
+            data={"poster": "replace", "poster_file": image_upload("poster.png")},
         )
         anonymous = Client()
         self.assertEqual(anonymous.post(f"/api/media/lists/{list_id}/share").status_code, 401)

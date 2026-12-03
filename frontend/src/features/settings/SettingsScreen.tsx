@@ -67,7 +67,7 @@ export function SettingsScreen({
           )}
           {activeTab === "notifications" && (
             <Suspense fallback={<LoadingState label={t("settings.screen.loadingNotifications")} />}>
-              <NotificationSettingsPanel locale={preferences.locale} />
+              <NotificationSettingsPanel language={preferences.language} />
             </Suspense>
           )}
           {activeTab === "data" && <DataSettings isStaff={user.is_staff} />}

@@ -24,7 +24,7 @@ const excluded = (ids: number[]): ExcludedNotificationMedia[] => ids.map((id) =>
 
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={client}><ToastProvider><NotificationSettings locale={defaultPreferences.locale} /></ToastProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ToastProvider><NotificationSettings language={defaultPreferences.language} /></ToastProvider></QueryClientProvider>);
 }
 
 beforeEach(() => {

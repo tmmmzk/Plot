@@ -2,6 +2,8 @@ import { currentLanguage, t, type Language } from "../i18n";
 import type { UserPreferences } from "../types/preferences";
 import type { PartialDate, PublicationQuantity } from "../types/media";
 
+/** A label read aloud. Screen readers name the meta line's middle dot or stop awkwardly at it, so its parts are read as a list. */
+export function spokenLabel(text: string) { return text.split(" · ").join(", "); }
 export function clampNumber(value: number, min: number, max?: number) { if (Number.isNaN(value)) return min; return Math.min(Math.max(value, min), max ?? value); }
 export function formatHourValue(hours: number) { return Number.isInteger(hours) ? hours.toFixed(0) : hours.toFixed(1); }
 export function formatHours(hours: number) { return t("common.format.hours", { value: formatHourValue(hours) }); }
@@ -27,7 +29,7 @@ export function formatCompactCount(count: number) {
 export function formatTime(value: string | Date, preferences: UserPreferences) {
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(preferences.locale, {
+  return new Intl.DateTimeFormat(preferences.language, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
@@ -40,7 +42,7 @@ export function formatDateTime(value: string, preferences: UserPreferences) {
 }
 function formatDateRange(startedOn: string | null, finishedOn: string | null, preferences: UserPreferences, startedUnknown = false, finishedUnknown = false) {
   const started = startedUnknown ? t("common.format.unknownStart") : formatDate(startedOn, preferences); const finished = finishedUnknown ? t("common.format.unknownEnd") : formatDate(finishedOn, preferences);
-  if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return t("common.format.noDates");
+  if (started && finished) return t("common.format.dateRange", { start: started, end: finished }); if (started) return t("common.format.dateFrom", { start: started }); if (finished) return t("common.format.dateUntil", { end: finished }); return t("common.format.noDates");
 }
 type RecordDates = { started: { date?: string | null; unknown?: boolean } | null; finished: { date?: string | null; unknown?: boolean } | null };
 export function formatRecordDates({ started, finished }: RecordDates, preferences: UserPreferences) {

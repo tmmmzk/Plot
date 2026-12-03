@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { setLanguage, t, useT } from "../src/i18n";
+import { countWord, setLanguage, t, useT } from "../src/i18n";
 import { en } from "../src/i18n/en";
 import { ko } from "../src/i18n/ko";
 
@@ -44,6 +44,33 @@ describe("t", () => {
     } finally {
       vi.doUnmock("../src/i18n/ko");
       vi.resetModules();
+    }
+  });
+
+  test("{수:낱말/낱말들} 자리는 수와 그 수가 받는 형태의 낱말", () => {
+    try {
+      setLanguage("en");
+      expect([1, 2, 0, "1,234"].map((count) => t("timeline.monthSummary.works", { count }))).toEqual(["1 title", "2 titles", "0 titles", "1,234 titles"]);
+      expect(["1.0", "1"].map((age) => t("stats.eras.averageAge", { age }))).toEqual(["Watched titles released 1.0 years ago on average", "Watched titles released 1 year ago on average"]);
+      expect([1, 3, `1.${"0".repeat(150)}`].map((count) => countWord(en.stats.units.work, count))).toEqual([" title", " titles", " titles"]);
+      setLanguage("ko");
+      expect(t("timeline.monthSummary.works", { count: 1 })).toBe("작품 1개");
+      expect(countWord(ko.stats.units.work, 3)).toBe("편");
+    } finally {
+      setLanguage("ko");
+    }
+  });
+
+  test("재인증 안내는 무엇을 바꾸기 전인지를 받아 한 문장으로 이어짐", () => {
+    try {
+      setLanguage("en");
+      expect(t("settings.securityReauth.credentials", { before: t("settings.account.beforeEmailChange") }))
+        .toBe("Before changing your email, enter your current password.");
+      setLanguage("ko");
+      expect(t("settings.securityReauth.credentials", { before: t("settings.account.beforeEmailChange") }))
+        .toBe("이메일을 변경하기 전에 현재 비밀번호를 입력해 주세요.");
+    } finally {
+      setLanguage("ko");
     }
   });
 

@@ -156,7 +156,7 @@ export const apiErrors = {
   // Lists.
   list_title_required: "리스트 제목을 입력해 주세요",
   list_items_full: "리스트에는 작품을 최대 {max_count}개까지 넣을 수 있습니다",
-  list_items_changed: "그사이 리스트가 바뀌었습니다. 다시 불러와서 편집해 주세요",
+  list_items_changed: "그사이 리스트가 바뀌었습니다. 다시 불러와서 편집해 주세요.",
   library_work_not_found: "라이브러리에서 작품을 찾지 못했습니다",
 
   // Notifications.
@@ -183,7 +183,7 @@ export const apiErrors = {
   notification_telegram_chat_invalid: "Telegram 채팅 ID가 올바르지 않습니다",
   notification_ntfy_topic_invalid: "ntfy 토픽은 영문, 숫자, 밑줄, 하이픈으로 입력해 주세요",
   notification_gotify_token_invalid: "Gotify 애플리케이션 토큰이 올바르지 않습니다",
-  notification_pushover_user_invalid: "Pushover 사용자/그룹 키가 올바르지 않습니다",
+  notification_pushover_user_invalid: "Pushover 사용자·그룹 키가 올바르지 않습니다",
   notification_pushover_token_invalid: "Pushover 애플리케이션 토큰이 올바르지 않습니다",
   notification_pushbullet_token_invalid: "Pushbullet 액세스 토큰이 올바르지 않습니다",
   notification_apprise_api_key_invalid: "Apprise API 설정 키가 올바르지 않습니다",

@@ -37,11 +37,6 @@ class UserPreferences(models.Model):
         SUNDAY = "sunday", "Sunday"
         SATURDAY = "saturday", "Saturday"
 
-    class Locale(models.TextChoices):
-        KOREAN = "ko-KR", "Korean"
-        ENGLISH = "en-US", "English"
-        JAPANESE = "ja-JP", "Japanese"
-
     class Language(models.TextChoices):
         KOREAN = "ko", "Korean"
         ENGLISH = "en", "English"
@@ -73,7 +68,6 @@ class UserPreferences(models.Model):
     date_format = models.CharField(max_length=20, choices=DateFormat.choices, default=DateFormat.ISO)
     time_format = models.CharField(max_length=4, choices=TimeFormat.choices, default=TimeFormat.HOUR_24)
     week_starts_on = models.CharField(max_length=10, choices=WeekStartsOn.choices, default=WeekStartsOn.MONDAY)
-    locale = models.CharField(max_length=10, choices=Locale.choices, default=Locale.KOREAN)
     language = models.CharField(max_length=5, choices=Language.choices, default=Language.KOREAN)
     set_finished_on_complete = models.BooleanField(default=True)
     set_started_on_progress = models.BooleanField(default=True)

@@ -22,7 +22,7 @@ export const statusChartColors: Record<TrackingStatus, string> = {
 };
 export const defaultPreferences: UserPreferences = {
   theme: "system", setup_completed: true, search_sources: {}, date_format: "yyyy-mm-dd", time_format: "24h",
-  week_starts_on: "monday", locale: "ko-KR", language: "ko", set_finished_on_complete: true, set_started_on_progress: true,
+  week_starts_on: "monday", language: "ko", set_finished_on_complete: true, set_started_on_progress: true,
   complete_all_tv_seasons: false, library_grouping: "status", duplicate_display: "latest", library_sort: "recent",
   related_link_behavior: "internal", show_voice_actor_info: true, avatar_data_url: "", home_background_url: "",
   home_sections: [{ key: "in_progress", limit: 12 }, { key: "planned", limit: 12 }, { key: "recent", limit: 12 }]
@@ -116,11 +116,20 @@ export function episodeTitle(t: Translate, episode: { title: string; number: num
   if (episode.title) return episode.title;
   return episode.number !== null ? t("detail.structure.episode", { number: episode.number }) : t("detail.structure.unnamedEpisode");
 }
-// Episodes released together: "1–8" when they run on, otherwise each of them.
-export function episodeNumbersLabel(numbers: number[], format: (number: number) => string = String) {
+// Episodes released together: "1~8" when they run on, otherwise each of them. Episode codes ("E01–E08") keep the
+// en dash in every language, as the codes themselves are English.
+export function episodeNumbersLabel(t: Translate, numbers: number[], code?: (number: number) => string) {
+  const format = code ?? String;
   const consecutive = numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);
-  if (numbers.length > 1 && consecutive) return `${format(numbers[0])}–${format(numbers[numbers.length - 1])}`;
+  if (numbers.length > 1 && consecutive) {
+    const [min, max] = [format(numbers[0]), format(numbers[numbers.length - 1])];
+    return code ? `${min}–${max}` : t("common.format.numberRange", { min, max });
+  }
   return numbers.map(format).join(", ");
+}
+// What goes before an episode's own name: "시즌 2 에피소드 3", "Season 2, Episode 3", "Special Episode 3".
+export function episodeSeasonPrefix(t: Translate, number: string | number) {
+  return Number(number) === 0 ? t("media.seasons.specialPrefix") : t("media.seasons.numberPrefix", { number });
 }
 export function getSeasonLabel(t: Translate, season: string) { return ({ WINTER: t("media.seasons.winter"), SPRING: t("media.seasons.spring"), SUMMER: t("media.seasons.summer"), FALL: t("media.seasons.fall") } as Record<string, string>)[season] ?? ""; }
 // A work another screen points at, opened on the catalog screen; the screen fetches its facts.

@@ -82,10 +82,11 @@ export const detail = {
     noRegisteredEpisodes: "아직 등록된 에피소드가 없습니다",
     recordEdition: "이 판본으로 기록",
     more: "더 보기",
-    related: "추천 및 연관 작품",
+    related: "추천·연관 작품",
     refreshing: "작품 구성 갱신 중",
     empty: "아직 공개된 항목이 없습니다",
     episode: "에피소드 {number}",
+    episodes: "에피소드 {number}",
     // An episode, edition or related work its provider gives no name.
     unnamedEpisode: "에피소드",
     untitled: "제목 없음",
@@ -164,7 +165,6 @@ export const detail = {
     unsaved: "{labels} 변경은 저장되지 않습니다.",
     apply: "변경 적용",
     preparing: "이미지 준비 중",
-    partialSave: "배경 이미지를 저장하지 못했습니다. 다시 저장해 주세요. ({error})",
     save: "변경 저장"
   },
   rating: {
@@ -184,7 +184,7 @@ export const detail = {
     scored: "{count}명이 평가했습니다",
     noRatings: "아직 등록된 평점이 없습니다",
     mean: "단순 평균 {score}",
-    share: "{count}명 · {percent}%",
+    share: "{count}명({percent}%)",
     distribution: "점수 분포",
     scoreCount: "{score}점 {count}명",
     ranks: "순위",
@@ -237,7 +237,7 @@ export const detail = {
     acting: "연기",
     art: "미술",
     camera: "촬영",
-    costume: "의상/분장",
+    costume: "의상·분장",
     crew: "스태프",
     directing: "연출",
     editing: "편집",

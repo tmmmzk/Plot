@@ -6,8 +6,8 @@ import { describe, expect, test, vi } from "vitest";
 
 import { DialogPresence } from "../src/components/dialog/DialogPresence";
 import { ListMetadataDialog } from "../src/features/lists/ListMetadataDialog";
-import { describeUnsavedListMetadata, unsavedListMetadataFields, type ListCoverUpdate } from "../src/features/lists/listMetadataChanges";
-import type { MediaList } from "../src/types/lists";
+import { describeUnsavedListMetadata, unsavedListMetadataFields } from "../src/features/lists/listMetadataChanges";
+import type { ListCoverUpdate, MediaList } from "../src/types/lists";
 
 // Placing the cover draws on a canvas; the dialog only needs where it is moved to.
 vi.mock("../src/components/artwork/ArtworkFocusStage", () => ({
@@ -31,9 +31,7 @@ describe("리스트 정보의 저장하지 않은 변경", () => {
     ["제목과 설명 바꿈", saved, draft("주말", "일요일"), ["title", "description"]],
     ["표지 지움", saved, draft("주말에 볼 것", "토요일 밤", { cover: { kind: "remove" } }), ["cover"]],
     // A new cover being placed, or an existing one being moved, is input that closing would lose.
-    ["표지 위치를 정하는 중", saved, draft("주말에 볼 것", "토요일 밤", { pendingCover: true }), ["cover"]],
-    // After a partial save the details are stored; only the cover is still unsaved.
-    ["일부 저장 뒤 표지만 남음", { title: "새 제목", description: "토요일 밤" }, draft("새 제목", "토요일 밤", { cover: { kind: "remove" } }), ["cover"]]
+    ["표지 위치를 정하는 중", saved, draft("주말에 볼 것", "토요일 밤", { pendingCover: true }), ["cover"]]
   ])("%s → %j", (_, last, edited, fields) => {
     expect(unsavedListMetadataFields(last, edited)).toEqual(fields);
   });

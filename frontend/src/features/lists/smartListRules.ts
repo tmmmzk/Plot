@@ -46,7 +46,8 @@ type RangeDefinition = {
   min?: number;
   max?: number;
   step?: number;
-  unit?: string;
+  /** A bound with its unit, as a condition's summary shows it. */
+  formatValue?: (value: string) => string;
   /** The scale or unit shown after the label, so bounds are typed in the right one. */
   hint?: string;
 };
@@ -60,13 +61,13 @@ export const smartListFieldDefinitions = (t: Translate): Record<SmartListStaticC
   & Record<SmartListNumberRangeField, RangeDefinition & { input: "number" }>
   & Record<SmartListDateRangeField, RangeDefinition & { input: "date" }> => ({
   status: { kind: "choice", label: t("detail.metadata.status"), options: statusOrder.map((value) => ({ label: statusLabels(t)[value], value })) },
-  score: { kind: "range", label: t("lists.rules.score"), input: "number", min: 0, max: 10, step: 0.1, unit: t("lists.rules.scoreUnit"), hint: t("lists.rules.scoreHint") },
+  score: { kind: "range", label: t("lists.rules.score"), input: "number", min: 0, max: 10, step: 0.1, formatValue: (value) => t("lists.rules.scoreValue", { value }), hint: t("lists.rules.scoreHint") },
   has_score: { kind: "choice", label: t("lists.rules.hasScore"), options: presenceOptions(t) },
   finished_on: { kind: "range", label: t("lists.rules.finishedOn"), input: "date" },
   started_on: { kind: "range", label: t("lists.rules.startedOn"), input: "date" },
   added_on: { kind: "range", label: t("lists.rules.addedOn"), input: "date" },
-  repeats: { kind: "range", label: t("lists.rules.repeats"), input: "number", min: 1, max: 10000, step: 1, unit: t("media.progressUnits.item") },
-  progress: { kind: "range", label: t("lists.rules.progress"), input: "number", min: 0, max: 100, step: 1, unit: "%", hint: "0–100%" },
+  repeats: { kind: "range", label: t("lists.rules.repeats"), input: "number", min: 1, max: 10000, step: 1, formatValue: (value) => t("lists.rules.repeatsValue", { value }) },
+  progress: { kind: "range", label: t("lists.rules.progress"), input: "number", min: 0, max: 100, step: 1, formatValue: (value) => `${value}%`, hint: t("lists.rules.progressHint") },
   has_notes: { kind: "choice", label: t("lists.rules.notes"), options: presenceOptions(t) },
   category: { kind: "choice", label: t("detail.metadata.category"), options: mediaCategories(t).map(({ label, value }) => ({ label, value })) },
   genre: { kind: "options", label: t("lists.rules.genre"), control: "tokens", optionLabel: (value) => getGenreLabel(t, value) },
@@ -86,12 +87,12 @@ export const smartListFieldDefinitions = (t: Translate): Record<SmartListStaticC
   format: { kind: "options", label: t("lists.rules.format"), control: "chips", optionLabel: (value) => value === "MOVIE" ? t("lists.rules.movieFormat") : mediaFormatLabels(t)[value] ?? value },
   source: { kind: "options", label: t("detail.metadata.original"), control: "chips", optionLabel: (value) => sourceLabels(t)[value] ?? value },
   language: { kind: "options", label: t("detail.metadata.language"), control: "chips", optionLabel: formatLanguage },
-  release_year: { kind: "range", label: t("lists.rules.releaseYear"), input: "number", min: 1, max: 9999, step: 1, unit: t("lists.rules.yearUnit") },
+  release_year: { kind: "range", label: t("lists.rules.releaseYear"), input: "number", min: 1, max: 9999, step: 1, formatValue: (value) => t("lists.rules.yearValue", { value }) },
   season: { kind: "choice", label: t("lists.rules.season"), options: seasonValues.map((value) => ({ label: getSeasonLabel(t, value), value })) },
-  duration: { kind: "range", label: t("lists.rules.duration"), input: "number", min: 1, max: 10000, step: 1, unit: t("lists.rules.minuteUnit"), hint: t("lists.rules.minuteUnit") },
-  episode_count: { kind: "range", label: t("lists.rules.episodeCount"), input: "number", min: 1, max: 100000, step: 1, unit: t("lists.rules.episodeUnit"), hint: t("lists.rules.episodeUnit") },
-  page_count: { kind: "range", label: t("lists.rules.pageCount"), input: "number", min: 1, max: 100000, step: 1, unit: t("lists.rules.pageUnit"), hint: t("lists.rules.pageUnit") },
-  average_score: { kind: "range", label: t("lists.rules.averageScore"), input: "number", min: 0, max: 10, step: 0.1, unit: t("lists.rules.scoreUnit"), hint: t("lists.rules.scoreHint") },
+  duration: { kind: "range", label: t("lists.rules.duration"), input: "number", min: 1, max: 10000, step: 1, formatValue: (value) => t("lists.rules.minuteValue", { value }), hint: t("lists.rules.minuteUnit") },
+  episode_count: { kind: "range", label: t("lists.rules.episodeCount"), input: "number", min: 1, max: 100000, step: 1, formatValue: (value) => t("lists.rules.episodeValue", { value }), hint: t("lists.rules.episodeUnit") },
+  page_count: { kind: "range", label: t("lists.rules.pageCount"), input: "number", min: 1, max: 100000, step: 1, formatValue: (value) => t("lists.rules.pageValue", { value }), hint: t("lists.rules.pageUnit") },
+  average_score: { kind: "range", label: t("lists.rules.averageScore"), input: "number", min: 0, max: 10, step: 0.1, formatValue: (value) => t("lists.rules.scoreValue", { value }), hint: t("lists.rules.scoreHint") },
   studio: { kind: "options", label: t("detail.metadata.productionCompanies"), control: "tokens" },
   creator: { kind: "options", label: t("lists.rules.creator"), control: "tokens" },
   publisher: { kind: "options", label: t("lists.rules.publisher"), control: "tokens" },
@@ -246,7 +247,7 @@ export function normalizeSmartListRules(t: Translate, rules: SmartListRulesDraft
 function formatBound(t: Translate, field: SmartListRangeField, value: number | string) {
   const definition = smartListFieldDefinitions(t)[field];
   if (definition.input === "date") return String(value).replace(/-/g, ".");
-  return `${value}${definition.unit ?? ""}`;
+  return definition.formatValue?.(String(value)) ?? String(value);
 }
 
 function describePeriod(t: Translate, { days, period }: SmartListPeriodCondition) {
@@ -266,7 +267,13 @@ export function describeSmartListCondition(t: Translate, condition: SmartListCon
   if (min !== null && max !== null) {
     return min === max
       ? t("lists.rules.conditionSummary", { label: definition.label, value: formatBound(t, field, min) })
-      : t("lists.rules.rangeSummary", { label: definition.label, min: formatBound(t, field, min), max: formatBound(t, field, max) });
+      : t("lists.rules.conditionSummary", {
+        label: definition.label,
+        // A number range takes its unit once ("7~9점", "7–9 pts"); dates are ranged as they are written.
+        value: isDate
+          ? t("common.format.dateRange", { start: formatBound(t, field, min), end: formatBound(t, field, max) })
+          : formatBound(t, field, t("common.format.numberRange", { min, max }))
+      });
   }
   if (min !== null) return t(isDate ? "lists.rules.dateMin" : "lists.rules.numberMin", { label: definition.label, value: formatBound(t, field, min) });
   return t(isDate ? "lists.rules.dateMax" : "lists.rules.numberMax", { label: definition.label, value: formatBound(t, field, max ?? "") });

@@ -49,7 +49,7 @@ export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary, wo
 
 // An edition's publishers and page count.
 function structureItemLabel(t: Translate, item: StructureItem) {
-  return [...(item.publishers ?? []).slice(0, 2), item.pages ? t("detail.structure.pages", { count: item.pages }) : ""].filter(Boolean).join(" · ");
+  return [(item.publishers ?? []).slice(0, 2).join(", "), item.pages ? t("detail.structure.pages", { count: item.pages }) : ""].filter(Boolean).join(" · ");
 }
 
 export function StructureItemRow({ item, preferences, children, actions }: {
