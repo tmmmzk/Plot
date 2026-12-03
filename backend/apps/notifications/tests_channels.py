@@ -44,6 +44,24 @@ class ChannelApiTests(NotificationTestCase):
         self.assertEqual((notification_settings.release_enabled, notification_settings.digest_enabled), (True, False))
         self.assertEqual(notification_settings.lead_minutes, 60)
 
+    def test_create_channel_refuses_an_unknown_provider_and_a_blank_name(self):
+        self.client.force_login(self.user)
+        webhook = "https://discord.com/api/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz_123456"
+
+        def create(name, provider):
+            return self.client.post(
+                "/api/notifications/channels",
+                data={"name": name, "provider": provider, "config": {"webhook_url": webhook}},
+                content_type="application/json",
+            )
+
+        unknown = create("Pager", "pager")
+        blank = create("   ", "discord")
+
+        self.assertEqual((unknown.status_code, unknown.json()["code"]), (422, "invalid_request"))
+        self.assertEqual((blank.status_code, blank.json()["code"]), (400, "notification_name_length"))
+        self.assertFalse(NotificationChannel.objects.filter(user=self.user).exists())
+
     def test_channel_api_is_scoped_to_current_user(self):
         channel = self.create_discord_channel()
         other = get_user_model().objects.create_user(username="other-notification-user")
@@ -60,7 +78,7 @@ class ChannelApiTests(NotificationTestCase):
         self.assertEqual(list_response.json(), [])
         self.assertEqual(update_response.status_code, 404)
 
-    @patch("apps.notifications.api.send_test_notification", return_value=(True, ""))
+    @patch("apps.notifications.api_routes.channels.send_test_notification", return_value=(True, ""))
     def test_channel_test_api_records_result(self, send_test):
         channel = self.create_discord_channel()
         self.client.force_login(self.user)
@@ -81,7 +99,7 @@ class ChannelApiTests(NotificationTestCase):
             ("notification.failure.connectionInvalid", "notification_test_connection_invalid"),
             ("notification.failure.sendFailed", "notification_test_failed"),
         ):
-            with self.subTest(failure=failure), patch("apps.notifications.api.send_test_notification", return_value=(False, failure)):
+            with self.subTest(failure=failure), patch("apps.notifications.api_routes.channels.send_test_notification", return_value=(False, failure)):
                 cache.clear()
                 response = self.client.post(f"/api/notifications/channels/{channel.id}/test")
 
@@ -149,7 +167,7 @@ class ChannelApiTests(NotificationTestCase):
         self.assertEqual((response.status_code, response.json()["code"]), (400, "notification_excluded_not_in_library"))
         self.assertFalse(self.notification_settings.excluded_media.exists())
 
-    @patch("apps.notifications.api.MAX_EXCLUDED_MEDIA", 1)
+    @patch("apps.notifications.api_common.MAX_EXCLUDED_MEDIA", 1)
     def test_a_full_exclusion_list_takes_no_more(self):
         self.create_discord_channel()
         other = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Other Movie", primary_provider="tmdb", primary_provider_id="552")
