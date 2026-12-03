@@ -9,14 +9,14 @@ from typing import Any, Literal, get_args
 
 
 from .api_errors import ApiError
-from apps.media.models import MediaList
+from apps.media.models import MediaItem, MediaList
 
 from .data_transfer_validation import backup_uuid
 from .models import UserPreferences
 
+# The built-in shelves, then one per stored kind.
 HomeSectionKey = Literal[
-    "in_progress", "planned", "recent", "completed", "highly_rated",
-    "movie", "tv", "anime", "manga", "game", "book",
+    "in_progress", "planned", "recent", "completed", "highly_rated", *MediaItem.MediaType.values,
 ]
 HOME_SECTION_KEYS = set(get_args(HomeSectionKey))
 LIST_SECTION_KEY = "list"

@@ -5,12 +5,13 @@ from typing import Literal
 from ninja import Schema
 
 from apps.core.api_errors import ApiError
-from .models import TrackingEntry
+from .models import MediaItem, TrackingEntry
 
 # A field named `date` would shadow the type inside its schema.
 CalendarDate = date
 
-LibraryCategory = Literal["movie", "tv", "anime", "manga", "game", "book"]
+# The stored kinds, so a kind added there reaches every schema that takes one.
+LibraryCategory = Literal[*MediaItem.MediaType.values]
 
 
 class RecordProgressIn(Schema):
