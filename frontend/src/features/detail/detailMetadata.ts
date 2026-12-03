@@ -27,16 +27,16 @@ function bookCreators(t: Translate, contributors: CatalogContributors) {
     .filter((item) => !item.roles.length || item.roles.some((role) => creativeRoles.has(role)))
     .map((item) => {
       const roles = item.roles.filter((role) => creativeRoles.has(role));
-      return roles.length && roles.join() !== "author" ? `${item.person.name} (${roles.map((role) => personRoleLabels(t)[role]).join("·")})` : item.person.name;
+      return roles.length && roles.join() !== "author" ? `${item.person.name} (${roles.map((role) => personRoleLabels(t)[role]).join(t("common.format.wordSeparator"))})` : item.person.name;
     })
     .join(", ");
 }
 
 // People already listed as creators are not repeated here.
-function otherContributors(contributors: CatalogContributors) {
+function otherContributors(t: Translate, contributors: CatalogContributors) {
   return contributors.people.items
     .filter((item) => item.roles.includes("other") && !item.roles.some((role) => creativeRoles.has(role)))
-    .map((item) => item.source_roles.length ? `${item.person.name} (${item.source_roles.join("·")})` : item.person.name)
+    .map((item) => item.source_roles.length ? `${item.person.name} (${item.source_roles.join(t("common.format.wordSeparator"))})` : item.person.name)
     .join(", ");
 }
 
@@ -82,7 +82,7 @@ export function getDetailRows(t: Translate, item: DetailRowsSource, preferences:
     const edition = publication?.edition;
     const rows: Array<[string, string]> = [
       [t("detail.metadata.author"), bookCreators(t, contributors)], [t("detail.metadata.translator"), peopleWith(contributors, ["translator"])], [t("detail.metadata.supervisor"), peopleWith(contributors, ["supervisor"])],
-      [t("detail.metadata.otherContributors"), otherContributors(contributors)],
+      [t("detail.metadata.otherContributors"), otherContributors(t, contributors)],
       [item.media_type === "book" ? t("detail.metadata.firstPublished") : t("detail.metadata.publicationStart"), formatPartialDate(publication?.first_published_at, preferences)],
       [t("detail.metadata.publicationEnd"), formatPartialDate(publication?.last_published_at, preferences)],
       [edition?.published_at?.basis === "scheduled" ? t("detail.metadata.publicationScheduled") : item.provider === "open-library" ? t("detail.metadata.editionPublished") : t("detail.metadata.published"), formatPartialDate(edition?.published_at, preferences)],

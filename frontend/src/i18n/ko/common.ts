@@ -18,7 +18,9 @@ export const common = {
     chapterQuantity: "{value}화",
     estimatedChapterQuantity: "약 {value}화",
     volumeQuantity: "{value}권",
-    estimatedVolumeQuantity: "약 {value}권"
+    estimatedVolumeQuantity: "약 {value}권",
+    // Joins short words that belong together, such as a person's roles or the names of changed fields.
+    wordSeparator: "·"
   },
   librarySelectors: {
     playthrough: {

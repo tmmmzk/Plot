@@ -250,7 +250,7 @@ function formatMonthSummary(t: Translate, counts: TimelineMonthSummary | undefin
     t("timeline.monthSummary.activities", { count: counts.activity_count.toLocaleString(language) }),
     t("timeline.monthSummary.works", { count: counts.work_count.toLocaleString(language) }),
     counts.episode_count ? t("timeline.monthSummary.episodes", { count: counts.episode_count.toLocaleString(language) }) : null
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(", ");
 }
 
 function formatMonth(key: string, language: UserPreferences["language"]) {

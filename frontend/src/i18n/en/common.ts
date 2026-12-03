@@ -20,7 +20,8 @@ export const common: Messages["common"] = {
     chapterQuantity: "Ch. {value}",
     estimatedChapterQuantity: "~Ch. {value}",
     volumeQuantity: "Vol. {value}",
-    estimatedVolumeQuantity: "~Vol. {value}"
+    estimatedVolumeQuantity: "~Vol. {value}",
+    wordSeparator: ", "
   },
   librarySelectors: {
     playthrough: {

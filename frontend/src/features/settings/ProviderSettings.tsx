@@ -227,7 +227,7 @@ function ProviderSettingsRow({
   const hasConfiguration = credentialFields.length > 0;
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
   const changed = hasCredentialChanges;
-  const categoryLabel = categories.map((value) => getCategoryLabel(t, value)).join(" · ");
+  const categoryLabel = categories.map((value) => getCategoryLabel(t, value)).join(", ");
   useEffect(() => {
     onDirtyChange(provider.provider_key, changed);
     return () => onDirtyChange(provider.provider_key, false);

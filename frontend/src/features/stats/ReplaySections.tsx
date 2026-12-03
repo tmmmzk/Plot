@@ -568,7 +568,7 @@ export function TasteSection({ replay, works }: { replay: StatsReplay; works: Re
             {firsts.map((first) => (
               <div key={first.label}>
                 <dt>{first.label}</dt>
-                <dd>{first.keys.join(" · ")}</dd>
+                <dd>{first.keys.join(", ")}</dd>
               </div>
             ))}
           </dl>
