@@ -32,7 +32,7 @@ export type ReplayWorks = {
   open: (row: LibraryRecord) => void;
 };
 
-type Locale = UserPreferences["locale"];
+type Language = UserPreferences["language"];
 
 function ReplaySection({ children, title }: { children: ReactNode; title: string }) {
   return (
@@ -135,12 +135,12 @@ function Delta({ value }: { value: string | null }) {
 }
 
 /** A number that rolls to its next value when the year changes, as the year in the title does. */
-function RollingNumber({ locale, value, maximumFractionDigits = 0 }: { locale: Locale; value: number; maximumFractionDigits?: number }) {
+function RollingNumber({ language, value, maximumFractionDigits = 0 }: { language: Language; value: number; maximumFractionDigits?: number }) {
   return (
     <NumberFlow
       format={{ maximumFractionDigits }}
       isolate
-      locales={locale}
+      locales={language}
       opacityTiming={numberFlowOpacityTiming}
       spinTiming={numberFlowTransformTiming}
       transformTiming={numberFlowTransformTiming}
@@ -151,12 +151,12 @@ function RollingNumber({ locale, value, maximumFractionDigits = 0 }: { locale: L
 }
 
 /** The year in one sentence, and the three numbers it comes to beside last year's. */
-export function ReplayHero({ locale, replay }: { locale: Locale; replay: StatsReplay }) {
+export function ReplayHero({ language, replay }: { language: Language; replay: StatsReplay }) {
   const t = useT();
-  const time = replayDuration(t, replay.recorded_minutes, locale);
+  const time = replayDuration(t, replay.recorded_minutes, language);
   const before = replay.previous;
-  const sentence = replaySentence(t, replay, replay.year === new Date().getFullYear(), locale);
-  const beforeHours = before && replayDuration(t, before.recorded_minutes, locale);
+  const sentence = replaySentence(t, replay, replay.year === new Date().getFullYear(), language);
+  const beforeHours = before && replayDuration(t, before.recorded_minutes, language);
   return (
     <section aria-label={t("stats.hero.summary", { year: replay.year })} className={styles.hero}>
       <p className={styles.heroSentence}>{sentence}</p>
@@ -164,20 +164,20 @@ export function ReplayHero({ locale, replay }: { locale: Locale; replay: StatsRe
         <dl className={styles.heroNumbers}>
           <div>
             <dt>{t("stats.hero.completed")}</dt>
-            <dd><strong><RollingNumber locale={locale} value={replay.completed_count} /></strong>{t("stats.units.work")}</dd>
-            <Delta value={difference(t, replay.completed_count, before?.completed_count, locale)} />
+            <dd><strong><RollingNumber language={language} value={replay.completed_count} /></strong>{t("stats.units.work")}</dd>
+            <Delta value={difference(t, replay.completed_count, before?.completed_count, language)} />
           </div>
           <div>
             <dt>{t("stats.hero.activeDays")}</dt>
-            <dd><strong><RollingNumber locale={locale} value={replay.activity.active_days} /></strong>{t("lists.rules.dayUnit")}</dd>
-            <Delta value={difference(t, replay.activity.active_days, before?.active_days, locale)} />
+            <dd><strong><RollingNumber language={language} value={replay.activity.active_days} /></strong>{t("lists.rules.dayUnit")}</dd>
+            <Delta value={difference(t, replay.activity.active_days, before?.active_days, language)} />
           </div>
           {time.value > 0 && (
             <div>
               {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
               <dt>{t("stats.hero.estimatedTime")}</dt>
-              <dd><strong><RollingNumber locale={locale} value={time.value} /></strong>{time.unit}</dd>
-              <Delta value={beforeHours && beforeHours.unit === time.unit ? difference(t, time.value, beforeHours.value, locale) : null} />
+              <dd><strong><RollingNumber language={language} value={time.value} /></strong>{time.unit}</dd>
+              <Delta value={beforeHours && beforeHours.unit === time.unit ? difference(t, time.value, beforeHours.value, language) : null} />
             </div>
           )}
         </dl>
@@ -597,9 +597,9 @@ function useHeatmapCells(shown: boolean, weeks: number) {
 }
 
 /** The year as numbers, beside last year's, and its days of activity in its own color. */
-export function NumbersSection({ cards, locale, preferences, replay }: {
+export function NumbersSection({ cards, language, preferences, replay }: {
   cards: { amount: number; label: string; unit: string }[];
-  locale: Locale;
+  language: Language;
   preferences: UserPreferences;
   replay: StatsReplay;
 }) {
@@ -610,9 +610,9 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
   const days = useMemo(() => ({ ...activity, end_date: replay.end_date, start_date: replay.start_date }), [activity, replay.end_date, replay.start_date]);
   if (!cards.length && !activity.total_count) return null;
   // The days of activity are in the summary at the top; here the streak leads, with the busiest weekday and the count.
-  const weekday = activity.most_active_weekday === null ? null : formatWeekdayName(activity.most_active_weekday, locale);
+  const weekday = activity.most_active_weekday === null ? null : formatWeekdayName(activity.most_active_weekday, language);
   const streak = activity.longest_streak > 1 ? activity.longest_streak : null;
-  const total = t("stats.numbers.total", { count: activity.total_count.toLocaleString(locale) });
+  const total = t("stats.numbers.total", { count: activity.total_count.toLocaleString(language) });
   const lead = streak ? t("stats.numbers.streak", { streak }) : weekday ? t("stats.numbers.weekday", { weekday }) : t("stats.numbers.recorded", { total });
   const detail = [streak && weekday ? t("stats.numbers.busiestWeekday", { weekday }) : "", streak || weekday ? total : ""].filter(Boolean).join(" · ");
   return (
@@ -622,7 +622,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
           {cards.map(({ amount, label, unit }) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd><strong>{amount.toLocaleString(locale, { maximumFractionDigits: 1 })}</strong>{unit}</dd>
+              <dd><strong>{amount.toLocaleString(language, { maximumFractionDigits: 1 })}</strong>{unit}</dd>
             </div>
           ))}
         </dl>
@@ -633,7 +633,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
           <ActivityGraph
             activity={days}
             label={t("stats.numbers.graphLabel", { year: replay.year, count: activity.total_count })}
-            locale={locale}
+            language={language}
             weekStartsOn={preferences.week_starts_on}
             wholeRange
           />

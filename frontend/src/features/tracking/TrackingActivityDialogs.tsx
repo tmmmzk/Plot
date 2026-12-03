@@ -175,11 +175,7 @@ function EpisodeWatchDateTimeFields({
     const base = hour24 % 12;
     setParts(date, base + (nextPeriod === "pm" ? 12 : 0), minute);
   };
-  const periodLabels = preferences.locale === "en-US"
-    ? { am: "AM", pm: "PM" }
-    : preferences.locale === "ja-JP"
-      ? { am: "午前", pm: "午後" }
-      : { am: "오전", pm: "오후" };
+  const periodLabels = { am: t("tracking.watch.am"), pm: t("tracking.watch.pm") };
 
   return (
     <div className={activityStyles.dateTimeFields}>

@@ -36,7 +36,7 @@ export default function ActivityHeatmap({ preferences }: { preferences: UserPref
         <header className={styles.activityGraphHeader}>
           <h2>{t("timeline.heatmap.title")}</h2>
           {activityQuery.data && (
-            <span>{t("timeline.heatmap.activeDays", { days: activityQuery.data.active_days.toLocaleString(preferences.locale) })}</span>
+            <span>{t("timeline.heatmap.activeDays", { days: activityQuery.data.active_days.toLocaleString(preferences.language) })}</span>
           )}
         </header>
         {activityQuery.isLoading && (
@@ -47,7 +47,7 @@ export default function ActivityHeatmap({ preferences }: { preferences: UserPref
           <ActivityGraph
             activity={activityQuery.data}
             label={t("timeline.heatmap.graphLabel", { count: activityQuery.data.total_count })}
-            locale={preferences.locale}
+            language={preferences.language}
             weekStartsOn={preferences.week_starts_on}
           />
         )}
@@ -63,16 +63,16 @@ function ActivitySummary({ activity, preferences }: { activity: StatsActivity; p
       <ActivityMetric
         label={t("timeline.summary.streak")}
         unit={t("lists.rules.dayUnit")}
-        value={activity.current_streak.toLocaleString(preferences.locale)}
+        value={activity.current_streak.toLocaleString(preferences.language)}
       />
       <ActivityMetric
         label={t("timeline.summary.weekday")}
-        value={activity.most_active_weekday === null ? "-" : formatWeekdayName(activity.most_active_weekday, preferences.locale)}
+        value={activity.most_active_weekday === null ? "-" : formatWeekdayName(activity.most_active_weekday, preferences.language)}
       />
       <ActivityMetric
         label={t("timeline.summary.recentActivity")}
         unit={t("timeline.units.activity")}
-        value={activity.total_count.toLocaleString(preferences.locale)}
+        value={activity.total_count.toLocaleString(preferences.language)}
       />
     </dl>
   );
@@ -97,13 +97,13 @@ type ActivityDays = Pick<StatsActivity, "days" | "end_date" | "max_count" | "sta
 export function ActivityGraph({
   activity,
   label,
-  locale,
+  language,
   weekStartsOn,
   wholeRange = false
 }: {
   activity: ActivityDays;
   label: string;
-  locale: UserPreferences["locale"];
+  language: UserPreferences["language"];
   weekStartsOn: UserPreferences["week_starts_on"];
   wholeRange?: boolean;
 }) {
@@ -113,9 +113,9 @@ export function ActivityGraph({
     [activity, weekStartsOn, wholeRange]
   );
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const monthLabels = buildMonthLabels(weeks, locale);
-  const weekdayLabels = buildWeekdayLabels(weekStartsOn, locale);
-  const dateFormatter = new Intl.DateTimeFormat(locale, {
+  const monthLabels = buildMonthLabels(weeks, language);
+  const weekdayLabels = buildWeekdayLabels(weekStartsOn, language);
+  const dateFormatter = new Intl.DateTimeFormat(language, {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -197,8 +197,8 @@ function buildWeeks(activity: ActivityDays, weekStartsOn: UserPreferences["week_
   ));
 }
 
-function buildMonthLabels(weeks: ActivityCell[][], locale: UserPreferences["locale"]) {
-  const formatter = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
+function buildMonthLabels(weeks: ActivityCell[][], language: UserPreferences["language"]) {
+  const formatter = new Intl.DateTimeFormat(language, { month: "short", timeZone: "UTC" });
   return weeks.map((week, index) => {
     const date = index === 0
       ? week.find((cell) => cell.visible)?.date
@@ -207,8 +207,8 @@ function buildMonthLabels(weeks: ActivityCell[][], locale: UserPreferences["loca
   });
 }
 
-function buildWeekdayLabels(weekStartsOn: UserPreferences["week_starts_on"], locale: UserPreferences["locale"]) {
-  const formatter = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+function buildWeekdayLabels(weekStartsOn: UserPreferences["week_starts_on"], language: UserPreferences["language"]) {
+  const formatter = new Intl.DateTimeFormat(language, { weekday: "short", timeZone: "UTC" });
   const startDay = weekStartDays[weekStartsOn];
   return Array.from({ length: 7 }, (_, index) => {
     const day = (startDay + index) % 7;
@@ -223,8 +223,8 @@ function activityLevel(count: number, maxCount: number) {
 }
 
 // An ISO weekday, 1 Monday to 7 Sunday; 2024-01-08 was a Monday.
-export function formatWeekdayName(isoWeekday: number, locale: UserPreferences["locale"]) {
-  return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" })
+export function formatWeekdayName(isoWeekday: number, language: UserPreferences["language"]) {
+  return new Intl.DateTimeFormat(language, { weekday: "long", timeZone: "UTC" })
     .format(new Date(Date.UTC(2024, 0, 7 + isoWeekday)));
 }
 

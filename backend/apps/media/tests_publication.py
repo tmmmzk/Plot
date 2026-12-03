@@ -518,7 +518,7 @@ class PublicationPersistenceTests(TestCase):
     def test_language_filters_include_all_edition_languages(self):
         saved = self.add("open-library", FIXTURE[0]["raw"], provider_id="/works/OL1W")
         rules = {"conditions": [{"field": "language", "values": ["fr"]}], "sort": "title", "limit": None}
-        self.assertEqual(smart_list_media_ids(self.user, rules, UserPreferences.Locale.KOREAN), [saved["media_id"]])
+        self.assertEqual(smart_list_media_ids(self.user, rules, UserPreferences.Language.KOREAN), [saved["media_id"]])
         self.assertEqual(smart_list_options(self.user)["language"], [{"value": "en", "count": 1}, {"value": "fr", "count": 1}])
 
     def test_current_and_old_backups_work_without_fetching_or_overwriting_shared_media(self):

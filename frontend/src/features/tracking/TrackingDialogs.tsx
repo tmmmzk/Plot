@@ -418,7 +418,7 @@ function TrackingForm({
         <DateField
           disabled={pending}
           label={t("tracking.form.startedOn")}
-          locale={preferences.locale}
+          language={preferences.language}
           unknown={draft.startedOnUnknown}
           value={draft.startedOn}
           onChange={(value) => { update("startedOn", value); update("startedOnUnknown", false); }}
@@ -427,7 +427,7 @@ function TrackingForm({
         <DateField
           disabled={pending}
           label={t("tracking.form.finishedOn")}
-          locale={preferences.locale}
+          language={preferences.language}
           unknown={draft.finishedOnUnknown}
           value={draft.finishedOn}
           onChange={(value) => { update("finishedOn", value); update("finishedOnUnknown", false); }}
@@ -450,10 +450,10 @@ function TrackingForm({
   );
 }
 
-function DateField({ disabled, label, locale, onChange, onUnknown, unknown, value }: {
+function DateField({ disabled, label, language, onChange, onUnknown, unknown, value }: {
   disabled: boolean;
   label: string;
-  locale: string;
+  language: string;
   onChange: (value: string) => void;
   onUnknown: (checked: boolean) => void;
   unknown: boolean;
@@ -466,7 +466,7 @@ function DateField({ disabled, label, locale, onChange, onUnknown, unknown, valu
       <label className={styles.dateLabel} htmlFor={controlId}>{label}</label>
       <div className={styles.dateControl}>
         {/* What was done has already happened; the server holds the same line. */}
-        <TextInput disabled={disabled || unknown} id={controlId} lang={locale} max={localDateValue(new Date())} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
+        <TextInput disabled={disabled || unknown} id={controlId} lang={language} max={localDateValue(new Date())} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
         <label className={cx(styles.unknownDateToggle, unknown && styles.active)} title={t("tracking.form.unknownLabel", { label: label })}>
           <input aria-label={t("tracking.form.unknownLabel", { label })} checked={unknown} disabled={disabled} onChange={(event) => onUnknown(event.target.checked)} type="checkbox" />
           <span><FontAwesomeIcon icon={faCalendarXmark} />{t("tracking.form.unknown")}</span>

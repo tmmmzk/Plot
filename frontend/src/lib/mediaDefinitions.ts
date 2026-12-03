@@ -22,7 +22,7 @@ export const statusChartColors: Record<TrackingStatus, string> = {
 };
 export const defaultPreferences: UserPreferences = {
   theme: "system", setup_completed: true, search_sources: {}, date_format: "yyyy-mm-dd", time_format: "24h",
-  week_starts_on: "monday", locale: "ko-KR", language: "ko", set_finished_on_complete: true, set_started_on_progress: true,
+  week_starts_on: "monday", language: "ko", set_finished_on_complete: true, set_started_on_progress: true,
   complete_all_tv_seasons: false, library_grouping: "status", duplicate_display: "latest", library_sort: "recent",
   related_link_behavior: "internal", show_voice_actor_info: true, avatar_data_url: "", home_background_url: "",
   home_sections: [{ key: "in_progress", limit: 12 }, { key: "planned", limit: 12 }, { key: "recent", limit: 12 }]

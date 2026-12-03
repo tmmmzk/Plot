@@ -14,7 +14,7 @@ export const queryKeys = {
     pageRoot: ["library", "page"] as const,
     page: (view: LibraryView) => ["library", "page", view] as const,
     // A picker's library works by title.
-    works: (query: string, locale: UserPreferences["locale"]) => ["library", "works", query, locale] as const,
+    works: (query: string, language: UserPreferences["language"]) => ["library", "works", query, language] as const,
     counts: ["library", "counts"] as const,
     // The not-found screen's posters of the user's works.
     posters: ["library", "posters"] as const,

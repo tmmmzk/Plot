@@ -63,7 +63,7 @@ export function ReplayScreen({ onChangeYear, onOpenWork, preferences, year }: {
     showToast(t("stats.replay.loadFailed", { year }), "error");
     onChangeYear(back);
   }, [t, onChangeYear, replayQuery.isError, showToast, year]);
-  const { locale } = preferences;
+  const { language } = preferences;
   // The year's works come with it, each as the library row it is drawn by.
   const library = useMemo(() => new Map(replay?.works.map((row) => [row.item.id, row])), [replay]);
   // The screen above hands a new opener each time it draws, as on every change of year; the works keep one that calls the
@@ -73,7 +73,7 @@ export function ReplayScreen({ onChangeYear, onOpenWork, preferences, year }: {
     openWork.current = onOpenWork;
   }, [onOpenWork]);
   const works: ReplayWorks = useMemo(() => ({ get: (id) => id === null ? undefined : library.get(id), open: (row) => openWork.current(row) }), [library]);
-  const view = useMemo(() => replay && viewModel(t, replay, locale), [t, replay, locale]);
+  const view = useMemo(() => replay && viewModel(t, replay, language), [t, replay, language]);
   const years = replay?.years.includes(year) ? replay.years : [year, ...(replay?.years ?? [])].sort((left, right) => right - left);
 
   return (
@@ -106,7 +106,7 @@ export function ReplayScreen({ onChangeYear, onOpenWork, preferences, year }: {
       {replayQuery.error && <LoadError disabled={replayQuery.isFetching} message={replayQuery.error.message} onRetry={() => void replayQuery.refetch()} />}
       {replay && view && (
         <>
-          <ReplayHero locale={locale} replay={replay} />
+          <ReplayHero language={language} replay={replay} />
           <div className={styles.grid}>
             <TopWorksSection replay={replay} works={works} />
             <MonthsSection formatDay={view.formatDay} replay={replay} works={works} />
@@ -114,7 +114,7 @@ export function ReplayScreen({ onChangeYear, onOpenWork, preferences, year }: {
             <VersusSection replay={replay} works={works} />
             <ErasSection replay={replay} works={works} />
             <TasteSection replay={replay} works={works} />
-            <NumbersSection cards={view.progress} locale={locale} preferences={preferences} replay={replay} />
+            <NumbersSection cards={view.progress} language={language} preferences={preferences} replay={replay} />
             <ClosingSection replay={replay} works={works} />
           </div>
         </>
@@ -123,14 +123,14 @@ export function ReplayScreen({ onChangeYear, onOpenWork, preferences, year }: {
   );
 }
 
-function viewModel(t: Translate, replay: StatsReplay, locale: UserPreferences["locale"]) {
-  const dayFormatter = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" });
+function viewModel(t: Translate, replay: StatsReplay, language: UserPreferences["language"]) {
+  const dayFormatter = new Intl.DateTimeFormat(language, { month: "long", day: "numeric", timeZone: "UTC" });
   const palette = replayPalette(replay);
   const minutes = Math.round(replay.recorded_minutes);
   return {
     formatDay: (value: string) => dayFormatter.format(new Date(`${value}T00:00:00Z`)),
     palette,
-    records: replayRecords(t, replay, locale),
+    records: replayRecords(t, replay, language),
     progress: [
       // Progress times runtime, and some runtimes come from one episode, so this is an estimate.
       ...(minutes ? [{ amount: minutes, label: t("stats.summary.estimatedTime"), unit: t("lists.rules.minuteUnit") }] : []),

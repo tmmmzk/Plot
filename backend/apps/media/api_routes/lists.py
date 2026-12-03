@@ -46,7 +46,7 @@ from ..list_service import (
 )
 from ..models import MediaList, MediaListItem, TrackingEntry
 from ..smart_lists import (
-    owner_locale,
+    owner_language,
     set_list_kind,
     smart_list_media_ids,
     smart_list_options,
@@ -197,7 +197,7 @@ def convert_media_list(request, list_id: int, payload: MediaListKindIn):
     if payload.kind == media_list.kind:
         return fresh_list_payload(request.user, list_id)
     # A list turned manual keeps what its conditions currently show, in the same order.
-    media_ids = smart_list_media_ids(request.user, media_list.rules, owner_locale(request.user)) if payload.kind == MediaList.Kind.MANUAL else ()
+    media_ids = smart_list_media_ids(request.user, media_list.rules, owner_language(request.user)) if payload.kind == MediaList.Kind.MANUAL else ()
     media_list.updated_at = timezone.now()
     set_list_kind(media_list, payload.kind, media_ids=media_ids, also_save=["updated_at"])
     return fresh_list_payload(request.user, list_id)

@@ -343,9 +343,9 @@ def matching_entries(user, rules: dict[str, Any]):
     return entries
 
 
-def _first_media_ids(entries, order: str, cap: int, locale: str) -> list[int]:
+def _first_media_ids(entries, order: str, cap: int, language: str) -> list[int]:
     """First distinct works in the requested order, then by title in the owner's language, up to ``cap``."""
-    entries = entries.order_by(*SORT_ORDERS[order], collated_title(locale).asc(), "id")
+    entries = entries.order_by(*SORT_ORDERS[order], collated_title(language).asc(), "id")
     media_ids: dict[int, None] = {}
     for media_id in entries.values_list("media_id", flat=True).iterator():
         media_ids.setdefault(media_id, None)
@@ -354,12 +354,12 @@ def _first_media_ids(entries, order: str, cap: int, locale: str) -> list[int]:
     return list(media_ids)
 
 
-def owner_locale(user) -> str:
+def owner_language(user) -> str:
     """The language a list's owner reads titles in, which orders them as the owner's library screens do."""
-    return UserPreferences.objects.filter(user=user).values_list("locale", flat=True).first() or UserPreferences.Locale.KOREAN
+    return UserPreferences.objects.filter(user=user).values_list("language", flat=True).first() or UserPreferences.Language.KOREAN
 
 
-def smart_list_media_ids(user, rules: dict[str, Any], locale: str) -> list[int]:
+def smart_list_media_ids(user, rules: dict[str, Any], language: str) -> list[int]:
     """Matching media in rule order, each listed once, capped like manual lists.
 
     A limit first keeps the top works by its own order, then those show in the rules' sort, so
@@ -370,10 +370,10 @@ def smart_list_media_ids(user, rules: dict[str, Any], locale: str) -> list[int]:
     limit = rules.get("limit")
     cap = smart_list_cap(rules)
     order = limit["by"] if limit else rules["sort"]
-    chosen = _first_media_ids(entries, order, cap, locale)
+    chosen = _first_media_ids(entries, order, cap, language)
     if order == rules["sort"]:
         return chosen
-    return _first_media_ids(entries.filter(media_id__in=chosen), rules["sort"], cap, locale)
+    return _first_media_ids(entries.filter(media_id__in=chosen), rules["sort"], cap, language)
 
 
 def smart_list_cap(rules: dict[str, Any]) -> int:

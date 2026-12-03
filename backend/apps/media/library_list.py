@@ -34,9 +34,8 @@ STATUS_ORDER = (
 )
 # Titles compare as the screen language's ICU collation does.
 TITLE_COLLATIONS = {
-    UserPreferences.Locale.KOREAN: "ko-x-icu",
-    UserPreferences.Locale.ENGLISH: "en-x-icu",
-    UserPreferences.Locale.JAPANESE: "ja-x-icu",
+    UserPreferences.Language.KOREAN: "ko-x-icu",
+    UserPreferences.Language.ENGLISH: "en-x-icu",
 }
 
 
@@ -91,9 +90,9 @@ def status_rank():
     )
 
 
-def collated_title(locale: str) -> Collate:
+def collated_title(language: str) -> Collate:
     """A record's work title, compared as the screen language's ICU collation does."""
-    return Collate("media__title", TITLE_COLLATIONS.get(locale, TITLE_COLLATIONS[UserPreferences.Locale.KOREAN]))
+    return Collate("media__title", TITLE_COLLATIONS.get(language, TITLE_COLLATIONS[UserPreferences.Language.KOREAN]))
 
 
 def library_order(
@@ -101,11 +100,11 @@ def library_order(
     *,
     sort: str = LibrarySort.RECENT,
     grouping: str = LibraryGrouping.STATUS,
-    locale: str = UserPreferences.Locale.KOREAN,
+    language: str = UserPreferences.Language.KOREAN,
 ) -> QuerySet[TrackingEntry]:
     """The records in the view's order. Records a sort leaves tied keep a work's cards together, its seasons and
     playthroughs in order, where the sort is by the work; every order ends on the record, so it is total."""
-    title = collated_title(locale)
+    title = collated_title(language)
     by_work = [title.asc(), "media_id", F("season_number").asc(nulls_first=True), "playthrough", "id"]
     if sort == LibrarySort.TITLE:
         keys = by_work
@@ -138,7 +137,7 @@ def library_page(
     sort: str = LibrarySort.RECENT,
     grouping: str = LibraryGrouping.STATUS,
     duplicates: str = DuplicateDisplay.LATEST,
-    locale: str = UserPreferences.Locale.KOREAN,
+    language: str = UserPreferences.Language.KOREAN,
     offset: int = 0,
     limit: int = PAGE_SIZE,
 ) -> dict[str, Any]:
@@ -152,7 +151,7 @@ def library_page(
         entries = entries.filter(status=status)
     if query.strip():
         entries = entries.alias(search=title_search()).filter(search__icontains=query.strip())
-    ordered = library_order(entries, sort=sort, grouping=grouping, locale=locale)
+    ordered = library_order(entries, sort=sort, grouping=grouping, language=language)
     # The page's records; the rows read them again with their works.
     page = list(ordered.only("id", "media_id")[offset : offset + limit + 1])
     more = len(page) > limit

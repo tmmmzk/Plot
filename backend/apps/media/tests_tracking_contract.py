@@ -185,7 +185,7 @@ class TrackingContractTests(TestCase):
             parent = TrackingEntry.objects.create(user=self.user, media=media)
             TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=number)
         # Season cards, and the series records that group them as the works unit gives them.
-        urls = [f"/api/media/library/page?grouping=none&locale=ko-KR&unit={unit}" for unit in ("cards", "works")]
+        urls = [f"/api/media/library/page?grouping=none&language=ko&unit={unit}" for unit in ("cards", "works")]
         create(1)
         one = {}
         for url in urls:

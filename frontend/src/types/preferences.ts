@@ -13,7 +13,6 @@ export type UserPreferences = {
   date_format: "yyyy-mm-dd" | "yyyy.mm.dd" | "dd/mm/yyyy" | "mm/dd/yyyy";
   time_format: "24h" | "12h";
   week_starts_on: "monday" | "sunday" | "saturday";
-  locale: "ko-KR" | "en-US" | "ja-JP";
   language: Language;
   set_finished_on_complete: boolean;
   set_started_on_progress: boolean;

@@ -23,8 +23,8 @@ type LibraryWork = LibraryPage["items"][number]["item"];
  * let go with a click on its poster: what a dialog picking library works shows. They are dropped once the picker is
  * gone, so another opening reads the library as it is then. A failed read stops the pages until retried.
  */
-export function LibraryWorkPicker({ emptyLabel, isPicked, locale, onTextChange, onToggle, pickLabel, text }: {
-  emptyLabel: string; isPicked: (work: LibraryWork) => boolean; locale: UserPreferences["locale"]; onTextChange: (text: string) => void;
+export function LibraryWorkPicker({ emptyLabel, isPicked, language, onTextChange, onToggle, pickLabel, text }: {
+  emptyLabel: string; isPicked: (work: LibraryWork) => boolean; language: UserPreferences["language"]; onTextChange: (text: string) => void;
   onToggle: (work: LibraryWork, picked: boolean) => void;
   /** A work's poster name, which says what picking it does. */
   pickLabel: (title: string) => string; text: string;
@@ -33,8 +33,8 @@ export function LibraryWorkPicker({ emptyLabel, isPicked, locale, onTextChange, 
   const query = useSearchQuery(text);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const pages = useInfiniteQuery({
-    queryKey: queryKeys.library.works(query, locale),
-    queryFn: ({ pageParam, signal }) => getLibraryWorksPage(query, locale, pageParam, signal),
+    queryKey: queryKeys.library.works(query, language),
+    queryFn: ({ pageParam, signal }) => getLibraryWorksPage(query, language, pageParam, signal),
     initialPageParam: 0,
     getNextPageParam: (page) => page.next_offset ?? undefined,
     // Another search keeps the works shown until its own arrive.

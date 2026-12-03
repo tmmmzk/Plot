@@ -21,7 +21,7 @@ vi.mock("../src/api/catalog", async (original) => ({ ...await original(), search
 
 const work = (id: number, title: string) => libraryRecord({ id, item: { id, title, source: { provider: "tmdb", id: String(id), url: "" } } });
 const page = (items: ReturnType<typeof work>[], nextOffset: number | null = null): LibraryPage => ({ items, next_offset: nextOffset });
-const asked = () => vi.mocked(getLibraryWorksPage).mock.calls.map(([query, locale, offset]) => [query, locale, offset]);
+const asked = () => vi.mocked(getLibraryWorksPage).mock.calls.map(([query, language, offset]) => [query, language, offset]);
 
 const onChange = vi.fn();
 
@@ -51,7 +51,7 @@ test("내 라이브러리 → 작품을 화면 언어의 제목순으로 묻고,
   await screen.findByText("바다");
   expect(poster("바다")).toHaveAttribute("aria-pressed", "true");
   expect(poster("강")).toHaveAttribute("aria-pressed", "false");
-  expect(asked()).toEqual([["", defaultPreferences.locale, 0]]);
+  expect(asked()).toEqual([["", defaultPreferences.language, 0]]);
 });
 
 test("포스터 누름 → 안 담긴 작품은 담고, 담긴 작품은 다시 눌러 뺌", async () => {
@@ -113,7 +113,7 @@ test("검색 → 입력이 멈춘 뒤 그 제목으로 묻고, 없으면 검색 
   await screen.findByText("강");
   await userEvent.type(screen.getByRole("textbox", { name: ko.lists.items.searchLibrary }), " 바다 ");
   expect(await screen.findByText(ko.lists.items.noResults)).toBeInTheDocument();
-  expect(asked()).toEqual([["", defaultPreferences.locale, 0], ["바다", defaultPreferences.locale, 0]]);
+  expect(asked()).toEqual([["", defaultPreferences.language, 0], ["바다", defaultPreferences.language, 0]]);
 });
 
 test("새 검색이 오는 동안 → 보이던 작품을 흐리게 두고, 오면 바꿈", async () => {
@@ -123,7 +123,7 @@ test("새 검색이 오는 동안 → 보이던 작품을 흐리게 두고, 오�
   show();
   await screen.findByText("강");
   await userEvent.type(screen.getByRole("textbox", { name: ko.lists.items.searchLibrary }), "바다");
-  await waitFor(() => expect(asked()).toContainEqual(["바다", defaultPreferences.locale, 0]));
+  await waitFor(() => expect(asked()).toContainEqual(["바다", defaultPreferences.language, 0]));
   expect(screen.getByText("강").closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
   release();
   expect(await screen.findByText("바다")).toBeInTheDocument();
@@ -165,7 +165,7 @@ test("끝이 보임 → 다음 페이지를 이어 받고, 실패하면 다시 �
   vi.mocked(getLibraryWorksPage).mockResolvedValueOnce(page([work(2, "바다")]));
   await userEvent.click(retry);
   expect(await screen.findByText("바다")).toBeInTheDocument();
-  expect(asked()).toEqual([["", defaultPreferences.locale, 0], ["", defaultPreferences.locale, 60], ["", defaultPreferences.locale, 60]]);
+  expect(asked()).toEqual([["", defaultPreferences.language, 0], ["", defaultPreferences.language, 60], ["", defaultPreferences.language, 60]]);
 });
 
 test("전체 검색의 끝이 보임 → 다음 페이지를 이어 받아 붙임", async () => {

@@ -22,8 +22,8 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
     mutationFn: updatePreferences,
     onSuccess: async (updated, patch) => {
       await putChanged(queryClient, queryKeys.preferences, () => updated);
-      // Titles sort by the region's collation, so the library and the lists read their order again.
-      if (patch.locale) {
+      // Titles sort in the screen language, so the library and the lists read their order again.
+      if (patch.language) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.library.root });
         void queryClient.invalidateQueries({ queryKey: queryKeys.lists.all });
         void queryClient.invalidateQueries({ queryKey: queryKeys.lists.detailRoot });
@@ -56,7 +56,7 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
           />
         </SettingsRows>
       </SettingsSection>
-      <SettingsSection className={settingsStyles.selectSettingsSection} title={t("settings.general.dateAndRegion")}>
+      <SettingsSection className={settingsStyles.selectSettingsSection} title={t("settings.general.dateAndTime")}>
         <SettingsRows>
           <SettingsSelectRow
             disabled={saving}
@@ -81,18 +81,6 @@ export function GeneralSettings({ preferences }: { preferences: UserPreferences 
               ["monday", t("settings.general.monday")],
               ["sunday", t("settings.general.sunday")],
               ["saturday", t("settings.general.saturday")]
-            ]}
-          />
-          <SettingsSelectRow
-            disabled={saving}
-            description={t("settings.general.localeDescription")}
-            label={t("settings.general.locale")}
-            value={preferences.locale}
-            onChange={(value) => patchPreferences({ locale: value as UserPreferences["locale"] })}
-            options={[
-              ["ko-KR", t("settings.general.korea")],
-              ["en-US", t("settings.general.unitedStates")],
-              ["ja-JP", t("settings.general.japan")]
             ]}
           />
         </SettingsRows>

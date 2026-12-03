@@ -17,6 +17,8 @@ export const tracking: Messages["tracking"] = {
     add: "Log watch",
     adding: "Logging",
     date: "Date",
+    am: "AM",
+    pm: "PM",
     time: "Time",
     period: "AM or PM",
     hour: "Hour",

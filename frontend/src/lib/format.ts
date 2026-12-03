@@ -27,7 +27,7 @@ export function formatCompactCount(count: number) {
 export function formatTime(value: string | Date, preferences: UserPreferences) {
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(preferences.locale, {
+  return new Intl.DateTimeFormat(preferences.language, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
