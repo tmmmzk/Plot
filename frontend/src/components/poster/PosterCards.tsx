@@ -19,7 +19,8 @@ import {
   getTrackingNumber,
   playthroughLabel
 } from "../../lib/librarySelectors";
-import { getCategoryLabel, getStatusIcon, getStatusLabel, episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { getCategoryLabel, getStatusIcon, getStatusLabel, episodeNumbersLabel, episodeSeasonPrefix } from "../../lib/mediaDefinitions";
+import { spokenLabel } from "../../lib/format";
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -127,9 +128,9 @@ export function PosterButton({
     <PosterCardTitle badge={badge} title={title} />
   </>;
   const className = cx(posterStyles.card, pressed && posterStyles.selected);
-  if (href) return <a aria-label={label ?? title} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
+  if (href) return <a aria-label={spokenLabel(label ?? title)} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
   return (
-    <button aria-pressed={pressed} disabled={disabled} aria-label={label ?? t("common.posterCards.openDetail", { title })} className={className} onClick={onOpen} type="button">
+    <button aria-pressed={pressed} disabled={disabled} aria-label={spokenLabel(label ?? t("common.posterCards.openDetail", { title }))} className={className} onClick={onOpen} type="button">
       {content}
     </button>
   );
@@ -185,7 +186,7 @@ export function PosterCard({
   const nextReleaseSeason = nextRelease?.season_number ?? null;
   const otherSeason = item.scope.season_number !== null && nextReleaseSeason !== null && nextReleaseSeason !== item.scope.season_number;
   const nextReleaseText = showNextRelease && nextRelease
-    ? t(nextRelease.episode_numbers.length > 1 ? "common.posterCards.nextEpisodes" : "common.posterCards.nextEpisode", { season: otherSeason ? `${seasonNumberLabel(t, nextReleaseSeason)} ` : "", episodes: episodeNumbersLabel(nextRelease.episode_numbers), schedule: nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : "" })
+    ? t(nextRelease.episode_numbers.length > 1 ? "common.posterCards.nextEpisodes" : "common.posterCards.nextEpisode", { season: otherSeason ? episodeSeasonPrefix(t, nextReleaseSeason) : "", episodes: episodeNumbersLabel(t, nextRelease.episode_numbers), schedule: nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : "" })
     : "";
   const { title } = item.item;
   const season = getRowSeasonLabel(t, item);

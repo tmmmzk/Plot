@@ -49,7 +49,7 @@ export function TokenSelect<T extends string | number>({
         value=""
       >
         <option value="">{full ? t("common.tokenSelect.maxSelected", { maxValues }) : available.length ? placeholder : emptyLabel}</option>
-        {available.map((option) => <option key={option.value} value={option.value}>{option.detail ? `${option.label} · ${option.detail}` : option.label}</option>)}
+        {available.map((option) => <option key={option.value} value={option.value}>{option.detail ? `${option.label} (${option.detail})` : option.label}</option>)}
       </Select>
       <TokenList disabled={disabled} tokens={values.map((value) => ({ label: labelFor(value), value }))} onRemove={(value) => onChange(values.filter((item) => item !== value))} />
     </div>

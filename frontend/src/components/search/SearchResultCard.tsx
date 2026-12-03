@@ -2,6 +2,7 @@ import { useT } from "../../i18n";
 import type { ReactNode } from "react";
 
 import { catalogCategory, getCategoryLabel } from "../../lib/mediaDefinitions";
+import { spokenLabel } from "../../lib/format";
 import type { SearchResult } from "../../types/media";
 import { OverflowText } from "../ui";
 import { cx } from "../../lib/cx";
@@ -30,7 +31,7 @@ export function SearchResultCard({
   return (
     <article className={cx(searchStyles.card, layout === "rail" ? searchStyles["is-rail"] : "")}>
       <button
-        aria-label={[t("common.searchResultCard.openDetail", { title: result.title }), summaryTitle || summary].filter(Boolean).join(" · ")}
+        aria-label={spokenLabel([t("common.searchResultCard.openDetail", { title: result.title }), summaryTitle || summary].filter(Boolean).join(" · "))}
         className={searchStyles.poster}
         onClick={onOpen}
         type="button"

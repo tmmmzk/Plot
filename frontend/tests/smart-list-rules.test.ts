@@ -1,5 +1,5 @@
 import { ko } from "../src/i18n/ko";
-import { t, type Translate } from "../src/i18n";
+import { setLanguage, t, type Translate } from "../src/i18n";
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -111,19 +111,33 @@ describe("날짜 기간", () => {
 describe("조건 요약", () => {
   test.each<[SmartListCondition, string]>([
     [{ field: "status", values: ["completed", "in_progress"] }, t("lists.rules.conditionSummary", { label: ko.detail.metadata.status, value: `${ko.media.statuses.completed}, ${ko.media.statuses.inProgress}` })],
-    [{ field: "score", min: 8, max: null }, t("lists.rules.numberMin", { label: ko.lists.rules.score, value: `8${ko.lists.rules.scoreUnit}` })],
-    [{ field: "release_year", min: 2000, max: 2009 }, t("lists.rules.rangeSummary", { label: ko.lists.rules.releaseYear, min: `2000${ko.lists.rules.yearUnit}`, max: `2009${ko.lists.rules.yearUnit}` })],
+    [{ field: "score", min: 8, max: null }, t("lists.rules.numberMin", { label: ko.lists.rules.score, value: t("lists.rules.scoreValue", { value: 8 }) })],
+    [{ field: "release_year", min: 2000, max: 2009 }, "출시 연도: 2000~2009년"],
     [{ field: "finished_on", min: "2026-01-01", max: null }, t("lists.rules.dateMin", { label: ko.lists.rules.finishedOn, value: "2026.01.01" })],
     [{ field: "added_on", min: null, max: "2026-03-01" }, t("lists.rules.dateMax", { label: ko.lists.rules.addedOn, value: "2026.03.01" })],
     [{ field: "format", values: ["TV", "Main Game", "Unknown"] }, t("lists.rules.conditionSummary", { label: ko.lists.rules.format, value: `${ko.media.formats.tv}, ${ko.media.formats.mainGame}, Unknown` })],
     [{ field: "format", values: ["MOVIE", "Mod"] }, t("lists.rules.conditionSummary", { label: ko.lists.rules.format, value: `${ko.lists.rules.movieFormat}, ${ko.media.formats.mod}` })],
     [{ field: "genre", values: ["sci_fi", "slice_of_life", "Avant Garde"] }, t("lists.rules.conditionSummary", { label: ko.lists.rules.genre, value: `${ko.media.genres.sciFi}, ${ko.media.genres.sliceOfLife}, Avant Garde` })],
-    [{ field: "duration", min: null, max: 30 }, t("lists.rules.numberMax", { label: ko.lists.rules.duration, value: `30${ko.lists.rules.minuteUnit}` })],
+    [{ field: "duration", min: null, max: 30 }, t("lists.rules.numberMax", { label: ko.lists.rules.duration, value: t("lists.rules.minuteValue", { value: 30 }) })],
     [{ field: "finished_on", period: "this_year" }, t("lists.rules.conditionSummary", { label: ko.lists.rules.finishedOn, value: ko.lists.rules.thisYear })],
     [{ field: "added_on", period: "last_days", days: 30 }, t("lists.rules.conditionSummary", { label: ko.lists.rules.addedOn, value: t("lists.rules.lastDaysSummary", { days: 30 }) })],
     [{ field: "added_on", period: "before_days", days: 365 }, t("lists.rules.conditionSummary", { label: ko.lists.rules.addedOn, value: t("lists.rules.beforeDaysSummary", { days: 365 }) })]
   ])("%o → %s", (condition, summary) => {
     expect(describeSmartListCondition(t, condition)).toBe(summary);
+  });
+
+  test("영어 범위 → 숫자는 붙인 엔대시에 단위 한 번, 날짜는 띄운 엔대시, 글자 단위는 띄어 씀", () => {
+    try {
+      setLanguage("en");
+      expect([
+        describeSmartListCondition(t, { field: "release_year", min: 2000, max: 2009 }),
+        describeSmartListCondition(t, { field: "finished_on", min: "2026-01-01", max: "2026-03-01" }),
+        describeSmartListCondition(t, { field: "score", min: 8, max: null }),
+        describeSmartListCondition(t, { field: "score", min: 7, max: 9 })
+      ]).toEqual(["Release year: 2000–2009", "Finish date: 2026.01.01 – 2026.03.01", "My score: 8 pts or more", "My score: 7–9 pts"]);
+    } finally {
+      setLanguage("ko");
+    }
   });
 
   test("개수 제한 → 정렬 기준과 개수", () => {

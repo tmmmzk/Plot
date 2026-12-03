@@ -43,14 +43,14 @@ test.beforeEach(async ({ api }) => {
 const browsers = [
   {
     timezoneId: "Asia/Seoul",
-    firstOfMarch: [`${works.released} · ${ko.calendar.release.byMediaType.movie}`, `${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "11")} · 00:30`],
-    lastOfFebruary: [`${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "10")} · 23:30`],
+    firstOfMarch: [`${works.released}, ${ko.calendar.release.byMediaType.movie}`, `${works.airing}, ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "11")}, 00:30`],
+    lastOfFebruary: [`${works.airing}, ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "10")}, 23:30`],
     marchIcs: { release: true, episode11: true }
   },
   {
     timezoneId: "America/Los_Angeles",
-    firstOfMarch: [`${works.released} · ${ko.calendar.release.byMediaType.movie}`],
-    lastOfFebruary: [`${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "10")} · 06:30`, `${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "11")} · 07:30`],
+    firstOfMarch: [`${works.released}, ${ko.calendar.release.byMediaType.movie}`],
+    lastOfFebruary: [`${works.airing}, ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "10")}, 06:30`, `${works.airing}, ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "11")}, 07:30`],
     marchIcs: { release: true, episode11: false }
   }
 ];
@@ -72,12 +72,10 @@ for (const browser of browsers) {
       await expect(lastOfFebruary.getByRole("button")).toHaveCount(browser.lastOfFebruary.length);
       await expect(page.getByRole("button", { name: new RegExp(`^${works.released}`) })).toHaveCount(0);
 
-      // The list groups by the same days, and its buttons name an event without the separator after the title.
+      // The list groups by the same days, and its buttons name an event as the grid's do.
       await page.goto("/calendar?month=2026-03&view=list");
       const listDay = page.getByTestId("calendar-day-2026-03-01");
-      for (const name of browser.firstOfMarch) {
-        await expect(listDay.getByRole("button", { name: name.replace(" · ", " ") })).toBeVisible();
-      }
+      for (const name of browser.firstOfMarch) await expect(listDay.getByRole("button", { name })).toBeVisible();
       await expect(listDay.getByRole("button")).toHaveCount(browser.firstOfMarch.length);
     });
 
@@ -98,13 +96,13 @@ for (const browser of browsers) {
 
       // A date-only release is a whole day, and a timed one keeps its instant.
       // The feed is worded by the server's own dictionary (apps/core/messages.py), for a Korean reader here.
-      const [release] = eventsFor(`${works.released} · 개봉`);
+      const [release] = eventsFor(`${works.released} - 개봉`);
       expect(release).toContain("\r\nDTSTART;VALUE=DATE:20260301\r\n");
       expect(release).toContain("\r\nDTEND;VALUE=DATE:20260302\r\n");
-      const episode11 = eventsFor(`${works.airing} · EP 11`);
+      const episode11 = eventsFor(`${works.airing} - EP 11`);
       expect(episode11).toHaveLength(browser.marchIcs.episode11 ? 1 : 0);
       if (browser.marchIcs.episode11) expect(episode11[0]).toContain("\r\nDTSTART:20260228T153000Z\r\n");
-      expect(eventsFor(`${works.airing} · EP 10`)).toHaveLength(0);
+      expect(eventsFor(`${works.airing} - EP 10`)).toHaveLength(0);
     });
 
     test("the next episode has the same day on its card, its detail screen, and the calendar", async ({ page, api }) => {
@@ -114,7 +112,7 @@ for (const browser of browsers) {
       await page.clock.setFixedTime(new Date(`${addDays(day, -3)}T20:00:00+09:00`));
       await page.goto("/");
       const card = page.getByRole("region", { name: ko.media.statuses.inProgress })
-        .getByRole("button", { name: new RegExp(`^${works.airing}: .*, 다음 일정 에피소드 12 · 3일 후$`) });
+        .getByRole("button", { name: new RegExp(`^${works.airing}: .*, 다음 일정 에피소드 12, 3일 후$`) });
       await expect(card).toBeVisible();
 
       await card.click();
@@ -129,7 +127,7 @@ for (const browser of browsers) {
       await expect(page.getByRole("tooltip")).toHaveText(day);
 
       await page.goto(`/calendar?month=${day.slice(0, 7)}`);
-      await expect(gridDay(page, day).getByRole("button", { name: `${works.airing} · ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "12")}` })).toBeVisible();
+      await expect(gridDay(page, day).getByRole("button", { name: `${works.airing}, ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "12")}` })).toBeVisible();
     });
   });
 }
@@ -137,7 +135,7 @@ for (const browser of browsers) {
 test("dropping a work from its record takes its episodes off the calendar already loaded", async ({ page, api }) => {
   const day = await nextEpisodeDay(api);
   await page.goto(`/calendar?month=${day.slice(0, 7)}&view=list`);
-  const episode = page.getByRole("button", { name: new RegExp(`^${works.airing} ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "12")}`) });
+  const episode = page.getByRole("button", { name: new RegExp(`^${works.airing}, ${ko.calendar.event.episodes.replace("{season}", "").replace("{episodes}", "12")}`) });
   await expect(episode).toBeVisible();
   // A reload would refill every cache and hide a calendar that was never refreshed, so mark the document.
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });

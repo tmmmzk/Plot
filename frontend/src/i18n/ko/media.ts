@@ -199,6 +199,9 @@ export const media = {
   seasons: {
     special: "스페셜",
     number: "시즌 {number}",
+    // Before an episode's own name: "시즌 2 에피소드 3", "스페셜 에피소드 3".
+    numberPrefix: "시즌 {number} ",
+    specialPrefix: "스페셜 ",
     winter: "겨울",
     spring: "봄",
     summer: "여름",

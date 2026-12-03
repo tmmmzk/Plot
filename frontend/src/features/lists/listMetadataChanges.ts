@@ -22,7 +22,7 @@ export function unsavedListMetadataFields(
 }
 
 export function listMetadataFieldNames(t: Translate, fields: ListMetadataField[]) {
-  return fields.map((field) => fieldLabels(t)[field]).join("·");
+  return fields.map((field) => fieldLabels(t)[field]).join(t("common.format.wordSeparator"));
 }
 
 export function describeUnsavedListMetadata(t: Translate, fields: ListMetadataField[], creating: boolean) {

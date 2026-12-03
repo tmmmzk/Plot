@@ -9,7 +9,7 @@ test("watching an episode updates the work and home screens that were already lo
 
   // Load the home and the work's detail first so their data is cached when the episode is recorded.
   await page.goto("/");
-  await expect(page.getByRole("button", { name: `${works.seasons}: 시즌 1 · 에피소드 3` }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: `${works.seasons}: 시즌 1, 에피소드 3` }).first()).toBeVisible();
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
 
   // A season's card opens that season.
@@ -27,7 +27,7 @@ test("watching an episode updates the work and home screens that were already lo
   await expect(tracking).toBeHidden();
 
   await page.goBack();
-  await expect(page.getByRole("button", { name: `${works.seasons}: 시즌 1 · 에피소드 4` }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: `${works.seasons}: 시즌 1, 에피소드 4` }).first()).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
 

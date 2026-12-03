@@ -405,7 +405,7 @@ function TrackingForm({
         </FormFieldGroup>
         <div className={cx(styles.scoreRepeatRow, !hasPlaythrough && styles.scoreOnly)}>
           <FormField label={t("tracking.form.score")}>{(controlId) =>
-            <TextInput disabled={pending} id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
+            <TextInput disabled={pending} id={controlId} max={10} min={0} placeholder={t("common.format.numberRange", { min: 0, max: 10 })} step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
           }
           </FormField>
           {hasPlaythrough && (

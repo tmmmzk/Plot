@@ -46,29 +46,30 @@ def release_descriptor(batch: list[ReleaseEvent], *, language: str = DEFAULT_LAN
         return event.label or message(language, "release.descriptor.episode")
     if compact:
         if event.season_number is None:
-            return f"EP {episode_numbers_label(numbers)}"
-        episodes = episode_numbers_label(numbers, lambda number: f"E{number:02d}")
+            return f"EP {episode_numbers_label(numbers, language, code=str)}"
+        episodes = episode_numbers_label(numbers, language, code=lambda number: f"E{number:02d}")
         if event.season_number == 0:
-            return message(language, "release.descriptor.specialEpisodes", episodes=episodes)
+            return message(language, "release.descriptor.specialCode", episodes=episodes)
         return f"S{event.season_number:02d}{episodes}"
-    numbers_label = episode_numbers_label(numbers)
+    numbers_label = episode_numbers_label(numbers, language)
     several = len(numbers) > 1
     if event.season_number is None:
         key = "release.descriptor.episodes" if several else "release.descriptor.episodeNumber"
         return message(language, key, numbers=numbers_label)
-    season = (
-        message(language, "release.descriptor.special")
-        if event.season_number == 0
-        else message(language, "release.descriptor.season", number=event.season_number)
-    )
+    if event.season_number == 0:
+        key = "release.descriptor.specialEpisodes" if several else "release.descriptor.specialEpisode"
+        return message(language, key, numbers=numbers_label)
     key = "release.descriptor.seasonEpisodes" if several else "release.descriptor.seasonEpisode"
-    return message(language, key, season=season, numbers=numbers_label)
+    return message(language, key, season=event.season_number, numbers=numbers_label)
 
 
-def episode_numbers_label(numbers: list[int], format=str) -> str:
-    """Episode numbers as a range when they run on, otherwise listed; the frontend's episodeNumbersLabel matches."""
+def episode_numbers_label(numbers: list[int], language: str = DEFAULT_LANGUAGE, code=None) -> str:
+    """Episode numbers as a range when they run on, otherwise listed; the frontend's episodeNumbersLabel matches.
+    Episode codes ("E01–E03") keep the en dash in every language, as the codes themselves are English."""
+    format = code or str
     if len(numbers) > 1 and all(number == previous + 1 for previous, number in zip(numbers, numbers[1:])):
-        return f"{format(numbers[0])}–{format(numbers[-1])}"
+        first, last = format(numbers[0]), format(numbers[-1])
+        return f"{first}–{last}" if code else message(language, "release.descriptor.numberRange", first=first, last=last)
     return ", ".join(format(number) for number in numbers)
 
 

@@ -160,7 +160,7 @@ export const detail: Messages["detail"] = {
     change: "Change artwork",
     adjustBackdrop: "Adjust backdrop position",
     crop: "{label}: crop",
-    unsaved: "{labels} changes will not be saved.",
+    unsaved: "Your unsaved changes ({labels}) will not be saved.",
     apply: "Apply changes",
     preparing: "Preparing image",
     save: "Save changes"

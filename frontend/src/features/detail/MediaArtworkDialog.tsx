@@ -130,7 +130,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
     <DialogFrame
       closeDisabled={busy}
       dirty={posterUnsaved || backdropUnsaved}
-      discardDescription={t("detail.artwork.unsaved", { labels: unsavedLabels.join("·") })}
+      discardDescription={t("detail.artwork.unsaved", { labels: unsavedLabels.join(t("common.format.wordSeparator")) })}
       onBack={stage.kind !== "select" ? goBack : undefined}
       onClose={onClose}
       stage={stage.kind}

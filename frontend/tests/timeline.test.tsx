@@ -91,7 +91,7 @@ describe("타임라인", () => {
 
   test("달 머리 → 활동/작품/에피소드 수", async () => {
     await show(evening);
-    expect(screen.getByText([t("timeline.monthSummary.activities", { count: 2 }), t("timeline.monthSummary.works", { count: 1 }), t("timeline.monthSummary.episodes", { count: 2 })].join(" · "))).toBeInTheDocument();
+    expect(screen.getByText([t("timeline.monthSummary.activities", { count: 2 }), t("timeline.monthSummary.works", { count: 1 }), t("timeline.monthSummary.episodes", { count: 2 })].join(", "))).toBeInTheDocument();
   });
 
   test("같은 시각의 활동 → 서버가 준 순서 그대로", async () => {
@@ -132,7 +132,7 @@ describe("타임라인", () => {
     expect(await screen.findByRole("button", { name: t("timeline.action.openDetail", { title: harbor.title, action: t("timeline.action.episodeRange", { season: `${t("media.seasons.number", { number: 1 })} `, first: 1, last: 2 }) }) })).toBeInTheDocument();
     expect(vi.mocked(getTimeline).mock.calls.map(([cursor]) => cursor)).toEqual(["", "after-watch-2"]);
     expect(screen.getAllByRole("region", { name: /2026/ })).toHaveLength(1);
-    expect(screen.getByText([t("timeline.monthSummary.activities", { count: 2 }), t("timeline.monthSummary.works", { count: 1 }), t("timeline.monthSummary.episodes", { count: 2 })].join(" · "))).toBeInTheDocument();
+    expect(screen.getByText([t("timeline.monthSummary.activities", { count: 2 }), t("timeline.monthSummary.works", { count: 1 }), t("timeline.monthSummary.episodes", { count: 2 })].join(", "))).toBeInTheDocument();
   });
 
   test("다른 기기가 옮긴 활동이 다음 페이지에 또 옴 → 처음 받은 달에 한 번만", async () => {

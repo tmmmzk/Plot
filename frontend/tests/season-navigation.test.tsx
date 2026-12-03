@@ -76,5 +76,5 @@ test("시즌 레일 → 작품명 그대로인 이름은 번호만, 다른 이�
   await userEvent.click(screen.getByRole("button", { name: `${t("media.seasons.number", { number: 2 })}: ${t("detail.structure.episodeCount", { count: 8 })}` }));
   expect(onOpen).toHaveBeenCalledWith("2");
   expect(screen.getByRole("button", { name: `${t("media.seasons.number", { number: 1 })}: ${t("detail.structure.episodeCount", { count: 8 })}` })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: `${t("media.seasons.number", { number: 3 })} · 시즌 03 : 세 번째 이야기: ${t("detail.structure.episodeCount", { count: 8 })}` })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: `${t("media.seasons.number", { number: 3 })}, 시즌 03 : 세 번째 이야기: ${t("detail.structure.episodeCount", { count: 8 })}` })).toBeInTheDocument();
 });
