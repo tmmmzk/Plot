@@ -5,7 +5,7 @@ export const apiErrors: Messages["apiErrors"] = {
   csrf_failed: "Security check failed. Refresh the page and try again.",
   invalid_request: "Please check your request",
 
-  authentication_required: "로그인이 만료되었습니다. 다시 로그인해 주세요.",
+  authentication_required: "Your session has expired. Please sign in again.",
   registration_closed: "New accounts cannot be created right now",
   login_failed: "Incorrect email or password",
   login_identifier_too_long: "Sign-in name must be {max_length} characters or fewer",
