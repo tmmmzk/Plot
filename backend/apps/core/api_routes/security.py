@@ -1,17 +1,11 @@
-import base64
-import io
+"""The signed-in user's security settings: sudo mode, two-factor codes and passkeys."""
+
 import logging
-from datetime import datetime
-from typing import Any
-from urllib.parse import urlsplit
 
 import pyotp
-import qrcode
 from django.conf import settings
-from django.contrib.auth import get_user_model, login
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
 from webauthn import (
@@ -22,7 +16,6 @@ from webauthn import (
     verify_authentication_response,
     verify_registration_response,
 )
-from webauthn.helpers import bytes_to_base64url
 from webauthn.helpers.exceptions import InvalidAuthenticationResponse, InvalidRegistrationResponse
 from webauthn.helpers.structs import (
     AuthenticatorSelectionCriteria,
@@ -31,22 +24,15 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from .api_common import user_payload
-from .api_errors import ApiError
-from .csrf import require_csrf
-from .login_service import (
-    clear_failed_logins,
-    login_attempt_key,
-    login_is_limited,
-    record_failed_login,
-)
-from .models import PasskeyCredential, UserSecurity, get_user_security
-from .security import (
-    PASSKEY_LOGIN_SESSION_KEY,
+from ..api_errors import ApiError
+from ..api_schemas import CodeIn, PasskeyAuthenticationIn, PasskeyRegistrationIn, SecurityStatusOut, SecuritySudoIn
+from ..csrf import require_csrf
+from ..login_service import clear_failed_logins, login_attempt_key, login_is_limited, record_failed_login
+from ..models import PasskeyCredential, UserSecurity, get_user_security
+from ..security import (
     PASSKEY_REGISTRATION_SESSION_KEY,
     PASSKEY_SUDO_SESSION_KEY,
     PENDING_TOTP_SETUP_SESSION_KEY,
-    PENDING_TWO_FACTOR_SESSION_KEY,
     activate_security_sudo,
     challenge_payload,
     decrypt_secret,
@@ -57,110 +43,19 @@ from .security import (
     matching_totp_timecode,
     normalize_security_code,
     put_timed_session_value,
-    security_sudo_expires_at,
     verify_second_factor,
 )
+from ..security_common import (
+    credential_id_from_payload,
+    passkey_payload,
+    qr_code_data_url,
+    require_security_sudo,
+    security_payload,
+    webauthn_context,
+)
+from .router import security_router as router
 
-
-router = Router(tags=["security"])
-User = get_user_model()
 logger = logging.getLogger(__name__)
-
-
-class SecuritySudoIn(Schema):
-    current_password: str = ""
-    code: str = ""
-
-
-class CodeIn(Schema):
-    code: str
-
-
-class PasskeyRegistrationIn(Schema):
-    name: str = ""
-    credential: dict[str, Any]
-
-
-class PasskeyAuthenticationIn(Schema):
-    credential: dict[str, Any]
-
-
-class PasskeyOut(Schema):
-    id: int
-    credential_id: str
-    name: str
-    created_at: datetime
-    last_used_at: datetime | None
-    backed_up: bool
-
-
-class SecurityStatusOut(Schema):
-    totp_enabled: bool
-    recovery_codes_remaining: int
-    passkeys: list[PasskeyOut]
-    passkey_rp_id: str | None
-    passkey_user_id: str | None
-    sudo_mode_expires_at: datetime | None
-
-
-def passkey_payload(passkey: PasskeyCredential) -> dict[str, Any]:
-    return {
-        "id": passkey.id,
-        "credential_id": bytes_to_base64url(bytes(passkey.credential_id)),
-        "name": passkey.name,
-        "created_at": passkey.created_at,
-        "last_used_at": passkey.last_used_at,
-        "backed_up": passkey.backed_up,
-    }
-
-
-def security_payload(request) -> dict[str, Any]:
-    user = request.user
-    security = UserSecurity.objects.filter(user=user).first()
-    # What the browser needs to tell a password manager which of this user's passkeys still count.
-    try:
-        rp_id, _ = webauthn_context(request)
-    except HttpError:
-        rp_id = None
-    return {
-        "totp_enabled": bool(security and security.totp_enabled),
-        "recovery_codes_remaining": len(security.recovery_code_hashes) if security and security.totp_enabled else 0,
-        "passkeys": [passkey_payload(passkey) for passkey in user.plot_passkeys.all()],
-        "passkey_rp_id": rp_id,
-        "passkey_user_id": bytes_to_base64url(bytes.fromhex(security.webauthn_user_handle)) if security else None,
-        "sudo_mode_expires_at": security_sudo_expires_at(request),
-    }
-
-
-def require_security_sudo(request) -> None:
-    if security_sudo_expires_at(request) is None:
-        raise ApiError(403, "reauth_required")
-
-
-def webauthn_context(request) -> tuple[str, str]:
-    request_origin = f"{request.scheme}://{request.get_host()}"
-    host = urlsplit(f"//{request.get_host()}").hostname or ""
-    rp_id = settings.PLOT_WEBAUTHN_RP_ID or host
-    origin = settings.PLOT_WEBAUTHN_ORIGIN or request_origin
-    if not rp_id or not origin:
-        raise ApiError(500, "passkey_domain_misconfigured")
-    return rp_id, origin
-
-
-def qr_code_data_url(value: str) -> str:
-    output = io.BytesIO()
-    qrcode.make(value).save(output, format="PNG")
-    return f"data:image/png;base64,{base64.b64encode(output.getvalue()).decode('ascii')}"
-
-
-def credential_id_from_payload(credential: dict[str, Any]) -> bytes:
-    encoded = credential.get("rawId") or credential.get("id")
-    if not isinstance(encoded, str) or not encoded:
-        raise ApiError(400, "passkey_response_invalid")
-    try:
-        return base64url_to_bytes(encoded)
-    except (TypeError, ValueError) as exc:
-        raise ApiError(400, "passkey_id_invalid") from exc
 
 
 @router.get("/auth/security", response=SecurityStatusOut, auth=django_auth)
@@ -444,86 +339,3 @@ def delete_passkey(request, passkey_id: int):
     if not deleted:
         raise ApiError(404, "passkey_not_found")
     return security_payload(request)
-
-
-@router.post("/auth/passkeys/login/options", auth=None)
-def passkey_login_options(request):
-    require_csrf(request)
-    rp_id, origin = webauthn_context(request)
-    options = generate_authentication_options(
-        rp_id=rp_id,
-        user_verification=UserVerificationRequirement.REQUIRED,
-    )
-    put_timed_session_value(
-        request,
-        PASSKEY_LOGIN_SESSION_KEY,
-        {"challenge": encode_challenge(options.challenge), "rp_id": rp_id, "origin": origin},
-    )
-    return challenge_payload(options_to_json(options))
-
-
-@router.post("/auth/passkeys/login", auth=None)
-def passkey_login(request, payload: PasskeyAuthenticationIn):
-    require_csrf(request)
-    pending = get_timed_session_value(request, PASSKEY_LOGIN_SESSION_KEY, consume=True)
-    if pending is None:
-        raise ApiError(400, "passkey_login_expired")
-    credential_id = credential_id_from_payload(payload.credential)
-    with transaction.atomic():
-        passkey = (
-            PasskeyCredential.objects.select_for_update()
-            .select_related("user")
-            .filter(credential_id=credential_id)
-            .first()
-        )
-        if passkey is None:
-            # The code lets the browser tell the password manager to drop the passkey.
-            raise ApiError(401, "unknown_passkey")
-        if not passkey.user.is_active:
-            raise ApiError(401, "passkey_account_inactive")
-        try:
-            verification = verify_authentication_response(
-                credential=payload.credential,
-                expected_challenge=base64url_to_bytes(str(pending["challenge"])),
-                expected_rp_id=str(pending["rp_id"]),
-                expected_origin=str(pending["origin"]),
-                credential_public_key=bytes(passkey.public_key),
-                credential_current_sign_count=passkey.sign_count,
-                require_user_verification=True,
-            )
-        except (InvalidAuthenticationResponse, KeyError, TypeError, ValueError) as exc:
-            raise ApiError(401, "passkey_verification_failed") from exc
-
-        passkey.sign_count = verification.new_sign_count
-        passkey.device_type = getattr(verification.credential_device_type, "value", str(verification.credential_device_type))
-        passkey.backed_up = verification.credential_backed_up
-        passkey.last_used_at = timezone.now()
-        passkey.save(update_fields=["sign_count", "device_type", "backed_up", "last_used_at"])
-    request.session.pop(PENDING_TWO_FACTOR_SESSION_KEY, None)
-    login(request, passkey.user, backend="django.contrib.auth.backends.ModelBackend")
-    return user_payload(passkey.user)
-
-
-@router.post("/auth/two-factor", auth=None)
-def complete_two_factor_login(request, payload: CodeIn):
-    require_csrf(request)
-    pending = get_timed_session_value(request, PENDING_TWO_FACTOR_SESSION_KEY)
-    if pending is None:
-        raise ApiError(400, "login_challenge_expired")
-    user = User.objects.filter(pk=pending.get("user_id"), is_active=True).first()
-    if user is None:
-        request.session.pop(PENDING_TWO_FACTOR_SESSION_KEY, None)
-        raise ApiError(401, "login_challenge_invalid")
-    attempt_key = login_attempt_key(request, user.email or user.get_username())
-    if login_is_limited(attempt_key):
-        raise ApiError(429, "too_many_login_attempts")
-    verification = verify_second_factor(user, payload.code)
-    if verification.reused_totp:
-        raise ApiError(409, "code_already_used")
-    if not verification.valid:
-        record_failed_login(attempt_key)
-        raise ApiError(401, "two_factor_code_incorrect")
-    clear_failed_logins(attempt_key)
-    request.session.pop(PENDING_TWO_FACTOR_SESSION_KEY, None)
-    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    return {**user_payload(user), "used_recovery_code": verification.used_recovery_code}

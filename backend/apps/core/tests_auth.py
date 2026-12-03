@@ -255,7 +255,7 @@ class RecentSignInApiTests(AccountSecurityApiTestCase):
         verification = SimpleNamespace(
             new_sign_count=1, credential_device_type=SimpleNamespace(value="multi_device"), credential_backed_up=True,
         )
-        with patch("apps.core.security_api.verify_authentication_response", return_value=verification):
+        with patch("apps.core.api_routes.security.verify_authentication_response", return_value=verification):
             authenticated = self.post("/api/auth/security/sudo/passkeys", {"credential": {"id": encoded, "rawId": encoded}})
         self.assertEqual(authenticated.status_code, 200)
 
@@ -368,7 +368,7 @@ class PasskeyApiTests(AccountSecurityApiTestCase):
             credential_id=b"credential-id", credential_public_key=b"public-key", sign_count=0,
             credential_device_type=SimpleNamespace(value="multi_device"), credential_backed_up=True,
         )
-        with patch("apps.core.security_api.verify_registration_response", return_value=verification):
+        with patch("apps.core.api_routes.security.verify_registration_response", return_value=verification):
             registered = self.post(
                 "/api/auth/security/passkeys/register",
                 {"name": "테스트 패스키", "credential": {"id": "ignored", "response": {"transports": ["internal"]}}},
@@ -392,7 +392,7 @@ class PasskeyApiTests(AccountSecurityApiTestCase):
         authentication = SimpleNamespace(
             new_sign_count=1, credential_device_type=SimpleNamespace(value="multi_device"), credential_backed_up=True,
         )
-        with patch("apps.core.security_api.verify_authentication_response", return_value=authentication):
+        with patch("apps.core.api_routes.security_login.verify_authentication_response", return_value=authentication):
             logged_in = login_client.post(
                 "/api/auth/passkeys/login",
                 data=json.dumps({"credential": {"id": self.encoded_id, "rawId": self.encoded_id}}),

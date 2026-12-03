@@ -5,7 +5,7 @@ from apps.core.api import router as core_router
 from apps.core.api_schemas import PreferencesOut, UserOut
 from apps.core.models import get_user_preferences
 from apps.core.request_text import StorableTextParser
-from apps.core.security_api import router as security_router
+from apps.core.api import security_router
 from apps.media.api import router as media_router
 from apps.media.contract import catalog_auth
 from apps.notifications.api import router as notifications_router
