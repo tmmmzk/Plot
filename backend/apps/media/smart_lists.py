@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from django.db.models import Case, CharField, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Value, When
+from django.db.models import Case, CharField, Count, Exists, F, OuterRef, Q, Subquery, When
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
@@ -13,7 +13,7 @@ from apps.core.models import UserPreferences
 from apps.providers.genres import rule_genre_keys
 
 from .categories import effective_category_expression
-from .library_list import collated_title
+from .library_list import collated_title, progress_percent
 from .media_summary import MAX_COUNT
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
 from .release_dates import upcoming_release_q
@@ -315,13 +315,7 @@ def matching_entries(user, rules: dict[str, Any]):
     entries = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
     fields = {condition["field"] for condition in rules["conditions"]}
     if "progress" in fields:
-        # Same as the library's progress sort: without a total, completed counts as done.
-        entries = entries.annotate(progress_percent=Case(
-            When(total__gt=0, then=F("progress") * 100 / F("total")),
-            When(status=TrackingEntry.Status.COMPLETED, then=Value(Decimal(100))),
-            default=Value(Decimal(0)),
-            output_field=DecimalField(),
-        ))
+        entries = entries.annotate(progress_percent=progress_percent())
     if "repeats" in fields:
         # Per work, not per entry: otherwise "1회차 이하" would also match every rewatched work's first entry. A TV
         # series record stays at one and its seasons count their own playthroughs, so a TV work compares its

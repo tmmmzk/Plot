@@ -7,7 +7,7 @@ from typing import Any
 from django.db.models import (
     CharField, Case, Count, Exists, F, FloatField, IntegerField, OuterRef, Q, QuerySet, Subquery, Value, When,
 )
-from django.db.models.functions import Cast, Coalesce, Collate, Concat, Greatest, Least
+from django.db.models.functions import Cast, Coalesce, Collate, Concat
 
 from apps.core.models import UserPreferences
 
@@ -71,16 +71,13 @@ def library_entries(
 
 
 def progress_percent():
-    """How far a record is, 0 to 100; without a total a finished record is all the way and any other none of it."""
+    """How far a record is, 0 to 100; without a total a finished record is all the way and any other none of it.
+    Progress is kept in tenths, so progress x 100 is a whole number a float holds exactly, and one division gives the
+    float nearest the true share: equal shares of different totals compare equal, a whole share such as 11 of 20 is
+    exactly 55 for a rule's bound, and the screen computes the same number. The database keeps progress within its
+    total."""
     return Case(
-        When(
-            total__gt=0,
-            then=Least(
-                # Divided first, as the screen does, so equal shares compare equal.
-                Greatest(Cast("progress", FloatField()) / Cast("total", FloatField()) * 100.0, Value(0.0)),
-                Value(100.0),
-            ),
-        ),
+        When(total__gt=0, then=Cast(F("progress") * 100, FloatField()) / Cast("total", FloatField())),
         When(status=TrackingEntry.Status.COMPLETED, then=Value(100.0)),
         default=Value(0.0),
         output_field=FloatField(),

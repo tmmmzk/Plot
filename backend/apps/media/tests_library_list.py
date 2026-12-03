@@ -168,6 +168,13 @@ class LibraryOrderTests(LibraryListTestCase):
 
         self.assertEqual(self.shown(sort="progress", grouping="none"), [tenth_of_one.id, tenth_of_eleven.id])
 
+    def test_equal_repeating_shares_end_on_the_newer_record(self):
+        # Exact decimals divide these to 16 and 20 places, which would compare unequal.
+        older = self.record(self.work("Far Road"), status="in_progress", progress=180, total=14000, minutes_ago=20)
+        newer = self.record(self.work("Near Road"), status="in_progress", progress=18, total=1400, minutes_ago=10)
+
+        self.assertEqual(self.shown(sort="progress", grouping="none"), [newer.id, older.id])
+
     def test_records_updated_at_the_same_moment_end_on_the_newer_record(self):
         older = self.record(self.work("Twin Peaks Road"))
         newer = self.record(self.work("Twin Lakes Road"))

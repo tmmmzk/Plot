@@ -292,6 +292,19 @@ class SmartListMatchingTests(TestCase):
         with self.assertRaises(SmartListRuleError):
             validate_rules(rules({"field": "progress", "min": 101}))
 
+    def test_a_whole_share_meets_its_bound_exactly(self):
+        # Divided first in floating point, 11 of 20 comes to 55.00000000000001 and misses "at most 55".
+        self.entry("Eleven of twenty", status="in_progress", progress=11, total=20)
+        self.entry("Seven of twenty-five", status="in_progress", progress=7, total=25)
+        self.entry("Tenth of eleven", status="in_progress", progress="1.1", total=11)
+
+        def titles(minimum=None, maximum=None):
+            return self.matched_titles(rules({"field": "progress", "min": minimum, "max": maximum}, sort="title"))
+
+        self.assertEqual(titles(minimum=55, maximum=55), ["Eleven of twenty"])
+        self.assertEqual(titles(minimum=28, maximum=28), ["Seven of twenty-five"])
+        self.assertEqual(titles(minimum=10, maximum=10), ["Tenth of eleven"])
+
     def test_limit_picks_by_its_order_and_shows_in_the_sort(self):
         self.entry("Zeta", score=9)
         self.entry("Alpha", score=8)
