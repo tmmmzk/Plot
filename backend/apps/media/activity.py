@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
+from django.core import signing
 from django.db.models import Case, Exists, F, FloatField, OuterRef, Q, QuerySet, TextField, Value, When
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast, Coalesce
+from django.db.models.functions import Cast, Coalesce, TruncDate
 from django.utils import timezone
 
 from .image_sources import custom_artwork_image_url, media_image_url
@@ -25,6 +26,84 @@ TV_EPISODE_SOURCES = {
 }
 
 SOURCE_RANKS = {"completion": 1, "event": 2, "episode": 3}
+TIMELINE_PAGE_SIZE = 100
+TIMELINE_CURSOR_SALT = "media.timeline-page.v1"
+MAX_TIMELINE_CURSOR_LENGTH = 512
+TIMELINE_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+class TimelineCursorError(ValueError):
+    """The cursor is not one the timeline gave."""
+
+
+@dataclass(frozen=True)
+class TimelinePosition:
+    """An activity's place in the timeline (`ActivityCandidate.sort_key`); a page goes on from the activities after it.
+    A completion has no moment of its own: it comes last on its finishing day."""
+
+    day: date
+    moment: datetime | None
+    source_rank: int
+    source_id: int
+
+    @classmethod
+    def of(cls, candidate: ActivityCandidate) -> TimelinePosition:
+        moment = None if candidate.source == "completion" else candidate.occurred_at
+        return cls(candidate.day, moment, candidate.source_rank, candidate.source_id)
+
+    def encode(self) -> str:
+        moment = None if self.moment is None else self.moment.isoformat()
+        return signing.Signer(salt=TIMELINE_CURSOR_SALT).sign_object(
+            [self.day.isoformat(), moment, self.source_rank, self.source_id],
+        )
+
+    @classmethod
+    def decode(cls, cursor: str) -> TimelinePosition:
+        if len(cursor) > MAX_TIMELINE_CURSOR_LENGTH:
+            raise TimelineCursorError("Invalid cursor")
+        try:
+            day, moment, source_rank, source_id = signing.Signer(salt=TIMELINE_CURSOR_SALT).unsign_object(cursor)
+            position = cls(
+                date.fromisoformat(day), None if moment is None else datetime.fromisoformat(moment), source_rank, source_id,
+            )
+        except (signing.BadSignature, ValueError, TypeError) as exc:
+            raise TimelineCursorError("Invalid cursor") from exc
+        completion = position.source_rank == SOURCE_RANKS["completion"]
+        if (
+            type(position.source_rank) is not int or type(position.source_id) is not int
+            or position.source_rank not in SOURCE_RANKS.values()
+            or completion != (position.moment is None)
+            or (position.moment is not None and position.moment.tzinfo is None)
+        ):
+            raise TimelineCursorError("Invalid cursor")
+        return position
+
+
+def _after(position: TimelinePosition | None, source: str, time_field: str) -> Q:
+    """The watches or events after a position, on a query annotated with their `local_day`: an earlier day, or the
+    same day earlier, or at the same moment after it by source and number. A completion comes last on its day."""
+    if position is None:
+        return Q()
+    earlier_day = Q(local_day__lt=position.day)
+    if position.moment is None:
+        return earlier_day
+    later_in_day = Q(**{f"{time_field}__lt": position.moment})
+    rank = SOURCE_RANKS[source]
+    if rank < position.source_rank:
+        later_in_day |= Q(**{time_field: position.moment})
+    elif rank == position.source_rank:
+        later_in_day |= Q(**{time_field: position.moment, "id__lt": position.source_id})
+    return earlier_day | (Q(local_day=position.day) & later_in_day)
+
+
+def _completion_after(position: TimelinePosition | None) -> Q:
+    """The completions after a position: an earlier finishing day, or the same day after it by number."""
+    if position is None:
+        return Q()
+    same_day = Q(finished_on=position.day)
+    if position.moment is None:
+        same_day &= Q(id__lt=position.source_id)
+    return Q(finished_on__lt=position.day) | same_day
 
 
 @dataclass(frozen=True)
@@ -34,14 +113,28 @@ class ActivityCandidate:
     occurred_at: datetime
     entry: TrackingEntry
     value: EpisodeWatch | TrackingEvent | None = None
+    # The day the database puts a watch or event on in the server's zone, which its pages are cut by.
+    local_day: date | None = None
 
     @property
     def source_rank(self) -> int:
         return SOURCE_RANKS[self.source]
 
     @property
-    def sort_key(self) -> tuple[datetime, int, int]:
-        return self.occurred_at, self.source_rank, self.source_id
+    def day(self) -> date:
+        """The day the timeline shows it on, in the server's zone."""
+        if self.source == "completion":
+            assert self.entry.finished_on is not None
+            return self.entry.finished_on
+        return self.local_day or timezone.localdate(self.occurred_at)
+
+    @property
+    def sort_key(self) -> tuple[date, int, timedelta, int, int]:
+        """Newest last: by day, then within a day by moment, a completion before all of the day's moments. Moments
+        compare as their distance from a fixed instant, which a clock change does not make unequal to itself."""
+        if self.source == "completion":
+            return self.day, 0, timedelta(0), self.source_rank, self.source_id
+        return self.day, 1, self.occurred_at - TIMELINE_EPOCH, self.source_rank, self.source_id
 
     @property
     def activity_key(self) -> str:
@@ -107,6 +200,8 @@ def _episode_candidates(
     *,
     start_at: datetime | None = None,
     end_at: datetime | None = None,
+    after: TimelinePosition | None = None,
+    limit: int | None = None,
 ) -> list[ActivityCandidate]:
     watches = EpisodeWatch.objects.filter(
         entry__user=user,
@@ -116,9 +211,14 @@ def _episode_candidates(
         watches = watches.filter(watched_at__gte=start_at)
     if end_at is not None:
         watches = watches.filter(watched_at__lt=end_at)
+    watches = (
+        watches.annotate(local_day=TruncDate("watched_at"))
+        .filter(_after(after, "episode", "watched_at"))
+        .order_by("-local_day", "-watched_at", "-id")
+    )
     return [
-        ActivityCandidate("episode", watch.id, watch.watched_at, watch.entry, watch)
-        for watch in watches.order_by("-watched_at", "-id")
+        ActivityCandidate("episode", watch.id, watch.watched_at, watch.entry, watch, watch.local_day)
+        for watch in (watches if limit is None else watches[:limit])
         if watch.watched_at is not None
     ]
 
@@ -128,15 +228,22 @@ def _event_candidates(
     *,
     start_at: datetime | None = None,
     end_at: datetime | None = None,
+    after: TimelinePosition | None = None,
+    limit: int | None = None,
 ) -> list[ActivityCandidate]:
     events = activity_events(user).select_related("entry__media").defer("entry__notes", "entry__media__metadata")
     if start_at is not None:
         events = events.filter(occurred_at__gte=start_at)
     if end_at is not None:
         events = events.filter(occurred_at__lt=end_at)
+    events = (
+        events.annotate(local_day=TruncDate("occurred_at"))
+        .filter(_after(after, "event", "occurred_at"))
+        .order_by("-local_day", "-occurred_at", "-id")
+    )
     return [
-        ActivityCandidate("event", event.id, event.occurred_at, event.entry, event)
-        for event in events.order_by("-occurred_at", "-id")
+        ActivityCandidate("event", event.id, event.occurred_at, event.entry, event, event.local_day)
+        for event in (events if limit is None else events[:limit])
     ]
 
 
@@ -228,7 +335,6 @@ def _items(user_id: int, candidates: list[ActivityCandidate]) -> list[dict[str, 
 
 
 def _record(candidate: ActivityCandidate, snapshots) -> dict[str, Any]:
-    local_occurred_at = timezone.localtime(candidate.occurred_at)
     common = {
         "activity_key": candidate.activity_key,
         "item_id": candidate.entry.media_id,
@@ -250,7 +356,7 @@ def _record(candidate: ActivityCandidate, snapshots) -> dict[str, Any]:
             "kind": "episode",
             "episode": {"number": watch.episode_number, "title": str(metadata.get("title") or "")},
             "change": None,
-            "occurred_on": local_occurred_at.date(),
+            "occurred_on": candidate.day,
             "occurred_at": watch.watched_at,
         }
     if candidate.source == "event":
@@ -262,7 +368,7 @@ def _record(candidate: ActivityCandidate, snapshots) -> dict[str, Any]:
             "kind": event.kind,
             "episode": None,
             "change": activity_change(event.kind, event.payload),
-            "occurred_on": local_occurred_at.date(),
+            "occurred_on": candidate.day,
             "occurred_at": event.occurred_at,
         }
     return {
@@ -276,16 +382,28 @@ def _record(candidate: ActivityCandidate, snapshots) -> dict[str, Any]:
     }
 
 
-def timeline_records(user) -> dict[str, Any]:
-    finished = completion_entries(user).select_related("media").defer("notes", "media__metadata")
+def timeline_records(user, cursor: str = "") -> dict[str, Any]:
+    """A page of the timeline, newest first, and the cursor of the page after it when there is one. Each source gives
+    its next activities, at most a page and one more, so the page is the newest of them all and the one more tells
+    whether anything is left."""
+    after = TimelinePosition.decode(cursor) if cursor else None
+    fetch = TIMELINE_PAGE_SIZE + 1
+    finished = (
+        completion_entries(user).filter(_completion_after(after))
+        .select_related("media").defer("notes", "media__metadata")
+        .order_by("-finished_on", "-id")[:fetch]
+    )
     candidates = [
-        *_episode_candidates(user),
-        *_event_candidates(user),
+        *_episode_candidates(user, after=after, limit=fetch),
+        *_event_candidates(user, after=after, limit=fetch),
         *_completion_candidates(list(finished)),
     ]
     candidates.sort(key=lambda candidate: candidate.sort_key, reverse=True)
-    snapshots = _structure_snapshots(candidates)
+    page = candidates[:TIMELINE_PAGE_SIZE]
+    next_cursor = TimelinePosition.of(page[-1]).encode() if len(candidates) > TIMELINE_PAGE_SIZE else None
+    snapshots = _structure_snapshots(page)
     return {
-        "items": _items(user.id, candidates),
-        "records": [_record(candidate, snapshots) for candidate in candidates],
+        "items": _items(user.id, page),
+        "records": [_record(candidate, snapshots) for candidate in page],
+        "next_cursor": next_cursor,
     }

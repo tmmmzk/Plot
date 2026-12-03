@@ -672,11 +672,13 @@ class TimelineMonthOut(Schema):
 
 
 class TimelineOut(Schema):
-    # Each work once; its activities name it by ID.
+    # A page of activities, newest first; each work they belong to once, which they name by ID.
     items: list[TimelineItemOut]
     records: list[TimelineRecordOut]
-    # Each month with activity, newest first.
-    months: list[TimelineMonthOut]
+    # Each month with activity, newest first, on the first page only.
+    months: list[TimelineMonthOut] | None
+    # Read the page after this one with it; none on the last page.
+    next_cursor: str | None
 
 
 class StatsReplayActivityOut(Schema):

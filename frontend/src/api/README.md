@@ -92,8 +92,8 @@ the summary as the seed (`POST /library` as `item`, list additions as the body).
 Activities give a record's change as `change: {before, after}` (null for a record's creation), in the
 timeline and a work's history (`GET /items/{id}/events`) alike. A note change gives only whether there was
 a note; the note itself stays in the stored history and backups. Both name the record an activity belongs to as `record` (ID, playthrough,
-season and its poster). The timeline gives each work once in `items` and its activities name it by
-`item_id`; a watch adds `episode: {number, title}`. Calendar events
+season and its poster). The timeline comes in pages of 100 activities; each page gives the works of its activities once in `items`, its
+activities name them by `item_id`, and the next page is read with `next_cursor`. A watch adds `episode: {number, title}`. Calendar events
 (`GET /release-events`) carry their work as `item` (summary, `id`, `slug`) and the provider whose schedule
 gave them as `provider`. Screens open a work from these by its type and slug, and a season record's season.
 
