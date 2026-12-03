@@ -227,8 +227,7 @@ class DeliveryTests(NotificationTestCase):
         "notification.episode.body": "{descriptor} of {title} airs {schedule}.",
         "notification.schedule.today": "today",
         "notification.schedule.atTime": "{day} at {time}",
-        "release.descriptor.season": "Season {number}",
-        "release.descriptor.seasonEpisode": "{season} Episode {numbers}",
+        "release.descriptor.seasonEpisode": "Season {season}, Episode {numbers}",
     })
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_an_english_reader_gets_the_message_in_english(self, send):
@@ -243,7 +242,7 @@ class DeliveryTests(NotificationTestCase):
         dispatch_due_release_notifications(now=self.now)
 
         self.assertEqual(send.call_args.kwargs["title"], "Airing soon - Notification Anime")
-        self.assertEqual(send.call_args.kwargs["body"], "Season 2 Episode 3 of Notification Anime airs today at 23:56.")
+        self.assertEqual(send.call_args.kwargs["body"], "Season 2, Episode 3 of Notification Anime airs today at 23:56.")
 
     @patch("apps.notifications.delivery.send_notification", return_value=(False, "notification.failure.discordRejected"))
     def test_a_failed_delivery_keeps_its_reason_in_the_readers_words(self, send):
@@ -273,7 +272,7 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual((first.discovered_count, first.sent_count), (3, 1))
         self.assertEqual(
             send.call_args.kwargs["body"],
-            "**Notification Anime**의 에피소드 4–6이 오늘 23:56에 방영될 예정이에요.",
+            "**Notification Anime**의 에피소드 4~6이 오늘 23:56에 방영될 예정이에요.",
         )
         self.assertEqual(
             set(ReleaseNotificationDelivery.objects.filter(channel=channel).values_list("status", flat=True)),
@@ -314,7 +313,7 @@ class DeliveryTests(NotificationTestCase):
         self.assertEqual(result.sent_count, 1)
         self.assertEqual(
             send.call_args.kwargs["body"],
-            "**Notification Anime**의 에피소드 4–5가 오늘 23:56에 방영될 예정이에요.",
+            "**Notification Anime**의 에피소드 4~5가 오늘 23:56에 방영될 예정이에요.",
         )
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
@@ -327,7 +326,7 @@ class DeliveryTests(NotificationTestCase):
 
         dispatch_due_release_notifications(now=now)
 
-        self.assertEqual(send.call_args.kwargs["body"], "• 13:00 · Notification Anime · 에피소드 4–5")
+        self.assertEqual(send.call_args.kwargs["body"], "• 13:00 · Notification Anime · 에피소드 4~5")
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_a_notification_is_sent_within_the_grace_after_its_time_but_not_after(self, send):
@@ -478,8 +477,8 @@ class EnglishNotificationWordingTests(SimpleTestCase):
 
         now = timezone.make_aware(datetime.combine(today, time(9)))
         for events, body in (
-            (batch(3), "**Harbor Lights**: Season 2 Episode 3, airing today."),
-            (batch(3, 4), "**Harbor Lights**: Season 2 Episodes 3–4, airing today."),
+            (batch(3), "**Harbor Lights**: Season 2, Episode 3, airing today."),
+            (batch(3, 4), "**Harbor Lights**: Season 2, Episodes 3–4, airing today."),
         ):
             with self.subTest(body=body):
                 self.assertEqual(release_notification_message(events, language="en", now=now)[1], body)

@@ -47,7 +47,7 @@ class ICalendarTests(TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0].decoded("dtstart"), date(2028, 2, 29))
         self.assertEqual(events[0].decoded("dtend"), date(2028, 3, 1))
-        self.assertEqual(str(events[0]["SUMMARY"]), "긴 작품 🗓️,;\\\n제목 · S01E03")
+        self.assertEqual(str(events[0]["SUMMARY"]), "긴 작품 🗓️,;\\\n제목 - S01E03")
         self.assertEqual(str(events[0]["DESCRIPTION"]), "제목,;\\\n줄바꿈\n제공자: anilist")
         self.assertIn("/anime/%EB%8B%AC%EB%A0%A5-%EC%9E%91%ED%92%88", str(events[0]["URL"]))
         self.assertEqual(self.parsed(self.other)[1], [])
@@ -72,7 +72,7 @@ class ICalendarTests(TestCase):
         )
         events = self.parsed()[1]
         self.assertEqual(len(events), 1)
-        self.assertEqual(str(events[0]["SUMMARY"]), "긴 작품 🗓️,;\\\n제목 · S01E03–E04")
+        self.assertEqual(str(events[0]["SUMMARY"]), "긴 작품 🗓️,;\\\n제목 - S01E03–E04")
         self.assertEqual(str(events[0]["DESCRIPTION"]), "제목,;\\\n줄바꿈\n다음 회차\n제공자: anilist")
         self.assertEqual(str(events[0]["UID"]), uid)
 
@@ -225,7 +225,7 @@ class ICalendarTests(TestCase):
         self.assertFalse(ReleaseEvent.objects.filter(pk=old.pk).exists())
         game_events = [item for item in self.parsed()[1] if "게임" in str(item["SUMMARY"])]
         self.assertEqual(len(game_events), 1)
-        self.assertEqual(str(game_events[0]["SUMMARY"]), "게임 · 출시 · PC, Switch")
+        self.assertEqual(str(game_events[0]["SUMMARY"]), "게임 - 출시 · PC, Switch")
         self.assertEqual(str(game_events[0]["DESCRIPTION"]), "제공자: igdb")
         self.assertNotEqual(str(game_events[0]["UID"]), old_uid)
 

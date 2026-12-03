@@ -176,7 +176,7 @@ function CalendarGridEvent({
   const metaRef = useRef<HTMLSpanElement>(null);
   const canOpen = useCallback(() => isClipped(titleRef.current) || isClipped(metaRef.current), []);
   return (
-    <Tooltip announce={false} canOpen={canOpen} content={`${event.item.title} · ${details}`}>
+    <Tooltip announce={false} canOpen={canOpen} content={`${event.item.title} - ${details}`}>
       {(triggerProps) => (
         <button
           {...triggerProps}
