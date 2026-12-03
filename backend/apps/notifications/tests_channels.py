@@ -60,7 +60,7 @@ class ChannelApiTests(NotificationTestCase):
         self.assertEqual(list_response.json(), [])
         self.assertEqual(update_response.status_code, 404)
 
-    @patch("apps.notifications.api.send_test_notification", return_value=(True, ""))
+    @patch("apps.notifications.api_routes.channels.send_test_notification", return_value=(True, ""))
     def test_channel_test_api_records_result(self, send_test):
         channel = self.create_discord_channel()
         self.client.force_login(self.user)
@@ -81,7 +81,7 @@ class ChannelApiTests(NotificationTestCase):
             ("notification.failure.connectionInvalid", "notification_test_connection_invalid"),
             ("notification.failure.sendFailed", "notification_test_failed"),
         ):
-            with self.subTest(failure=failure), patch("apps.notifications.api.send_test_notification", return_value=(False, failure)):
+            with self.subTest(failure=failure), patch("apps.notifications.api_routes.channels.send_test_notification", return_value=(False, failure)):
                 cache.clear()
                 response = self.client.post(f"/api/notifications/channels/{channel.id}/test")
 
@@ -149,7 +149,7 @@ class ChannelApiTests(NotificationTestCase):
         self.assertEqual((response.status_code, response.json()["code"]), (400, "notification_excluded_not_in_library"))
         self.assertFalse(self.notification_settings.excluded_media.exists())
 
-    @patch("apps.notifications.api.MAX_EXCLUDED_MEDIA", 1)
+    @patch("apps.notifications.api_common.MAX_EXCLUDED_MEDIA", 1)
     def test_a_full_exclusion_list_takes_no_more(self):
         self.create_discord_channel()
         other = MediaItem.objects.create(media_type=MediaItem.MediaType.MOVIE, title="Other Movie", primary_provider="tmdb", primary_provider_id="552")
