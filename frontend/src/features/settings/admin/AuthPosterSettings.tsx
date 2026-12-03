@@ -19,6 +19,7 @@ import scrollStyles from "../../../components/scroll/scroll.module.css";
 import type { AuthPoster } from "../../../types/auth";
 import { ActionButton, LoadError, Notice, Reveal, Select, SettingsSection, TextInput, Tooltip } from "../../../components/ui";
 import { cx } from "../../../lib/cx";
+import { spokenLabel } from "../../../lib/format";
 import { PosterGridFrame } from "../../../components/poster/PosterLayout";
 import { PosterPickerItem } from "../../../components/poster/PosterPickerItem";
 import settingsStyles from "../settings.module.css";
@@ -170,7 +171,7 @@ export function AuthPosterSelectionPile({ posters, onRemove }: {
                 {(trigger) => (
                   <button
                     {...trigger}
-                    aria-label={t("settings.authPosters.deselectLabel", { poster: posterLabel(t, poster) })}
+                    aria-label={spokenLabel(t("settings.authPosters.deselectLabel", { poster: posterLabel(t, poster) }))}
                     className={settingsStyles.authPosterSelectionButton}
                     disabled={leaving}
                     onClick={(event) => {
@@ -347,7 +348,7 @@ function SelectedPosterGrid({ managing, pending, onRemove, posters }: {
           <img alt={managing ? "" : poster.title} onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
           <button
             aria-hidden={!managing}
-            aria-label={t("settings.authPosters.removeLabel", { poster: posterLabel(t, poster) })}
+            aria-label={spokenLabel(t("settings.authPosters.removeLabel", { poster: posterLabel(t, poster) }))}
             className={settingsStyles.authPosterRemove}
             disabled={!managing || pending}
             onClick={() => onRemove(poster)}

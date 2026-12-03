@@ -19,7 +19,7 @@ function renderCards(showPlaythrough: boolean) {
 
 test("최근 기록만 → 2회차 이상인 작품에만 회차 표시", () => {
   renderCards(true);
-  expect(screen.getByRole("button", { name: /^Harbor Lights: 3회차 · / })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Harbor Lights: 3회차, / })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Single Visit/ }).getAttribute("aria-label")).not.toContain("회차");
 });
 

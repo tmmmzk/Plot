@@ -20,6 +20,7 @@ import {
   playthroughLabel
 } from "../../lib/librarySelectors";
 import { getCategoryLabel, getStatusIcon, getStatusLabel, episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
+import { spokenLabel } from "../../lib/format";
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -127,9 +128,9 @@ export function PosterButton({
     <PosterCardTitle badge={badge} title={title} />
   </>;
   const className = cx(posterStyles.card, pressed && posterStyles.selected);
-  if (href) return <a aria-label={label ?? title} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
+  if (href) return <a aria-label={spokenLabel(label ?? title)} className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;
   return (
-    <button aria-pressed={pressed} disabled={disabled} aria-label={label ?? t("common.posterCards.openDetail", { title })} className={className} onClick={onOpen} type="button">
+    <button aria-pressed={pressed} disabled={disabled} aria-label={spokenLabel(label ?? t("common.posterCards.openDetail", { title }))} className={className} onClick={onOpen} type="button">
       {content}
     </button>
   );

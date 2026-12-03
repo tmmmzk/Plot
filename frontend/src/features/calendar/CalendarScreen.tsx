@@ -24,7 +24,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { episodeNumbersLabel, seasonNumberLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { cx } from "../../lib/cx";
-import { formatTime } from "../../lib/format";
+import { formatTime, spokenLabel } from "../../lib/format";
 import styles from "./calendar.module.css";
 
 type CalendarScreenProps = {
@@ -135,7 +135,7 @@ function CalendarEventButton({
   if (variant === "list") {
     return (
       <button
-        aria-label={`${event.item.title} ${details}`}
+        aria-label={spokenLabel(`${event.item.title} · ${details}`)}
         className={styles.listEvent}
         onClick={() => onOpenWork(event.item)}
         type="button"
@@ -180,7 +180,7 @@ function CalendarGridEvent({
       {(triggerProps) => (
         <button
           {...triggerProps}
-          aria-label={`${event.item.title} · ${details}`}
+          aria-label={spokenLabel(`${event.item.title} · ${details}`)}
           className={styles.gridEvent}
           onClick={() => onOpenWork(event.item)}
           type="button"

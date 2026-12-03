@@ -2,6 +2,8 @@ import { currentLanguage, t, type Language } from "../i18n";
 import type { UserPreferences } from "../types/preferences";
 import type { PartialDate, PublicationQuantity } from "../types/media";
 
+/** A label read aloud. Screen readers name the meta line's middle dot or stop awkwardly at it, so its parts are read as a list. */
+export function spokenLabel(text: string) { return text.split(" · ").join(", "); }
 export function clampNumber(value: number, min: number, max?: number) { if (Number.isNaN(value)) return min; return Math.min(Math.max(value, min), max ?? value); }
 export function formatHourValue(hours: number) { return Number.isInteger(hours) ? hours.toFixed(0) : hours.toFixed(1); }
 export function formatHours(hours: number) { return t("common.format.hours", { value: formatHourValue(hours) }); }
