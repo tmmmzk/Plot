@@ -1,12 +1,13 @@
 import { useT } from "../../i18n";
-import { faMinus, faPlus, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useId, useRef, useState } from "react";
+import { faRotateLeft } from "@fortawesome/free-solid-svg-icons";
+import { useEffect, useRef, useState } from "react";
 import Cropper, { type Area, type Point } from "react-easy-crop";
 import "react-easy-crop/react-easy-crop.css";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormError, IconButton, LoadingSpinner } from "../../components/ui";
+import { ActionButton, FormError, LoadingSpinner } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { clampZoom, CropZoomControl } from "../../components/artwork/CropZoomControl";
 import { cropImageFile, useObjectUrl } from "../../components/artwork/imageProcessing";
 import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
@@ -14,12 +15,7 @@ import settingsStyles from "./settings.module.css";
 const CROP_OUTPUT_SIZE = 512;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
-const ZOOM_STEP = 0.25;
 const INITIAL_CROP: Point = { x: 0, y: 0 };
-
-function clamp(value: number, minimum: number, maximum: number) {
-  return Math.min(maximum, Math.max(minimum, value));
-}
 
 export function AvatarCropDialog({
   file,
@@ -43,8 +39,6 @@ export function AvatarCropDialog({
   // A failed upload can be tried again, unlike a photo that cannot be read or cropped.
   const [saveError, setSaveError] = useState("");
   const [processing, setProcessing] = useState(false);
-  const zoomId = useId();
-  const zoomLabelId = useId();
   const imageRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
@@ -144,7 +138,7 @@ export function AvatarCropDialog({
             onTouchRequest={() => !busy}
             onWheelRequest={() => !busy}
             onZoomChange={(nextZoom) => {
-              if (!busy) setZoom(clamp(nextZoom, MIN_ZOOM, MAX_ZOOM));
+              if (!busy) setZoom(clampZoom(nextZoom, MIN_ZOOM, MAX_ZOOM));
             }}
             roundCropAreaPixels
             setImageRef={(ref) => {
@@ -156,38 +150,7 @@ export function AvatarCropDialog({
         )}
       </div>
 
-      <div className={settingsStyles.avatarCropZoom}>
-        <span id={zoomLabelId}>{t("common.artworkCropStage.zoomLabel")}</span>
-        <IconButton
-          className={settingsStyles.avatarCropZoomButton}
-          disabled={!imageLoaded || busy || zoom <= MIN_ZOOM}
-          label={t("common.artworkCropStage.zoomOut")}
-          onClick={() => setZoom((current) => clamp(current - ZOOM_STEP, MIN_ZOOM, MAX_ZOOM))}
-        >
-          <FontAwesomeIcon icon={faMinus} />
-        </IconButton>
-        <input
-          aria-labelledby={zoomLabelId}
-          aria-valuetext={`${Math.round(zoom * 100)}%`}
-          disabled={!imageLoaded || busy}
-          id={zoomId}
-          max={MAX_ZOOM}
-          min={MIN_ZOOM}
-          onChange={(event) => setZoom(Number(event.target.value))}
-          step="0.01"
-          type="range"
-          value={zoom}
-        />
-        <IconButton
-          className={settingsStyles.avatarCropZoomButton}
-          disabled={!imageLoaded || busy || zoom >= MAX_ZOOM}
-          label={t("common.artworkCropStage.zoomIn")}
-          onClick={() => setZoom((current) => clamp(current + ZOOM_STEP, MIN_ZOOM, MAX_ZOOM))}
-        >
-          <FontAwesomeIcon icon={faPlus} />
-        </IconButton>
-        <output htmlFor={zoomId}>{Math.round(zoom * 100)}%</output>
-      </div>
+      <CropZoomControl disabled={!imageLoaded || busy} max={MAX_ZOOM} min={MIN_ZOOM} onChange={setZoom} value={zoom} />
 
       <FormError message={cropError || saveError} />
       <div className={settingsStyles.avatarCropActions}>

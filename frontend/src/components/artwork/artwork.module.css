@@ -261,83 +261,6 @@
     margin-left: auto;
   }
 
-  .cropZoom {
-    display: grid;
-    grid-template-columns: auto 36px minmax(0, 1fr) 36px 48px;
-    align-items: center;
-    gap: 8px;
-    margin-top: 16px;
-    color: var(--muted);
-    font-size: var(--font-size-label);
-    font-weight: 600;
-  }
-
-  .zoomButton {
-    --surface: var(--control);
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-200);
-    background: var(--surface);
-    color: var(--text);
-  }
-
-  .cropZoom input {
-    appearance: none;
-    width: 100%;
-    height: 24px;
-    margin: 0;
-    outline: 0;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .cropZoom input::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: var(--radius-pill);
-    background: var(--track);
-  }
-
-  .cropZoom input::-webkit-slider-thumb {
-    appearance: none;
-    width: 18px;
-    height: 18px;
-    margin-top: -7px;
-    border: 0;
-    border-radius: var(--radius-circle);
-    background: var(--text);
-    box-shadow: 0 0 0 3px var(--panel);
-  }
-
-  .cropZoom input::-moz-range-track {
-    height: 4px;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: var(--track);
-  }
-
-  .cropZoom input::-moz-range-thumb {
-    width: 18px;
-    height: 18px;
-    border: 0;
-    border-radius: var(--radius-circle);
-    background: var(--text);
-    box-shadow: 0 0 0 3px var(--panel);
-  }
-
-  .cropZoom input:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
-  }
-
-  .cropZoom input:focus-visible::-moz-range-thumb {
-    box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
-  }
-
-  .cropZoom output {
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-
   .cropActions {
     display: flex;
     justify-content: flex-end;
@@ -363,14 +286,6 @@
 
     .focusActions {
       flex-wrap: wrap;
-    }
-
-    .cropZoom {
-      grid-template-columns: 36px minmax(0, 1fr) 36px 44px;
-    }
-
-    .cropZoom > span:first-child {
-      display: none;
     }
 
     .cropActions {

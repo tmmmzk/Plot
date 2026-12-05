@@ -20,7 +20,6 @@ export { Reveal } from "./Reveal";
 export { SecretInput } from "./SecretInput";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsRow, SettingsRows, SettingsSection, SettingsSelectRow } from "./SettingsSection";
-export { Slider } from "./Slider";
 export { Switch } from "./Switch";
 export { ToggleChipGroup } from "./ToggleChipGroup";
 export { TokenList, TokenSelect, type TokenSelectOption } from "./TokenSelect";
