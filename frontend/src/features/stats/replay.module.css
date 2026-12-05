@@ -313,7 +313,7 @@
   padding: 8px 12px;
   border-radius: var(--radius-200);
   background: var(--panel);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-soft);
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 500;
@@ -686,12 +686,12 @@
 .pile .poster {
   width: 56px;
   border-radius: var(--radius-100);
-  box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow-contact);
   transform: rotate(var(--pile-tilt, 0deg));
 }
 
 .pile .poster:hover {
-  box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow-contact);
 }
 
 /* Me against everyone: two dots on a line from 0 to 10 for each work, and the user's spread of scores. */

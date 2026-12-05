@@ -4,7 +4,7 @@ export const chartTooltipStyle = {
   background: "var(--panel)",
   color: "var(--text)",
   borderRadius: "var(--radius-200)",
-  boxShadow: "0 12px 30px rgba(0, 0, 0, 0.08)",
+  boxShadow: "var(--shadow-soft)",
   fontSize: 12,
   fontWeight: 500
 };

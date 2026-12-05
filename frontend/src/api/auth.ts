@@ -1,4 +1,4 @@
-import { t, type Language } from "../i18n";
+import { apiErrorMessage, t, type Language } from "../i18n";
 
 import type { DataImportResult, LoginResult, User } from "../types/auth";
 import type { HomeSectionPreference, UserPreferences, UserPreferencesPatch } from "../types/preferences";
@@ -62,6 +62,15 @@ export async function exportUserData(): Promise<{ blob: Blob; filename: string }
   const filename = disposition.match(/filename="([^"]+)"/)?.[1] ?? "plot-backup.json";
   return { blob: await response.blob(), filename };
 }
+// The server's own limit, checked when a file is chosen so an oversized one is refused at once, even offline.
+// Whether the file holds a Plot backup is the server's call.
+const backupMaxMegabytes = 25;
+
+export function backupFileSizeError(file: File) {
+  if (file.size <= backupMaxMegabytes * 1024 * 1024) return undefined;
+  return apiErrorMessage("backup_file_too_large", { max_mb: backupMaxMegabytes });
+}
+
 export function importUserData(file: File): Promise<DataImportResult> {
   const body = new FormData(); body.append("file", file);
   return apiFetch("/api/auth/data/import", { method: "POST", body });

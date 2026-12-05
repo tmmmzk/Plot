@@ -26,9 +26,6 @@ export const setup: Messages["setup"] = {
     importing: "Importing",
     cancelFile: "Clear selection",
     imported: "Imported {media:title/titles} and {trackings:entry/entries}",
-    tooLarge: "Choose a file under 25 MB",
-    empty: "This file is empty. Please choose a valid backup file.",
-    notJson: "Choose a JSON file exported from Plot",
     preferencesNotRefreshed: "Entries were imported, but display settings could not be refreshed. Check your settings on the next screen."
   },
   saveOrCancelProviders: "Save or cancel your changes"

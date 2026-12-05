@@ -78,7 +78,9 @@
     }
 
     .navigationScrim {
+      /* Tapping the scrim only closes the panel, so it shows no hover or press. */
       --surface-hover: var(--surface);
+      --surface-press: var(--surface);
       --surface: var(--overlay);
       position: fixed;
       inset: 0;
@@ -228,7 +230,9 @@
     }
 
     .searchScrim {
+      /* Tapping the scrim only closes the panel, so it shows no hover or press. */
       --surface-hover: var(--surface);
+      --surface-press: var(--surface);
       --surface: var(--overlay);
       position: fixed;
       inset: 0;

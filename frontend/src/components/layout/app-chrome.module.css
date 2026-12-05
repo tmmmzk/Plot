@@ -266,7 +266,7 @@
 
   .searchBar:focus-within {
     background: rgb(var(--panel-rgb) / 0.88);
-    box-shadow: 0 12px 34px rgba(27, 27, 24, 0.11);
+    box-shadow: var(--shadow-float);
   }
 
   .searchInline .searchBar {
@@ -355,7 +355,7 @@
   @media (max-width: 960px) {
     .sidebar {
       height: auto;
-      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+      box-shadow: 0 1px 0 var(--line);
     }
   }
 

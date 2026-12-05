@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { getPreferences, importUserData, updatePreferences } from "../../api/auth";
+import { backupFileSizeError, getPreferences, importUserData, updatePreferences } from "../../api/auth";
 import { ActionButton, Notice, SettingsRows, SettingsSelectRow } from "../../components/ui";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { preferencesMutationScope } from "../../lib/preferences";
@@ -12,20 +12,13 @@ import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import type { UserPreferences } from "../../types/preferences";
 import { ProviderSettings } from "../settings/ProviderSettings";
 import { cx } from "../../lib/cx";
-import { type PlainMessageKey, useT } from "../../i18n";
+import { useT } from "../../i18n";
 import styles from "./SetupScreen.module.css";
 
 type Step = "welcome" | "import" | "basics" | "providers" | "complete";
 type BasicKey = "theme" | "date_format" | "time_format";
 function basicDraft(preferences: UserPreferences) {
   return { theme: preferences.theme, date_format: preferences.date_format, time_format: preferences.time_format };
-}
-
-function backupFileProblem(file: File): PlainMessageKey | undefined {
-  if (file.size > 25 * 1024 * 1024) return "setup.backup.tooLarge";
-  if (!file.size) return "setup.backup.empty";
-  if (!file.name.toLowerCase().endsWith(".json")) return "setup.backup.notJson";
-  return undefined;
 }
 
 export function SetupScreen({ isStaff, preferences, onFinish }: {
@@ -87,11 +80,10 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
   const selectFile = (selected?: File) => {
     if (!selected) return;
     importMutation.reset();
-    setFileError("");
     setFile(null);
-    const problem = backupFileProblem(selected);
-    if (problem) setFileError(t(problem));
-    else setFile(selected);
+    const sizeError = backupFileSizeError(selected);
+    setFileError(sizeError ?? "");
+    if (!sizeError) setFile(selected);
   };
   const descriptions: Partial<Record<Step, string>> = {
     complete: importMutation.isSuccess ? t("setup.importedInLibrary") : undefined

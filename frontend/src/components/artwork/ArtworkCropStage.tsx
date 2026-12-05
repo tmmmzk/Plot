@@ -1,12 +1,13 @@
 import { useT } from "../../i18n";
-import { faMinus, faPlus, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useId, useRef, useState } from "react";
+import { faRotateLeft } from "@fortawesome/free-solid-svg-icons";
+import { useEffect, useRef, useState } from "react";
 import Cropper, { type Area, type MediaSize, type Point, type Size } from "react-easy-crop";
 import "react-easy-crop/react-easy-crop.css";
 
 import { artworkConfig } from "../../lib/artwork";
+import { clampZoom, CropZoomControl } from "./CropZoomControl";
 import { cropImageFile, useObjectUrl } from "./imageProcessing";
-import { ActionButton, IconButton, LoadingSpinner, Notice } from "../ui";
+import { ActionButton, LoadingSpinner, Notice } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { cx } from "../../lib/cx";
 import artworkStyles from "./artwork.module.css";
@@ -15,11 +16,6 @@ type ArtworkCropKind = keyof typeof artworkConfig;
 
 const initialCrop: Point = { x: 0, y: 0 };
 const maximumZoomRatio = 4;
-const zoomStepRatio = 0.25;
-
-function clamp(value: number, minimum: number, maximum: number) {
-  return Math.min(maximum, Math.max(minimum, value));
-}
 
 function cropWindowSize(viewportWidth: number, viewportHeight: number, aspect: number): Size {
   const inset = viewportWidth < 440 ? 16 : 20;
@@ -66,8 +62,6 @@ export function ArtworkCropStage({
   const [interacting, setInteracting] = useState(false);
   const [cropError, setCropError] = useState("");
   const [processing, setProcessing] = useState(false);
-  const zoomId = useId();
-  const zoomLabelId = useId();
   const imageRef = useRef<HTMLImageElement | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const previousMinimumZoomRef = useRef(1);
@@ -103,7 +97,7 @@ export function ArtworkCropStage({
     setZoom((current) => (
       Math.abs(current - previousMinimum) < 0.01
         ? minimumZoom
-        : clamp(current, minimumZoom, maximumZoom)
+        : clampZoom(current, minimumZoom, maximumZoom)
     ));
     previousMinimumZoomRef.current = minimumZoom;
   }, [maximumZoom, minimumZoom]);
@@ -143,8 +137,6 @@ export function ArtworkCropStage({
 
   const busy = saving || processing;
   const cropChanged = relativeZoom > 1.001 || Math.abs(crop.x) > 0.5 || Math.abs(crop.y) > 0.5;
-  const zoomStep = minimumZoom * zoomStepRatio;
-  const zoomPercent = Math.round(relativeZoom * 100);
   return (
     <>
       <div
@@ -183,7 +175,7 @@ export function ArtworkCropStage({
             }}
             onTouchRequest={() => !busy}
             onWheelRequest={() => !busy}
-            onZoomChange={(nextZoom) => { if (!busy) setZoom(clamp(nextZoom, minimumZoom, maximumZoom)); }}
+            onZoomChange={(nextZoom) => { if (!busy) setZoom(clampZoom(nextZoom, minimumZoom, maximumZoom)); }}
             roundCropAreaPixels
             setImageRef={(ref) => { imageRef.current = ref.current; }}
             showGrid
@@ -191,38 +183,7 @@ export function ArtworkCropStage({
           />
         )}
       </div>
-      <div className={artworkStyles.cropZoom}>
-        <span id={zoomLabelId}>{t("common.artworkCropStage.zoomLabel")}</span>
-        <IconButton
-          className={artworkStyles.zoomButton}
-          disabled={!imageLoaded || busy || zoom <= minimumZoom}
-          label={t("common.artworkCropStage.zoomOut")}
-          onClick={() => setZoom((current) => clamp(current - zoomStep, minimumZoom, maximumZoom))}
-        >
-          <FontAwesomeIcon icon={faMinus} />
-        </IconButton>
-        <input
-          aria-labelledby={zoomLabelId}
-          aria-valuetext={`${zoomPercent}%`}
-          disabled={!imageLoaded || busy}
-          id={zoomId}
-          max={maximumZoom}
-          min={minimumZoom}
-          onChange={(event) => setZoom(Number(event.target.value))}
-          step="0.01"
-          type="range"
-          value={zoom}
-        />
-        <IconButton
-          className={artworkStyles.zoomButton}
-          disabled={!imageLoaded || busy || zoom >= maximumZoom}
-          label={t("common.artworkCropStage.zoomIn")}
-          onClick={() => setZoom((current) => clamp(current + zoomStep, minimumZoom, maximumZoom))}
-        >
-          <FontAwesomeIcon icon={faPlus} />
-        </IconButton>
-        <output htmlFor={zoomId}>{zoomPercent}%</output>
-      </div>
+      <CropZoomControl disabled={!imageLoaded || busy} max={maximumZoom} min={minimumZoom} onChange={setZoom} value={zoom} />
       {(cropError || error) && <Notice state="error">{cropError || error}</Notice>}
       <div className={artworkStyles.cropActions}>
         <ActionButton disabled={!imageLoaded || busy || !cropChanged} onClick={resetCrop} size="compact">

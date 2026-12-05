@@ -25,9 +25,6 @@ export const setup = {
     importing: "불러오는 중",
     cancelFile: "선택 취소",
     imported: "작품 {media}개와 기록 {trackings}개를 불러왔습니다",
-    tooLarge: "25MB 이하 파일을 선택해 주세요",
-    empty: "비어 있는 파일입니다. 백업 파일을 다시 선택해 주세요.",
-    notJson: "Plot에서 내보낸 JSON 파일을 선택해 주세요",
     preferencesNotRefreshed: "기록은 불러왔지만 표시 설정을 새로 읽지 못했습니다. 다음 화면에서 설정을 확인해 주세요."
   },
   saveOrCancelProviders: "변경 사항을 저장하거나 취소해 주세요"

@@ -86,7 +86,6 @@ export const settings = {
     cacheDeleted: "캐시를 삭제했습니다",
     exported: "데이터 백업 파일을 만들었습니다",
     imported: "작품 {mediaCount}개와 기록 {trackingCount}개를 불러왔습니다",
-    fileTooLarge: "백업 파일은 25MB 이하만 불러올 수 있습니다",
     exportDescription: "라이브러리, 리스트, 시즌·에피소드 기록, 활동 내역과 표시 설정을 JSON 파일로 내보냅니다.",
     importDescription: "불러올 때 같은 작품과 회차는 파일 내용으로 갱신되며, 파일에 없는 기존 기록은 유지됩니다. 비밀번호와 보안 설정은 포함되지 않습니다.",
     exporting: "내보내는 중",

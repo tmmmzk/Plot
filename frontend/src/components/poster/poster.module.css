@@ -365,7 +365,7 @@
     justify-content: center;
     min-height: 27px;
     border-radius: var(--radius-pill);
-    box-shadow: 0 6px 18px rgba(27, 27, 24, 0.1);
+    box-shadow: var(--shadow-raised);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
   }

@@ -3,7 +3,7 @@ import { faDownload, faTrashCan, faUpload } from "@fortawesome/free-solid-svg-ic
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { exportUserData, importUserData } from "../../api/auth";
+import { backupFileSizeError, exportUserData, importUserData } from "../../api/auth";
 import { clearSearchCache } from "../../api/catalog";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -66,11 +66,9 @@ export function DataSettings({ isStaff }: { isStaff: boolean }) {
   });
   const selectDataImport = (file?: File) => {
     if (!file) return;
-    if (file.size > 25 * 1024 * 1024) {
-      showToast(t("settings.data.fileTooLarge"), "error");
-      return;
-    }
-    dataImportMutation.mutate(file);
+    const sizeError = backupFileSizeError(file);
+    if (sizeError) showToast(sizeError, "error");
+    else dataImportMutation.mutate(file);
   };
 
   return (
