@@ -29,7 +29,7 @@
     padding: var(--dialog-padding, 32px);
     border-radius: var(--radius-panel);
     background: var(--panel);
-    box-shadow: 0 28px 80px rgba(27, 27, 24, 0.22);
+    box-shadow: var(--shadow-float);
     transform-origin: center;
     animation: global(dialogReveal) var(--motion-surface) var(--ease-spring-smooth) both;
   }
@@ -246,7 +246,6 @@
       max-height: var(--dialog-max-height, calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
       padding: var(--dialog-padding, 24px 20px);
       border-radius: var(--radius-400);
-      box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
     }
     /* Both panels fill the width here; inset the question so it sits inside the dialog below. */
     .backdrop.confirmBackdrop {

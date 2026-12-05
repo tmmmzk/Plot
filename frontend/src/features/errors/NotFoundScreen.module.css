@@ -77,7 +77,7 @@
   aspect-ratio: 2 / 3;
   object-fit: cover;
   border-radius: var(--radius-200);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow-contact);
   opacity: var(--poster-opacity);
   transform: translate(-50%, -50%) rotate(var(--poster-angle)) scale(var(--poster-scale, 1));
 }
