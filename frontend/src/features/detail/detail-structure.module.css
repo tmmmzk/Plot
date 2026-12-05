@@ -53,7 +53,9 @@
   background: var(--panel);
 }
 
-.item > img {
+/* A missing image keeps its place, so the number and copy stay in their columns. */
+.item > img,
+.mediaPlaceholder {
   display: block;
   width: 120px;
   height: 68px;
@@ -132,7 +134,7 @@
 }
 
 .editions .item {
-  grid-template-columns: 68px 34px minmax(0, 1fr) 34px;
+  grid-template-columns: 68px 34px minmax(0, 1fr) auto;
 }
 
 /* A TV episode: a 16:9 still and the copy beside it. The empty rows above and below centre the copy against the
@@ -310,7 +312,8 @@ button.episode:disabled {
   -webkit-line-clamp: 2;
 }
 
-.editions .item > img {
+.editions .item > img,
+.editions .mediaPlaceholder {
   width: 68px;
   height: 96px;
 }
@@ -401,7 +404,8 @@ button.episode:disabled {
   .item {
     grid-template-columns: 34px minmax(0, 1fr) auto;
   }
-  .item > img {
+  .item > img,
+  .mediaPlaceholder {
     display: none;
   }
   .skeletonMedia {

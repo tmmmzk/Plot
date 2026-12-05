@@ -63,7 +63,7 @@ export function StructureItemRow({ item, preferences, children, actions }: {
   const metadata = [structureItemLabel(t, item), item.released_at ? formatPartialDate(item.released_at, preferences) : "", item.duration_minutes ? t("detail.structure.minutes", { minutes: item.duration_minutes }) : ""].filter(Boolean).join(" · ");
   return (
     <article className={structureStyles.item}>
-      {item.image_url && <img alt="" loading="lazy" src={item.image_url} />}
+      {item.image_url ? <img alt="" loading="lazy" src={item.image_url} /> : <span aria-hidden="true" className={structureStyles.mediaPlaceholder} />}
       <span className={structureStyles.number}>{item.number ?? "-"}</span>
       <div>
         <OverflowText as="strong" tooltip={title}>{title}</OverflowText>

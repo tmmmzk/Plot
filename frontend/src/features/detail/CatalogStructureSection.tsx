@@ -71,15 +71,17 @@ export function CatalogStructureSection({
           {itemsKnown && !visibleItems.length && <Notice>{t("detail.structure.noRegisteredEpisodes")}</Notice>}
           {!!visibleItems.length && <div className={structure.kind === "episodes" ? structureStyles.episodeList : structureStyles.itemList}>
             {visibleItems.map((item) => structure.kind === "episodes" ? <EpisodeRow item={item} key={item.id} preferences={preferences} /> : (
-              <div key={item.id}>
-                <StructureItemRow item={item} preferences={preferences} />
-                {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
+              <StructureItemRow
+                actions={structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
                   <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
                     source: { provider: structure.provider, id: item.id, url: item.external_url }, title: item.title, original_title: null,
                     media_type: storedMediaType("book"), images: { poster: { url: item.image_url } }, release_year: null
                   })}>{t("detail.structure.recordEdition")}</ActionButton>
                 )}
-              </div>
+                item={item}
+                key={item.id}
+                preferences={preferences}
+              />
             ))}
           </div>}
           {visibleCount < shownItems.length && <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)} type="button">{t("detail.structure.more")}</ActionButton>}
