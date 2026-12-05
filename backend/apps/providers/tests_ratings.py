@@ -15,7 +15,7 @@ from apps.providers.ratings.outages import RatingSourceDown
 from apps.providers.ratings.sources.anilist import anilist_rating
 from apps.providers.ratings.sources.myanimelist import myanimelist_rating
 from apps.providers.search import fetch_provider_detail
-from apps.providers.tests import StubClient, StubResponse
+from apps.providers.test_support import StubClient, StubResponse
 
 # AniList's answers to the rating query, trimmed to its fields (2026-10-23, statuses 2026-10-25): a finished TV anime
 # and an unaired one.

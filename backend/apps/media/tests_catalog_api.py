@@ -14,7 +14,7 @@ from apps.media.models import MediaItem, TrackingEntry
 from apps.providers.cache import search_cache_namespace
 from apps.providers.discover import DiscoverSection
 from apps.providers.models import ProviderConfig
-from apps.providers.tests import StubClient
+from apps.providers.test_support import StubClient
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults, SearchCacheError
 
 
