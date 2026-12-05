@@ -1,5 +1,5 @@
 import { faBars, faMagnifyingGlass, faXmark } from "@fortawesome/free-solid-svg-icons";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { SidebarProfile, isNavigationActive, primaryNavigation, utilityNavigation } from "./AppChrome";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
@@ -9,6 +9,7 @@ import type { MediaCategory } from "../../types/media";
 import { IconButton } from "../ui";
 import { acquireBodyScrollLock, overlayFocusableElements, trapOverlayTab } from "../../lib/overlay";
 import { cx } from "../../lib/cx";
+import { useOverlayPanel } from "./useOverlayPanel";
 import { useT } from "../../i18n";
 import styles from "./mobile-chrome.module.css";
 
@@ -36,70 +37,17 @@ export function MobileChrome({
   workCategory
 }: MobileChromeProps) {
   const t = useT();
-  const [navigationMounted, setNavigationMounted] = useState(false);
-  const [navigationOpen, setNavigationOpen] = useState(false);
-  const [searchMounted, setSearchMounted] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState<MediaCategory | "">(activeCategory);
-  const navigationCloseTimer = useRef<number | null>(null);
-  const searchCloseTimer = useRef<number | null>(null);
   const navigationPanelRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const navigationReturnFocusRef = useRef<HTMLElement | null>(null);
-  const searchReturnFocusRef = useRef<HTMLElement | null>(null);
-
-  const clearNavigationCloseTimer = useCallback(() => {
-    if (navigationCloseTimer.current === null) return;
-    window.clearTimeout(navigationCloseTimer.current);
-    navigationCloseTimer.current = null;
-  }, []);
-
-  const openNavigation = useCallback(() => {
-    clearNavigationCloseTimer();
-    if (navigationMounted) {
-      setNavigationOpen(true);
-      return;
-    }
-    navigationReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setNavigationMounted(true);
-  }, [clearNavigationCloseTimer, navigationMounted]);
-
-  const closeNavigation = useCallback(() => {
-    if (!navigationMounted) return;
-    clearNavigationCloseTimer();
-    setNavigationOpen(false);
-    navigationCloseTimer.current = window.setTimeout(() => {
-      setNavigationMounted(false);
-      navigationCloseTimer.current = null;
-    }, 380);
-  }, [clearNavigationCloseTimer, navigationMounted]);
-
-  const clearSearchCloseTimer = useCallback(() => {
-    if (searchCloseTimer.current === null) return;
-    window.clearTimeout(searchCloseTimer.current);
-    searchCloseTimer.current = null;
-  }, []);
-
-  const openSearch = useCallback(() => {
-    clearSearchCloseTimer();
-    if (searchMounted) {
-      setSearchOpen(true);
-      return;
-    }
-    searchReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setSearchMounted(true);
-  }, [clearSearchCloseTimer, searchMounted]);
-
-  const closeSearch = useCallback(() => {
-    if (!searchMounted) return;
-    clearSearchCloseTimer();
-    setSearchOpen(false);
-    searchCloseTimer.current = window.setTimeout(() => {
-      setSearchMounted(false);
-      searchCloseTimer.current = null;
-    }, 380);
-  }, [clearSearchCloseTimer, searchMounted]);
+  const navigation = useOverlayPanel(() => {
+    const panel = navigationPanelRef.current;
+    return panel ? overlayFocusableElements(panel)[0] ?? panel : null;
+  });
+  const search = useOverlayPanel(() => searchInputRef.current);
+  const { hide: closeNavigation, mounted: navigationMounted, open: navigationOpen, show: openNavigation } = navigation;
+  const { hide: closeSearch, mounted: searchMounted, open: searchOpen, show: openSearch } = search;
 
   useEffect(() => {
     setQuery(initialQuery);
@@ -113,49 +61,6 @@ export function MobileChrome({
     if (!navigationMounted && !searchMounted) return;
     return acquireBodyScrollLock();
   }, [navigationMounted, searchMounted]);
-
-  useEffect(() => {
-    if (!navigationMounted) return;
-    const frame = window.requestAnimationFrame(() => {
-      setNavigationOpen(true);
-      const panel = navigationPanelRef.current;
-      const target = panel ? overlayFocusableElements(panel)[0] ?? panel : null;
-      target?.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [navigationMounted]);
-
-  useEffect(() => {
-    if (!searchMounted) return;
-    const frame = window.requestAnimationFrame(() => {
-      setSearchOpen(true);
-      searchInputRef.current?.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [searchMounted]);
-
-  useEffect(() => {
-    if (navigationMounted) return;
-    const target = navigationReturnFocusRef.current;
-    navigationReturnFocusRef.current = null;
-    if (!target?.isConnected) return;
-    const frame = window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
-    return () => window.cancelAnimationFrame(frame);
-  }, [navigationMounted]);
-
-  useEffect(() => {
-    if (searchMounted) return;
-    const target = searchReturnFocusRef.current;
-    searchReturnFocusRef.current = null;
-    if (!target?.isConnected) return;
-    const frame = window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
-    return () => window.cancelAnimationFrame(frame);
-  }, [searchMounted]);
-
-  useEffect(() => () => {
-    clearNavigationCloseTimer();
-    clearSearchCloseTimer();
-  }, [clearNavigationCloseTimer, clearSearchCloseTimer]);
 
   useEffect(() => {
     if (!navigationMounted && !searchMounted) return;
@@ -192,8 +97,7 @@ export function MobileChrome({
             className={styles.menuButton}
             label={navigationOpen ? t("app.nav.closeMenu") : t("app.nav.openMenu")}
             onClick={() => {
-              searchReturnFocusRef.current = null;
-              closeSearch();
+              closeSearch({ restoreFocus: false });
               if (navigationOpen) closeNavigation();
               else openNavigation();
             }}
@@ -207,8 +111,7 @@ export function MobileChrome({
             className={styles.topSearch}
             label={t("app.search.open")}
             onClick={() => {
-              navigationReturnFocusRef.current = null;
-              closeNavigation();
+              closeNavigation({ restoreFocus: false });
               openSearch();
             }}
           >
@@ -224,7 +127,7 @@ export function MobileChrome({
             aria-hidden={!searchOpen}
             aria-label={t("app.search.close")}
             className={cx(styles.searchScrim, searchOpen && styles.open)}
-            onClick={closeSearch}
+            onClick={() => closeSearch()}
             tabIndex={-1}
             type="button"
           />
@@ -237,12 +140,7 @@ export function MobileChrome({
             role="dialog"
             tabIndex={-1}
             onKeyDown={(event) => trapOverlayTab(event.currentTarget, event)}
-            onTransitionEnd={(event) => {
-              if (!searchOpen && event.currentTarget === event.target && event.propertyName === "transform") {
-                clearSearchCloseTimer();
-                setSearchMounted(false);
-              }
-            }}
+            onTransitionEnd={search.onTransitionEnd}
           >
             <form className={styles.searchForm} role="search" onSubmit={submitSearch}>
               <label className={styles.searchInput}>
@@ -281,7 +179,7 @@ export function MobileChrome({
             aria-hidden={!navigationOpen}
             aria-label={t("app.nav.closeMenu")}
             className={cx(styles.navigationScrim, navigationOpen && styles.open)}
-            onClick={closeNavigation}
+            onClick={() => closeNavigation()}
             tabIndex={-1}
             type="button"
           />
@@ -295,16 +193,11 @@ export function MobileChrome({
             aria-modal="true"
             tabIndex={-1}
             onKeyDown={(event) => trapOverlayTab(event.currentTarget, event)}
-            onTransitionEnd={(event) => {
-              if (!navigationOpen && event.currentTarget === event.target && event.propertyName === "transform") {
-                clearNavigationCloseTimer();
-                setNavigationMounted(false);
-              }
-            }}
+            onTransitionEnd={navigation.onTransitionEnd}
           >
             <header className={styles.drawerHeader}>
               <strong>Plot</strong>
-              <IconButton className={styles.drawerClose} label={t("app.nav.closeMenu")} onClick={closeNavigation}>
+              <IconButton className={styles.drawerClose} label={t("app.nav.closeMenu")} onClick={() => closeNavigation()}>
                 <FontAwesomeIcon icon={faXmark} />
               </IconButton>
             </header>
